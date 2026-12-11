@@ -79,7 +79,17 @@ registerExternalLinks({ ipcMain, shell, log: line => appendLog(line) });
 // The marketplace. This process owns the transport and the sign-in: the page asks, main makes the
 // HTTPS call with the bearer read from the DPAPI vault (its own file under the home), and the page
 // never sees a token. Only the product's own origin may call either bridge. The origin comes from
-// MYTUTOROS_MARKETPLACE_URL or config/marketplace.json, read once here; neither set means it is off.
+// MYTUTOROS_MARKETPLACE_URL, then config/marketplace.json, then the build's own address (the
+// manifest prepare-runtime writes from NEXT_PUBLIC_MARKETPLACE_URL), read once here. Nothing set
+// means it is off, and every request is refused with `marketplace_host_not_configured`.
+function buildMarketplaceValue() {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(runtimesModule.runtimeRoot(), "manifest.json"), "utf8"));
+    return typeof manifest.marketplace_url === "string" ? manifest.marketplace_url : "";
+  } catch {
+    return "";
+  }
+}
 const marketplaceKeeper = createSessionKeeper({
   vault: createTokenVault({ getHome: () => homePath, box: secretBox(), log: line => appendLog(line) }),
   log: line => appendLog(line),
@@ -94,7 +104,10 @@ registerMarketplaceTokens({
 registerMarketplaceTransport({
   ipcMain,
   transport: createMarketplaceTransport({
-    base: configuredMarketplaceBase({ configPath: path.join(__dirname, "..", "config", "marketplace.json") }),
+    base: configuredMarketplaceBase({
+      configPath: path.join(__dirname, "..", "config", "marketplace.json"),
+      buildValue: buildMarketplaceValue(),
+    }),
     keeper: marketplaceKeeper,
     fetchImpl: (url, init) => net.fetch(url, init),
     log: line => appendLog(line),

@@ -101,7 +101,7 @@ describe("the marketplace address", () => {
 
   it("accepts https anywhere and http only for this machine, as an origin", () => {
     expect(resolveMarketplaceBase(BASE)).toEqual({ url: BASE, problem: null });
-    expect(resolveMarketplaceBase("https://marketplace.mytutoros.com/api/v1/")).toEqual({ url: "https://marketplace.mytutoros.com", problem: null });
+    expect(resolveMarketplaceBase("https://market.example/api/v1/")).toEqual({ url: "https://market.example", problem: null });
     expect(resolveMarketplaceBase("http://127.0.0.1:8000")).toEqual({ url: "http://127.0.0.1:8000", problem: null });
     expect(resolveMarketplaceBase("http://localhost:8000")).toEqual({ url: "http://localhost:8000", problem: null });
   });

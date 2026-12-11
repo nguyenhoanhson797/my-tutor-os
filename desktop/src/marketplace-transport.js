@@ -21,23 +21,24 @@
  *   retry_after } }`; status 0 means no HTTP answer at all (offline, timeout, marketplace off). Never
  *   a header, never a token.
  *
- * The origin comes from this desktop's own configuration (MYTUTOROS_MARKETPLACE_URL, or
- * config/marketplace.json), read once at start, with the same rules as the web build's
- * NEXT_PUBLIC_MARKETPLACE_URL: unset means the marketplace is off, https only, and cleartext http
- * only for this machine (the local stub).
+ * The origin comes from, in order: MYTUTOROS_MARKETPLACE_URL, then config/marketplace.json, then
+ * the build's own address recorded by prepare-runtime from NEXT_PUBLIC_MARKETPLACE_URL. The first
+ * one that is set wins, and a set value that is bad never falls through to a later one. Unset
+ * everywhere means the marketplace is off, and every request is refused with the named reason
+ * `marketplace_host_not_configured` (see marketplace-origin.js). No host is ever guessed.
  *
  * Nothing here logs a body, a token or a header: a failure logs the operation and the status code.
  */
 
 const fs = require("node:fs");
 const { isTrustedSender } = require("./marketplace-tokens");
+const { refusalReason, resolveMarketplaceBase } = require("./marketplace-origin");
 
 const CHANNELS = Object.freeze({
   status: "mytutoros:marketplace:status",
   send: "mytutoros:marketplace:send",
 });
 
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const AUTH_MODES = new Set(["none", "session", "refresh"]);
 const TOKEN_PATHS = new Set(["/auth/device/token", "/auth/refresh"]);
@@ -48,37 +49,26 @@ const MAX_RESPONSE_LENGTH = 1024 * 1024;
 const MAX_MESSAGE_LENGTH = 300;
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-/** The marketplace origin from a configured value: the same rules as the web build's config.ts. */
-function resolveMarketplaceBase(raw) {
-  const value = typeof raw === "string" ? raw.trim() : "";
-  if (!value) return { url: "", problem: "unset" };
-  let parsed;
-  try {
-    parsed = new URL(value);
-  } catch {
-    return { url: "", problem: "invalid" };
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return { url: "", problem: "invalid" };
-  if (parsed.username || parsed.password) return { url: "", problem: "invalid" };
-  if (parsed.protocol === "http:" && !LOOPBACK_HOSTS.has(parsed.hostname)) return { url: "", problem: "insecure" };
-  return { url: parsed.origin, problem: null };
-}
-
 /**
- * The configured marketplace: MYTUTOROS_MARKETPLACE_URL wins, then `{"marketplaceUrl": "…"}` in
- * config/marketplace.json (the shape of config/mail-relay.json). Neither set means off.
+ * The configured marketplace, first set source wins: MYTUTOROS_MARKETPLACE_URL, then
+ * `{"marketplaceUrl": "…"}` in config/marketplace.json (the shape of config/mail-relay.json), then
+ * `buildValue`, the origin prepare-runtime recorded from the build's NEXT_PUBLIC_MARKETPLACE_URL.
+ * Nothing set means off. A set value is judged as it is: a bad one is refused, never replaced.
  */
-function configuredMarketplaceBase({ env = process.env, configPath } = {}) {
+function configuredMarketplaceBase({ env = process.env, configPath, buildValue } = {}) {
   const fromEnv = typeof env.MYTUTOROS_MARKETPLACE_URL === "string" ? env.MYTUTOROS_MARKETPLACE_URL.trim() : "";
   if (fromEnv) return resolveMarketplaceBase(fromEnv);
+  let fromFile = "";
   if (configPath) {
     try {
-      return resolveMarketplaceBase(JSON.parse(fs.readFileSync(configPath, "utf8")).marketplaceUrl);
+      const parsed = JSON.parse(fs.readFileSync(configPath, "utf8"));
+      fromFile = typeof parsed.marketplaceUrl === "string" ? parsed.marketplaceUrl.trim() : "";
     } catch {
-      /* absent or malformed: the marketplace is off */
+      /* absent or malformed: this source is not set */
     }
   }
-  return resolveMarketplaceBase("");
+  if (fromFile) return resolveMarketplaceBase(fromFile);
+  return resolveMarketplaceBase(typeof buildValue === "string" ? buildValue : "");
 }
 
 function failure(status, code, message, retryAfter = null) {
@@ -87,6 +77,11 @@ function failure(status, code, message, retryAfter = null) {
 
 const NO_SESSION = () => failure(401, "no_session", "You are not signed in to the marketplace.");
 const NETWORK = () => failure(0, "network", "The marketplace could not be reached.");
+const CLOSED_MESSAGES = Object.freeze({
+  unset: "No marketplace host is configured for this build, so the marketplace is off.",
+  invalid: "The configured marketplace address is not valid, so the marketplace is off.",
+  insecure: "The configured marketplace address must use https, so the marketplace is off.",
+});
 
 /** The request as the page sent it, or a refusal. Main repeats every rule the page's client applies. */
 function checkRequest(request) {
@@ -261,12 +256,13 @@ function createMarketplaceTransport({ base, keeper, fetchImpl, now = Date.now, l
 
   return {
     /** Whether the marketplace is on for this build, and if not, why. */
-    status: () => ({ problem: base.problem }),
+    status: () => ({ problem: base.problem, reason: refusalReason(base) }),
 
     async send(request) {
       const checked = checkRequest(request);
       if (checked.problem) return failure(0, "invalid_request", "That is not a marketplace request.");
-      if (base.problem) return failure(0, "marketplace_off", "This build has no marketplace connected.");
+      // A closed marketplace refuses before anything else: no vault read, no network, no guessed host.
+      if (base.problem) return failure(0, refusalReason(base), CLOSED_MESSAGES[base.problem] || CLOSED_MESSAGES.invalid);
       // Whatever goes wrong inside (a vault that throws, say) is an answer, never a rejected IPC call
       // and never a log line with a value in it.
       const guarded = async () => {
@@ -309,7 +305,7 @@ function registerMarketplaceTransport({ ipcMain, transport, trustedOrigins, log 
     return run(...args);
   };
   const handlers = {
-    [CHANNELS.status]: guarded("status", () => ({ problem: "unset" }), () => transport.status()),
+    [CHANNELS.status]: guarded("status", () => ({ problem: "unset", reason: refusalReason({ problem: "unset" }) }), () => transport.status()),
     [CHANNELS.send]: guarded(
       "send",
       () => failure(0, "refused", "This page may not use the marketplace."),

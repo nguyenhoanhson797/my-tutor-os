@@ -3,7 +3,7 @@
  *
  * Unset (the default) means this build has no marketplace connected: nothing in the app talks to
  * a marketplace host and the account card says so. The value is the service's origin, as in the
- * contract's `servers` (`https://marketplace.mytutoros.com`); the client adds `/api/v1`, and the
+ * contract's `servers` (the hosted origin is reserved and not live, so no default is set here); the client adds `/api/v1`, and the
  * approval page the person opens is the origin's `/device`, outside that prefix.
  *
  * These are bearer credentials, so a cleartext address is accepted only for this machine

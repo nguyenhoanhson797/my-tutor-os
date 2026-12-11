@@ -13,7 +13,7 @@ const {
   resolveMarketplaceBase,
 } = require("../src/marketplace-transport");
 
-const BASE = "https://market.test";
+const BASE = "http://127.0.0.1:8000";
 const ORIGINS = ["http://127.0.0.1:47010", "http://localhost:47010"];
 const PRODUCT = { senderFrame: { url: "http://127.0.0.1:47010/settings/general" } };
 const STRANGER = { senderFrame: { url: "https://evil.example/" } };
@@ -319,7 +319,7 @@ test("the marketplace address: unset means off, https anywhere, http only for th
     assert.deepEqual(resolveMarketplaceBase(unset), { url: "", problem: "unset" });
   }
   assert.deepEqual(resolveMarketplaceBase(BASE), { url: BASE, problem: null });
-  assert.deepEqual(resolveMarketplaceBase("https://marketplace.mytutoros.com/api/v1/"), { url: "https://marketplace.mytutoros.com", problem: null });
+  assert.deepEqual(resolveMarketplaceBase("https://market.example/api/v1/"), { url: "https://market.example", problem: null }, "https is accepted on any host");
   assert.deepEqual(resolveMarketplaceBase("http://127.0.0.1:8000"), { url: "http://127.0.0.1:8000", problem: null });
   assert.deepEqual(resolveMarketplaceBase("http://localhost:8000"), { url: "http://localhost:8000", problem: null });
   assert.deepEqual(resolveMarketplaceBase("http://[::1]:8000"), { url: "http://[::1]:8000", problem: null });
@@ -331,36 +331,97 @@ test("the marketplace address: unset means off, https anywhere, http only for th
   }
 });
 
-test("the address comes from the environment first, then config/marketplace.json, and neither set is off", () => {
+test("the address comes from the environment, then config/marketplace.json, then the build's address; a set value is never replaced", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mtos-market-config-"));
   const file = path.join(dir, "marketplace.json");
-  assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file }), { url: "", problem: "unset" }, "no file, no variable");
+  const local = "http://127.0.0.1:8000";
+  assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file }), { url: "", problem: "unset" }, "no file, no variable, no build value");
   assert.deepEqual(configuredMarketplaceBase({ env: {} }), { url: "", problem: "unset" });
 
-  fs.writeFileSync(file, JSON.stringify({ marketplaceUrl: "https://file.example" }));
-  assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file }), { url: "https://file.example", problem: null });
+  // Source 3: only the build's recorded address, when nothing above is set.
+  assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file, buildValue: local }), { url: local, problem: null }, "the build's address is the last source");
+  assert.deepEqual(configuredMarketplaceBase({ env: {}, buildValue: "" }), { url: "", problem: "unset" }, "a build with the marketplace off records nothing");
+
+  // Source 2 beats source 3.
+  fs.writeFileSync(file, JSON.stringify({ marketplaceUrl: local }));
+  assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file, buildValue: "https://build.example" }), { url: local, problem: null }, "the file beats the build");
+
+  // Source 1 beats both.
   assert.deepEqual(
-    configuredMarketplaceBase({ env: { MYTUTOROS_MARKETPLACE_URL: "http://127.0.0.1:8000" }, configPath: file }),
-    { url: "http://127.0.0.1:8000", problem: null },
+    configuredMarketplaceBase({ env: { MYTUTOROS_MARKETPLACE_URL: "http://127.0.0.1:9000" }, configPath: file, buildValue: "https://build.example" }),
+    { url: "http://127.0.0.1:9000", problem: null },
     "the environment wins",
   );
-  assert.deepEqual(configuredMarketplaceBase({ env: { MYTUTOROS_MARKETPLACE_URL: "http://remote.example" }, configPath: file }), { url: "", problem: "insecure" }, "a bad environment value does not fall back to the file");
 
+  // A set value that is bad is refused, never replaced by a later source.
+  assert.deepEqual(configuredMarketplaceBase({ env: { MYTUTOROS_MARKETPLACE_URL: "http://remote.example" }, configPath: file, buildValue: local }), { url: "", problem: "insecure" }, "a bad environment value does not fall back");
+  fs.writeFileSync(file, JSON.stringify({ marketplaceUrl: "http://remote.example" }));
+  assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file, buildValue: local }), { url: "", problem: "insecure" }, "a bad file value does not fall back to the build");
+  assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file, buildValue: "ftp://build.example" }), { url: "", problem: "insecure" }, "a file value with no set cannot reach the build");
+
+  // A malformed file is an unset source, so the build's address still applies.
   fs.writeFileSync(file, "{not json");
+  assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file, buildValue: local }), { url: local, problem: null });
   assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file }), { url: "", problem: "unset" });
-  fs.writeFileSync(file, JSON.stringify({ marketplaceUrl: "http://market.example" }));
-  assert.deepEqual(configuredMarketplaceBase({ env: {}, configPath: file }), { url: "", problem: "insecure" });
 });
 
-test("a marketplace that is off never touches the network, whatever the page asks", async () => {
-  for (const problem of ["unset", "invalid", "insecure"]) {
-    const { transport, calls } = setup({}, { base: { url: "", problem } });
-    assert.deepEqual(transport.status(), { problem });
-    const answer = await transport.send({ path: "/auth/device/code", method: "POST", body: {}, auth: "none" });
-    assert.deepEqual(answer, { ok: false, error: { status: 0, code: "marketplace_off", message: "This build has no marketplace connected.", retry_after: null } });
-    assert.equal(calls.length, 0);
+test("a closed marketplace refuses activation with the named reason, and never touches the network", async () => {
+  const cases = [
+    ["unset", "marketplace_host_not_configured"],
+    ["invalid", "marketplace_host_invalid"],
+    ["insecure", "marketplace_host_insecure"],
+  ];
+  for (const [problem, reason] of cases) {
+    const { transport, calls, logs } = setup({}, { base: { url: "", problem } });
+    assert.deepEqual(transport.status(), { problem, reason }, `status names ${reason}`);
+    for (const auth of ["none", "session", "refresh"]) {
+      const path = auth === "refresh" ? "/auth/refresh" : "/auth/device/code";
+      const answer = await transport.send({ path, method: "POST", body: {}, auth });
+      assert.equal(answer.ok, false);
+      assert.equal(answer.error.status, 0);
+      assert.equal(answer.error.code, reason, `${problem} refuses with ${reason}`);
+    }
+    assert.equal(calls.length, 0, `${problem}: no request reaches the network`);
+    assert.equal(logs.length, 0, `${problem}: nothing is logged for a refusal that is not a failure`);
   }
-  assert.deepEqual(setup({}).transport.status(), { problem: null });
+  // Unset is the default build: no value anywhere means no marketplace, named, not guessed.
+  const unset = setup({}, { base: resolveMarketplaceBase("") });
+  assert.deepEqual(unset.transport.status(), { problem: "unset", reason: "marketplace_host_not_configured" });
+  assert.equal((await unset.transport.send({ path: "/auth/device/code", method: "POST", body: {}, auth: "none" })).error.code, "marketplace_host_not_configured");
+  assert.equal(unset.calls.length, 0);
+  // With an address the status is open, with no reason.
+  assert.deepEqual(setup({}).transport.status(), { problem: null, reason: null });
+});
+
+/** A vault that counts every call: a closed marketplace must make none of them. */
+function countingVault() {
+  const calls = { available: 0, load: 0, save: 0, clear: 0 };
+  return {
+    calls,
+    available: async () => { calls.available += 1; return true; },
+    load: async () => { calls.load += 1; return null; },
+    save: async () => { calls.save += 1; return true; },
+    clear: async () => { calls.clear += 1; return true; },
+  };
+}
+
+test("a closed marketplace never reads the vault: the refusal comes before any vault call", async () => {
+  for (const problem of ["unset", "invalid", "insecure"]) {
+    const vault = countingVault();
+    const keeper = createSessionKeeper({ vault, log: () => {} });
+    const transport = createMarketplaceTransport({
+      base: { url: "", problem },
+      keeper,
+      fetchImpl: async () => { throw new Error("no network when closed"); },
+      log: () => {},
+    });
+    for (const auth of ["none", "session", "refresh"]) {
+      const path = auth === "refresh" ? "/auth/refresh" : "/auth/device/code";
+      const answer = await transport.send({ path, method: "POST", body: {}, auth });
+      assert.equal(answer.error.code, `marketplace_host_${problem === "unset" ? "not_configured" : problem}`, `${problem} ${auth}`);
+    }
+    assert.deepEqual(vault.calls, { available: 0, load: 0, save: 0, clear: 0 }, `${problem}: no vault call of any kind`);
+  }
 });
 
 test("every transport channel serves the product origin and refuses any other sender without acting", async () => {
@@ -374,12 +435,12 @@ test("every transport channel serves the product origin and refuses any other se
   });
   assert.deepEqual(Object.keys(registered).sort(), Object.values(CHANNELS).sort());
 
-  assert.deepEqual(await registered[CHANNELS.status](PRODUCT), { problem: null });
+  assert.deepEqual(await registered[CHANNELS.status](PRODUCT), { problem: null, reason: null });
   assert.deepEqual(await registered[CHANNELS.send](PRODUCT, { path: "/auth/me", auth: "session" }), { ok: true, status: 200, json: { id: "acc_0004" } });
   assert.equal(calls.length, 1);
 
   for (const frame of [STRANGER, { senderFrame: { url: "file:///C:/x.html" } }, { senderFrame: { url: "http://127.0.0.1:47011/" } }, { senderFrame: { url: "http://127.0.0.1:47010.evil.example/" } }, { senderFrame: null }, {}, null]) {
-    assert.deepEqual(await registered[CHANNELS.status](frame), { problem: "unset" }, "a stranger sees the marketplace as off");
+    assert.deepEqual(await registered[CHANNELS.status](frame), { problem: "unset", reason: "marketplace_host_not_configured" }, "a stranger sees the marketplace as off, by the same reason");
     const answer = await registered[CHANNELS.send](frame, { path: "/auth/me", auth: "session" });
     assert.equal(answer.ok, false);
     assert.equal(answer.error.code, "refused");

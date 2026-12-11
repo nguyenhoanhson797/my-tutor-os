@@ -305,13 +305,26 @@ device-code flow. The desktop's main process owns that connection, not the page:
   (`clear`); it cannot read or write a token.
 - Every channel answers only the product's own origin.
 
-The marketplace is **off** unless an origin is configured: `MYTUTOROS_MARKETPLACE_URL`, or
-`{"marketplaceUrl": "https://…"}` in `config/marketplace.json`, read once at start. The rules match
-the web build's `NEXT_PUBLIC_MARKETPLACE_URL`: `https:` only, and `http:` only for `localhost`,
-`127.0.0.1` or `[::1]` (the local stub). Nothing here reads the web build's variable and
-`prepare-runtime` does not set either; wiring a build's address is a separate step.
-`tests/marketplace-transport.test.js` and `tests/marketplace-tokens.test.js` cover the sender check
-on every channel, loopback-only http, the unset-means-off rule, and that no token string is returned.
+The marketplace is **off** unless an origin is configured. The first set source wins:
+
+1. `MYTUTOROS_MARKETPLACE_URL` in the environment;
+2. `{"marketplaceUrl": "https://…"}` in `config/marketplace.json`;
+3. the build's address, which `prepare-runtime` records in `runtime/manifest.json` as `marketplace_url`
+   from the build's `NEXT_PUBLIC_MARKETPLACE_URL` (the same value the web build inlines).
+
+A set value is judged as it is and never replaced by a later source. The rule is in
+`src/marketplace-origin.js` and matches the web build's: `https:` anywhere, `http:` only for
+`localhost`, `127.0.0.1` or `[::1]` (the local stub), no credentials. Unset everywhere means off: every
+request, including device-code activation, is refused with `marketplace_host_not_configured` before any
+vault read or network call; a bad value is `marketplace_host_invalid` or `marketplace_host_insecure`.
+No host is guessed. No marketplace host is live yet; the hosted origin is reserved and is not a default.
+
+`prepare-runtime` reads `NEXT_PUBLIC_MARKETPLACE_URL`, stops on a value that fails the rule, passes the
+checked origin to the web build, and writes it to the manifest. With `--skip-web` it keeps the origin
+the existing web build was made with, and refuses a different one (rerun without `--skip-web`).
+`tests/marketplace-transport.test.js`, `tests/marketplace-tokens.test.js` and `tests/prepare-runtime.test.js`
+cover the sender check on every channel, the resolution order, the https and loopback rule, the named
+refusal, and that no token string is returned.
 
 ## Tests
 
