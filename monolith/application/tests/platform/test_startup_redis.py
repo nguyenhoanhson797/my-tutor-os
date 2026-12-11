@@ -56,6 +56,9 @@ def _settings(tmp_path, profile):
     staged.write_text("")
     return PlatformSettings(
         profile=profile,
+        # Deployed profiles refuse the public CI literal in the job env; the
+        # assertions here stay about the Redis PING gate.
+        signing_key="test-signing-key",
         redis_url="redis://127.0.0.1:6379/0",
         deletion_ledger_path=str(ledger),
         staged_objects_path=str(staged),
