@@ -17,6 +17,9 @@ files:
   - assets/**/*
   - package.json
   - "!**/*.map"
+  # Build-time only: the NSIS include below is read from buildResources at
+  # packaging time and must not ship inside app.asar.
+  - "!assets/installer.nsh"
 extraResources:
   # Staged by `npm run prepare-runtime`: Python with the locked dependencies, the monolith sources,
   # PostgreSQL, mailpit and the production web build. The scratch cache is never shipped.
@@ -49,6 +52,9 @@ win:
         - x64
   artifactName: MyTutorOS-Setup-${version}.${ext}
 nsis:
+  # assets/installer.nsh: silent-install directory guard (item 232 Option A).
+  # Resolved inside buildResources (assets) by electron-builder.
+  include: installer.nsh
   installerIcon: assets/icon.ico
   uninstallerIcon: assets/icon.ico
   installerHeaderIcon: assets/icon.ico
