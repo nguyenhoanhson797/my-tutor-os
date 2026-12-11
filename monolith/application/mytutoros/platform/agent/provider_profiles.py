@@ -18,7 +18,7 @@ The same three rules shape this module as the settings service:
   delete backstop.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from uuid import UUID
 
@@ -422,8 +422,14 @@ def save_models(session, actor, profile_id, models) -> dict:
     # Flush the deletes before inserting: SQLAlchemy would otherwise insert the new rows
     # first, and re-saving an edited list would collide with the unique (profile_id, model_id).
     session.flush()
-    for entry in cleaned:
-        session.add(ProviderModel(profile_id=profile.id, **entry))
+    # One clock read for the whole list and one microsecond per position: every read sorts on
+    # created_at, so the saved order holds even when the list is written within one clock tick.
+    base = utcnow()
+    for position, entry in enumerate(cleaned):
+        stamp = base + timedelta(microseconds=position)
+        session.add(
+            ProviderModel(profile_id=profile.id, created_at=stamp, updated_at=stamp, **entry)
+        )
     profile.updated_at = utcnow()
     _audit(session, actor, action="profile_updated", changed=("provider_profile.models",))
     return profile_view(profile, _profile_models(session, profile.id))

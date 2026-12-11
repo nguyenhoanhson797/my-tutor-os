@@ -24,6 +24,7 @@ from mytutoros.platform.agent.models import (
     ProviderModel,
     ProviderProfile,
 )
+from mytutoros.platform.agent.provider_profiles import first_model_id
 from mytutoros.platform.app import create_app
 from mytutoros.platform.config import PlatformSettings
 from mytutoros.platform.identity.models import Membership, User
@@ -521,3 +522,80 @@ def test_profile_routes_require_a_signed_in_account(pg_factory, tmp_path):
     # CSRF is checked before a session is resolved, so an anonymous write is 401 or 403;
     # the settings routes accept either for the same reason.
     assert {response.status_code for response in writes} <= {401, 403}
+
+
+def _saved_order(client, headers, profile_id):
+    listed = client.get("/api/v1/agent/providers", headers=headers).json()["providers"]
+    (row,) = [item for item in listed if item["id"] == profile_id]
+    return [model["model_id"] for model in row["models"]]
+
+
+def test_the_saved_model_order_is_the_order_the_member_set_and_survives_a_reload(
+    pg_factory, tmp_path
+):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    profile = _create(client, headers)
+    path = f"/api/v1/agent/providers/{profile['id']}/models"
+    # Neither list is alphabetical, so an order that fell back to model_id would show here.
+    zeta, alpha, mid = _wire("zeta-model"), _wire("alpha-model"), _wire("mid-model")
+
+    saved = client.put(path, json=_models(zeta, alpha, mid), headers=headers)
+    assert saved.status_code == 200, saved.text
+    assert [m["model_id"] for m in saved.json()["models"]] == [
+        "zeta-model",
+        "alpha-model",
+        "mid-model",
+    ]
+    assert _saved_order(client, headers, profile["id"]) == [
+        "zeta-model",
+        "alpha-model",
+        "mid-model",
+    ]
+
+    # Move the last model to the top, save, and read it back: the new order is what comes back.
+    moved = client.put(path, json=_models(mid, zeta, alpha), headers=headers)
+    assert moved.status_code == 200, moved.text
+    assert _saved_order(client, headers, profile["id"]) == [
+        "mid-model",
+        "zeta-model",
+        "alpha-model",
+    ]
+
+
+def _stamps(pg_factory, profile_id):
+    """Each stored model's created_at, keyed by model id: the value every read sorts on."""
+    with pg_factory() as session:
+        rows = session.execute(
+            select(ProviderModel.model_id, ProviderModel.created_at).where(
+                ProviderModel.profile_id == UUID(profile_id)
+            )
+        ).all()
+    return dict(rows)
+
+
+def test_each_save_stamps_the_models_strictly_in_the_saved_order(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    profile = _create(client, headers)
+    path = f"/api/v1/agent/providers/{profile['id']}/models"
+    zeta, alpha, mid = _wire("zeta-model"), _wire("alpha-model"), _wire("mid-model")
+
+    # The three models are written from one clock read, so the order must come from the position
+    # in the list, not from the clock: the stored created_at values rise in the saved order.
+    saved = client.put(path, json=_models(zeta, alpha, mid), headers=headers)
+    assert saved.status_code == 200, saved.text
+    order = [m["model_id"] for m in saved.json()["models"]]
+    stamps = _stamps(pg_factory, profile["id"])
+    in_order = [stamps[model_id] for model_id in order]
+    assert all(earlier < later for earlier, later in zip(in_order, in_order[1:]))
+
+    # Move the last model to the top. The second save is strictly ordered again, and the default
+    # model a turn starts from is the one now at the top of the saved order.
+    moved = client.put(path, json=_models(mid, zeta, alpha), headers=headers)
+    assert moved.status_code == 200, moved.text
+    order = [m["model_id"] for m in moved.json()["models"]]
+    assert order[0] == "mid-model"
+    stamps = _stamps(pg_factory, profile["id"])
+    in_order = [stamps[model_id] for model_id in order]
+    assert all(earlier < later for earlier, later in zip(in_order, in_order[1:]))
+    with pg_factory() as session:
+        assert first_model_id(session, UUID(profile["id"])) == "mid-model"
