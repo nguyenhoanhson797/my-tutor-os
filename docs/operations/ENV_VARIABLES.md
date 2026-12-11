@@ -22,7 +22,7 @@ Shapes below are formats, not real credentials.
 | `POSTGRES_DB` | template default, keep it | `my_tutor_os` | Changing it after the first start needs a fresh database volume. |
 | `POSTGRES_USER` | template default, keep it | `tutor` | Same caveat as `POSTGRES_DB`. |
 | `POSTGRES_PASSWORD` | generated | 64 hex characters | `generate-secrets.sh` fills it. Never reuse it elsewhere; changing it after the first start needs the database re-initialised. |
-| `REDIS_PASSWORD` | generated | 64 hex characters | Same as `POSTGRES_PASSWORD`. The API refuses to start when Redis does not answer (`PLATFORM_PROFILE=free`). |
+| `REDIS_PASSWORD` | generated | 64 hex characters | Same as `POSTGRES_PASSWORD`. Used by `compose.prod.yaml` only; `compose.market.yaml` runs no Redis and does not read it. When `PLATFORM_REDIS_URL` is set the API refuses to start if Redis does not answer. |
 | `MINIO_ROOT_USER` | generated | `tutor-<12 hex>` | Object storage admin, internal to the host. |
 | `MINIO_ROOT_PASSWORD` | generated | 64 hex characters | Same. |
 | `PLATFORM_SIGNING_KEY` | generated | 64 hex characters | Signs sessions and Google login state. Rotating it signs every user out. Generate on the server only; never copy it between environments. |

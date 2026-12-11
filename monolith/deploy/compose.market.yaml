@@ -4,6 +4,8 @@
 #   - no web:         the cloud is a DB + API for the desktop client; there is no
 #                     browser product UI. The static landing is served by caddy.
 #   - no worker:      the marketplace hosts catalogue and packages only; no agent runs here.
+#   - no redis:       rate limits live in PostgreSQL (platform_rate_limits) on the free
+#                     profile; PLATFORM_REDIS_URL brings Redis back.
 #   - no minio:       PLATFORM_ASSET_STORAGE=local stores assets in a volume on this host.
 #   - no clamav:      no scanner on a 1 GB box; PLATFORM_CLAMAV_HOST stays empty, which the
 #                     API treats as "no scanner configured" rather than a failure.
@@ -78,7 +80,9 @@ services:
       PLATFORM_FRONTEND_ORIGINS: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
       PLATFORM_INSECURE_LOOPBACK_COOKIES: "false"
       PLATFORM_MAINTENANCE: "false"
-      PLATFORM_REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+      # No PLATFORM_REDIS_URL: the free profile keeps rate limits in PostgreSQL, so this
+      # stack runs no Redis. Setting the URL again (and adding a Redis service) switches
+      # the API back to Redis with no code change.
       # Local object store instead of MinIO.
       PLATFORM_ASSET_STORAGE: local
       PLATFORM_ASSET_LOCAL_DIR: /var/lib/tutor/assets
@@ -115,8 +119,6 @@ services:
       - core
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
       assets-init:
         condition: service_completed_successfully
@@ -162,24 +164,6 @@ services:
       retries: 20
       start_period: 20s
 
-  redis:
-    <<: [*restart, *security]
-    image: redis:7.4.2-bookworm
-    logging: *logging
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
-    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"']
-    volumes:
-      - redis_data:/data
-    networks:
-      - core
-    healthcheck:
-      test: [CMD-SHELL, 'REDISCLI_AUTH="$${REDIS_PASSWORD}" redis-cli ping | grep -q PONG']
-      interval: 10s
-      timeout: 5s
-      retries: 20
-      start_period: 10s
-
 networks:
   edge:
     ipam:
@@ -193,7 +177,6 @@ volumes:
   caddy_data:
   caddy_config:
   postgres_data:
-  redis_data:
   deeptutor_state:
   deletion_ledger:
   staged_objects:

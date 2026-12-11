@@ -183,6 +183,18 @@ def _database(settings, profile, provided) -> IntegrationCheck:
 def _cache(settings, profile, provided) -> IntegrationCheck:
     injected = PROVIDED_CACHE in provided
     value = getattr(settings, "redis_url", None) or ""
+    if profile == PROFILE_FREE and not value and not injected:
+        # The free profile keeps rate limits in PostgreSQL (ratelimit_store.py), so no Redis
+        # is required. A configured PLATFORM_REDIS_URL still switches to Redis and is then
+        # validated and required below, as before.
+        return _check(
+            "cache",
+            "postgres",
+            required=False,
+            enabled=True,
+            configured=True,
+            detail="rate limits are kept in PostgreSQL; set PLATFORM_REDIS_URL to use Redis",
+        )
     required = profile in {PROFILE_FREE, PROFILE_SCALE}
     enabled = required or bool(value) or injected
     configured = injected or _redis_url(value)

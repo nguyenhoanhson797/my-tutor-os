@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.datastructures import Headers
 
+from mytutoros.platform.clientip import client_ip
 from mytutoros.platform.config import ConfigError, PlatformSettings
 from mytutoros.platform.database import make_engine, make_session_factory, require_database_ready
 from mytutoros.platform.errors import PlatformError
@@ -151,6 +152,13 @@ def create_app(
     app.state.integration_report = evaluate_profile(settings, provided=provided)
     app.state.integration_report.require_ready()
     app.state.registry = registry or PlatformRegistry()
+    app.state.session_factory = session_factory or make_session_factory(
+        make_engine(settings.database_url)
+    )
+    if session_factory is None:
+        # This engine is ours, so this is the one place that may prove it answers. An injected
+        # factory belongs to the caller and is never probed.
+        require_database_ready(app.state.session_factory)
     if rate_limiter is None and settings.redis_url:
         import redis
 
@@ -165,14 +173,17 @@ def create_app(
             # Without it a dead Redis leaves a container that looks healthy while every
             # rate-limited route answers 503.
             rate_limiter.require_ready()
+    elif rate_limiter is None and settings.profile == PROFILE_FREE:
+        from mytutoros.platform.ratelimit_store import PostgresRateLimiter
+
+        # The free profile keeps its counters in PostgreSQL unless a Redis URL says
+        # otherwise, so a pilot runs no extra container. The same startup rule applies:
+        # a table that does not answer fails the boot instead of every sign-in.
+        # The key hashes are HMACs under a secret derived from the signing key; without it
+        # the limiter refuses to start rather than store plain hashes.
+        rate_limiter = PostgresRateLimiter(app.state.session_factory, settings.signing_key)
+        rate_limiter.require_ready()
     app.state.rate_limiter = rate_limiter
-    app.state.session_factory = session_factory or make_session_factory(
-        make_engine(settings.database_url)
-    )
-    if session_factory is None:
-        # This engine is ours, so this is the one place that may prove it answers. An injected
-        # factory belongs to the caller and is never probed.
-        require_database_ready(app.state.session_factory)
     if storage is None and settings.asset_storage == "local":
         from mytutoros.platform.assets.storage import LocalStorage
 
@@ -400,11 +411,13 @@ def create_app(
     def integrations_health(request: Request):
         # Public by design: the deploy smoke check and uptime monitors call it without a
         # session. Bound the amplification instead of requiring auth: probes are cached for
-        # 10s in integration_health(), and one caller may ask 60 times a minute.
+        # 10s in integration_health(), and one caller may ask 60 times a minute. The caller
+        # is the client address behind the trusted proxy: keyed on the peer, every monitor
+        # behind Caddy would share one bucket. This route fails OPEN when the store is down
+        # (``unavailable`` is not refused below) so a monitor can still see the outage.
         limiter = getattr(app.state, "rate_limiter", None)
         if limiter is not None:
-            caller = request.client.host if request.client else "unknown"
-            decision = limiter.hit(f"integrations-health:{caller}", 60, 60)
+            decision = limiter.hit(f"integrations-health:{client_ip(request)}", 60, 60)
             if not decision.allowed and not decision.unavailable:
                 raise PlatformError(
                     "rate_limited",

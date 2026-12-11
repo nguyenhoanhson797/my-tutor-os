@@ -33,7 +33,7 @@ linux/arm64/v8`, and `api` never starts because it waits for `clamav` to be heal
 `local`. Set `PLATFORM_PROFILE=free` on the test host: with `local`, the API starts
 even when Redis, SMTP, object storage or Google sign-in are misconfigured, so a
 broken sign-up looks fine until someone tries it. With `free`, the profile report
-refuses the boot, and Redis is also pinged at startup.
+refuses the boot, and the rate-limit store (Redis when `PLATFORM_REDIS_URL` is set, else the PostgreSQL table) is also checked at startup.
 
 ---
 
@@ -225,12 +225,12 @@ with the first backup, Sentry when the code lands.
 
 | Monitor | URL | Expect | Catches |
 | --- | --- | --- | --- |
-| API | `https://<host>/api/v1/ready` | 200 | Caddy down, API down, **PostgreSQL down**, **Redis down when rate limiting is enabled** |
+| API | `https://<host>/api/v1/ready` | 200 | Caddy down, API down, **PostgreSQL down**, **Redis down when a `PLATFORM_REDIS_URL` is set** (not the PostgreSQL rate-limit table) |
 | Web | `https://<host>/learn` | 200 | Next.js down, bad deploy |
 
 `/api/v1/health` is liveness only: a static `{"status":"ok"}` that never touches a
 dependency and exists for container restarts. `/api/v1/ready` is the alert target: it
-answers 200 only when PostgreSQL, and Redis when rate limiting is enabled, pass a bounded
+answers 200 only when PostgreSQL, and Redis when `PLATFORM_REDIS_URL` is set, pass a bounded
 probe; otherwise it answers 503 `{"status":"not_ready","checks":{...}}` and names the failed
 seam without provider text. Object storage, email and the agent stay in
 `/api/v1/health/integrations`: losing them degrades features but does not stop the core
@@ -303,7 +303,7 @@ Sentry settings worth setting on day one: separate projects for `api` and `web`,
 | Symptom | Signal | First move |
 | --- | --- | --- |
 | Site down | API or web monitor | `docker compose ps`, then `logs caddy web api` |
-| Sign-in broken, site up | API monitor (503) | the API refused to boot without Redis, or Redis died after boot: `docker compose ps redis`, `logs api` |
+| Sign-in broken, site up | API monitor (503) | the API refused to boot without its rate-limit store, or the store died after boot: `logs api`, and `docker compose ps redis` where Redis is the store (on `compose.market.yaml` it is the PostgreSQL table) |
 | Mail not arriving | testers report | `docker compose logs api \| grep -i smtp`; check Brevo daily 300 limit and the sending domain's SPF/DKIM |
 | Backup late | `backup-nightly` in Healthchecks | `journalctl -u tutor-backup.service`; never call a run good if the prune failed |
 | Disk filling | `disk-root` | `df -h /`, `docker system df`, prune unused images only |

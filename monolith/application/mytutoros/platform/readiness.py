@@ -7,9 +7,13 @@ profile makes *required* answered a bounded probe, so a load balancer, deploy ga
 monitor can stop sending traffic without killing the process.
 
 The required set comes from the same profile report that gates startup, so configuration
-and readiness cannot drift apart. PostgreSQL is always required. Redis is required when
-the profile or a configured ``PLATFORM_REDIS_URL`` enables rate limiting: sign-in and every
-limited route fail closed without it, so the deployment cannot start a session. Object
+and readiness cannot drift apart. PostgreSQL is always required. Redis is required only when
+a ``PLATFORM_REDIS_URL`` is configured (or the scale profile demands one): sign-in and every
+limited route fail closed without their store, so the deployment cannot start a session. The
+free profile's default store is PostgreSQL itself (``ratelimit_store.py``): the database probe
+proves the server answers, not that the rate-limit table exists. A missing table fails the
+boot (``require_ready``) and shows as a failed cache check on the integrations report, but
+``/ready`` stays green; a pilot with no Redis container reports ready. Object
 storage is deliberately *not* a readiness gate. Losing S3 breaks uploads and media reads,
 but sign-in, courses, lessons, practice and progress keep serving; marking the whole API
 unready would turn a partial outage into a total one. The integrations report still marks

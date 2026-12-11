@@ -143,8 +143,8 @@ def test_free_profile_names_every_missing_integration():
     )
     report = evaluate_profile(settings)
     assert not report.ok
-    assert set(report.missing) == {"cache", "object_storage", "email"}
-    assert "PLATFORM_REDIS_URL" in report.missing["cache"]
+    # Redis is not missing: the free profile keeps rate limits in PostgreSQL.
+    assert set(report.missing) == {"object_storage", "email"}
     assert any("Google sign-in is recommended" in warning for warning in report.warnings)
 
 
@@ -220,6 +220,29 @@ def test_injected_adapters_satisfy_their_seams():
     assert report.ok, report.problems
 
 
+def test_free_profile_without_redis_keeps_rate_limits_in_postgres():
+    report = evaluate_profile(free_settings(redis_url=None))
+    cache = next(check for check in report.checks if check.name == "cache")
+    assert report.ok, report.problems
+    assert (cache.kind, cache.required, cache.enabled, cache.configured) == (
+        "postgres",
+        False,
+        True,
+        True,
+    )
+
+
+def test_free_profile_with_a_bad_redis_url_still_refuses_it():
+    report = evaluate_profile(free_settings(redis_url="http://cache.example.com:6379/0"))
+    assert not report.ok
+    assert "PLATFORM_REDIS_URL" in report.missing["cache"]
+
+
+def test_scale_profile_still_requires_redis():
+    report = evaluate_profile(free_settings(profile=PROFILE_SCALE, redis_url=None))
+    assert "PLATFORM_REDIS_URL" in report.missing["cache"]
+
+
 def test_validate_profile_raises_without_leaking_values():
     settings = free_settings(
         database_url="postgresql+psycopg://tutor:super-secret-password@db.example.com:5432/tutor",
@@ -232,7 +255,7 @@ def test_validate_profile_raises_without_leaking_values():
     with pytest.raises(ConfigError) as refused:
         validate_profile(settings)
     message = str(refused.value)
-    assert "PLATFORM_REDIS_URL" in message
+    assert "PLATFORM_S3_ENDPOINT_URL" in message
     assert "super-secret-password" not in message
     assert "client-secret" not in message
 

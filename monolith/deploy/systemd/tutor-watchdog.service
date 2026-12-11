@@ -14,15 +14,15 @@ WorkingDirectory=/opt/mtos
 StateDirectory=mtos-watchdog
 StateDirectoryMode=0700
 
-# This host runs compose.market.yaml, not compose.prod.yaml, and has no worker,
-# minio or clamav. These are set here rather than in .env because .env is SOURCED
-# by backup.sh: a space-separated value there runs `api` as a command and breaks
-# the nightly backup. Values here override nothing, they only supply this unit.
+# This host runs compose.market.yaml, not compose.prod.yaml: no worker, minio, clamav
+# or redis (rate limits live in PostgreSQL). These are set here rather than in .env
+# because .env is SOURCED by backup.sh: a space-separated value there runs `api` as a
+# command and breaks the nightly backup. Values here override nothing, they only supply this unit.
 Environment=DEPLOY_DIR=/opt/mtos
 Environment=DEPLOY_ENV_FILE=/opt/mtos/.env
 Environment=WATCHDOG_COMPOSE_FILE=/opt/mtos/compose.market.yaml
 Environment=WATCHDOG_STATE_DIR=/var/lib/mtos-watchdog
-Environment="WATCHDOG_SERVICES=caddy api postgres redis"
+Environment="WATCHDOG_SERVICES=caddy api postgres"
 Environment=WATCHDOG_DISK_PATH_BACKUP=/opt/mtos/backup
 Environment=WATCHDOG_BACKUP_MAX_AGE_HOURS=26
 Environment=WATCHDOG_ALERT_TO=support@mytutoros.com
