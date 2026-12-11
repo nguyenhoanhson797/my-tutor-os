@@ -9,6 +9,16 @@ class ConfigError(RuntimeError):
     """Startup configuration is missing or inconsistent. The app must not start."""
 
 
+# The signing-key literal shipped in .github/workflows/ci.yml and
+# monolith/runtime/check-pr.ps1 so both gates agree on a test value. It is
+# public, so a deployment that inherits it would sign with a known key: a
+# deployed profile (free, scale) refuses it at startup. Local and development
+# keep accepting it, which is what lets the gates themselves run. Do not
+# change the literal: it is what makes both gates agree.
+CI_SIGNING_KEY_LITERAL = "ci-signing-key-0123456789abcdef0123456789abcdef"
+DEPLOYED_PROFILES = frozenset({"free", "scale"})
+
+
 def _optional_float(name):
     value = os.environ.get(name)
     return float(value) if value else None
@@ -286,6 +296,11 @@ class PlatformSettings:
     )
 
     def __post_init__(self):
+        if self.profile in DEPLOYED_PROFILES and self.signing_key == CI_SIGNING_KEY_LITERAL:
+            raise ConfigError(
+                "PLATFORM_SIGNING_KEY is the public CI test literal; "
+                f"profile {self.profile!r} is deployed and must use a real secret signing key"
+            )
         if self.agent_global_daily_usd <= 0 or self.agent_global_monthly_usd <= 0:
             raise ValueError("Agent global spend ceilings must be greater than zero")
         if self.insecure_loopback_cookies and any(

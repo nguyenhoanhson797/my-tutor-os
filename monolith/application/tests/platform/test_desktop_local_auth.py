@@ -203,6 +203,9 @@ def test_a_hosted_deployment_cannot_enable_the_local_owner():
             PlatformSettings(
                 desktop_local_auth=True,
                 insecure_loopback_cookies=False,
+                # Deployed profiles refuse the CI literal in the job env; the
+                # assertion must stay about the desktop-local-auth gate.
+                signing_key="test-signing-key",
                 **overrides,
             )
 
@@ -213,5 +216,8 @@ def test_the_environment_flag_is_off_by_default_and_refused_outside_local(monkey
 
     monkeypatch.setenv("MYTUTOROS_DESKTOP_LOCAL_AUTH", "1")
     monkeypatch.setenv("PLATFORM_PROFILE", "free")
+    # Deployed profiles refuse the CI literal in the job env; keep the refusal
+    # about the desktop-local-auth gate only.
+    monkeypatch.setenv("PLATFORM_SIGNING_KEY", "test-signing-key")
     with pytest.raises(ValueError, match="PLATFORM_PROFILE=local"):
         PlatformSettings()
