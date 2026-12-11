@@ -132,6 +132,7 @@ def _build_runtime_provider(
             extra_headers=llm_config.extra_headers or None,
             supports_prompt_caching=bool(spec and spec.supports_prompt_caching),
             binding=spec.name if spec else llm_config.binding,
+            follow_redirects=False if llm_config.no_redirect else None,
         )
     else:
         from mytutoros.services.llm.provider_core.openai_compat_provider import OpenAICompatProvider

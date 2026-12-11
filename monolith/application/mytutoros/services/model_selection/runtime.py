@@ -8,6 +8,7 @@ from typing import Any
 from mytutoros.services.config.provider_runtime import ResolvedLLMConfig, resolve_llm_runtime_config
 from mytutoros.services.llm import config as llm_config_module
 from mytutoros.services.llm.config import LLMConfig
+from mytutoros.services.model_selection.llm import LLMSelection
 
 
 def llm_config_from_resolved(resolved: ResolvedLLMConfig) -> LLMConfig:
@@ -30,14 +31,25 @@ def llm_config_from_resolved(resolved: ResolvedLLMConfig) -> LLMConfig:
 
 
 def resolve_llm_config_for_selection(selection: Any) -> LLMConfig:
-    """Resolve the LLM config for a chat/session selection reference."""
+    """Resolve the LLM config for a chat/session selection reference.
+
+    The one place a selection becomes a client config: every outside-pin consumer (co-writer,
+    image description, memory consolidator modes, partner and session runtimes) resolves through
+    here. An explicit selection names a member-chosen endpoint, so the config it produces is
+    marked ``no_redirect`` here and nowhere else: built through ``provider_factory``, that mark
+    makes the client never follow a redirect and connect only to an address it has itself
+    checked (the pinned transport). No selection means the catalog default, unchanged.
+    """
     pinned = llm_config_module.get_platform_llm_config()
     if pinned is not None:
         # A platform turn keeps its own model whatever selection it carries.
         return pinned
     if selection is None:
         return llm_config_module.get_llm_config()
-    return llm_config_from_resolved(resolve_llm_runtime_config(llm_selection=selection))
+    config = llm_config_from_resolved(resolve_llm_runtime_config(llm_selection=selection))
+    if LLMSelection.from_payload(selection) is not None:
+        config.no_redirect = True
+    return config
 
 
 def activate_llm_selection(selection: Any) -> tuple[LLMConfig, Token[LLMConfig | None]]:
