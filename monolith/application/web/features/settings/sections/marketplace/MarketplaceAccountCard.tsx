@@ -13,6 +13,10 @@ import type {
 } from "@/shared/api/marketplace/account-state";
 import { useMarketplaceAccount } from "@/shared/api/marketplace/useMarketplaceAccount";
 import { Badge, Button, InlineAlert } from "@/shared/ui";
+import MarketplacePublishInstall from "./MarketplacePublishInstall";
+import type { LocalPackageOps } from "./publish-install";
+
+export type { LocalPackageOps };
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -139,9 +143,11 @@ function PendingCode({
 function SignedIn({
   state,
   controller,
+  loadLocalPackage,
 }: {
   state: Extract<MarketplaceAccountState, { phase: "signed-in" }>;
   controller: MarketplaceAccountController;
+  loadLocalPackage?: () => Promise<LocalPackageOps>;
 }) {
   const { t, i18n } = useTranslation();
   const { account, session } = state;
@@ -176,6 +182,9 @@ function SignedIn({
       <Button variant="secondary" onClick={() => void controller.signOut()}>
         {t("Sign out of the marketplace")}
       </Button>
+      {controller.client && loadLocalPackage && (
+        <MarketplacePublishInstall client={controller.client} loadLocal={loadLocalPackage} />
+      )}
     </div>
   );
 }
@@ -184,7 +193,14 @@ function SignedIn({
  * The marketplace account: a separate sign-in from this device's own account, through the
  * marketplace's device-code flow. Nothing here touches the local session.
  */
-export default function MarketplaceAccountCard({ controller }: { controller?: MarketplaceAccountController }) {
+export default function MarketplaceAccountCard({
+  controller,
+  loadLocalPackage,
+}: {
+  controller?: MarketplaceAccountController;
+  /** The local half of publish/install, composed by the settings page. Absent in tests. */
+  loadLocalPackage?: () => Promise<LocalPackageOps>;
+}) {
   const { t } = useTranslation();
   const { state, controller: account } = useMarketplaceAccount(controller);
 
@@ -250,7 +266,7 @@ export default function MarketplaceAccountCard({ controller }: { controller?: Ma
       );
       break;
     case "signed-in":
-      body = <SignedIn state={state} controller={account} />;
+      body = <SignedIn state={state} controller={account} loadLocalPackage={loadLocalPackage} />;
       break;
   }
 

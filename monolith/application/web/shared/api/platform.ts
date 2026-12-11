@@ -116,6 +116,21 @@ export async function platformFetchConditional<T>(path: string, etag: string | n
 }
 
 /**
+ * GET a product API path as raw bytes (a package download). Same session, tenant and
+ * same-origin rules as `platformFetch`; the JSON reader is the only thing skipped, because
+ * binary bodies are not JSON and must not be parsed as if they were.
+ */
+export async function platformFetchBytes(path: string): Promise<Uint8Array> {
+  const url = apiPath(path);
+  const headers = new Headers({ Accept: "application/octet-stream, application/zip" });
+  if (session?.tenant) headers.set("X-Tenant-ID", session.tenant.id);
+  else headers.delete("X-Tenant-ID");
+  const response = await fetch(url, { method: "GET", headers, credentials: "include", cache: "no-store" });
+  if (!response.ok) return failResponse(response);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/**
  * Opens a server-sent event stream on a product API path.
  *
  * `EventSource` cannot set `X-Tenant-ID`, so a user who belongs to more than one

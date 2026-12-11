@@ -10,16 +10,21 @@
  *
  * What crosses IPC, in each direction:
  *
- * - In: `{ path, method, body, auth }`. `auth` is a decision, never a credential: "none" (no
- *   Authorization header), "session" (this process adds the access token from the vault) or
- *   "refresh" (POST /auth/refresh with the refresh token taken from the vault; the page's body is
- *   ignored). The page cannot name a host, a header or a token.
+ * - In: `{ path, method, body, auth }`, plus, for the two package operations only, `binaryBody`
+ *   (the `.coursepkg` bytes, sent unchanged), the page's claimed `binarySha256`, an optional
+ *   `idempotencyKey`, and `expectBinary` for a package download. `auth` is a decision, never a
+ *   credential: "none" (no Authorization header), "session" (this process adds the access token
+ *   from the vault) or "refresh" (POST /auth/refresh with the refresh token taken from the vault;
+ *   the page's body is ignored). The page cannot name a host, a header or a token: this process
+ *   derives `Content-Type`, `X-Content-Sha256` (recomputed from the bytes; a claimed digest that
+ *   disagrees is refused `bad_digest` before any network call) and `Idempotency-Key` itself.
  * - Out: `{ ok: true, status, json }` with the parsed body as is, except for a 200 from
  *   POST /auth/device/token or POST /auth/refresh: those carry a Token, which is sealed in the vault
  *   here and answered WITHOUT its two secrets (`token_type`, `expires_in`, `refresh_expires_in`,
- *   `account_id`). Anything the marketplace refuses is `{ ok: false, error: { status, code, message,
- *   retry_after } }`; status 0 means no HTTP answer at all (offline, timeout, marketplace off). Never
- *   a header, never a token.
+ *   `account_id`). A binary download (`expectBinary`) answers `{ ok: true, status, bytes }` instead,
+ *   capped at the contract's package ceiling. Anything the marketplace refuses is
+ *   `{ ok: false, error: { status, code, message, retry_after } }`; status 0 means no HTTP answer
+ *   at all (offline, timeout, marketplace off). Never a header, never a token.
  *
  * The origin comes from, in order: MYTUTOROS_MARKETPLACE_URL, then config/marketplace.json, then
  * the build's own address recorded by prepare-runtime from NEXT_PUBLIC_MARKETPLACE_URL. The first
@@ -30,6 +35,7 @@
  * Nothing here logs a body, a token or a header: a failure logs the operation and the status code.
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const { isTrustedSender } = require("./marketplace-tokens");
 const { refusalReason, resolveMarketplaceBase } = require("./marketplace-origin");
@@ -45,6 +51,8 @@ const TOKEN_PATHS = new Set(["/auth/device/token", "/auth/refresh"]);
 const API_PREFIX = "/api/v1";
 const MAX_PATH_LENGTH = 2048;
 const MAX_BODY_LENGTH = 64 * 1024;
+/** The contract's package ceiling (32 MiB): a larger upload or download is `payload_too_large`. */
+const MAX_BINARY_LENGTH = 33_554_432;
 const MAX_RESPONSE_LENGTH = 1024 * 1024;
 const MAX_MESSAGE_LENGTH = 300;
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -105,7 +113,28 @@ function checkRequest(request) {
     if (typeof body !== "string" || body.length > MAX_BODY_LENGTH) return { problem: "body" };
     if (method.toUpperCase() === "GET") return { problem: "body" };
   }
-  return { path, method: method.toUpperCase(), auth, body };
+  // Package bytes: only a real byte array crosses, never with a JSON body beside it, never on a
+  // GET. An oversize package is refused under the contract's own name, before the vault or network.
+  let binaryBody = null;
+  if (request.binaryBody !== undefined) {
+    if (body !== null || method.toUpperCase() === "GET" || auth === "refresh") return { problem: "body" };
+    if (request.binaryBody instanceof Uint8Array) binaryBody = request.binaryBody;
+    else if (request.binaryBody instanceof ArrayBuffer) binaryBody = new Uint8Array(request.binaryBody);
+    else return { problem: "body" };
+    if (binaryBody.length > MAX_BINARY_LENGTH) return { problem: "payload_too_large" };
+  }
+  let binarySha256 = null;
+  if (request.binarySha256 !== undefined) {
+    if (typeof request.binarySha256 !== "string" || !/^[0-9a-f]{64}$/.test(request.binarySha256)) return { problem: "body" };
+    binarySha256 = request.binarySha256;
+  }
+  let idempotencyKey = null;
+  if (request.idempotencyKey !== undefined) {
+    if (typeof request.idempotencyKey !== "string" || !/^[\x21-\x7e]{1,255}$/.test(request.idempotencyKey)) return { problem: "body" };
+    idempotencyKey = request.idempotencyKey;
+  }
+  if (request.expectBinary !== undefined && typeof request.expectBinary !== "boolean") return { problem: "body" };
+  return { path, method: method.toUpperCase(), auth, body, binaryBody, binarySha256, idempotencyKey, expectBinary: request.expectBinary === true };
 }
 
 /** A Token as the contract promises it, or null. */
@@ -157,8 +186,11 @@ function createMarketplaceTransport({ base, keeper, fetchImpl, now = Date.now, l
   // Refresh tokens rotate: two refreshes with the same token would sign the person out. Share one.
   let refreshing = null;
 
-  /** One HTTPS exchange. Resolves { status, json, retry } or null when the marketplace could not be reached. */
-  async function exchange(url, method, headers, body, operation) {
+  /**
+   * One HTTPS exchange. Resolves { status, json, retry } (or { status, bytes, retry } for a
+   * binary download) or null when the marketplace could not be reached.
+   */
+  async function exchange(url, method, headers, body, operation, expectBinary = false) {
     try {
       const response = await fetchImpl(url, {
         method,
@@ -171,6 +203,10 @@ function createMarketplaceTransport({ base, keeper, fetchImpl, now = Date.now, l
         referrerPolicy: "no-referrer",
         signal: AbortSignal.timeout(timeoutMs),
       });
+      if (expectBinary && response.status >= 200 && response.status < 300) {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        return { status: response.status, bytes, retry: retryAfterSeconds(response) };
+      }
       const text = await response.text().catch(() => "");
       let json = null;
       if (text && text.length <= MAX_RESPONSE_LENGTH) {
@@ -222,12 +258,21 @@ function createMarketplaceTransport({ base, keeper, fetchImpl, now = Date.now, l
   }
 
   async function run(checked) {
-    const { path, method, auth, body } = checked;
+    const { path, method, auth, body, binaryBody, binarySha256, idempotencyKey, expectBinary } = checked;
     const operation = `${method} ${path.split("?")[0]}`;
     const url = new URL(`${base.url}${API_PREFIX}${path}`);
     // The path only ever extends the marketplace origin: it cannot name another host.
     if (url.origin !== new URL(base.url).origin || !url.pathname.startsWith(`${API_PREFIX}/`)) {
       return failure(0, "invalid_request", "That is not a marketplace API path.");
+    }
+    // The digest comes from the bytes, here: a claimed one that disagrees never reaches the
+    // network, and the header the service checks is the one recomputed in this process.
+    let digest = null;
+    if (binaryBody !== null) {
+      digest = crypto.createHash("sha256").update(binaryBody).digest("hex");
+      if (binarySha256 !== null && binarySha256 !== digest) {
+        return failure(422, "bad_digest", "The package digest does not match its bytes.");
+      }
     }
     const startedEpoch = keeper.epoch();
     const headers = { Accept: "application/json" };
@@ -241,12 +286,25 @@ function createMarketplaceTransport({ base, keeper, fetchImpl, now = Date.now, l
       if (!session) return NO_SESSION();
       sendBody = JSON.stringify({ refresh_token: session.refreshToken });
     }
-    if (sendBody !== null) headers["Content-Type"] = "application/json";
+    if (binaryBody !== null) {
+      headers["Content-Type"] = "application/octet-stream";
+      headers["X-Content-Sha256"] = digest;
+      if (idempotencyKey !== null) headers["Idempotency-Key"] = idempotencyKey;
+      sendBody = binaryBody;
+    } else if (sendBody !== null) {
+      headers["Content-Type"] = "application/json";
+    }
 
-    const answer = await exchange(url.toString(), method, headers, sendBody, operation);
+    const answer = await exchange(url.toString(), method, headers, sendBody, operation, expectBinary);
     if (!answer) return NETWORK();
     if (answer.status >= 200 && answer.status < 300) {
       if (method === "POST" && TOKEN_PATHS.has(path.split("?")[0])) return acceptToken(answer.json, startedEpoch, operation);
+      if (answer.bytes) {
+        if (answer.bytes.length > MAX_BINARY_LENGTH) {
+          return failure(413, "payload_too_large", "The package is larger than this build accepts.");
+        }
+        return { ok: true, status: answer.status, json: null, bytes: answer.bytes };
+      }
       return { ok: true, status: answer.status, json: answer.json };
     }
     log(`marketplace ${operation} refused (status ${answer.status})`);
@@ -260,9 +318,12 @@ function createMarketplaceTransport({ base, keeper, fetchImpl, now = Date.now, l
 
     async send(request) {
       const checked = checkRequest(request);
-      if (checked.problem) return failure(0, "invalid_request", "That is not a marketplace request.");
+      if (checked.problem && checked.problem !== "payload_too_large") return failure(0, "invalid_request", "That is not a marketplace request.");
       // A closed marketplace refuses before anything else: no vault read, no network, no guessed host.
       if (base.problem) return failure(0, refusalReason(base), CLOSED_MESSAGES[base.problem] || CLOSED_MESSAGES.invalid);
+      if (checked.problem === "payload_too_large") {
+        return failure(413, "payload_too_large", "The package is larger than the marketplace accepts.");
+      }
       // Whatever goes wrong inside (a vault that throws, say) is an answer, never a rejected IPC call
       // and never a log line with a value in it.
       const guarded = async () => {
@@ -318,6 +379,7 @@ function registerMarketplaceTransport({ ipcMain, transport, trustedOrigins, log 
 
 module.exports = {
   CHANNELS,
+  MAX_BINARY_LENGTH,
   configuredMarketplaceBase,
   createMarketplaceTransport,
   registerMarketplaceTransport,

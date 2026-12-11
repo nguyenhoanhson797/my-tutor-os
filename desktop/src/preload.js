@@ -49,15 +49,22 @@ const MARKETPLACE_CHANNELS = {
 };
 const AUTH_MODES = new Set(["none", "session", "refresh"]);
 
-// Convenience only: main applies every one of these rules again. Only these four fields leave the page.
+// Convenience only: main applies every one of these rules again. Only the request's own fields
+// leave the page: path, method, body, auth, and for a package operation the bytes with their
+// claimed digest, an idempotency key and the binary-answer flag. Never a header, a host or a token.
 function marketplaceRequest(value) {
   if (!value || typeof value !== "object" || typeof value.path !== "string" || !AUTH_MODES.has(value.auth)) return null;
-  return {
+  const request = {
     path: value.path,
     method: typeof value.method === "string" ? value.method : undefined,
     body: value.body,
     auth: value.auth,
   };
+  if (value.binaryBody !== undefined) request.binaryBody = value.binaryBody;
+  if (value.binarySha256 !== undefined) request.binarySha256 = value.binarySha256;
+  if (value.idempotencyKey !== undefined) request.idempotencyKey = value.idempotencyKey;
+  if (value.expectBinary !== undefined) request.expectBinary = value.expectBinary;
+  return request;
 }
 
 const REFUSED = { ok: false, error: { status: 0, code: "invalid_request", message: "That is not a marketplace request.", retry_after: null } };
