@@ -14,7 +14,8 @@
  *   for its approval, then queue `POST /packages/imports` and wait for the import job's report.
  */
 import { platformFetch, platformFetchBytes } from "@/shared/api/platform";
-import type { LocalCourseOption, LocalPackageOps, LocalReleaseOption, Level } from "@/features/settings/sections/marketplace/publish-install";
+import type { Level } from "@/shared/api/marketplace/contract";
+import type { LocalCourseOption, LocalPackageOps, LocalReleaseOption } from "@/features/settings/sections/marketplace/publish-install";
 
 interface Job {
   id: string;
