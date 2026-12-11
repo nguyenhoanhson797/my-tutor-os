@@ -246,11 +246,7 @@ def list_chat_models(session, actor) -> dict:
     default = None
     if default_target is not None:
         picked = next(
-            (
-                o
-                for o in options
-                if (o["profile_id"], o["model_id"]) == default_target
-            ),
+            (o for o in options if (o["profile_id"], o["model_id"]) == default_target),
             None,
         )
         if picked is not None:
