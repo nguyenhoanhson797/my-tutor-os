@@ -96,12 +96,19 @@ def status(
     request: Request,
     session=Depends(get_session),
     actor=Depends(require_verified_actor),
+    profile_id: str | None = Query(default=None, max_length=64),
+    model_id: str | None = Query(default=None, max_length=200),
 ):
     gateway = getattr(request.app.state, "agent_gateway", SDKGateway())
     # Per actor: a saved member/workspace key admits a run (see `require_startable`), so the
     # learner must not be told the agent is offline when only the platform key is missing.
     status_for = getattr(gateway, "status_for", None)
-    state = status_for(session, actor) if status_for else gateway.status()
+    # A conversation may name its own pinned profile and model: the answer is then for the profile
+    # its run would use. Without the query, the saved layers answer as before.
+    conversation_model = (
+        {"profile_id": profile_id, "model_id": model_id or ""} if profile_id else None
+    )
+    state = status_for(session, actor, conversation_model) if status_for else gateway.status()
     return {
         **state,
         "tools_enabled": True,

@@ -555,12 +555,13 @@ class SDKGateway:
         if unmet:
             raise PlatformError("provider_unavailable", unmet[1], details={"reason": unmet[0]})
 
-    def require_startable(self, actor, session):
+    def require_startable(self, actor, session, conversation_model=None):
         """The start gate for one actor: policy, turn host, then the layer that will pay.
 
         A BYOK member does not need the platform probe, and a platform-key turn does. The key
-        source is read without decrypting, so this gate never touches a secret; the run resolves
-        the actual credential when it starts.
+        source is read without decrypting. The one exception is a conversation pinned to its own
+        profile: that profile is resolved here as the run will resolve it, so its key is opened
+        once for this check, and a refusal never falls back to another layer.
         """
         self.policy.require_available()
         unmet = self._readiness(require_provider=False)
@@ -578,8 +579,16 @@ class SDKGateway:
             )
         if not self.supports_resolved_turn:
             return self.require_available()
-        from .turn_credentials import key_source
+        from .turn_credentials import key_source, pinned_profile, resolve_turn
 
+        # A test gateway with an injected completion does not resolve per-run credentials, so the
+        # conversation's pin does not decide its run.
+        pin = conversation_model if self.resolved_turns_enabled else None
+        if pin and pinned_profile(session, actor, pin) is not None:
+            # The conversation's own profile decides this run, so refuse here what the turn would
+            # refuse: switched off, keyless, or a key that cannot be opened.
+            resolve_turn(session, actor, pin)
+            return
         source = key_source(session, actor)
         if source in {"user", "workspace"}:
             return
@@ -660,7 +669,7 @@ class SDKGateway:
         reason = unmet[0] if unmet else None
         return {"available": reason is None, "reason": reason, "model": self.model}
 
-    def status_for(self, session, actor):
+    def status_for(self, session, actor, conversation_model=None):
         """``status`` for one actor, using the same rule as ``require_startable``.
 
         A saved own-account CLI choice is the layer that pays, so it answers first: available
@@ -671,7 +680,9 @@ class SDKGateway:
         either: the key is probed against its own endpoint, exactly like the platform key, and
         cached per (user, key, endpoint, model) for the same 60 s. The first read starts that
         probe and answers ``probe_pending``; only a probe that actually passed says available.
-        Reads the key to build the probe, and never logs or returns it.
+        Reads the key to build the probe, and never logs or returns it. A conversation pinned to its
+        own profile is answered for that profile, as its run would be. A member with no paying layer
+        is ``not_configured``, never the deployment's own status.
         """
         if self.policy.enabled and self._readiness(require_provider=False) is None:
             saved = self._saved_cli_choice(session, actor)
@@ -684,10 +695,11 @@ class SDKGateway:
         ):
             from .turn_credentials import key_metadata, resolve_turn
 
-            metadata = key_metadata(session, actor)
+            pin = conversation_model if self.resolved_turns_enabled else None
+            metadata = key_metadata(session, actor, pin)
             if metadata.key_source in {"user", "workspace"}:
                 try:
-                    resolved = resolve_turn(session, actor)
+                    resolved = resolve_turn(session, actor, pin)
                     probe = make_probe(provider_settings_for(resolved), transport=self._transport)
                 except PlatformError as error:
                     # An unreadable key or an invalid endpoint is a configuration answer, not a
@@ -704,6 +716,11 @@ class SDKGateway:
                     "reason": reason,
                     "model": resolved.model or self.model,
                 }
+            if metadata.key_source == "none" and self._complete is None and session is not None:
+                # No layer pays for this member's run, and the gate refuses it. The deployment's
+                # platform status is not this member's answer. Without a session no layer was read,
+                # so there is no member's answer to give and the deployment's status stands.
+                return {"available": False, "reason": "not_configured", "model": self.model}
         return self.status()
 
     def _probe_reason(self):

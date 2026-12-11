@@ -27,6 +27,7 @@ from mytutoros.platform.agent import (
     tasks,
     turn_credentials,
 )
+from mytutoros.platform.agent.policy import AgentPolicy
 from mytutoros.platform.context import ActorContext
 from mytutoros.platform.errors import PlatformError
 
@@ -64,6 +65,7 @@ def _profile(owner=MEMBER, key=SECRET):
         user_id=owner,
         base_url=ENDPOINT,
         enabled=True,
+        key_last4=None if key is None else SECRET[-4:],
         key_ciphertext=(
             None
             if key is None
@@ -631,3 +633,169 @@ def test_a_pinned_run_refuses_at_the_completion_call_site(monkeypatch):
     assert reached == []
     assert built == []
     assert made == []
+
+
+def _gateway(monkeypatch):
+    """A gateway with no platform key and no saved CLI choice, so the provider path answers."""
+    monkeypatch.setattr(gateway.SDKGateway, "_saved_cli_choice", lambda self, session, actor: None)
+    return gateway.SDKGateway(
+        AgentPolicy(enabled=True),
+        turn_host_factory=lambda *args: None,
+        probe=None,
+        model="deployment-model",
+    )
+
+
+def _pinned_profile_in(state, monkeypatch):
+    """A profile the conversation pins, in one state: switched off, keyless, unreadable or payable."""
+    profile = _profile(key=None if state == "keyless" else SECRET)
+    profile.enabled = state != "off"
+    if state == "unreadable":
+
+        def unreadable(*args, **kwargs):  # noqa: ARG001
+            raise keyvault.KeyVaultError("the sealed value does not open")
+
+        monkeypatch.setattr(keyvault, "open_sealed", unreadable)
+    return profile
+
+
+_CANNOT_PAY = pytest.mark.parametrize(
+    ("state", "reason"),
+    [("off", "not_configured"), ("keyless", "not_configured"), ("unreadable", "key_unreadable")],
+)
+
+
+@_CANNOT_PAY
+def test_the_start_gate_refuses_a_conversation_pinned_to_a_profile_that_cannot_pay(
+    monkeypatch, state, reason
+):
+    profile = _pinned_profile_in(state, monkeypatch)
+    pin = _pinned_to(monkeypatch, profile)
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+
+    with pytest.raises(PlatformError) as refused:
+        _gateway(monkeypatch).require_startable(_actor(), _Session(profile), pin)
+
+    assert refused.value.details["reason"] == reason
+    assert reached == []
+
+
+def test_the_start_gate_admits_a_conversation_pinned_to_a_payable_profile(monkeypatch):
+    profile = _pinned_profile_in("payable", monkeypatch)
+    pin = _pinned_to(monkeypatch, profile)
+    reached = _fallback_layers(monkeypatch, workspace_key=False, platform_allowed=False)
+
+    assert _gateway(monkeypatch).require_startable(_actor(), _Session(profile), pin) is None
+    assert reached == []
+
+
+def test_the_start_gate_leaves_a_profile_that_does_not_list_the_model_to_the_saved_layers(
+    monkeypatch,
+):
+    profile = _profile()
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
+    monkeypatch.setattr(
+        turn_credentials.settings_service, "saved_profile_choice", lambda s, a: None
+    )
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=False)
+    pin = {"profile_id": str(profile.id), "model_id": "model-z"}
+
+    assert _gateway(monkeypatch).require_startable(_actor(), _Session(profile), pin) is None
+    assert "resolve_metadata" in reached
+
+
+@_CANNOT_PAY
+def test_the_status_shows_no_usable_key_for_a_conversation_pinned_to_a_profile_that_cannot_pay(
+    monkeypatch, state, reason
+):
+    profile = _pinned_profile_in(state, monkeypatch)
+    pin = _pinned_to(monkeypatch, profile)
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+
+    body = _gateway(monkeypatch).status_for(_Session(profile), _actor(), pin)
+
+    assert body["available"] is False
+    assert body["reason"] == reason
+    assert reached == []
+
+
+def test_the_status_for_a_member_with_no_paying_layer_is_not_the_deployment_status(monkeypatch):
+    monkeypatch.setattr(
+        gateway.SDKGateway,
+        "status",
+        lambda self: {"available": True, "reason": None, "model": self.model},
+    )
+    monkeypatch.setattr(
+        turn_credentials.settings_service, "saved_profile_choice", lambda s, a: None
+    )
+    monkeypatch.setattr(turn_credentials.settings_service, "allow_platform_key", lambda s: False)
+    monkeypatch.setattr(
+        turn_credentials.model_settings,
+        "load_layers",
+        lambda session, **kwargs: (model_settings.Layer(), model_settings.Layer()),
+    )
+
+    body = _gateway(monkeypatch).status_for(_Session(None), _actor(), None)
+
+    assert body == {"available": False, "reason": "not_configured", "model": "deployment-model"}
+
+
+def test_the_status_route_answers_for_the_conversation_it_names(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from mytutoros.platform.agent.router import router
+    from mytutoros.platform.dependencies import get_session, require_actor
+    from mytutoros.platform.identity.verification import require_verified_actor
+
+    profile = _pinned_profile_in("off", monkeypatch)
+    _pinned_to(monkeypatch, profile)
+    _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+    actor = _actor()
+    app = FastAPI()
+    app.include_router(router, prefix="/api/v1")
+    app.state.agent_gateway = _gateway(monkeypatch)
+    app.dependency_overrides[get_session] = lambda: _Session(profile)
+    app.dependency_overrides[require_actor] = lambda: actor
+    app.dependency_overrides[require_verified_actor] = lambda: actor
+
+    body = (
+        TestClient(app)
+        .get("/api/v1/agent/status", params={"profile_id": str(profile.id), "model_id": "model-a"})
+        .json()
+    )
+
+    assert body["available"] is False
+    assert body["reason"] == "not_configured"
+
+
+@pytest.mark.parametrize(
+    ("pinned", "expected"),
+    [(True, [True]), (False, [False])],
+    ids=["pinned_profile_pays", "no_pin_platform_key"],
+)
+def test_run_limits_follow_the_layer_the_pin_or_the_saved_default_pays(
+    monkeypatch, pinned, expected
+):
+    """A pinned enabled keyed profile pays, so the member's own limits apply; without a pin the
+    saved layer (here the platform key) pays, so the workspace limits apply, as before."""
+    from mytutoros.platform.agent import run_limits
+
+    profile = _profile()
+    pin = _pinned_to(monkeypatch, profile)
+    _fallback_layers(monkeypatch, workspace_key=False, platform_allowed=True)
+    byok_seen = []
+
+    def resolve(session, *, tenant_id, user_id, task_type, byok):  # noqa: ARG001
+        byok_seen.append(byok)
+        return "limits"
+
+    monkeypatch.setattr(run_limits, "resolve", resolve)
+    handler = _task_handler(profile)
+    inputs = {"conversation_model": pin} if pinned else {}
+    loaded = SimpleNamespace(
+        tenant_id=TENANT, user_id=MEMBER, task_type="learner_chat", inputs=inputs
+    )
+
+    assert handler._run_limits(loaded, SimpleNamespace(actor=_actor())) == "limits"
+    assert byok_seen == expected
