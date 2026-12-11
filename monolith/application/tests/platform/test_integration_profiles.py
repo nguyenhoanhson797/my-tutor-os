@@ -28,6 +28,9 @@ ORIGIN = "https://tutor.example.com"
 def local_settings(**overrides):
     values = dict(
         profile=PROFILE_LOCAL,
+        # Explicit non-CI key: helpers are also used with deployed profiles,
+        # which refuse the public CI literal (test_signing_key_profile.py).
+        signing_key="test-signing-key",
         environment="development",
         database_url="postgresql+psycopg://tutor:secret@localhost:5432/tutor",
         frontend_origins=("http://localhost:3000",),
@@ -55,6 +58,9 @@ def local_settings(**overrides):
 def free_settings(**overrides):
     values = dict(
         profile=PROFILE_FREE,
+        # A deployed profile refuses the public CI literal; fixtures use a
+        # stand-in secret so only test_signing_key_profile.py pins the refusal.
+        signing_key="test-signing-key",
         environment="production",
         database_url="postgresql+psycopg://tutor:secret@db.example.com:5432/tutor",
         frontend_origins=(ORIGIN,),
@@ -285,6 +291,8 @@ def test_scale_profile_still_requires_google(agent_env):
 
 def test_profile_and_region_are_read_from_the_environment(monkeypatch):
     monkeypatch.setenv("PLATFORM_PROFILE", "free")
+    # Deployed profiles refuse the CI literal from the job env; pin a stand-in key.
+    monkeypatch.setenv("PLATFORM_SIGNING_KEY", "test-signing-key")
     monkeypatch.setenv("PLATFORM_S3_REGION", "eu-central-1")
     settings = PlatformSettings()
     assert settings.profile == "free"
