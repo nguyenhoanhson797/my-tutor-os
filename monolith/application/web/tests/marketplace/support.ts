@@ -168,6 +168,14 @@ export const listingBody = {
   published_at: "2026-12-02T09:00:00Z",
 };
 
+/** A catalog detail as the service answers for a listing submitted without a description. */
+export const listingDetailBody = {
+  ...listingBody,
+  description: "",
+  outline: [],
+  current_release: { id: "rel-1", version: "1.0.0", released_at: "2026-12-02T09:00:00Z" },
+};
+
 export const entitlementBody = {
   id: "ent-1",
   account_id: "acc_0004",

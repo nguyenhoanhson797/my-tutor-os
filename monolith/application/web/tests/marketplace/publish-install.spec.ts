@@ -16,6 +16,7 @@ import {
   entitlementBody,
   fakeMarketplace,
   listingBody,
+  listingDetailBody,
   manifestBody,
   ownerListingBody,
   PACKAGE_BYTES,
@@ -327,4 +328,17 @@ describe("the local half: export and import through this product's own API", () 
     await expect(localPackageOps.exportRelease("rel-1")).rejects.toBeInstanceOf(PlatformApiError);
     await expect(localPackageOps.exportRelease("rel-1")).rejects.toMatchObject({ status: 404 });
   }, 20_000);
+});
+
+describe("catalog detail parsing", () => {
+  it("accepts the empty description a listing submitted without one reads back with", async () => {
+    const { client } = await signedInClient({
+      "GET /catalog/listings/lst-1": () => reply(200, listingDetailBody),
+    });
+
+    const detail = await client.getCatalogListing("lst-1");
+
+    expect(detail).toMatchObject({ id: "lst-1", title: "Zig Basics", description: "" });
+    expect(detail.current_release.version).toBe("1.0.0");
+  });
 });

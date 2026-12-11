@@ -125,6 +125,13 @@ function text(value: Record<string, unknown>, key: string, what: string): string
   return field;
 }
 
+/** A contract string with no minimum length: present and a string, but possibly empty. */
+function textAllowingEmpty(value: Record<string, unknown>, key: string, what: string): string {
+  const field = value[key];
+  if (typeof field !== "string") throw new ContractShapeError(what);
+  return field;
+}
+
 function positiveInt(value: Record<string, unknown>, key: string, what: string): number {
   const field = value[key];
   if (typeof field !== "number" || !Number.isFinite(field) || field < 1) throw new ContractShapeError(what);
@@ -621,7 +628,9 @@ export function parseListingDetail(value: unknown): ListingDetail {
   const release = record(body.current_release, what);
   return {
     ...listing,
-    description: text(body, "description", what),
+    // The contract types description as a plain string; a listing submitted without one
+    // (the publish form sends none) reads back as "" and must still parse.
+    description: textAllowingEmpty(body, "description", what),
     outline: parseOutline(body.outline, what),
     current_release: {
       id: text(release, "id", what),
