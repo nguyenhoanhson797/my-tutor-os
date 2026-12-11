@@ -32,7 +32,7 @@ def test_0045_extends_the_chain_behind_0044_and_leaves_one_head():
     scripts = _scripts()
     assert scripts.get_revision(REVISION).down_revision == "0044_provider_profile_enabled"
     heads = scripts.get_heads()
-    assert heads == [REVISION]
+    assert heads == ["0046_provider_model_flags"]
     reachable = [script.revision for script in scripts.walk_revisions("base", heads[0])]
     assert "0041_provider_profiles" in reachable
 
