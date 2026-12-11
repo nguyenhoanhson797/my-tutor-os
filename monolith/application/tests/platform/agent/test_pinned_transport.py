@@ -135,3 +135,78 @@ def test_the_member_clients_are_built_on_the_pinned_transport():
 def test_the_address_policy_is_the_one_the_endpoint_check_uses():
     assert network_guard.is_blocked(network_guard.addresses_from(["10.0.0.1"])[0])
     assert not network_guard.is_blocked(network_guard.addresses_from([PUBLIC])[0])
+
+
+class _ChatConnections(Connections):
+    """A fake inner transport answering one chat completion, recording every dial."""
+
+    async def handle_async_request(self, request):
+        self.sent.append(
+            (request.url.host, request.headers["host"], request.extensions.get("sni_hostname"))
+        )
+        return httpx2.Response(
+            200,
+            json={
+                "id": "chatcmpl-test",
+                "object": "chat.completion",
+                "model": "m",
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "ok"},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            },
+            request=request,
+        )
+
+
+def _member_settings():
+    from mytutoros.platform.agent.provider import ProviderSettings
+
+    return ProviderSettings(base_url="https://api.example.com/v1", model="m", api_key="test-key")
+
+
+def test_make_completion_never_dials_a_rebound_private_address(monkeypatch):
+    """Through make_completion: a second DNS answer that flips private is never dialed.
+
+    This is the completion/probe layer (gateway legacy turn, quiz/LangGraph auxiliary
+    completion), which serves member-resolved turns outside the tool loop builders.
+    """
+    from mytutoros.platform.agent.provider import make_completion
+    from mytutoros.platform.errors import PlatformError
+
+    dns, connections = Dns([PUBLIC], [PRIVATE]), _ChatConnections()
+
+    def factory(client_class, **kwargs):
+        return pinned_transport(client_class, resolver=dns, inner=connections)
+
+    monkeypatch.setattr("mytutoros.services.llm.pinned_transport.pinned_transport", factory)
+    complete = make_completion(_member_settings(), member=True)
+    assert asyncio.run(complete("hi", "sys")) == "ok"
+    with pytest.raises(PlatformError):
+        asyncio.run(complete("hi", "sys"))
+    assert [host for host, *_ in connections.sent] == [PUBLIC], connections.sent
+
+
+def test_completion_and_probe_clients_are_pinned_only_for_member_settings(monkeypatch):
+    """Member completion/probe builds pin; platform (environment) builds never do."""
+    from mytutoros.platform.agent.provider import build_provider, make_probe
+
+    calls = []
+
+    def factory(client_class, **kwargs):
+        calls.append(client_class)
+        return pinned_transport(client_class, resolver=Dns([PUBLIC]), inner=_ChatConnections())
+
+    monkeypatch.setattr("mytutoros.services.llm.pinned_transport.pinned_transport", factory)
+    member_provider = build_provider(_member_settings(), member=True)
+    asyncio.run(member_provider.aclose())
+    platform_provider = build_provider(_member_settings())
+    asyncio.run(platform_provider.aclose())
+    make_probe(_member_settings(), member=True)
+    make_probe(_member_settings())
+    # Exactly the two member constructions pinned; both platform builds untouched.
+    assert len(calls) == 2

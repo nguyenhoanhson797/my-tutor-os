@@ -36,7 +36,7 @@ def _invalid():
     )
 
 
-def _no_redirect_client(transport=None, **kwargs):
+def _no_redirect_client(transport=None, *, member=False, **kwargs):
     """The completion client: what the SDK would build, except it never follows a redirect.
 
     The endpoint was judged safe by name and address before the call. A redirect would carry the
@@ -48,6 +48,12 @@ def _no_redirect_client(transport=None, **kwargs):
     its connection limits and default timeout stay; only the redirect choice changes. A test
     transport is an httpx transport and gets a plain httpx client, as before. A 3xx answer is an
     ordinary failure: a provider that redirects its API is reached at its final address.
+
+    ``member=True`` (a run whose winning layer is the member's own key, the same derivation the
+    turn builders use) also pins the connection to an address this client has itself resolved and
+    judged public, so a DNS answer that changed after the endpoint check cannot reach a blocked
+    range on this path either. Platform settings stay unpinned: their endpoint is the operator's
+    own, which may legitimately be private.
     """
     from mytutoros.services.llm.openai_http_client import sanitize_invalid_ssl_env
 
@@ -56,7 +62,12 @@ def _no_redirect_client(transport=None, **kwargs):
     if transport is None:
         from openai import DefaultAsyncHttpxClient
 
-        return DefaultAsyncHttpxClient(follow_redirects=False, **kwargs)
+        extra = {}
+        if member:
+            from mytutoros.services.llm.pinned_transport import pinned_transport
+
+            extra["transport"] = pinned_transport(DefaultAsyncHttpxClient)
+        return DefaultAsyncHttpxClient(follow_redirects=False, **extra, **kwargs)
     import httpx
 
     return httpx.AsyncClient(transport=transport, follow_redirects=False, **kwargs)
@@ -122,7 +133,7 @@ def platform_llm_config(settings, *, member=False):
     )
 
 
-def build_provider(settings, *, transport=None, timeout=COMPLETION_TIMEOUT_SECONDS):
+def build_provider(settings, *, transport=None, timeout=COMPLETION_TIMEOUT_SECONDS, member=False):
     """OpenAI-compatible provider that always verifies TLS and bounds every request."""
 
     from mytutoros.services.llm.provider_core import OpenAICompatProvider
@@ -135,7 +146,7 @@ def build_provider(settings, *, transport=None, timeout=COMPLETION_TIMEOUT_SECON
         provider_name="custom",
         wire_api="chat_completions",
         configure_env=False,
-        http_client=_no_redirect_client(transport),
+        http_client=_no_redirect_client(transport, member=member),
         timeout=timeout,
         disable_ssl_verify=False,
     )
@@ -147,6 +158,7 @@ def make_completion(
     transport=None,
     max_tokens=COMPLETION_MAX_TOKENS,
     timeout=COMPLETION_TIMEOUT_SECONDS,
+    member=False,
 ) -> CompletionFn:
     """Build ``complete(prompt, system) -> text`` over the platform provider.
 
@@ -165,7 +177,7 @@ def make_completion(
         messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
         response = None
         try:
-            provider = build_provider(settings, transport=transport, timeout=timeout)
+            provider = build_provider(settings, transport=transport, timeout=timeout, member=member)
             try:
                 # ``None`` sends no temperature: the endpoint's own default applies.
                 response = await provider.chat(
@@ -200,7 +212,7 @@ def make_completion(
     return complete
 
 
-def make_probe(settings, *, transport=None, timeout=PROBE_TIMEOUT_SECONDS) -> ProbeFn:
+def make_probe(settings, *, transport=None, timeout=PROBE_TIMEOUT_SECONDS, member=False) -> ProbeFn:
     """Build a token-free health probe: list models and require the configured one.
 
     The answer says *why* it failed, so a status read can tell a rejected credential
@@ -210,6 +222,12 @@ def make_probe(settings, *, transport=None, timeout=PROBE_TIMEOUT_SECONDS) -> Pr
     import httpx
 
     _require_https(settings)
+    if member and transport is None:
+        # A saved member key's probe connects like the completion does: only to an
+        # address this client resolved and judged public (see _no_redirect_client).
+        from mytutoros.services.llm.pinned_transport import pinned_transport
+
+        transport = pinned_transport(httpx.AsyncClient)
 
     async def probe():
         body = bytearray()
