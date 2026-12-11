@@ -795,7 +795,10 @@ it("keeps Add provider as the only add control after a profile exists", async ()
 
   const yours = screen.getByRole("list", { name: "Your providers" });
   const addRow = document.querySelector('[data-create-provider="true"]') as HTMLElement;
-  expect(yours.contains(addRow)).toBe(true);
+  // The pill lives in the section header now, not as a row inside the list.
+  const section = screen.getByRole("heading", { name: "Your providers" }).closest("section");
+  expect(section?.contains(addRow)).toBe(true);
+  expect(yours.contains(addRow)).toBe(false);
   expect(addRow.querySelector("form")).toBeNull();
   expect(within(addRow).getByRole("button", { name: "Add provider" })).toBeTruthy();
 });
@@ -824,7 +827,8 @@ it("saves the whole model list with the advanced fields", async () => {
   fireEvent.change(pane.getAllByLabelText("Reasoning effort")[0], {
     target: { value: "medium" },
   });
-  fireEvent.click(pane.getAllByRole("switch")[0]);
+  // The detail header switch comes first in the pane; the multimodal toggle is named.
+  fireEvent.click(pane.getByRole("switch", { name: "This model accepts images" }));
   fireEvent.change(pane.getAllByLabelText(/Extra params/)[0], {
     target: { value: '{"temperature": 0.2}' },
   });
@@ -955,4 +959,86 @@ it("refuses to delete a profile the tutor uses and keeps it in the rail", async 
     ),
   ).toBeTruthy();
   expect(profileRow(PROFILE_ID)).toBeTruthy();
+});
+
+it("shows the custom subtitle, readiness banner and status checklist in the profile detail", async () => {
+  byRoute(settingsDefault, fixture, { providers: profilePayload() });
+  renderWorkspace();
+  await waitFor(() => expect(document.querySelector(`[data-profile="${PROFILE_ID}"]`)).not.toBeNull());
+
+  const rail = within(profileRow(PROFILE_ID));
+  expect(rail.getByText("Custom · 2 models")).toBeTruthy();
+  expect(rail.getByRole("img", { name: "Ready" })).toBeTruthy();
+
+  selectProfile(PROFILE_ID);
+  const pane = within(profileDetail(PROFILE_ID));
+  expect(pane.getByRole("heading", { name: "Local Ollama" })).toBeTruthy();
+  expect(pane.getByText("Custom provider with 2 models")).toBeTruthy();
+  expect(pane.getByRole("img", { name: "Ready" })).toBeTruthy();
+  expect(pane.getByText("Key saved. The chat can use this provider.")).toBeTruthy();
+  expect(pane.getByText("Enabled")).toBeTruthy();
+  expect(pane.getByText("On")).toBeTruthy();
+  expect(pane.getByText("Configured")).toBeTruthy();
+  expect(pane.getByText("2 models")).toBeTruthy();
+  // The Saved pill shows only because a key exists, and the key save is primary.
+  expect(pane.getByText("Saved")).toBeTruthy();
+  expect(pane.getByRole("button", { name: "Replace key" }).className).toContain("bg-primary");
+  // Back is hidden at the xl two-pane width but stays in the DOM for narrow layouts.
+  expect(pane.getByRole("button", { name: "Back" }).className).toContain("xl:hidden");
+});
+
+it("uses the singular model wording for a one-model profile detail", async () => {
+  const oneModel = profilePayload({
+    models: [profilePayload().providers[0].models[0]],
+  });
+  byRoute(settingsDefault, fixture, { providers: oneModel });
+  renderWorkspace();
+  await waitFor(() => expect(document.querySelector(`[data-profile="${PROFILE_ID}"]`)).not.toBeNull());
+  selectProfile(PROFILE_ID);
+  const pane = within(profileDetail(PROFILE_ID));
+  expect(pane.getByText("Custom provider with 1 model")).toBeTruthy();
+  expect(pane.getByText("1 model")).toBeTruthy();
+});
+
+it("words a keyless profile as needing setup, with no Saved pill", async () => {
+  byRoute(settingsDefault, fixture, {
+    providers: profilePayload({ has_key: false, key_last4: null, key_updated_at: null }),
+  });
+  renderWorkspace();
+  await waitFor(() => expect(document.querySelector(`[data-profile="${PROFILE_ID}"]`)).not.toBeNull());
+  expect(within(profileRow(PROFILE_ID)).getByRole("img", { name: "Needs setup" })).toBeTruthy();
+
+  selectProfile(PROFILE_ID);
+  const pane = within(profileDetail(PROFILE_ID));
+  expect(pane.getByRole("img", { name: "Needs setup" })).toBeTruthy();
+  expect(
+    pane.getByText("Key missing. Save a key before the chat can use this provider."),
+  ).toBeTruthy();
+  expect(pane.queryByText("Saved")).toBeNull();
+  expect(pane.getAllByText("No key saved yet").length).toBeGreaterThan(0);
+});
+
+it("toggles the profile from the detail header switch with the rail handler", async () => {
+  byRoute(settingsDefault, fixture, {
+    providers: profilePayload(),
+    providerUpdate: { ...profilePayload().providers[0], enabled: false },
+  });
+  renderWorkspace();
+  await waitFor(() => expect(document.querySelector(`[data-profile="${PROFILE_ID}"]`)).not.toBeNull());
+  selectProfile(PROFILE_ID);
+  const pane = within(profileDetail(PROFILE_ID));
+
+  const toggle = pane.getByRole("switch", { name: "Enable Local Ollama" });
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  expect(toggle.className).toContain("h-6");
+  expect(toggle.className).toContain("w-11");
+
+  await act(async () => {
+    fireEvent.click(toggle);
+  });
+
+  await waitFor(() => expect(patchBodies(`/agent/providers/${PROFILE_ID}`)).toEqual([{ enabled: false }]));
+  await waitFor(() =>
+    expect(within(profileDetail(PROFILE_ID)).getByRole("img", { name: "Disabled" })).toBeTruthy(),
+  );
 });

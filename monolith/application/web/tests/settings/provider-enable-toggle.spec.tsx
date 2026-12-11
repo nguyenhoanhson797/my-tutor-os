@@ -63,15 +63,19 @@ it("shows Ready for an enabled profile with its key and a model", () => {
     }),
   );
   expect(screen.getByRole("img", { name: "Ready" })).toBeTruthy();
-  expect(screen.getByRole("switch", { name: "Enable Local Ollama" }).getAttribute("aria-checked")).toBe(
-    "true",
-  );
+  expect(screen.getByText("Custom · 1 model")).toBeTruthy();
+  const toggle = screen.getByRole("switch", { name: "Enable Local Ollama" });
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  // The scoped large variant for the provider rails: 44x24.
+  expect(toggle.className).toContain("h-6");
+  expect(toggle.className).toContain("w-11");
 });
 
 it("does not call a profile Ready without a model, and names the missing piece", () => {
   row(profile({ models: [] }));
   expect(screen.queryByRole("img", { name: "Ready" })).toBeNull();
-  expect(screen.getByRole("img", { name: "No models yet" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Incomplete" })).toBeTruthy();
+  expect(screen.getByText("Custom · 0 models")).toBeTruthy();
 });
 
 it("shows Disabled, and the switch off, for a disabled profile", () => {
@@ -83,9 +87,9 @@ it("shows Disabled, and the switch off, for a disabled profile", () => {
   expect(screen.getByText("Disabled", { selector: "span" })).toBeTruthy();
 });
 
-it("shows Key missing for an enabled profile without a key", () => {
+it("shows Needs setup for an enabled profile without a key", () => {
   row(profile({ has_key: false }));
-  expect(screen.getByRole("img", { name: "Key missing" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Needs setup" })).toBeTruthy();
 });
 
 it("sends only the enabled flag when the switch flips, and does not open the row", async () => {

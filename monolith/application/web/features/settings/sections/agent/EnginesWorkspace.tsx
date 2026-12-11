@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { PlatformApiError } from "@/shared/api/platform";
@@ -398,6 +399,8 @@ export default function EnginesWorkspace({
           onUse={(model) => chooseProfile(selectedProfile, model)}
           onUseProvider={() => chooseApiProvider()}
           onBack={() => setScreen("list")}
+          onToggleEnabled={(enabled) => void toggleProfile(selectedProfile.id, enabled)}
+          toggleBusy={toggleBusy}
         />
       ) : selectedBackend ? (
         <EngineDetail
@@ -439,21 +442,29 @@ export default function EnginesWorkspace({
     <div className="grid gap-5">
       <div
         data-tutor-strip="true"
-        className={`${workspaceCardClass(false)} flex flex-wrap items-center justify-between gap-3 px-4 py-3`}
+        className={`${workspaceCardClass(false)} flex flex-wrap items-center justify-between gap-3 bg-info-surface px-4 py-3`}
       >
-        <p className="min-w-0 text-size-sm text-foreground">
-          <span className="font-label">{t("Tutor uses")}</span>{" "}
-          <span className="font-strong">{tutorName ?? t("No provider chosen")}</span>
-          {tutorModel ? (
-            <>
-              <span aria-hidden className="text-muted-foreground"> · </span>
-              <span className="font-mono text-size-caption">{tutorModel}</span>
-            </>
-          ) : null}
+        <p className="flex min-w-0 items-center gap-2 text-size-sm text-foreground">
+          <Info aria-hidden className="size-4 shrink-0 text-info-foreground" />
+          <span className="min-w-0">
+            <span className="font-label">{t("Tutor uses")}</span>{" "}
+            <span className="font-strong">{tutorName ?? t("No provider chosen")}</span>
+            {tutorModel ? (
+              <>
+                <span aria-hidden className="text-muted-foreground"> · </span>
+                <span className="font-mono text-size-caption">{tutorModel}</span>
+              </>
+            ) : null}
+          </span>
         </p>
         {canEdit && screen === "list" ? (
-          <Button size="sm" variant="secondary" onClick={() => openDetail(PROVIDER_ENGINE_ID)}>
-            {t("Change")}
+          <Button
+            size="sm"
+            variant="secondary"
+            className="rounded-full"
+            onClick={() => openDetail(PROVIDER_ENGINE_ID)}
+          >
+            {t("Change model")}
           </Button>
         ) : null}
       </div>
@@ -500,9 +511,12 @@ export default function EnginesWorkspace({
               ) : null}
 
               <section aria-labelledby="your-providers-heading" className="grid gap-2">
-                <h3 id="your-providers-heading" className="px-1 text-size-caption font-label uppercase tracking-wide text-muted-foreground">
-                  {t("Your providers")}
-                </h3>
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <h3 id="your-providers-heading" className="text-size-caption font-label uppercase tracking-wide text-muted-foreground">
+                    {t("Your providers")}
+                  </h3>
+                  <ProviderCreateCard canEdit={canEdit} onCreate={createProfile} />
+                </div>
                 <ul aria-label={t("Your providers")} className="grid gap-2">
                   {load.profiles.map((profile) => (
                     <ProfileRailRow
@@ -516,7 +530,6 @@ export default function EnginesWorkspace({
                       onToggle={(enabled) => void toggleProfile(profile.id, enabled)}
                     />
                   ))}
-                  <ProviderCreateCard canEdit={canEdit} onCreate={createProfile} />
                 </ul>
                 {load.profiles.length === 0 ? (
                   <p className="px-1 text-size-compact text-muted-foreground">
