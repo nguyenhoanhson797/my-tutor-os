@@ -739,6 +739,19 @@ Set-Content -LiteralPath $Path -Value '[{"file":"D:/w/tests/a.spec.ts"},{"file":
     $cleanLog = Get-VitestFailureSignals -Text 'Test Files 34 passed (34)'
     Check 'a clean run has no drop signals' (-not $cleanLog.UnhandledErrors -and -not $cleanLog.WorkerStartTimeout)
 
+    # --- threads-pool fallback decision ---------------------------------------------------------
+    # The forks retry stays first; the threads pool is only the last attempt, and only for files
+    # the forks retry still left unstarted. The pool is named either way for the row note.
+    $noRetry = Get-VitestPoolFallbackDecision -Retried:$false -MissingCount 3
+    Check 'no threads fallback before the forks retry has run' (-not $noRetry.Run)
+    Check-Equal 'the pool before any retry is forks' 'forks' $noRetry.Pool
+    $stillMissing = Get-VitestPoolFallbackDecision -Retried:$true -MissingCount 2
+    Check 'files the forks retry left unstarted fall back to threads' $stillMissing.Run
+    Check-Equal 'the fallback pool is threads' 'threads' $stillMissing.Pool
+    $allRan = Get-VitestPoolFallbackDecision -Retried:$true -MissingCount 0
+    Check 'a forks retry that ran everything needs no fallback' (-not $allRan.Run)
+    Check-Equal 'a complete forks retry names forks' 'forks' $allRan.Pool
+
     $specRoot = Join-Path $root 'web/tests'
     New-Item -ItemType Directory -Force -Path (Join-Path $specRoot 'studio') | Out-Null
     Set-Content -LiteralPath (Join-Path $specRoot 'a.spec.ts') -Value ''
