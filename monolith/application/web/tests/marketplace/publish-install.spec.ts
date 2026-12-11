@@ -2,7 +2,7 @@ import { webcrypto } from "node:crypto";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { invalidateSession, setSession } from "@/shared/api/platform";
+import { invalidateSession, PlatformApiError, setSession } from "@/shared/api/platform";
 import { createMemoryTokenStore } from "@/shared/api/marketplace/token-store";
 import { sha256Hex } from "@/shared/api/marketplace/transport-types";
 import { MarketplaceInstallError } from "@/shared/api/marketplace/verify";
@@ -294,4 +294,37 @@ describe("the local half: export and import through this product's own API", () 
     expect(upload?.init.body).toBeInstanceOf(Blob);
     expect((upload?.init.body as Blob).type).toBe("application/zip");
   });
+
+  it("tolerates a job that becomes visible a poll or two after enqueue", async () => {
+    setSession({ user: null, tenant: { id: "tenant-LOCAL", name: "Personal", kind: "personal" }, memberships: [], csrf_token: "local-csrf" });
+    let polls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const path = new URL(url, "http://local.test").pathname;
+      if (path === "/api/v1/releases/rel-1/exports") return reply(200, { id: "job-export", state: "queued" });
+      if (path === "/api/v1/jobs/job-export") {
+        polls++;
+        if (polls <= 2) return reply(404, { code: "not_found", message: "Not found" });
+        return reply(200, { id: "job-export", state: "succeeded", result_ref: { kind: "export", id: "res-export" } });
+      }
+      if (path === "/api/v1/packages/results/res-export/download") return new Response(PACKAGE_BYTES as BodyInit, { status: 200 });
+      return reply(404, { code: "not_found", message: `no local route ${path}` });
+    }));
+
+    expect(Array.from(await localPackageOps.exportRelease("rel-1"))).toEqual(Array.from(PACKAGE_BYTES));
+    expect(polls).toBe(3);
+  });
+
+  it("surfaces a job that never becomes visible", async () => {
+    setSession({ user: null, tenant: { id: "tenant-LOCAL", name: "Personal", kind: "personal" }, memberships: [], csrf_token: "local-csrf" });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const path = new URL(url, "http://local.test").pathname;
+      if (path === "/api/v1/releases/rel-1/exports") return reply(200, { id: "job-export", state: "queued" });
+      return reply(404, { code: "not_found", message: "Not found" });
+    }));
+
+    await expect(localPackageOps.exportRelease("rel-1")).rejects.toBeInstanceOf(PlatformApiError);
+    await expect(localPackageOps.exportRelease("rel-1")).rejects.toMatchObject({ status: 404 });
+  }, 20_000);
 });

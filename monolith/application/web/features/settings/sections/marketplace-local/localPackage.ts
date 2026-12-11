@@ -13,7 +13,7 @@
  * - Import: upload the bytes to quarantine (`POST /assets`), request the safety scan and wait
  *   for its approval, then queue `POST /packages/imports` and wait for the import job's report.
  */
-import { platformFetch } from "@/shared/api/platform";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import type { Level } from "@/shared/api/marketplace/contract";
 import type { LocalCourseOption, LocalPackageOps, LocalReleaseOption } from "@/features/settings/sections/marketplace/publish-install";
 
@@ -45,13 +45,26 @@ interface PackageResult {
 
 const POLL_ATTEMPTS = 160;
 const POLL_INTERVAL_MS = 750;
+/** Polls tolerated while a just-enqueued job is still becoming visible (see pollJob). */
+const JOB_VISIBILITY_ATTEMPTS = 8;
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Wait for a background job the way the sharing workspace's manual refresh does, bounded. */
 async function pollJob(jobId: string, label: string): Promise<Job> {
   for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
-    const job = await platformFetch<Job>(`/jobs/${encodeURIComponent(jobId)}`);
+    let job: Job;
+    try {
+      job = await platformFetch<Job>(`/jobs/${encodeURIComponent(jobId)}`);
+    } catch (error) {
+      // Enqueue commits after its response, so the first polls can read not_found for a job
+      // that exists. Tolerate that lag briefly; a job that never appears still surfaces.
+      if (error instanceof PlatformApiError && error.status === 404 && attempt < JOB_VISIBILITY_ATTEMPTS) {
+        await sleep(POLL_INTERVAL_MS);
+        continue;
+      }
+      throw error;
+    }
     if (job.state === "succeeded") return job;
     if (job.state === "failed" || job.state === "cancelled") {
       throw new Error(`${label} failed${job.error_code ? ` (${job.error_code})` : ""}.`);
