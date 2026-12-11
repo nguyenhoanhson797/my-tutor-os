@@ -57,6 +57,39 @@ test("a saved feed still wins when no environment override is present", () => {
   });
 });
 
+test("MYTUTOROS_HOME wins over a saved home, without being persisted over it (item 232)", () =>
+  withTempDir(dir => {
+    const ownerHome = path.join(dir, "owner-home");
+    const isolatedHome = path.join(dir, "isolated-home");
+    fs.writeFileSync(
+      settings.settingsFile(dir),
+      `${JSON.stringify({ home: ownerHome, updateFeedUrl: "", keepStackWarm: true })}\n`,
+      "utf8",
+    );
+    withEnv("MYTUTOROS_HOME", isolatedHome, () => {
+      assert.equal(settings.loadSettings(dir).home, isolatedHome);
+      // A save during the isolated launch (feed persist, a toggle) must not rewrite the
+      // recorded home: the next ordinary launch would otherwise land on the isolated home.
+      settings.saveSettings(dir, { home: isolatedHome, updateFeedUrl: "https://example.test/feed", keepStackWarm: true });
+      const saved = JSON.parse(fs.readFileSync(settings.settingsFile(dir), "utf8"));
+      assert.equal(saved.home, ownerHome);
+      assert.equal(saved.updateFeedUrl, "https://example.test/feed");
+    });
+    withEnv("MYTUTOROS_HOME", undefined, () => {
+      assert.equal(settings.loadSettings(dir).home, ownerHome);
+    });
+  }));
+
+test("MYTUTOROS_HOME is recorded when no settings file exists yet (item 232)", () =>
+  withTempDir(dir => {
+    const isolatedHome = path.join(dir, "isolated-home");
+    withEnv("MYTUTOROS_HOME", isolatedHome, () => {
+      settings.saveSettings(dir, { home: isolatedHome, updateFeedUrl: "", keepStackWarm: true });
+      const saved = JSON.parse(fs.readFileSync(settings.settingsFile(dir), "utf8"));
+      assert.equal(saved.home, isolatedHome);
+    });
+  }));
+
 test("the warm stack setting defaults on, persists off, and is written by saveSettings", () => {
   withTempDir(dir => {
     assert.equal(settings.loadSettings(dir).keepStackWarm, true);

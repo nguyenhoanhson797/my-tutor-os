@@ -35,6 +35,25 @@ const {
 const { StartupTrace } = require("./startup");
 const { classifyShellState } = require("./shell");
 const { MonolithRuntime } = require("./monolith");
+const profileModule = require("./profile");
+
+// Isolated packaged profile (item 232): apply an explicitly requested user-data dir BEFORE the
+// single-instance lock (bottom of this file) and every settings read, or a test launch shares the
+// real profile's lock and settings file. The NSIS relaunch after an update drops CLI args and the
+// startup environment, so a profile isolated at install time leaves a short-lived marker in the
+// updater cache that this launch consumes instead of landing on the default real profile.
+const isolatedUserData = profileModule.resolveIsolatedUserData();
+let relaunchProfile = null;
+if (isolatedUserData) {
+  app.setPath("userData", path.resolve(isolatedUserData));
+} else {
+  relaunchProfile = profileModule.readRelaunchMarker();
+  if (relaunchProfile) {
+    app.setPath("userData", path.resolve(relaunchProfile.userData));
+    if (relaunchProfile.home) process.env.MYTUTOROS_HOME = relaunchProfile.home;
+  }
+}
+const profileIsExplicit = Boolean(isolatedUserData || relaunchProfile);
 
 const APP_TITLE = "MyTutorOS";
 const UPDATE_CHECK_DELAY_MS = 8000;
@@ -667,6 +686,9 @@ async function bootstrap() {
   appendLog(`runtime folder: ${paths.root}`);
   try {
     appendLog(`MyTutorOS ${app.getVersion()} starting; data folder ${homePath}`);
+    if (profileIsExplicit) {
+      appendLog(`profile isolation: userData ${app.getPath("userData")} (${isolatedUserData ? "explicit" : "relaunch marker"})`);
+    }
     if (!(await startMonolithWithRecovery())) return;
     if (app.isPackaged) setTimeout(() => checkForUpdates({ manual: false }), UPDATE_CHECK_DELAY_MS).unref?.();
   } catch (error) {
@@ -1191,6 +1213,12 @@ function checkForUpdates({ manual }) {
 
 async function installUpdate() {
   quitting = true;
+  // An explicitly isolated profile must survive the NSIS relaunch, which drops CLI args and the
+  // startup environment: leave the short-lived marker the relaunched app consumes (item 232).
+  if (profileIsExplicit) {
+    const written = profileModule.writeRelaunchMarker({ userData: app.getPath("userData"), home: homePath });
+    appendLog(`update relaunch profile marker: ${written.length ? written.join(", ") : "could not be written"}`);
+  }
   await stopRuntime();
   // Silent install, then relaunch. The installer replaces the app folder, not the data home.
   autoUpdater().quitAndInstall(true, true);
