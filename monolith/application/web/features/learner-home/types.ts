@@ -299,7 +299,26 @@ export interface LessonThreadTurnView {
   quiz?: unknown;
   /** The grades the turn produced, in their stored wire shape; absent when it graded none. */
   quiz_results?: unknown[];
+  /** The turn's timeline rows, reduced on the server from its event log; absent when it has none. */
+  activity?: LessonActivityRowView[];
 }
+
+/** One timeline row of a stored turn, in the wire shape the server reduces it to. */
+export type LessonActivityRowView =
+  | {
+      type: "tool";
+      key: string;
+      call_id: string;
+      name: string;
+      label: string;
+      kind: string;
+      args: string;
+      status: "running" | "ok" | "failed";
+      summary: string;
+      duration_ms: number | null;
+    }
+  | { type: "thinking"; key: string; text: string }
+  | { type: "status"; key: string; code: string; text: string };
 
 export interface LessonThreadView {
   conversation_id: string;

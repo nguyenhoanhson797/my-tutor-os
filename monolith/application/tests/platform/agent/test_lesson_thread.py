@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 import pytest
+from sqlalchemy import event as sa_event
 from sqlalchemy import func, select
 
 from mytutoros.platform.agent import tasks
@@ -395,3 +396,72 @@ def test_a_stored_card_wins_over_its_log_and_a_malformed_logged_card_is_left_out
     assert first["quiz"] == CARD
     assert second["reply"] == "Quick check again."
     assert "quiz" not in second
+
+
+TOOL_CALL = {
+    "call_id": "c1",
+    "name": "lesson.read",
+    "label": "Reading lesson 'Angles'",
+    "kind": "read",
+    "args": "lesson_id=l1",
+}
+TOOL_RESULT = {"call_id": "c1", "ok": True, "summary": "6 blocks", "duration_ms": 300}
+
+
+def _tool_turn(session, actor, enrollment, lesson, key, created_at):
+    turn = _start(session, actor, enrollment, lesson, key)
+    _answer(session, turn, reply="Angles add to 90.", created_at=created_at)
+    append_event(session, UUID(turn["id"]), "tool_call", TOOL_CALL)
+    append_event(session, UUID(turn["id"]), "tool_result", TOOL_RESULT)
+    return turn
+
+
+def test_a_stored_turn_carries_the_timeline_rows_of_its_own_log(planner_db):
+    # The rows are reduced from the turn's log on the server, so a reload draws them from the thread.
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
+    plain = _start(session, actor, enrollment, lesson, "rows-plain")
+    _answer(session, plain, reply="Plain answer.", created_at=DAY_ONE)
+    _tool_turn(session, actor, enrollment, lesson, "rows-tool", DAY_ONE + timedelta(minutes=1))
+
+    first, second = lesson_thread(session, actor, enrollment, lesson)["turns"]
+    assert "activity" not in first
+    assert second["activity"] == [
+        {
+            "type": "tool",
+            "key": "c1",
+            "call_id": "c1",
+            "name": "lesson.read",
+            "label": "Reading lesson 'Angles'",
+            "kind": "read",
+            "args": "lesson_id=l1",
+            "status": "ok",
+            "summary": "6 blocks",
+            "duration_ms": 300,
+        }
+    ]
+
+
+@pytest.mark.parametrize("turns", [0, 1, 5, 10])
+def test_the_thread_reads_the_event_log_in_one_query_however_many_turns_it_has(planner_db, turns):
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
+    for index in range(turns):
+        _tool_turn(
+            session, actor, enrollment, lesson, f"reads-{index}", DAY_ONE + timedelta(minutes=index)
+        )
+    reads = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        if "platform_agent_events" in statement and statement.lstrip().upper().startswith("SELECT"):
+            reads.append(statement)
+
+    connection = session.connection()
+    sa_event.listen(connection, "before_cursor_execute", record)
+    try:
+        view = lesson_thread(session, actor, enrollment, lesson)
+    finally:
+        sa_event.remove(connection, "before_cursor_execute", record)
+
+    assert len(view["turns"]) == turns
+    assert all("activity" in turn for turn in view["turns"])
+    # One indexed read for the whole thread; a thread with no turns reads no log at all.
+    assert len(reads) == (1 if turns else 0)

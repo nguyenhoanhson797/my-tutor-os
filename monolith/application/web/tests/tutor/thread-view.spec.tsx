@@ -365,6 +365,57 @@ describe("the lesson thread", () => {
       expect(backend.tasks()).toHaveLength(2);
       expect(backend.state.turns).toHaveLength(1);
     });
+
+    // The requests a lesson opens with, whatever the number of stored turns. Two quiz blocks make the two
+    // attempts reads: one per quiz block, not one per turn. A turn's event log is never read.
+    const LESSON_OPEN_REQUESTS = [
+      "GET /agent/lesson-threads/e1/l1",
+      "GET /agent/status",
+      "GET /enrollments/e1",
+      "GET /enrollments/e1/attempts?lesson_id=l1&block_id=q1&limit=100",
+      "GET /enrollments/e1/attempts?lesson_id=l1&block_id=q2&limit=100",
+      "GET /enrollments/e1/lessons/l1",
+      "GET /enrollments/e1/notes/h1",
+      "GET /lesson-settings",
+      "GET /releases/rel1",
+    ].sort();
+
+    it("makes the same requests for 0, 1, 5 and 10 stored turns, with no event read", async () => {
+      const row = {
+        type: "tool" as const,
+        key: "c1",
+        call_id: "c1",
+        name: "lesson.read",
+        label: "Reading lesson 'Angles'",
+        kind: "read",
+        args: "lesson_id=l1",
+        status: "ok" as const,
+        summary: "6 blocks",
+        duration_ms: 300,
+      };
+      for (const count of [0, 1, 5, 10]) {
+        const turns = Array.from({ length: count }, (_, index) =>
+          storedTurn({
+            task_id: `old${index + 1}`,
+            message: `Question ${index + 1}`,
+            reply: `Answer ${index + 1}`,
+            created_at: `2026-11-06T09:${String(index).padStart(2, "0")}:00Z`,
+            activity: [{ ...row, key: `c${index + 1}`, call_id: `c${index + 1}` }],
+          }),
+        );
+        const backend = await open({ lead: "only_when_asked", turns });
+        if (count) await inThread().findByText(`Answer ${count}`);
+        await act(async () => {
+          await new Promise(resolve => setTimeout(resolve, 50));
+        });
+
+        // Compared request by request, so a request that appears only at some count cannot hide.
+        const requests = backend.calls.map(call => `${call.init?.method ?? "GET"} ${call.path}`).sort();
+        expect(requests, `requests with ${count} stored turns`).toEqual(LESSON_OPEN_REQUESTS);
+        expect(backend.calls.filter(call => call.path.includes("/events"))).toHaveLength(0);
+        cleanup();
+      }
+    });
   });
 
   describe("without the tutor", () => {

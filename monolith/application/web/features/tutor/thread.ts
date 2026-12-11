@@ -23,7 +23,7 @@ export interface StoredTurn {
   /** `adapt` follows a missed question and `start` opens a lesson; neither shows a learner message. */
   turn: "chat" | "adapt" | "start";
   createdAt: string;
-  /** The turn's activity, when the stored view carried it. Otherwise it is replayed from its task log. */
+  /** The turn's timeline rows, reduced on the server from its event log; absent when it has none. */
   activity?: ChatActivityItem[];
   /** The card this turn presented, from the stored thread view; absent when it presented none. */
   quiz?: ChatQuiz;

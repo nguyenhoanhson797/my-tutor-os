@@ -14,7 +14,6 @@ import { ProposalCard } from "@/shared/chat/ProposalCard";
 import { DeferredQuizCard as QuizCard } from "@/shared/chat/DeferredQuizCard";
 import { applyQuizTurn } from "@/shared/chat/quiz";
 import type { ChatQuiz, QuizAnswer, QuizResult, QuizTurnState } from "@/shared/chat/quiz";
-import { useStoredActivity } from "@/shared/chat/storedActivity";
 import { QuestionCard } from "@/shared/ui";
 
 import type { StoredTurn, ThreadItem } from "./thread";
@@ -55,10 +54,8 @@ function TurnView({
   onSubmitQuiz: (quizId: string, answers: QuizAnswer[], summary: string) => void;
 }) {
   const { t } = useTranslation();
-  // A stored turn replays its own event log; a view that carried a persisted
-  // payload already has its rows.
-  const stored = useStoredActivity(turn.activity ? null : turn.taskId);
-  const activity = turn.activity ?? stored;
+  // The timeline rows came with the thread read, reduced on the server; nothing is read per turn.
+  const activity = turn.activity;
 
   return (
     <>
