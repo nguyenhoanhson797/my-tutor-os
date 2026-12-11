@@ -13,7 +13,7 @@
  * - Import: upload the bytes to quarantine (`POST /assets`), request the safety scan and wait
  *   for its approval, then queue `POST /packages/imports` and wait for the import job's report.
  */
-import { platformFetch, platformFetchBytes } from "@/shared/api/platform";
+import { platformFetch } from "@/shared/api/platform";
 import type { Level } from "@/shared/api/marketplace/contract";
 import type { LocalCourseOption, LocalPackageOps, LocalReleaseOption } from "@/features/settings/sections/marketplace/publish-install";
 
@@ -94,8 +94,8 @@ async function exportRelease(releaseId: string): Promise<Uint8Array> {
   const done = await pollJob(job.id, "Export");
   const resultId = resultIdOf(done, "Export");
   // The download is a binary file response (the sharing workspace links to it directly); the
-  // shared client's bytes read keeps the session handling in the one sanctioned place.
-  return platformFetchBytes(`/packages/results/${encodeURIComponent(resultId)}/download`);
+  // shared client's binary read keeps the session handling in the one sanctioned place.
+  return platformFetch<Uint8Array>(`/packages/results/${encodeURIComponent(resultId)}/download`, { binary: true });
 }
 
 async function importPackage(bytes: Uint8Array): Promise<{ courseId: string | null }> {

@@ -86,9 +86,9 @@ use a text-only course with `allow_export: true` in its license.
   by `GeneralSettingsPage`, consumed through `publish-install.ts`): export by job +
   download, import by quarantine upload + safety scan + import job — through the local
   product's own `platformFetch` (cookie, CSRF, tenant), exactly as the sharing workspace
-  already does. A generic `platformFetchBytes` was added to `shared/api/platform.ts` so
-  the binary download also goes through the sanctioned client (no raw `fetch`, no literal
-  `/api/v1/` outside it). The marketplace module and card import nothing local; the
+  already does. A generic `binary` read option was added to `platformFetch` in
+  `shared/api/platform.ts` so the binary download also goes through the sanctioned client
+  (no raw `fetch`, no literal `/api/v1/` outside it). The marketplace module and card import nothing local; the
   composition root passes the operations in, which keeps the seam test intact.
 - **UI** (`MarketplacePublishInstall.tsx`, shown in the signed-in account card only):
   catalog search, publish form (local course + release, listing fields, allow-export),

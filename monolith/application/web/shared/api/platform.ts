@@ -10,6 +10,8 @@ export class PlatformApiError extends Error {
 }
 export interface PlatformFetchOptions extends Omit<RequestInit, "body"> {
   body?: unknown; revision?: number; idempotencyKey?: string;
+  /** Answer the raw bytes instead of parsed JSON (a package download). */
+  binary?: boolean;
 }
 /**
  * The hung-read budget for the reads that paint the shell. On a desktop cold
@@ -73,7 +75,7 @@ export async function loadSession(force = false): Promise<SessionView> {
 }
 export async function platformFetch<T>(path: string, options: PlatformFetchOptions = {}): Promise<T> {
   const url = apiPath(path);
-  const { body, revision, idempotencyKey, ...init } = options;
+  const { body, revision, idempotencyKey, binary, ...init } = options;
   const method = (init.method || "GET").toUpperCase();
   const mutating = !["GET", "HEAD", "OPTIONS"].includes(method);
   const current = mutating ? await loadSession() : session;
@@ -96,6 +98,10 @@ export async function platformFetch<T>(path: string, options: PlatformFetchOptio
   // /auth/session (loadSession and the provider's rechecks) may mark the
   // visitor signed out. Invalidation here once emptied the session and the
   // shell bounced to /signin on a single refused settings read.
+  if (binary) {
+    if (!response.ok) return failResponse(response);
+    return new Uint8Array(await response.arrayBuffer()) as T;
+  }
   return readResponse<T>(response);
 }
 
@@ -113,21 +119,6 @@ export async function platformFetchConditional<T>(path: string, etag: string | n
   const response = await fetch(url, { method: "GET", headers, credentials: "include", cache: "no-store", signal: AbortSignal.timeout(SHELL_READ_TIMEOUT_MS) });
   if (response.status === 304) return null;
   return readResponse<T>(response);
-}
-
-/**
- * GET a product API path as raw bytes (a package download). Same session, tenant and
- * same-origin rules as `platformFetch`; the JSON reader is the only thing skipped, because
- * binary bodies are not JSON and must not be parsed as if they were.
- */
-export async function platformFetchBytes(path: string): Promise<Uint8Array> {
-  const url = apiPath(path);
-  const headers = new Headers({ Accept: "application/octet-stream, application/zip" });
-  if (session?.tenant) headers.set("X-Tenant-ID", session.tenant.id);
-  else headers.delete("X-Tenant-ID");
-  const response = await fetch(url, { method: "GET", headers, credentials: "include", cache: "no-store" });
-  if (!response.ok) return failResponse(response);
-  return new Uint8Array(await response.arrayBuffer());
 }
 
 /**
