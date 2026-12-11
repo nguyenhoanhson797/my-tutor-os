@@ -52,7 +52,7 @@ SKIP = {MANIFEST_PATH}
 # Ordered: the first group whose pattern matches a path owns it.
 GROUPS: list[tuple[str, list[str]]] = [
     ("This folder: entry point for the exam", [r"^agent/"]),
-    ("Engine and loop", [PA + r"(__init__|loop|gateway|tasks|langgraph_runner|deepagents_runner|adapters|models|navigation|conversations|cli_backend|quiz_turns)\.py$"]),
+    ("Engine and loop", [PA + r"(__init__|loop|gateway|tasks|langgraph_runner|deepagents_runner|adapters|models|navigation|conversations|cli_backend|quiz_turns|activity_rows)\.py$"]),
     ("Retrieval: keyword search over course text (no embeddings)", [PA + r"tools/builder\.py$"]),
     ("Tools", [PA + r"tools/", PA + r"tool_names\.py$", PA + r"(a2ui|surfaces)\.py$", PA + r"a2ui-standard-catalog\.json$"]),
     ("Modes, prompts and context", [PA + r"(modes|prompt_cache|workspace_skills)\.py$"]),
