@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -7,6 +8,7 @@ const path = require("node:path");
 const { createSessionKeeper, createTokenVault, tokensFile } = require("../src/marketplace-tokens");
 const {
   CHANNELS,
+  MAX_BINARY_LENGTH,
   configuredMarketplaceBase,
   createMarketplaceTransport,
   registerMarketplaceTransport,
@@ -449,4 +451,125 @@ test("every transport channel serves the product origin and refuses any other se
   assert.equal(calls.length, 1, "a refused sender never reaches the marketplace, and never uses the session");
   assert.ok(logs.some(line => line.includes("send refused (untrusted sender)")));
   for (const line of logs) assert.ok(!line.includes("SECRET") && !line.includes("/auth/me"), "refusals are logged without arguments");
+});
+
+// --------------------------------------------------------------------------- package bytes
+
+const PACKAGE_BYTES = new TextEncoder().encode("PK-fake-coursepkg-bytes");
+const packageDigest = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+
+test("a package upload sends the bytes unchanged, with the digest main recomputed and the vault's bearer", async () => {
+  const stored = { package_id: "pkg_0123456789abcdef", release_id: "rel-1", sha256: packageDigest(PACKAGE_BYTES), size_bytes: PACKAGE_BYTES.length, manifest: { format: "coursepkg" } };
+  const { transport, calls } = await signedIn({ "PUT /releases/rel-1/package": () => json(201, stored) });
+  const answer = await transport.send({
+    path: "/releases/rel-1/package",
+    method: "PUT",
+    auth: "session",
+    binaryBody: PACKAGE_BYTES,
+    binarySha256: packageDigest(PACKAGE_BYTES),
+    idempotencyKey: "publish-rel-1-v1",
+  });
+
+  assert.deepEqual(answer, { ok: true, status: 201, json: stored });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url.toString(), `${BASE}/api/v1/releases/rel-1/package`);
+  assert.deepEqual(calls[0].init.body, PACKAGE_BYTES, "the bytes cross unchanged");
+  assert.equal(calls[0].headers.get("content-type"), "application/octet-stream");
+  assert.equal(calls[0].headers.get("x-content-sha256"), packageDigest(PACKAGE_BYTES));
+  assert.equal(calls[0].headers.get("idempotency-key"), "publish-rel-1-v1");
+  assert.equal(calls[0].headers.get("authorization"), "Bearer access-SECRET-1");
+  assert.equal(calls[0].init.credentials, "omit", "never a cookie jar");
+  assert.ok(!JSON.stringify(answer).includes("SECRET"));
+});
+
+test("the page cannot name the digest header: a claimed digest that disagrees with the bytes is refused before the network", async () => {
+  const { transport, calls } = await signedIn({});
+  const answer = await transport.send({
+    path: "/releases/rel-1/package",
+    method: "PUT",
+    auth: "session",
+    binaryBody: PACKAGE_BYTES,
+    binarySha256: "0".repeat(64),
+    headers: { "X-Content-Sha256": "0".repeat(64), Authorization: "Bearer page-made" },
+  });
+  assert.deepEqual(answer, { ok: false, error: { status: 422, code: "bad_digest", message: "The package digest does not match its bytes.", retry_after: null } });
+  assert.equal(calls.length, 0, "a digest mismatch never reaches the network");
+});
+
+test("an oversize package is refused under the contract's name, before the vault or the network", async () => {
+  const { transport, calls } = await signedIn({});
+  const answer = await transport.send({
+    path: "/releases/rel-1/package",
+    method: "PUT",
+    auth: "session",
+    binaryBody: new Uint8Array(MAX_BINARY_LENGTH + 1),
+  });
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.status, 413);
+  assert.equal(answer.error.code, "payload_too_large");
+  assert.equal(calls.length, 0);
+});
+
+test("a closed marketplace refuses a package upload with the named reason, and never touches the vault", async () => {
+  const vault = countingVault();
+  const keeper = createSessionKeeper({ vault, log: () => {} });
+  const transport = createMarketplaceTransport({
+    base: { url: "", problem: "unset" },
+    keeper,
+    fetchImpl: async () => { throw new Error("no network when closed"); },
+    log: () => {},
+  });
+  const answer = await transport.send({ path: "/releases/rel-1/package", method: "PUT", auth: "session", binaryBody: PACKAGE_BYTES });
+  assert.equal(answer.error.code, "marketplace_host_not_configured");
+  assert.deepEqual(vault.calls, { available: 0, load: 0, save: 0, clear: 0 }, "no vault call of any kind");
+});
+
+test("a signed-out package upload answers no_session and makes no network call", async () => {
+  const { transport, calls } = setup({});
+  const answer = await transport.send({ path: "/releases/rel-1/package", method: "PUT", auth: "session", binaryBody: PACKAGE_BYTES });
+  assert.deepEqual(answer, { ok: false, error: { status: 401, code: "no_session", message: "You are not signed in to the marketplace.", retry_after: null } });
+  assert.equal(calls.length, 0);
+});
+
+test("malformed package requests are refused as invalid, and nothing reaches the network", async () => {
+  const { transport, calls } = await signedIn({});
+  const refused = [
+    { path: "/releases/rel-1/package", method: "PUT", auth: "session", binaryBody: "not-bytes" },
+    { path: "/releases/rel-1/package", method: "PUT", auth: "session", binaryBody: PACKAGE_BYTES, body: { x: 1 } },
+    { path: "/releases/rel-1/package", method: "GET", auth: "session", binaryBody: PACKAGE_BYTES },
+    { path: "/releases/rel-1/package", method: "PUT", auth: "refresh", binaryBody: PACKAGE_BYTES },
+    { path: "/releases/rel-1/package", method: "PUT", auth: "session", binaryBody: PACKAGE_BYTES, binarySha256: "XYZ" },
+    { path: "/releases/rel-1/package", method: "PUT", auth: "session", binaryBody: PACKAGE_BYTES, idempotencyKey: "has space" },
+    { path: "/releases/rel-1/package", method: "PUT", auth: "session", binaryBody: PACKAGE_BYTES, expectBinary: "yes" },
+  ];
+  for (const request of refused) {
+    const answer = await transport.send(request);
+    assert.equal(answer.ok, false, JSON.stringify(request)?.slice(0, 80));
+    assert.equal(answer.error.code, "invalid_request");
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("a package download answers with bytes main read, capped, and a refusal still typed as JSON", async () => {
+  const { transport, calls } = await signedIn({
+    "GET /entitlements/ent-1/package": () => new Response(PACKAGE_BYTES, { status: 200, headers: { "Content-Type": "application/zip", "Set-Cookie": "sid=HEADER-SECRET" } }),
+  });
+  const answer = await transport.send({ path: "/entitlements/ent-1/package", auth: "session", expectBinary: true });
+  assert.equal(answer.ok, true);
+  assert.equal(answer.status, 200);
+  assert.deepEqual(answer.bytes, PACKAGE_BYTES);
+  assert.equal(calls[0].headers.get("authorization"), "Bearer access-SECRET-1");
+  assert.equal(calls[0].init.credentials, "omit");
+  assert.ok(!JSON.stringify({ ...answer, bytes: undefined }).includes("SECRET"), "no header value comes back");
+
+  const refused = await signedIn({ "GET /entitlements/ent-1/package": () => json(403, { code: "forbidden", message: "This entitlement was revoked." }) });
+  assert.deepEqual(await refused.transport.send({ path: "/entitlements/ent-1/package", auth: "session", expectBinary: true }), {
+    ok: false,
+    error: { status: 403, code: "forbidden", message: "This entitlement was revoked.", retry_after: null },
+  });
+
+  const oversize = await signedIn({ "GET /entitlements/ent-1/package": () => new Response(new Uint8Array(MAX_BINARY_LENGTH + 1), { status: 200 }) });
+  const tooBig = await oversize.transport.send({ path: "/entitlements/ent-1/package", auth: "session", expectBinary: true });
+  assert.equal(tooBig.ok, false);
+  assert.equal(tooBig.error.code, "payload_too_large");
 });

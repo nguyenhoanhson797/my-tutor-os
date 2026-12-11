@@ -35,3 +35,54 @@ export function resolveMarketplaceBase(raw: string | undefined | null): Marketpl
 export function configuredMarketplaceBase(): MarketplaceBase {
   return resolveMarketplaceBase(process.env.NEXT_PUBLIC_MARKETPLACE_URL);
 }
+
+/**
+ * The marketplace's pinned signing key, from the build's
+ * `NEXT_PUBLIC_MARKETPLACE_SIGNING_PUBLIC_KEY` (the unpadded base64url of the raw Ed25519 public
+ * key) and optionally `NEXT_PUBLIC_MARKETPLACE_SIGNING_KEY_ID`. A public key is not a secret, so
+ * it is inlined like the origin; the service prints its own (`python -m marketplace.signing`).
+ *
+ * Unset or malformed means no key is pinned, and the install path then refuses to trust any
+ * signed statement: fail closed, never skip the signature check. The key id, when set, must also
+ * match the statements' `key_id`.
+ */
+export interface MarketplaceSigningKey {
+  /** Unpadded base64url raw public key, exactly as configured. */
+  publicKey: string;
+  /** The pinned `key_id`, or null when the build pins key material only. */
+  keyId: string | null;
+}
+
+function decodeBase64Url(value: string): Uint8Array | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) return null;
+  try {
+    const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const binary = atob(padded);
+    return Uint8Array.from(binary, char => char.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+/** The pinned signing key from configured values, or null when this build pins none. */
+export function resolveMarketplaceSigningKey(
+  rawKey: string | undefined | null,
+  rawKeyId: string | undefined | null,
+): MarketplaceSigningKey | null {
+  const publicKey = (rawKey ?? "").trim();
+  if (!publicKey) return null;
+  const decoded = decodeBase64Url(publicKey);
+  // An Ed25519 public key is 32 raw bytes; anything else is not a key this build can check with.
+  if (!decoded || decoded.length !== 32) return null;
+  const keyId = (rawKeyId ?? "").trim();
+  return { publicKey, keyId: keyId || null };
+}
+
+/** The build's pinned signing key, read once. Written out in full so Next inlines the values. */
+export function configuredMarketplaceSigningKey(): MarketplaceSigningKey | null {
+  return resolveMarketplaceSigningKey(
+    process.env.NEXT_PUBLIC_MARKETPLACE_SIGNING_PUBLIC_KEY,
+    process.env.NEXT_PUBLIC_MARKETPLACE_SIGNING_KEY_ID,
+  );
+}

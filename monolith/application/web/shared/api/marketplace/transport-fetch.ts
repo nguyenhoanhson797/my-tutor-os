@@ -24,6 +24,9 @@ import type { PageTokenStore } from "./token-store";
 import {
   inDesktopShell,
   isMarketplacePath,
+  isSha256Hex,
+  MAX_PACKAGE_BYTES,
+  sha256Hex,
   type MarketplaceTransport,
   type TransportReply,
   type TransportRequest,
@@ -71,6 +74,23 @@ export function createFetchTransport(options: FetchTransportOptions): Marketplac
       const generation = store.generation;
       const headers = new Headers({ Accept: "application/json" });
       let body = request.body;
+      // A package upload refuses before the network, exactly as the desktop's main process does:
+      // the digest is recomputed from the bytes, so a claimed digest that disagrees is `bad_digest`.
+      let binary: Uint8Array | undefined;
+      if (request.binaryBody !== undefined) {
+        binary = request.binaryBody;
+        if (body !== undefined || method === "GET" || binary.length > MAX_PACKAGE_BYTES) {
+          return { status: 413, json: { code: "payload_too_large", message: "The package is larger than the marketplace accepts." }, retryAfterSeconds: null };
+        }
+        const digest = await sha256Hex(binary);
+        if ((request.binarySha256 !== undefined && !isSha256Hex(request.binarySha256)) || (request.binarySha256 !== undefined && request.binarySha256 !== digest)) {
+          return { status: 422, json: { code: "bad_digest", message: "The package digest does not match its bytes." }, retryAfterSeconds: null };
+        }
+        headers.set("Content-Type", "application/octet-stream");
+        headers.set("X-Content-Sha256", digest);
+        body = undefined;
+      }
+      if (request.idempotencyKey !== undefined) headers.set("Idempotency-Key", request.idempotencyKey);
       if (request.auth !== "none") {
         const tokens = await store.load();
         if (!tokens) return noSession();
@@ -85,7 +105,7 @@ export function createFetchTransport(options: FetchTransportOptions): Marketplac
         response = await fetcher.call(globalThis, `${baseUrl}/api/v1${path}`, {
           method,
           headers,
-          body: body === undefined ? undefined : JSON.stringify(body),
+          body: binary !== undefined ? (binary as BodyInit) : body === undefined ? undefined : JSON.stringify(body),
           // Never the local session cookie, or any cookie: the marketplace identity is bearer-only.
           credentials: "omit",
           cache: "no-store",
@@ -97,10 +117,17 @@ export function createFetchTransport(options: FetchTransportOptions): Marketplac
         throw new MarketplaceNetworkError({ cause });
       }
 
-      const json: unknown = await response.json().catch(() => null);
       const retryHeader = response.headers.get("Retry-After");
       const wait = Number(retryHeader);
       const retryAfterSeconds = retryHeader && Number.isFinite(wait) && wait >= 0 ? wait : null;
+      if (request.expectBinary && response.ok) {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.length > MAX_PACKAGE_BYTES) {
+          return { status: 413, json: { code: "payload_too_large", message: "The package is larger than this build accepts." }, retryAfterSeconds: null };
+        }
+        return { status: response.status, json: null, retryAfterSeconds, bytes };
+      }
+      const json: unknown = await response.json().catch(() => null);
       if (!response.ok || method !== "POST" || !TOKEN_PATHS.has(path.split("?")[0])) {
         return { status: response.status, json, retryAfterSeconds };
       }

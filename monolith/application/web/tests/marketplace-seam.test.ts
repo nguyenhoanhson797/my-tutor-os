@@ -188,8 +188,8 @@ test("the interface between the client and a transport carries a decision, never
     const body = new RegExp(`interface ${name}` + String.raw`\s*\{([\s\S]*?)\n\}`).exec(source)?.[1] ?? "";
     return [...body.matchAll(/^\s*(?:readonly\s+)?(\w+)\??\s*[:(]/gm)].map(match => match[1]);
   };
-  assert.deepEqual(fields("TransportRequest"), ["method", "body", "signal", "auth"]);
-  assert.deepEqual(fields("TransportReply"), ["status", "json", "retryAfterSeconds"]);
+  assert.deepEqual(fields("TransportRequest"), ["method", "body", "signal", "auth", "binaryBody", "binarySha256", "idempotencyKey", "expectBinary"]);
+  assert.deepEqual(fields("TransportReply"), ["status", "json", "retryAfterSeconds", "bytes"]);
   assert.deepEqual(fields("MarketplaceTransport"), ["kind", "store", "status", "send"]);
   assert.match(source, /type TransportAuth = "none" \| "session" \| "refresh";/);
 });

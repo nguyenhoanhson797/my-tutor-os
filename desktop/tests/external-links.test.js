@@ -181,3 +181,37 @@ test("the preload forwards only path, method, body and auth, and refuses a reque
   }
   assert.equal(invocations.length, 1, "a malformed request never reaches the main process");
 });
+
+test("the preload forwards a package operation's bytes and flags, and nothing else", async () => {
+  const transport = require("../src/marketplace-transport");
+  const { exposed, invocations } = loadPreload();
+  const market = exposed.mytutorosDesktop.marketplaceTransport;
+  const bytes = new Uint8Array([80, 75, 3, 4]);
+
+  await market.send({
+    path: "/releases/rel-1/package",
+    method: "PUT",
+    auth: "session",
+    binaryBody: bytes,
+    binarySha256: "a".repeat(64),
+    idempotencyKey: "publish-rel-1",
+    expectBinary: true,
+    headers: { Authorization: "Bearer page-made" },
+    token: "page-made",
+  });
+  assert.deepEqual(invocations, [
+    {
+      channel: transport.CHANNELS.send,
+      url: {
+        path: "/releases/rel-1/package",
+        method: "PUT",
+        body: undefined,
+        auth: "session",
+        binaryBody: bytes,
+        binarySha256: "a".repeat(64),
+        idempotencyKey: "publish-rel-1",
+        expectBinary: true,
+      },
+    },
+  ]);
+});

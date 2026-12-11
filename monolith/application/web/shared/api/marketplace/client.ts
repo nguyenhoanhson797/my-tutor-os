@@ -16,18 +16,33 @@
  *   loops. Refresh tokens rotate, so concurrent refreshes share one request.
  */
 import {
+  ContractShapeError,
   DEVICE_GRANT_TYPE,
   parseAccount,
   parseDeviceCode,
+  parseEntitlementPackage,
+  parseEntitlementPage,
   parseErrorBody,
+  parseListingDetail,
+  parseListingPage,
   parseOAuthError,
+  parseOwnerListing,
   parseSession,
+  parseStoredPackage,
   parseTokenSummary,
   type Account,
+  type CatalogSearch,
   type DeviceCode,
   type DeviceCodeRequest,
   type DeviceTokenRequest,
+  type EntitlementPackage,
+  type EntitlementPage,
+  type ListingDetail,
+  type ListingPage,
+  type ListingSubmission,
+  type OwnerListing,
   type Session,
+  type StoredPackage,
 } from "./contract";
 import {
   isTransientMarketplaceError,
@@ -37,6 +52,7 @@ import {
 } from "./errors";
 import type { SessionStamp, TokenStore } from "./token-store";
 import { isMarketplacePath, type MarketplaceProblem, type MarketplaceTransport, type TransportAuth, type TransportReply } from "./transport";
+import { MAX_PACKAGE_BYTES, sha256Hex } from "./transport-types";
 
 /** Refresh when the access token has less than this left, so a request is not sent already stale. */
 const REFRESH_SKEW_MS = 30_000;
@@ -62,6 +78,13 @@ export interface MarketplaceRequestInit {
   method?: string;
   body?: unknown;
   signal?: AbortSignal;
+  /** Raw package bytes for the one binary operation; never travels with a JSON `body`. */
+  binaryBody?: Uint8Array;
+  /** The claimed digest of `binaryBody`; the transport recomputes it from the bytes. */
+  binarySha256?: string;
+  idempotencyKey?: string;
+  /** Ask for the answer's bytes (a package download) instead of its parsed body. */
+  expectBinary?: boolean;
 }
 
 /** A marketplace answer: its status, its parsed body and any Retry-After. Never a header, never a token. */
@@ -78,6 +101,27 @@ export interface MarketplaceClient {
   pollDeviceToken(deviceCode: string, signal?: AbortSignal): Promise<DevicePollResult>;
   getSession(signal?: AbortSignal): Promise<Session>;
   getMe(signal?: AbortSignal): Promise<Account>;
+  /** `submitListing`: create the listing (and its release) for one of the caller's courses. */
+  submitListing(courseId: string, submission: ListingSubmission, signal?: AbortSignal): Promise<OwnerListing>;
+  /** `getOwnerListing`: the caller's own listing, whatever its moderation state. */
+  getOwnerListing(listingId: string, signal?: AbortSignal): Promise<OwnerListing>;
+  /**
+   * `uploadReleasePackage`: attach locally built `.coursepkg` bytes to a release the caller owns.
+   * The digest is taken from the bytes here; each transport recomputes it before any network call.
+   */
+  uploadReleasePackage(releaseId: string, bytes: Uint8Array, options?: { idempotencyKey?: string; signal?: AbortSignal }): Promise<StoredPackage>;
+  /** `buildReleasePackage`: have the service build (and keep) a release's package from the listing. */
+  buildReleasePackage(releaseId: string, signal?: AbortSignal): Promise<StoredPackage>;
+  /** `searchCatalogListings`: the public catalog. Never carries a token. */
+  searchCatalogListings(search?: CatalogSearch, signal?: AbortSignal): Promise<ListingPage>;
+  /** `getCatalogListing`: one published listing. Never carries a token. */
+  getCatalogListing(listingId: string, signal?: AbortSignal): Promise<ListingDetail>;
+  /** `listEntitlements`: the signed-in buyer's library. */
+  listEntitlements(options?: { cursor?: string; limit?: number; signal?: AbortSignal }): Promise<EntitlementPage>;
+  /** `getEntitlementPackageStatements`: the canonical signed statements about a package. */
+  getEntitlementPackageStatements(entitlementId: string, signal?: AbortSignal): Promise<EntitlementPackage>;
+  /** `getEntitlementPackage`: the `.coursepkg` bytes an entitlement gives access to. */
+  getEntitlementPackageBytes(entitlementId: string, signal?: AbortSignal): Promise<Uint8Array>;
   hasTokens(): Promise<boolean>;
   /** Forgets the session. v1 has no revoke operation, so the service is not told. */
   signOut(): Promise<void>;
@@ -115,7 +159,26 @@ export function createMarketplaceClient(options: MarketplaceClientOptions): Mark
 
   async function send(path: string, init: MarketplaceRequestInit, auth: TransportAuth): Promise<TransportReply> {
     if (!isMarketplacePath(path)) throw new Error("Expected a marketplace API path");
-    return transport.send(path, { method: (init.method ?? "GET").toUpperCase(), body: init.body, signal: init.signal, auth });
+    return transport.send(path, {
+      method: (init.method ?? "GET").toUpperCase(),
+      body: init.body,
+      signal: init.signal,
+      auth,
+      binaryBody: init.binaryBody,
+      binarySha256: init.binarySha256,
+      idempotencyKey: init.idempotencyKey,
+      expectBinary: init.expectBinary,
+    });
+  }
+
+  /** A path with its given query values; the path itself is checked again in `send`. */
+  function withQuery(path: string, values: Record<string, string | number | undefined>): string {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(values)) {
+      if (value !== undefined && value !== "") query.set(key, String(value));
+    }
+    const text = query.toString();
+    return text ? `${path}?${text}` : path;
   }
 
   /** The timing of what the store holds, and nothing else of it. */
@@ -205,6 +268,10 @@ export function createMarketplaceClient(options: MarketplaceClientOptions): Mark
     return { ...reply, ok: succeeded(reply) };
   }
 
+  async function publicFetch(path: string, init: MarketplaceRequestInit = {}): Promise<MarketplaceReply> {
+    return asReply(await send(path, init, "none"));
+  }
+
   function parsed<T>(reply: TransportReply, parse: (value: unknown) => T): T {
     if (!succeeded(reply)) throw failure(reply);
     return parse(reply.json);
@@ -245,6 +312,39 @@ export function createMarketplaceClient(options: MarketplaceClientOptions): Mark
     },
     getSession: async signal => parsed(await authorizedFetch("/auth/session", { signal }), parseSession),
     getMe: async signal => parsed(await authorizedFetch("/auth/me", { signal }), parseAccount),
+    submitListing: async (courseId, submission, signal) =>
+      parsed(await authorizedFetch(`/courses/${encodeURIComponent(courseId)}/listings`, { method: "POST", body: submission, signal }), parseOwnerListing),
+    getOwnerListing: async (listingId, signal) =>
+      parsed(await authorizedFetch(`/listings/${encodeURIComponent(listingId)}`, { signal }), parseOwnerListing),
+    async uploadReleasePackage(releaseId, bytes, options = {}) {
+      if (bytes.length > MAX_PACKAGE_BYTES) {
+        throw new MarketplaceHttpError(413, "payload_too_large", "The package is larger than the marketplace accepts.");
+      }
+      const reply = await authorizedFetch(`/releases/${encodeURIComponent(releaseId)}/package`, {
+        method: "PUT",
+        binaryBody: bytes,
+        binarySha256: await sha256Hex(bytes),
+        idempotencyKey: options.idempotencyKey,
+        signal: options.signal,
+      });
+      return parsed(reply, parseStoredPackage);
+    },
+    buildReleasePackage: async (releaseId, signal) =>
+      parsed(await authorizedFetch(`/releases/${encodeURIComponent(releaseId)}/package`, { method: "POST", signal }), parseStoredPackage),
+    searchCatalogListings: async (search = {}, signal) =>
+      parsed(await publicFetch(withQuery("/catalog/listings", { ...search }), { signal }), parseListingPage),
+    getCatalogListing: async (listingId, signal) =>
+      parsed(await publicFetch(`/catalog/listings/${encodeURIComponent(listingId)}`, { signal }), parseListingDetail),
+    listEntitlements: async (options = {}) =>
+      parsed(await authorizedFetch(withQuery("/entitlements", { cursor: options.cursor, limit: options.limit }), { signal: options.signal }), parseEntitlementPage),
+    getEntitlementPackageStatements: async (entitlementId, signal) =>
+      parsed(await authorizedFetch(`/entitlements/${encodeURIComponent(entitlementId)}/package/statements`, { signal }), parseEntitlementPackage),
+    async getEntitlementPackageBytes(entitlementId, signal) {
+      const reply = await authorizedFetch(`/entitlements/${encodeURIComponent(entitlementId)}/package`, { signal, expectBinary: true });
+      if (!reply.ok) throw failure(reply);
+      if (!reply.bytes) throw new ContractShapeError("package bytes");
+      return reply.bytes;
+    },
     async hasTokens() {
       return (await current()) !== null;
     },
@@ -254,7 +354,7 @@ export function createMarketplaceClient(options: MarketplaceClientOptions): Mark
       refreshing = null;
       await store.clear();
     },
-    publicFetch: async (path, init = {}) => asReply(await send(path, init, "none")),
+    publicFetch,
     authorizedFetch,
     onSignedOut(listener) {
       listeners.add(listener);

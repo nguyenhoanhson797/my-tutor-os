@@ -25,7 +25,19 @@ export interface DesktopTokenBridge {
 /** `window.mytutorosDesktop.marketplaceTransport`. */
 export interface DesktopSendBridge {
   status(): Promise<unknown>;
-  send(request: { path: string; method?: string; body?: unknown; auth: TransportAuth }): Promise<unknown>;
+  send(request: {
+    path: string;
+    method?: string;
+    body?: unknown;
+    auth: TransportAuth;
+    /** Package bytes for a binary operation; main derives every header from them. */
+    binaryBody?: Uint8Array;
+    /** The page's claimed digest of `binaryBody`; main recomputes it and refuses a mismatch. */
+    binarySha256?: string;
+    idempotencyKey?: string;
+    /** Ask main for the answer's bytes (`bytes` in the reply) instead of its parsed body. */
+    expectBinary?: boolean;
+  }): Promise<unknown>;
 }
 
 export interface DesktopBridges {
@@ -118,12 +130,28 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal | undefined): Promis
   });
 }
 
+/** The package bytes of a binary answer, in whatever shape the bridge carried them, or null. */
+function toBytes(value: unknown): Uint8Array | null {
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (Array.isArray(value) && value.every(item => typeof item === "number")) return Uint8Array.from(value);
+  if (typeof value === "string" && value) {
+    try {
+      const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
+      return Uint8Array.from(binary, char => char.charCodeAt(0));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 /** Main's answer as a transport reply. Status 0, or an answer in no known shape, is "could not be reached". */
 function toReply(raw: unknown): TransportReply {
   if (raw && typeof raw === "object") {
     const answer = raw as Record<string, unknown>;
     if (answer.ok === true && typeof answer.status === "number") {
-      return { status: answer.status, json: answer.json ?? null, retryAfterSeconds: null };
+      return { status: answer.status, json: answer.json ?? null, retryAfterSeconds: null, bytes: toBytes(answer.bytes) };
     }
     const error = answer.ok === false && answer.error && typeof answer.error === "object" ? (answer.error as Record<string, unknown>) : null;
     if (error && typeof error.status === "number" && error.status > 0 && typeof error.code === "string" && typeof error.message === "string") {
@@ -151,7 +179,19 @@ export function createDesktopTransport(bridges: DesktopBridges): MarketplaceTran
     async send(path, request: TransportRequest) {
       let raw: unknown;
       try {
-        raw = await abortable(bridges.market.send({ path, method: request.method, body: request.body, auth: request.auth }), request.signal);
+        raw = await abortable(
+          bridges.market.send({
+            path,
+            method: request.method,
+            body: request.body,
+            auth: request.auth,
+            binaryBody: request.binaryBody,
+            binarySha256: request.binarySha256,
+            idempotencyKey: request.idempotencyKey,
+            expectBinary: request.expectBinary,
+          }),
+          request.signal,
+        );
       } catch (cause) {
         throw cause instanceof MarketplaceNetworkError ? cause : new MarketplaceNetworkError({ cause });
       }

@@ -60,6 +60,12 @@ const MarketplaceAccountCard = dynamic(
   { ssr: false },
 );
 
+// The local half of the marketplace round trip (export/import through this product's own API),
+// loaded with the card's publish panel rather than with first paint. The marketplace seam stays
+// pure: the card receives these operations, it never imports them.
+const loadLocalPackage = async (): Promise<import("@/features/settings/sections/marketplace/publish-install").LocalPackageOps> =>
+  (await import("@/features/settings/sections/marketplace-local/localPackage")).localPackageOps;
+
 function LanguageSelect({
   label,
   value,
@@ -400,7 +406,7 @@ export default function GeneralSettingsPage() {
         )}
       </SettingsAdvanced>
 
-      <MarketplaceAccountCard />
+      <MarketplaceAccountCard loadLocalPackage={loadLocalPackage} />
 
       {/*
         Settings > About is folded into General by the six-page plan
