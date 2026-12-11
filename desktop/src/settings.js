@@ -17,6 +17,11 @@ function defaults(userData) {
   };
 }
 
+/** The explicit MYTUTOROS_HOME override for this launch, or "" when unset. */
+function envHome() {
+  return String(process.env.MYTUTOROS_HOME || "").trim();
+}
+
 function loadSettings(userData) {
   const fallback = defaults(userData);
   const file = settingsFile(userData);
@@ -25,7 +30,10 @@ function loadSettings(userData) {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
     settings = {
-      home: typeof parsed.home === "string" && parsed.home.trim() ? parsed.home : fallback.home,
+      // An explicit MYTUTOROS_HOME wins over the saved home (item 232): an existing profile's
+      // settings.json must not silently redirect an isolated test launch onto the real home.
+      // saveSettings preserves the saved home on disk in that case, so this stays session-only.
+      home: envHome() || (typeof parsed.home === "string" && parsed.home.trim() ? parsed.home : fallback.home),
       updateFeedUrl: typeof parsed.updateFeedUrl === "string" ? parsed.updateFeedUrl : fallback.updateFeedUrl,
       keepStackWarm: typeof parsed.keepStackWarm === "boolean" ? parsed.keepStackWarm : fallback.keepStackWarm,
     };
@@ -42,10 +50,28 @@ function loadSettings(userData) {
   return settings;
 }
 
+/** The home recorded in an existing settings file, or "" when there is none to read. */
+function savedHome(userData) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(settingsFile(userData), "utf8"));
+    return typeof parsed.home === "string" ? parsed.home.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
 function saveSettings(userData, settings) {
   fs.mkdirSync(userData, { recursive: true });
+  // MYTUTOROS_HOME is a per-launch override (item 232): never persist it over a different home
+  // an existing settings file already records. That file may belong to the real profile while
+  // only the home was isolated for this launch; writing the override home into it would
+  // redirect the owner's next ordinary launch. With no existing file, the profile is new and
+  // the override home is its home to record.
+  const override = envHome();
+  const recorded = savedHome(userData);
+  const preserveRecorded = override && recorded && recorded !== override;
   const value = {
-    home: String(settings.home || "").trim() || defaults(userData).home,
+    home: preserveRecorded ? recorded : String(settings.home || "").trim() || defaults(userData).home,
     updateFeedUrl: String(settings.updateFeedUrl || "").trim(),
     keepStackWarm: settings.keepStackWarm !== false,
   };
@@ -56,4 +82,4 @@ function saveSettings(userData, settings) {
   return value;
 }
 
-module.exports = { defaults, loadSettings, saveSettings, settingsFile };
+module.exports = { defaults, loadSettings, saveSettings, settingsFile, envHome, savedHome };
