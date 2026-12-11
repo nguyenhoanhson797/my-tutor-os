@@ -1,0 +1,7 @@
+# Test tools CI and the check-pr gate run, exact-pinned so a PASS proves these versions
+# (item 215). Installed separately from lock.txt: the lock installs hash-checked
+# (--require-hashes, as Dockerfile.api does), and these carry exact == pins instead.
+# platform-dev.txt (ruff, import-linter) is exact-pinned the same way and installed alongside.
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-xdist==3.9.0

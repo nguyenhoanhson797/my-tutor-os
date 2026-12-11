@@ -1114,12 +1114,12 @@ try {
     $pyKey = Get-RequirementsKey -Dir $req
     $venv = Join-Path $EnvRoot "py313-$pyKey"
     $venvPy = Join-Path $venv 'Scripts/python.exe'
-    # What the installer puts in the venv, named explicitly the way pytest already was. -n 4 (from
-    # PR #246) needs pytest-xdist, and it lives only in dev.txt, so installing the three trees
-    # without it left every fresh venv rejecting the flag with "unrecognized arguments: -n" (exit 4)
-    # while the cached venv that had it by hand passed. The marker names this list, so a venv built
-    # by an older list is completed once instead of being trusted because its folder exists.
-    $pins = Get-VenvPins
+    # What the installer puts in the venv, named explicitly the way pytest already was: the hashed
+    # lock (Get-VenvPins) plus the exact-pinned test tools (Get-TestToolPins); see
+    # check-pr-decisions.ps1 for why xdist and the hashes are named there. The marker names this
+    # combined list, so a venv built by an older list is completed once instead of being trusted
+    # because its folder exists.
+    $pins = @(Get-VenvPins) + @(Get-TestToolPins)
     $pinHash = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($pins -join '|')))
     $pinKey = -join ($pinHash[0..3] | ForEach-Object { $_.ToString('x2') })
     $venvReady = Join-Path $venv ".check-pr-ready-$pinKey"
@@ -1201,13 +1201,19 @@ try {
                 $made = Invoke-LoggedBoundedCommand -FilePath $basePython -Arguments @('-m', 'venv', $venv) -LogPath $Log -TimeoutSeconds (Get-RemainingSeconds -Deadline $installDeadline)
                 if ($null -eq $made -or $made -ne 0) { return $made }
             }
-            $pins = @(Get-VenvPins)
-            $pinCode = if ($uvExe) {
-                Invoke-LoggedBoundedCommand -FilePath $uvExe -Arguments (@('pip', 'install', '--python', $venvPy) + $pins) -LogPath $Log -TimeoutSeconds (Get-RemainingSeconds -Deadline $installDeadline) -Append
-            } else {
-                Invoke-LoggedBoundedCommand -FilePath $venvPy -Arguments (@('-m', 'pip', 'install', '--disable-pip-version-check') + $pins) -LogPath $Log -TimeoutSeconds (Get-RemainingSeconds -Deadline $installDeadline) -Append
+            # Two calls: the lock installs hash-checked, and --require-hashes would demand hashes
+            # for the test tools in the same call, so they install second from their exact pins.
+            $pinSets = @()
+            $pinSets += ,@(Get-VenvPins)
+            $pinSets += ,@(Get-TestToolPins)
+            foreach ($pinSet in $pinSets) {
+                $pinCode = if ($uvExe) {
+                    Invoke-LoggedBoundedCommand -FilePath $uvExe -Arguments (@('pip', 'install', '--python', $venvPy) + $pinSet) -LogPath $Log -TimeoutSeconds (Get-RemainingSeconds -Deadline $installDeadline) -Append
+                } else {
+                    Invoke-LoggedBoundedCommand -FilePath $venvPy -Arguments (@('-m', 'pip', 'install', '--disable-pip-version-check') + $pinSet) -LogPath $Log -TimeoutSeconds (Get-RemainingSeconds -Deadline $installDeadline) -Append
+                }
+                if ($null -eq $pinCode -or $pinCode -ne 0) { return $pinCode }
             }
-            if ($null -eq $pinCode -or $pinCode -ne 0) { return $pinCode }
             New-Item -ItemType File -Path $venvReady | Out-Null
             $script:StepNote = "installed with $(if ($uvExe) { 'uv' } else { 'pip' }), key $pyKey"
             return 0

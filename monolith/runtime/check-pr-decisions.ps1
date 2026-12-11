@@ -666,14 +666,26 @@ function Get-NextCacheRoot {
     return (Join-Path $EnvRoot "next-$Key")
 }
 
-# The pip pins the gate venv is built from. The three requirements trees are the app's own;
-# pytest, pytest-asyncio and pytest-xdist are named here because the gate's steps import them and
-# nothing else installs them. xdist matters: the pytest step runs -n 4 (#246), but pytest-xdist
-# lives only in dev.txt, which this gate does not install, so a venv built here with a clean cache
-# exited 4 with "unrecognized arguments: -n" while an old cache hid it only because xdist had been
-# installed by hand.
+# The gate venv's product dependencies install hash-checked from the Windows compile of the
+# lock (desktop/requirements/windows-x64.lock.txt: full+platform compiled for
+# x86_64-pc-windows-msvc with --generate-hashes), the Windows twin of requirements/lock.txt
+# that Dockerfile.api installs on Linux. The manylinux lock cannot install here: its hashes
+# cover manylinux artifacts only, and the Windows-only transitive pins it omits
+# (win32-setctime) fail --require-hashes up front. Paths are relative to the requirements
+# directory, which is the install step's working directory.
 function Get-VenvPins {
-    return @('-r', 'full.txt', '-r', 'platform.txt', '-r', 'platform-dev.txt', 'pytest', 'pytest-asyncio', 'pytest-xdist')
+    return @('--require-hashes', '-r', '../../../desktop/requirements/windows-x64.lock.txt')
+}
+
+# The test tools the gate's steps run, installed in a second call because --require-hashes
+# would demand hashes for them too. platform-dev.txt exact-pins ruff and import-linter;
+# test-tools.txt exact-pins pytest, pytest-asyncio and pytest-xdist. xdist matters: the
+# pytest step runs -n 4 (#246), but pytest-xdist lives only in dev.txt, which this gate does
+# not install, so a venv built here without it exited 4 with "unrecognized arguments: -n"
+# while an old cache hid it only because xdist had been installed by hand. Exact pins here
+# and in CI mean a PASS proves these versions (item 215).
+function Get-TestToolPins {
+    return @('-r', 'platform-dev.txt', '-r', 'test-tools.txt')
 }
 
 # <EnvRoot>/eslint-<lock key>/<set key>/eslint.cache: ESLint's own result cache, one file per

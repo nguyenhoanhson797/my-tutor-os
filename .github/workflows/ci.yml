@@ -58,13 +58,14 @@ jobs:
             monolith/application/requirements/*.txt
 
       - name: Install product dependencies
+        # lock.txt is the manylinux compile of full+platform with hashes, installed exactly as
+        # Dockerfile.api installs it, so a PASS proves the locked versions. The test tools are
+        # exact-pinned in test-tools.txt and platform-dev.txt and install in a second call,
+        # because --require-hashes would demand hashes for them too (item 215).
         run: |
           python -m pip install --upgrade pip
-          pip install \
-            -r monolith/application/requirements/full.txt \
-            -r monolith/application/requirements/platform.txt \
-            -r monolith/application/requirements/platform-dev.txt \
-            pytest pytest-asyncio
+          pip install --require-hashes -r monolith/application/requirements/lock.txt
+          pip install -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
           pip install -e monolith/application --no-deps
 
       - name: Lint product code
