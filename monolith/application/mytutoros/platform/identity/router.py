@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from mytutoros.platform import challenge
-from mytutoros.platform.clientip import client_ip
+from mytutoros.platform.clientip import client_ip, source_key
 from mytutoros.platform.consent import service as consent_service
 from mytutoros.platform.dependencies import check_csrf, get_session, require_actor
 from mytutoros.platform.errors import PlatformError
@@ -284,10 +284,21 @@ def login_route(
 ):
     check_csrf(request, session)
     email_key = digest(body.email.strip().casefold())
-    _enforce_limits(request, (f"login-ip:{_client_ip(request)}", 10, SIGN_IN_WINDOW))
-    # Every attempt, correct or not, is refused during a lock. Refused attempts are not counted.
+    # Sign-in limits key on the source prefix (IPv6 /64, IPv4 unchanged) so one address
+    # block cannot mint a fresh budget per address (item 217).
+    source = source_key(_client_ip(request))
+    _enforce_limits(request, (f"login-ip:{source}", 10, SIGN_IN_WINDOW))
+    # The lock is per (account, source), not per account (item 217 decision): the failure
+    # count stays per account and still drives when locks start and how long they last, but
+    # a lock only ever refuses attempts from the source that earned it. One wrong password
+    # after a lock expires therefore re-locks only its own source; an attacker naming the
+    # victim's e-mail from rotating addresses cannot keep the victim locked out, and the
+    # victim's correct password from an unlocked source always goes through. Attempts
+    # refused by a lock are not counted, as before. Residual: an attacker sharing the
+    # victim's source prefix (same /64 or NAT) shares the victim's lock.
     limiter = request.app.state.rate_limiter
-    fail_key, lock_key = f"signin-fail:{email_key}", f"signin-lock:{email_key}"
+    fail_key = f"signin-fail:{email_key}"
+    lock_key = f"signin-lock:{email_key}:{source}"
     locked_for = limiter.lock_remaining(lock_key)
     if locked_for:
         raise _sign_in_locked(locked_for)
@@ -296,7 +307,8 @@ def login_route(
     except PlatformError as exc:
         if exc.code != "unauthenticated":
             raise
-        # Only wrong passwords count. The eleventh one starts a lock that doubles up to 30 seconds.
+        # Only wrong passwords count. The eleventh one starts a lock, on this source,
+        # that doubles up to 30 seconds as the account-wide count climbs.
         failures = limiter.count_failure(fail_key, SIGN_IN_WINDOW)
         if failures <= SIGN_IN_FAILURES_BEFORE_LOCK:
             raise

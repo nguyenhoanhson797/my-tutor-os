@@ -5,8 +5,20 @@ from uuid import uuid4
 import pytest
 import redis
 
+from mytutoros.platform.clientip import source_key
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.ratelimit import KEY_PREFIX, RateLimiter, enforce, lock_seconds
+
+
+def test_source_key_shares_an_ipv6_slash_64_and_keeps_ipv4():
+    # Two addresses in one /64 share a sign-in source; another /64 is independent.
+    assert source_key("2001:db8:1:2:3:4:5:6") == source_key("2001:db8:1:2:9:9:9:9")
+    assert source_key("2001:db8:1:2::1") != source_key("2001:db8:1:3::1")
+    # IPv4 is unchanged, and a non-address passes through untouched.
+    assert source_key("198.51.100.7") == "198.51.100.7"
+    assert source_key("unknown") == "unknown"
+    # An IPv4-mapped IPv6 literal is still that IPv4 source, not one shared /64.
+    assert source_key("::ffff:198.51.100.7") == "198.51.100.7"
 
 
 @pytest.fixture
