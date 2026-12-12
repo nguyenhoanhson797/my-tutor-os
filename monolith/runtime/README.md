@@ -92,7 +92,7 @@ pwsh monolith/runtime/check-pr.ps1 -Ref main -PytestPath monolith/application/te
 | `deploy-checks.yml` (shellcheck, Compose config, Caddyfile) | shellcheck is not installed on this Windows host, and the Caddy step pulls an image. |
 | `dependency-audit.yml` (pip-audit, npm audit) | Queries live advisory databases, so a PR can fail without any change to it. Run it on its own schedule. |
 | `image-vulnerability-scan.yml` (Trivy) | Builds the API image and reports without a gate. |
-| Tests marked `redis_integration` | CI does not run them either, and they need `MYTUTOROS_TEST_REDIS_URL`. |
+| Tests marked `redis_integration` | Not run by this gate (they need `MYTUTOROS_TEST_REDIS_URL`). CI Backend platform tests runs them against its Redis service. |
 
 **What it never touches.** It does not start, stop or restart the API, worker or web, and it does not change the owner's checkout or its `platform.env`. It reads the portable Node from the main checkout (gitignored) and never copies or prints it. It runs one step at a time. The PR's own code does run on this machine, and `-Postgres` gives that code throwaway database credentials, so only check PRs you would run locally.
 

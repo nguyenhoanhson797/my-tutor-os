@@ -234,7 +234,7 @@ $NotRun = @(
     'deploy-checks.yml (shellcheck, Compose config, Caddyfile validation): not run. shellcheck is not installed on this Windows host, and the Caddy step pulls an image.',
     'dependency-audit.yml (pip-audit, npm audit): not run. It queries live advisory databases, so a PR can fail without any change to it; run it on its own schedule.',
     'image-vulnerability-scan.yml (Trivy): not run. It builds the API image and reports only, without a gate.',
-    'Tests marked redis_integration: not run. CI does not run them either, and they need MYTUTOROS_TEST_REDIS_URL.'
+    'Tests marked redis_integration: not run by this gate (they need MYTUTOROS_TEST_REDIS_URL). CI Backend platform tests runs them against its Redis service.'
 )
 
 $script:Steps = [System.Collections.Generic.List[object]]::new()
