@@ -791,7 +791,7 @@ describe("agent home", () => {
     ).not.toBeInTheDocument();
   });
 
-  // Item 218: status follows the pin. No pin keeps the bare request; a pin sends
+  // status follows the pin. No pin keeps the bare request; a pin sends
   // profile_id and model_id so the composer face describes the pinned profile.
   function servePinStatus(statusPaths: string[], extra: Record<string, unknown> = {}) {
     serve({
