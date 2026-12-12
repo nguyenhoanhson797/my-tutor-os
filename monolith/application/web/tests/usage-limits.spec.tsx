@@ -466,7 +466,7 @@ describe("usage & limits page", () => {
     }
     // The caller's own override is the draft; the hint states the effective
     // value, its source and the rail (chat and build agree here).
-    expect(within(section).getByLabelText("History messages kept (messages)")).toHaveValue("12");
+    expect(within(section).getByLabelText("History messages kept (messages)")).toHaveValue(12);
     expect(within(section).getByText("Now 12 (Yours). Max 50.")).toBeVisible();
     // A member sees no tenant editor, and the #89 fields are not duplicated here.
     expect(screen.queryByRole("heading", { name: "Workspace run limits" })).toBeNull();
@@ -512,7 +512,7 @@ describe("usage & limits page", () => {
     await screen.findByRole("heading", { name: "Run limits" });
     const section = runSection();
     fireEvent.click(within(section).getByRole("button", { name: "Reset History messages kept" }));
-    expect(within(section).getByLabelText("History messages kept (messages)")).toHaveValue("");
+    expect(within(section).getByLabelText("History messages kept (messages)")).toHaveValue(null);
     fireEvent.click(within(section).getByRole("button", { name: "Save limits" }));
 
     await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
