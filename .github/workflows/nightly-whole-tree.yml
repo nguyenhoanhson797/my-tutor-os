@@ -1,0 +1,157 @@
+name: Nightly whole-tree backend tests
+
+# Scheduled whole-tree run of the backend tests outside the PR-CI platform scope
+# (monolith/application/tests minus tests/platform), per the phased posture in
+# docs/testing-strategy.md: gather evidence first, report-only, before any
+# migrate/retire decisions per directory. This workflow is schedule- and
+# dispatch-only: it never runs on a pull request and its job is never a required
+# check, so it can never block a merge. Exit codes are captured for the report;
+# the job publishes a summary and an artifact and does not fail on test failures
+# during this report-only phase. The job is capped at four hours.
+on:
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-whole-tree-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  whole-tree:
+    name: Nightly whole-tree backend tests (report only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: tutor
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mytutoros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tutor -d mytutoros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            monolith/application/requirements.txt
+            monolith/application/requirements/*.txt
+
+      - name: Install product dependencies
+        # Same install as the Backend platform CI job: lock.txt hash-checked
+        # exactly as Dockerfile.api installs it, test tools exact-pinned.
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes -r monolith/application/requirements/lock.txt
+          pip install -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
+          pip install -e monolith/application --no-deps
+
+      - name: Create runtime state files
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
+          touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
+
+      - name: Run whole-tree backend tests (report only)
+        id: wholetree
+        env:
+          PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          PLATFORM_REDIS_URL: redis://127.0.0.1:6379/0
+          MYTUTOROS_TEST_REDIS_URL: redis://127.0.0.1:6379/0
+          PLATFORM_PUBLIC_BASE_URL: http://localhost:3000
+          PLATFORM_FRONTEND_ORIGINS: http://localhost:3000
+          PLATFORM_INSECURE_LOOPBACK_COOKIES: "true"
+          PLATFORM_SIGNUP_CHALLENGE: "off"
+          PLATFORM_MAINTENANCE: "false"
+          PLATFORM_SIGNING_KEY: ci-signing-key-0123456789abcdef0123456789abcdef
+          PLATFORM_DELETION_LEDGER_PATH: ${{ runner.temp }}/tutor/deletion-ledger.jsonl
+          PLATFORM_STAGED_OBJECTS_PATH: ${{ runner.temp }}/tutor/staged.jsonl
+          PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
+          PYTHONPATH: monolith/application
+        run: |
+          mkdir -p whole-tree-report
+          set +e
+          python -m pytest -q -n auto --dist loadfile \
+            --junitxml=whole-tree-report/junit.xml \
+            -rf --ignore=monolith/application/tests/platform \
+            monolith/application/tests 2>&1 | tee whole-tree-report/pytest.log
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          echo "pytest exit code: $code (report-only; see summary step)"
+
+      - name: Publish report summary
+        if: always()
+        run: |
+          python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          out = Path("whole-tree-report")
+          lines = ["## Nightly whole-tree backend tests (report only)", ""]
+          junit = out / "junit.xml"
+          if junit.exists():
+              root = ET.parse(junit).getroot()
+              suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+              tests = sum(int(s.get("tests", 0)) for s in suites)
+              failures = sum(int(s.get("failures", 0)) for s in suites)
+              errors = sum(int(s.get("errors", 0)) for s in suites)
+              skipped = sum(int(s.get("skipped", 0)) for s in suites)
+              seconds = sum(float(s.get("time", 0)) for s in suites)
+              lines.append(f"- Collected/executed tests (junit): {tests}")
+              lines.append(f"- Passed: {tests - failures - errors - skipped}")
+              lines.append(f"- Failures: {failures}")
+              lines.append(f"- Errors: {errors}")
+              lines.append(f"- Skipped: {skipped}")
+              lines.append(f"- Suite time (junit, seconds): {seconds:.1f}")
+              if tests == 0:
+                  lines.append("- COLLECTION EMPTY: zero tests in junit; treat as an infrastructure failure, not a pass.")
+              bad = []
+              for case in root.iter("testcase"):
+                  if case.find("failure") is not None or case.find("error") is not None:
+                      bad.append(f"{case.get('classname')}::{case.get('name')}")
+              lines.append(f"- Failing/erroring tests: {len(bad)}")
+              if bad:
+                  lines += ["", "<details><summary>Failing tests (first 200)</summary>", "", "```"] + bad[:200] + ["```", "</details>"]
+          else:
+              lines.append("- No junit.xml produced; the run did not reach reporting (see pytest.log in the artifact).")
+          lines.append("")
+          lines.append("Report-only phase: this run does not gate any merge. Full log and junit are in the workflow artifact.")
+          text = "\n".join(lines) + "\n"
+          Path("whole-tree-report/summary.md").write_text(text)
+          print(text)
+          PYEOF
+          cat whole-tree-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload whole-tree report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: whole-tree-report-${{ github.run_id }}
+          path: whole-tree-report/
+          if-no-files-found: warn
+          retention-days: 30
