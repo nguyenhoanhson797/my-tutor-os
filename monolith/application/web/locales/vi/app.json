@@ -7016,5 +7016,6 @@
   "Your requests": "Your requests",
   "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.": "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.",
   "Model for this conversation": "Mô hình cho cuộc trò chuyện này",
-  "Default ({{model}})": "Mặc định ({{model}})"
+  "Default ({{model}})": "Mặc định ({{model}})",
+  "Your saved CLI tutor answers this conversation. The pinned model applies only when your saved tutor is a provider profile.": "Gia sư CLI đã lưu của bạn trả lời cuộc trò chuyện này. Mô hình đã ghim chỉ áp dụng khi gia sư đã lưu của bạn là một hồ sơ nhà cung cấp."
 }

@@ -8,7 +8,11 @@ import { usePlatformSession } from "@/features/platform/identity/SessionProvider
 import { platformFetch } from "@/shared/api/platform";
 import { Button, Skeleton } from "@/shared/ui";
 
-import type { ChatModelsView, ConversationModelChoice } from "./chatTypes";
+import type {
+  ChatModelsView,
+  ConversationModelChoice,
+  SavedTutorBackendKind,
+} from "./chatTypes";
 import {
   fetchConversation,
   fetchHomeConversations,
@@ -50,7 +54,10 @@ export function AgentHomePage() {
   const { t } = useTranslation();
   const { session } = usePlatformSession();
   const search = useSearchParams();
-  const dashboard = useHomeDashboard();
+  // The conversation's own model choice. null follows the saved default; it resets with the thread.
+  // Declared before the dashboard so the agent-status read can follow the pin.
+  const [conversationModel, setConversationModel] = useState<ConversationModelChoice | null>(null);
+  const dashboard = useHomeDashboard(conversationModel);
   const onboarding = useOnboarding();
   // True once the learner opened the flow from the starter card.
   const [flowOpen, setFlowOpen] = useState(false);
@@ -72,9 +79,11 @@ export function AgentHomePage() {
   // New chat unmounts the button that had focus; this asks for focus on the next thread.
   const focusNewThread = useRef(false);
 
-  // The conversation's own model choice. null follows the saved default; it resets with the thread.
-  const [conversationModel, setConversationModel] = useState<ConversationModelChoice | null>(null);
   const [modelOptions, setModelOptions] = useState<ChatModelsView | null>(null);
+  // The saved tutor backend kind. A CLI choice answers before the pin is read, so the
+  // picker names it instead of implying the pinned provider model answers.
+  const [savedTutorBackendKind, setSavedTutorBackendKind] =
+    useState<SavedTutorBackendKind | null>(null);
 
   // `initialMessages` must keep its identity for the thread: the chat resets
   // its turns whenever the reference changes, so a parent re-render must not
@@ -151,6 +160,24 @@ export function AgentHomePage() {
       })
       .catch(() => {
         if (live) setModelOptions(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // The saved tutor backend, read beside the model list. A failed or older-server
+  // read leaves the kind unknown (null) and the picker keeps its provider wording.
+  useEffect(() => {
+    let live = true;
+    platformFetch<{ tutor_backend?: { kind?: string } | null }>("/agent/settings")
+      .then(result => {
+        if (!live) return;
+        const kind = result?.tutor_backend?.kind;
+        setSavedTutorBackendKind(kind === "cli" ? "cli" : kind ? "provider" : null);
+      })
+      .catch(() => {
+        if (live) setSavedTutorBackendKind(null);
       });
     return () => {
       live = false;
@@ -270,6 +297,7 @@ export function AgentHomePage() {
                 ) ?? null,
               choice: conversationModel,
               onChange: setConversationModel,
+              savedTutorBackendKind,
             }
           : undefined
       }

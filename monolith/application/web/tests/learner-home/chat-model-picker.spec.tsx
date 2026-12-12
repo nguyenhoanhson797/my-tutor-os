@@ -69,6 +69,39 @@ describe("ChatModelPicker", () => {
     expect(screen.getByRole("option", { name: "Platform default" })).toBeTruthy();
   });
 
+  it("names the saved CLI tutor as the answering backend instead of implying the pin answers", () => {
+    const { unmount } = render(
+      <ChatModelPicker
+        options={[SAVED, OTHER]}
+        defaultOption={SAVED}
+        choice={{ profile_id: "p-other", model_id: "m-other", reasoning_effort: null }}
+        onChange={() => {}}
+        savedTutorBackendKind="cli"
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Your saved CLI tutor answers this conversation. The pinned model applies only when your saved tutor is a provider profile.",
+      ),
+    ).toBeTruthy();
+    unmount();
+
+    render(
+      <ChatModelPicker
+        options={[SAVED, OTHER]}
+        defaultOption={SAVED}
+        choice={{ profile_id: "p-other", model_id: "m-other", reasoning_effort: null }}
+        onChange={() => {}}
+        savedTutorBackendKind="provider"
+      />,
+    );
+    expect(
+      screen.queryByText(
+        "Your saved CLI tutor answers this conversation. The pinned model applies only when your saved tutor is a provider profile.",
+      ),
+    ).toBeNull();
+  });
+
   it("reports a model picked for this conversation and a return to the default", () => {
     const onChange = vi.fn();
     render(

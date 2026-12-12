@@ -7024,5 +7024,6 @@
   "Your requests": "Your requests",
   "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.": "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.",
   "Model for this conversation": "Model dla tej rozmowy",
-  "Default ({{model}})": "Domyślne ({{model}})"
+  "Default ({{model}})": "Domyślne ({{model}})",
+  "Your saved CLI tutor answers this conversation. The pinned model applies only when your saved tutor is a provider profile.": "Zapisany opiekun CLI odpowiada w tej rozmowie. Przypięty model ma zastosowanie tylko wtedy, gdy zapisany opiekun jest profilem dostawcy."
 }

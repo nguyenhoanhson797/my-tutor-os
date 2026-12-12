@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Skeleton } from "@/shared/ui";
 import { Sender } from "@/shared/ui/x";
-import type { ChatModelOption } from "./chatTypes";
+import type { ChatModelOption, SavedTutorBackendKind } from "./chatTypes";
 
 import { OfflineSearch } from "./OfflineSearch";
 import { ChatModelPicker } from "./ChatModelPicker";
@@ -70,6 +70,8 @@ export function HomeComposer({
     defaultOption: ChatModelOption | null;
     choice: ConversationModelChoice | null;
     onChange: (choice: ConversationModelChoice | null) => void;
+    /** The saved tutor backend kind, when known. */
+    savedTutorBackendKind?: SavedTutorBackendKind | null;
   };
 }) {
   const { t } = useTranslation();
@@ -222,6 +224,7 @@ export function HomeComposer({
             choice={modelOptions.choice}
             onChange={modelOptions.onChange}
             disabled={busy || disabled}
+            savedTutorBackendKind={modelOptions.savedTutorBackendKind}
           />
         ) : null}
         <p className="min-w-0 truncate text-micro text-muted-foreground">

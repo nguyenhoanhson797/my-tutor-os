@@ -7020,5 +7020,6 @@
   "Your requests": "Your requests",
   "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.": "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.",
   "Model for this conversation": "Modèle pour cette conversation",
-  "Default ({{model}})": "Par défaut ({{model}})"
+  "Default ({{model}})": "Par défaut ({{model}})",
+  "Your saved CLI tutor answers this conversation. The pinned model applies only when your saved tutor is a provider profile.": "Votre tuteur CLI enregistré répond à cette conversation. Le modèle épinglé ne s'applique que lorsque votre tuteur enregistré est un profil de fournisseur."
 }

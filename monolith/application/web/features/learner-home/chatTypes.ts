@@ -17,6 +17,13 @@ export interface ConversationModelChoice {
   reasoning_effort?: string | null;
 }
 
+/**
+ * The saved tutor backend kind, from `GET /agent/settings`. `cli` means a saved own-account
+ * CLI tool answers every turn before any conversation pin is read; `provider` is the provider
+ * path (a saved provider profile, or the API provider), where a pin applies.
+ */
+export type SavedTutorBackendKind = "cli" | "provider";
+
 /** One model the caller may use in the chat, from `GET /agent/models`. */
 export interface ChatModelOption {
   profile_id: string;

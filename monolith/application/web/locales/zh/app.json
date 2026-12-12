@@ -7016,5 +7016,6 @@
   "Your requests": "Your requests",
   "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.": "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.",
   "Model for this conversation": "此对话的模型",
-  "Default ({{model}})": "默认（{{model}}）"
+  "Default ({{model}})": "默认（{{model}}）",
+  "Your saved CLI tutor answers this conversation. The pinned model applies only when your saved tutor is a provider profile.": "您保存的 CLI 导师会回答此对话。仅当您保存的导师是提供商配置文件时，固定的模型才适用。"
 }

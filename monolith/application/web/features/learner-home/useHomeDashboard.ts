@@ -19,6 +19,7 @@ import {
   fetchTodayPlan,
   settle,
 } from "./api";
+import type { ConversationModelChoice } from "./chatTypes";
 import { buildSuggestedRows, type TodayRowModel } from "./dashboard-model";
 import { timeZoneOf } from "./time";
 import type {
@@ -54,7 +55,9 @@ function ready<T>(value: T): PanelState<T> {
   return { status: "ready", data: value };
 }
 
-export function useHomeDashboard(): HomeDashboard {
+export function useHomeDashboard(
+  conversationModel?: ConversationModelChoice | null,
+): HomeDashboard {
   const [streak, setStreak] = useState<PanelState<StreakView>>({ status: "loading" });
   const [plan, setPlan] = useState<PanelState<PlanTodayItem[]>>({ status: "loading" });
   const [enrollments, setEnrollments] = useState<PanelState<EnrollmentSummaryView[]>>({
@@ -98,22 +101,6 @@ export function useHomeDashboard(): HomeDashboard {
     void settle(fetchLearningProfile()).then(result => {
       if (active) setProfile(result.ok ? result.value : null);
     });
-    // A cold provider probe answers "pending" for a moment, and the composer face is
-    // decided by this one read. Re-check instead of latching the offline face for the
-    // rest of the session; a real refusal still lands on `available: false`.
-    let agentTimer: ReturnType<typeof setTimeout> | null = null;
-    const loadAgent = (attempt = 0) => {
-      void settle(fetchAgentStatus(attempt > 0)).then(result => {
-        if (!active) return;
-        const pending = result.ok && !result.value.available && result.value.reason === "probe_pending";
-        if (pending && attempt < 5) {
-          agentTimer = setTimeout(() => loadAgent(attempt + 1), 1500);
-          return;
-        }
-        setAgentAvailable(result.ok ? result.value.available : false);
-      });
-    };
-    loadAgent();
     void settle(fetchCatalogRatings()).then(result => {
       if (!active || !result.ok) return;
       const next: Record<string, { avg: number | null; count: number }> = {};
@@ -145,9 +132,39 @@ export function useHomeDashboard(): HomeDashboard {
     });
     return () => {
       active = false;
-      if (agentTimer) clearTimeout(agentTimer);
     };
   }, [planVersion]);
+
+  // The composer face is decided by this one read, so it follows the conversation's pin:
+  // a pinned model asks status for that profile, and no pin asks as before. A cold provider
+  // probe answers "pending" for a moment; re-check instead of latching the offline face,
+  // and a real refusal still lands on `available: false`. The previous answer stays on
+  // screen while a re-check runs, so picking a model never flashes the skeleton.
+  const pinProfileId = conversationModel?.profile_id;
+  const pinModelId = conversationModel?.model_id;
+  useEffect(() => {
+    let active = true;
+    let agentTimer: ReturnType<typeof setTimeout> | null = null;
+    const pin =
+      pinProfileId && pinModelId ? { profile_id: pinProfileId, model_id: pinModelId } : null;
+    const loadAgent = (attempt = 0) => {
+      void settle(fetchAgentStatus(attempt > 0, pin)).then(result => {
+        if (!active) return;
+        const pending =
+          result.ok && !result.value.available && result.value.reason === "probe_pending";
+        if (pending && attempt < 5) {
+          agentTimer = setTimeout(() => loadAgent(attempt + 1), 1500);
+          return;
+        }
+        setAgentAvailable(result.ok ? result.value.available : false);
+      });
+    };
+    loadAgent();
+    return () => {
+      active = false;
+      if (agentTimer) clearTimeout(agentTimer);
+    };
+  }, [planVersion, pinProfileId, pinModelId]);
 
   const zone = useMemo(() => timeZoneOf(profile), [profile]);
   const refresh = useCallback(() => setPlanVersion(value => value + 1), []);
