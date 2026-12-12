@@ -97,7 +97,7 @@ services:
       PLATFORM_DELETION_LEDGER_PATH: /var/lib/tutor/ledger/deletion-ledger.jsonl
       PLATFORM_STAGED_OBJECTS_PATH: /var/lib/tutor/staged/staged-objects.jsonl
       PLATFORM_AGENT_STATE_ROOT: /var/lib/tutor/home/agent
-      PLATFORM_AGENT_ENABLED: "false"
+      PLATFORM_AGENT_ENABLED: ${PLATFORM_AGENT_ENABLED:-false}
       PLATFORM_LLM_MODEL: ${PLATFORM_LLM_MODEL:-}
       PLATFORM_LLM_PRICE_IN_PER_MTOK: ${PLATFORM_LLM_PRICE_IN_PER_MTOK:-}
       PLATFORM_LLM_PRICE_OUT_PER_MTOK: ${PLATFORM_LLM_PRICE_OUT_PER_MTOK:-}
