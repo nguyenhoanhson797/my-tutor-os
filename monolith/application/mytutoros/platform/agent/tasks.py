@@ -362,6 +362,15 @@ def _enforce_spend_caps(session, actor, spend_rows, limits, *, byok):
         max_total_tokens=int(limits.max_total_tokens),
         byok=byok,
     )
+    if not byok:
+        # PR B (item 29): the monthly credit total and the start RPM bound the platform
+        # key only; a BYOK turn is charged nothing and counted nowhere.
+        spend_limits.enforce_credits_rpm(
+            session,
+            actor,
+            spend_rows,
+            max_total_tokens=int(limits.max_total_tokens),
+        )
 
 
 def _month_window_start(now):

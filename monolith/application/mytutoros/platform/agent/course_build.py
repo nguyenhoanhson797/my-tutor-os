@@ -78,7 +78,7 @@ from .loop import (
 )
 from .models import AgentTask
 from .narration import Narrator
-from .spend_limits import enforce_turn_caps
+from .spend_limits import enforce_credits_rpm, enforce_turn_caps
 from .spend_limits import load_rows as load_spend_rows
 from .spend_limits import resolve as resolve_spend
 from .tasks import (
@@ -1201,6 +1201,14 @@ def _admit(session, actor, limits, byok, lesson_count: int) -> None:
         resolve_spend(spend_rows),
         max_total_tokens=int(policy.max_total_tokens),
         byok=byok,
+    )
+    # PR B (item 29): the same credit total / RPM bounds as a chat start; ``_admit``
+    # already returned for a BYOK build, which is exempt in full.
+    enforce_credits_rpm(
+        session,
+        actor,
+        spend_rows,
+        max_total_tokens=int(policy.max_total_tokens),
     )
     session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))"),

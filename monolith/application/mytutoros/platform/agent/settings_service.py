@@ -87,7 +87,7 @@ CHANGED_FIELDS = (
     | frozenset(
         f"limits.spend.{scope}.{name}"
         for scope in spend_limits.SCOPES
-        for name in (*spend_limits.FIELDS, spend_limits.DAILY_TASKS)
+        for name in (*spend_limits.FIELDS, spend_limits.DAILY_TASKS, *spend_limits.CREDIT_FIELDS)
     )
     | frozenset(backend_prefs.AUDIT_FIELDS)
     | provider_profiles.AUDIT_FIELDS
