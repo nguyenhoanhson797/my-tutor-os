@@ -681,16 +681,18 @@ def _error_events(error: PlatformError) -> list[dict[str, Any]]:
 
 
 def _production_llm(
-    resolved: ResolvedTurn | None = None,
+    resolved: ResolvedTurn,
     *,
     limits: run_limits.Limits | None = None,
     params: Mapping[str, Any] | None = None,
 ) -> tuple[Any, str, str, dict[str, Any]]:
-    """Build the client for one run, from the resolved layer or, without one, from the environment.
+    """Build the client for one run, from the resolved layer.
 
     ``resolved`` is what ``turn_credentials.resolve_turn`` found for this actor: the winning
-    provider, model, base URL and key. Passing it here is what keeps the tool loop off
-    ``PLATFORM_LLM_*``; the no-argument form remains for the upstream/turn path and for tests.
+    provider, model, base URL and key. It is mandatory (item 216): passing it here is what
+    keeps the tool loop off ``PLATFORM_LLM_*``, and there is no environment fall-through left
+    for a caller that passes nothing. A platform-funded allowed run resolves to a platform
+    ``ResolvedTurn`` like any other layer, so behaviour for those runs is unchanged.
     ``limits`` is the run's resolved limits: its ``max_output_tokens`` is the per-call cap sent to
     the provider, so a saved setting is what the model actually gets.
     ``params`` are the agent's validated sampling parameters (``agent_params.validate_sampling``):
@@ -701,10 +703,6 @@ def _production_llm(
     sampling = validate_sampling(params)
     if "max_output_tokens" in sampling:
         max_tokens = min(max_tokens, sampling["max_output_tokens"])
-    # The platform's own provider settings win. Falling back to the upstream resolver
-    # only when no platform provider variable is set keeps local/test wiring working;
-    # an invalid or partial platform configuration stays an honest provider error.
-    import os
 
     from mytutoros.runtime.agentic.client import (
         LLMClientConfig,
@@ -712,41 +710,14 @@ def _production_llm(
         build_openai_client,
         can_use_native_tool_calling,
     )
-    from mytutoros.services.llm import LLMConfigError
 
-    from .provider import ProviderSettings, platform_llm_config
-
-    if resolved is not None:
-        binding = resolved.binding
-        model = resolved.model
-        api_key = resolved.api_key
-        base_url = resolved.base_url
-        api_version = None
-        extra_headers = None
-        reasoning_effort = resolved.reasoning_effort
-    else:
-        configured = any(
-            os.environ.get(name, "").strip()
-            for name in ("PLATFORM_LLM_BASE_URL", "PLATFORM_LLM_MODEL", "PLATFORM_LLM_API_KEY")
-        )
-        try:
-            if configured:
-                llm = platform_llm_config(ProviderSettings.from_environment())
-            else:
-                from mytutoros.services.llm import get_llm_config
-
-                llm = get_llm_config()
-        except LLMConfigError as exc:
-            raise PlatformError(
-                "provider_unavailable", "The AI provider is not configured"
-            ) from exc
-        binding = str(getattr(llm, "binding", None) or "openai")
-        model = getattr(llm, "model", None)
-        api_key = getattr(llm, "api_key", None)
-        base_url = getattr(llm, "base_url", None)
-        api_version = getattr(llm, "api_version", None)
-        extra_headers = getattr(llm, "extra_headers", None)
-        reasoning_effort = getattr(llm, "reasoning_effort", None)
+    binding = resolved.binding
+    model = resolved.model
+    api_key = resolved.api_key
+    base_url = resolved.base_url
+    api_version = None
+    extra_headers = None
+    reasoning_effort = resolved.reasoning_effort
 
     if not can_use_native_tool_calling(binding=binding, model=model):
         raise PlatformError("provider_unavailable", "The configured model cannot call tools.")
@@ -761,7 +732,7 @@ def _production_llm(
             reasoning_effort=reasoning_effort,
             # A member's own endpoint never gets to redirect the request (the conversation, and possibly
             # credential headers) to a host the endpoint check did not see.
-            no_redirect=resolved is not None and resolved.billing == "byok",
+            no_redirect=resolved.billing == "byok",
         )
     )
     completion_kwargs = build_completion_kwargs(
@@ -771,7 +742,7 @@ def _production_llm(
         binding=binding,
         reasoning_effort=reasoning_effort,
     )
-    if resolved is not None and resolved.billing == "byok" and "temperature" not in sampling:
+    if resolved.billing == "byok" and "temperature" not in sampling:
         # A member's own endpoint may reject sampling parameters outright (a bare 400), and a
         # default is always acceptable. The platform's own provider keeps its tuned value, and an
         # explicit user value is kept because the user asked for it.

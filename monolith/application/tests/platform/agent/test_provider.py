@@ -714,8 +714,24 @@ def test_run_path_does_not_probe(monkeypatch, tmp_path):
     gateway = _ready_gateway(handler, spawn=spawner)
     gateway.storage = StorageAdapter(tmp_path)
     gateway.policy = gateway.policy.__class__(enabled=True, max_input_chars=10)
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
     with pytest.raises(PlatformError) as refused:
-        gateway.run(None, "tutor", {}, "Long prompt over budget", "sub", lambda: None)
+        gateway.run(
+            None,
+            "tutor",
+            {},
+            "Long prompt over budget",
+            "sub",
+            lambda: None,
+            resolved=ResolvedTurn(
+                provider="openai",
+                model="m",
+                base_url="https://api.example.com",
+                api_key="k",
+                binding="openai",
+            ),
+        )
     assert refused.value.code == "rate_limited"
     assert spawner.pending == []
 

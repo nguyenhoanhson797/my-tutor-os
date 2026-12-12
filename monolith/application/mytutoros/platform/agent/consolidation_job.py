@@ -52,6 +52,9 @@ class Loaded:
     prompt: str = ""
     evidence: dict | None = None
     through: datetime | None = None
+    # The member layer resolved for this learner, when the gateway resolves turns. The model
+    # call is billed to that layer, never to the deployment key (item 216).
+    resolved: object = None
 
 
 @dataclass(frozen=True)
@@ -92,10 +95,24 @@ class ConsolidationHandler(PhasedJobHandler):
             return Loaded(day, "handled")
         if not self.gateway.policy.enabled:
             return Loaded(day, "agent_disabled")
-        if getattr(self.gateway, "completion", None) is None:
+        resolves_turns = bool(getattr(self.gateway, "resolved_turns_enabled", False))
+        if not resolves_turns and getattr(self.gateway, "completion", None) is None:
             return Loaded(day, "no_model")
         if not personalization_on(session, actor):
             return Loaded(day, "personalization_off")
+        resolved = None
+        if resolves_turns:
+            # The layer that wins is the layer charged: resolve the learner's own layer the
+            # same way a turn does, and let a refusal skip the job by its named reason instead
+            # of billing the deployment key behind the member's back (switched-off profile,
+            # no layer, or a platform key the deployment does not allow for this member).
+            from .turn_credentials import resolve_turn
+
+            try:
+                resolved = resolve_turn(session, actor, None)
+            except PlatformError as error:
+                reason = (getattr(error, "details", {}) or {}).get("reason") or "not_configured"
+                return Loaded(day, reason)
         evidence = consolidation.collect_evidence(
             session, actor, consolidation.evidence_floor(session, actor.tenant_id, actor.user_id)
         )
@@ -108,17 +125,24 @@ class ConsolidationHandler(PhasedJobHandler):
             consolidation.notes_for_prompt(session, actor),
             today=day,
         )
-        return Loaded(day, None, system, prompt, evidence, through)
+        return Loaded(day, None, system, prompt, evidence, through, resolved)
 
     def run(self, loaded, lease):
         if loaded.skip is not None:
             return Outcome(skip=loaded.skip)
         usage = {"input_chars": len(loaded.prompt) + len(loaded.system)}
+        complete = self.gateway.completion
+        if loaded.resolved is not None:
+            from .gateway import provider_settings_for
+            from .provider import make_completion
+
+            complete = make_completion(
+                provider_settings_for(loaded.resolved),
+                member=loaded.resolved.billing == "byok",
+            )
         try:
             text = asyncio.run(
-                asyncio.wait_for(
-                    self.gateway.completion(loaded.prompt, loaded.system), CALL_TIMEOUT_SECONDS
-                )
+                asyncio.wait_for(complete(loaded.prompt, loaded.system), CALL_TIMEOUT_SECONDS)
             )
         except asyncio.TimeoutError:
             return Outcome(failure="timeout", usage=usage)

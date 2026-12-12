@@ -616,10 +616,10 @@ class SDKGateway:
                 details={"reason": reason},
             )
 
-    def _require_runtime(self, resolved=None):
+    def _require_runtime(self, resolved):
         # The worker never probes: its task was admitted by a fresh probe at start.
         self.policy.require_available()
-        unmet = self._readiness(require_provider=resolved is None)
+        unmet = self._readiness(require_provider=False)
         if unmet:
             raise PlatformError("provider_unavailable", unmet[1], details={"reason": unmet[0]})
 
@@ -890,9 +890,13 @@ class SDKGateway:
         pulse,
         emit=None,
         guard=None,
-        resolved=None,
+        *,
+        resolved,
         policy=None,
     ):
+        # ``resolved`` is mandatory (item 216): the layer that wins is the layer charged, so
+        # no caller may reach the deployment key by passing None and falling through to the
+        # environment settings. Callers resolve through turn_credentials.resolve_turn first.
         self._require_runtime(resolved)
         policy = policy or self.policy
         content = json.dumps({"task_type": task_type, "prompt": prompt, "context": context})
@@ -908,8 +912,8 @@ class SDKGateway:
                     pulse,
                     emit,
                     guard,
-                    resolved,
-                    policy,
+                    resolved=resolved,
+                    policy=policy,
                 )
             )
 
@@ -922,7 +926,8 @@ class SDKGateway:
         pulse,
         emit=None,
         guard=None,
-        resolved=None,
+        *,
+        resolved,
         policy=None,
     ):
         policy = policy or self.policy
@@ -947,19 +952,10 @@ class SDKGateway:
         try:
             # Pin the platform model for this turn and everything it starts, so no catalog
             # default can be reached from inside it. A resolved run pins that run's own layer.
-            settings = (
-                provider_settings_for(resolved)
-                if resolved is not None
-                else ProviderSettings.from_environment()
-            )
-            complete = (
-                make_completion(settings, member=resolved.billing == "byok")
-                if resolved is not None
-                else self._complete
-            )
-            pin_token = set_platform_llm_config(
-                platform_llm_config(settings, member=resolved is not None)
-            )
+            # ``resolved`` is mandatory here (item 216): no environment fall-through remains.
+            settings = provider_settings_for(resolved)
+            complete = make_completion(settings, member=resolved.billing == "byok")
+            pin_token = set_platform_llm_config(platform_llm_config(settings, member=True))
             store = get_sqlite_session_store_for(get_current_path_service())
             boundary = _ModelCallBoundary(complete, emit or _discard, guard=guard)
             registry = RestrictedRegistry(restricted_capability(boundary, policy))

@@ -69,6 +69,8 @@ def test_budget_rejects_before_provider_and_invalid_usage(tmp_path):
         {"profile_id": "test", "model_id": "test"},
         turn_host_factory=forbidden_host,
     )
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
     with pytest.raises(PlatformError) as error:
         gateway.run(
             ActorContext(uuid4(), uuid4(), uuid4()),
@@ -77,6 +79,13 @@ def test_budget_rejects_before_provider_and_invalid_usage(tmp_path):
             "Long prompt",
             "test",
             lambda: None,
+            resolved=ResolvedTurn(
+                provider="openai",
+                model="m",
+                base_url="https://api.example.com",
+                api_key="k",
+                binding="openai",
+            ),
         )
     assert error.value.code == "rate_limited"
     for usage in (
