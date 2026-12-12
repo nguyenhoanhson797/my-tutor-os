@@ -43,6 +43,12 @@ class AgentTask(Base):
     # conversation row is ensured in the same transaction by start_task. Legacy rows
     # carry the id only in inputs; migration 0020 backfills the column from there.
     conversation_id: Mapped[UUID | None] = mapped_column(nullable=True)
+    # Activity-drawer provenance (migration 0047, item 79): the mode this run last ran in
+    # (written at start, moved by a mode switch) and the grouping scope copied from its
+    # inputs. Both nullable: older rows read back through the task-type mode map and the
+    # inputs themselves.
+    last_mode: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    scope: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

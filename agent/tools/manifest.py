@@ -60,7 +60,7 @@ GROUPS: list[tuple[str, list[str]]] = [
     ("Multi-agent and course build", [PA + r"(course_build|creation|proposals|path_proposals|preview)\.py$", PA + r"tools/(course_build_tools|creation_tools|path_tools)\.py$"]),
     ("Safety, limits and BYOK", [PA + r"(call_guard|keyvault|network_guard|policy|run_limits|turn_credentials|model_settings|provider|provider_catalog|provider_profiles|sampling|settings_service|usage_service|agent_params|backend_prefs|spend_limits)\.py$"]),
     ("Tracing and evals", [PA + r"(tracing|evals)/", APP + r"evals/"]),
-    ("API and SSE", [PA + r"(router|settings_router|events|narration|backends_router|providers_router|skills_router)\.py$"]),
+    ("API and SSE", [PA + r"(router|settings_router|events|activity|narration|backends_router|providers_router|skills_router)\.py$"]),
     ("Composition root and deploy", [APP + r"mytutoros/app/platform_agent\.py$", r"^monolith/deploy/compose\.agent\.local\.yaml$", r"^deploy/selfhost/postgres-init/01-agent-db\.sql$"]),
     ("Migrations (one Alembic chain: listed, cannot move)", [APP + r"platform_migrations/versions/.*(agent|proposal)"]),
     ("Tests", [APP + r"tests/"]),

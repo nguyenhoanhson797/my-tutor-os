@@ -14,7 +14,7 @@ from mytutoros.platform.identity.verification import require_verified_actor
 from mytutoros.platform.jobs.service import JobHandler
 from mytutoros.platform.ratelimit import enforce
 
-from . import consolidation_job, course_build, tasks
+from . import activity, consolidation_job, course_build, tasks
 from . import proposals as proposal_service
 from .conversations import get_conversation, lesson_thread, list_home_conversations
 from .events import list_events, run_summary, stream_frames
@@ -167,6 +167,74 @@ def events(
 def summary(task_id: UUID, session=Depends(get_session), actor=Depends(require_actor)):
     """The run's cold-start numbers: status, lessons (or one turn), tokens and cost."""
     return run_summary(session, actor, task_id)
+
+
+def _require_activity_enabled(request):
+    settings = getattr(request.app.state, "settings", None)
+    if settings is None:
+        from mytutoros.platform.config import PlatformSettings
+
+        settings = PlatformSettings()
+    if not settings.agent_activity_enabled:
+        raise PlatformError("not_found")
+
+
+@router.get("/agent/activity/sessions")
+def activity_sessions(
+    request: Request,
+    mode: list[str] = Query(default=[]),
+    status: list[str] = Query(default=[]),
+    course_id: str | None = None,
+    lesson_id: str | None = None,
+    block_id: str | None = None,
+    q: str = "",
+    cursor: str | None = None,
+    limit: int = 20,
+    session=Depends(get_session),
+    actor=Depends(require_actor),
+):
+    """Activity history sessions (item 79): one row per conversation/build, newest first."""
+    _require_activity_enabled(request)
+    return activity.list_sessions(
+        session,
+        actor,
+        mode=mode,
+        status=status,
+        course_id=course_id,
+        lesson_id=lesson_id,
+        block_id=block_id,
+        q=q,
+        cursor=cursor,
+        limit=limit,
+    )
+
+
+@router.get("/agent/activity/sessions/{session_id}/events")
+def activity_session_events(
+    session_id: str,
+    request: Request,
+    cursor: str | None = None,
+    task_id: UUID | None = None,
+    after_seq: int | None = None,
+    kinds: str = "",
+    q: str = "",
+    limit: int = 200,
+    session=Depends(get_session),
+    actor=Depends(require_actor),
+):
+    """One session's events across its tasks: ``(task time, seq)`` order, page cursor."""
+    _require_activity_enabled(request)
+    return activity.session_events(
+        session,
+        actor,
+        session_id,
+        cursor=cursor,
+        task_id=task_id,
+        after_seq=after_seq,
+        kinds=[kind for kind in kinds.split(",") if kind],
+        q=q,
+        limit=limit,
+    )
 
 
 @router.get("/agent/tasks/{task_id}/stream")

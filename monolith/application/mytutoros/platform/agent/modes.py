@@ -336,6 +336,18 @@ def mode_for_task_type(task_type: str) -> str:
     return MODE_BY_TASK_TYPE.get(task_type, DEFAULT_MODE)
 
 
+def start_mode_for(task_type: str) -> str:
+    """The mode a run of this task type starts in, for stored provenance (item 79).
+
+    ``course_build`` has no conversational mode switch and is build work by construction,
+    so its provenance mode is build rather than the chat default ``mode_for_task_type``
+    would give a type outside the map.
+    """
+    if task_type == "course_build":
+        return BUILD
+    return mode_for_task_type(task_type)
+
+
 def spec(mode: str) -> AgentMode:
     return MODE_SPECS.get(mode, MODE_SPECS[DEFAULT_MODE])
 

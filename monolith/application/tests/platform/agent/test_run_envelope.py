@@ -49,6 +49,8 @@ def test_an_opened_envelope_closes_with_the_measured_usage():
     usage = {"total_tokens": 1200, "total_cost_usd": 0.0042}
     handler = _Recorder(result=("out", usage, {"tool_calls": 3}))
     handler.run(_loaded(), lease=None)
+    # e1257: run grouping is the run.* pair; agent.* rows are sub-agents only, so the
+    # envelope never emits them for the top-level run.
     assert handler.kinds() == ["run.started", "input", "run.finished"]
     started, message, finished = (payload for _kind, payload in handler.events)
     assert started["task_type"] == "tutor"

@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 import json
 import time
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import (
     CheckConstraint,
@@ -112,6 +112,65 @@ class AgentEvent(Base):
     )
 
 
+# Delegations in flight, by task id (item 79): a stack of ``(span_id, parent_span_id)``
+# plus the tokens each span has spent. A context variable cannot carry this through the
+# deepagents/LangGraph boundary — Pregel snapshots the context at graph invoke, so values
+# set by the master node are invisible inside the delegation and their tokens do not reset
+# (``ValueError: was created in a different Context``). A per-task registry in this module
+# survives those copies and still isolates concurrent runs, whose task ids differ. Every
+# event written while a stack is non-empty inherits its top span in ``append_event``, so
+# the drawer nests by walking parents instead of guessing from order. The master span of a
+# run is its task id; a row with no delegation belongs to it.
+_delegation_stacks: dict[str, list[tuple[UUID, UUID | None]]] = {}
+_delegation_tokens: dict[UUID, int] = {}
+
+
+def _stack_key(task_id) -> str:
+    return str(task_id)
+
+
+def push_delegation(task_id, span_id: UUID, parent_span_id: UUID | None) -> None:
+    _delegation_stacks.setdefault(_stack_key(task_id), []).append((span_id, parent_span_id))
+    _delegation_tokens.setdefault(span_id, 0)
+
+
+def delegation_tokens(span_id: UUID) -> int:
+    return _delegation_tokens.get(span_id, 0)
+
+
+def pop_delegation(task_id, span_id: UUID) -> int:
+    """Close one delegation and return the tokens it spent. Missing entries read as 0."""
+    stack = _delegation_stacks.get(_stack_key(task_id)) or []
+    for index in range(len(stack) - 1, -1, -1):
+        if stack[index][0] == span_id:
+            del stack[index]
+            break
+    if not stack:
+        _delegation_stacks.pop(_stack_key(task_id), None)
+    return _delegation_tokens.pop(span_id, 0)
+
+
+def clear_delegations(task_id) -> None:
+    """Drop a run's delegation state (a run that ended mid-delegation must not leak)."""
+    for span_id, _parent in _delegation_stacks.pop(_stack_key(task_id), []):
+        _delegation_tokens.pop(span_id, None)
+
+
+def current_delegation(task_id) -> tuple[UUID, UUID | None] | None:
+    stack = _delegation_stacks.get(_stack_key(task_id))
+    return stack[-1] if stack else None
+
+
+def add_delegation_tokens(task_id, tokens: int) -> None:
+    current = current_delegation(task_id)
+    if current is not None and tokens:
+        _delegation_tokens[current[0]] = _delegation_tokens.get(current[0], 0) + int(tokens)
+
+
+def new_span_id() -> UUID:
+    return uuid4()
+
+
 def _string_values(value):
     if isinstance(value, str):
         yield value
@@ -145,6 +204,21 @@ def append_event(
     """
     if event_type not in EVENT_TYPES:
         raise PlatformError("validation_error", "Unknown agent event type")
+    # Span defaulting (item 79): an explicit span wins; otherwise the delegation this
+    # stack is inside; otherwise the master span, which is the task id. Rows written
+    # before spans existed keep their nulls and render flat beside these. An explicit
+    # parent with no span and no delegation stays refused, as before spans: a parent
+    # names the nesting, and the master default would silently invent it.
+    if span_id is None:
+        active = current_delegation(task_id)
+        if active is not None:
+            span_id, active_parent = active
+            if parent_span_id is None:
+                parent_span_id = active_parent
+        elif parent_span_id is not None:
+            raise PlatformError("validation_error", "Span parent requires a span")
+        else:
+            span_id = task_id
     if parent_span_id is not None and span_id is None:
         raise PlatformError("validation_error", "Span parent requires a span")
     text = json.dumps(payload, sort_keys=True, default=str, ensure_ascii=False)
@@ -239,6 +313,9 @@ def run_summary(session, actor, task_id):
         total = 1
         done = 1 if status == "done" else 0
         failed = 1 if status == "failed" else 0
+    # The getRunSummary contract (item 79, e1257) is exactly these six fields; run
+    # provenance (mode, session, scope) rides on the sessions API and the run.started
+    # payload, not here.
     return {
         "status": status,
         "total": total,

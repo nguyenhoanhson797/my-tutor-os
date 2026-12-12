@@ -119,7 +119,7 @@ def task(task_type="home_chat"):
     }
 
 
-def run(client, tools, budget=None, events=None, task_type="home_chat"):
+def run(client, tools, budget=None, events=None, task_type="home_chat", record=None, task_id=None):
     return asyncio.run(
         run_deepagents_agent(
             task(task_type),
@@ -131,6 +131,8 @@ def run(client, tools, budget=None, events=None, task_type="home_chat"):
             emit=(lambda kind, payload: events.append((kind, payload)))
             if events is not None
             else None,
+            record=record,
+            task_id=task_id,
             usage=UsageTracker(model="test-model"),
         )
     )
@@ -602,6 +604,48 @@ def test_a_subagent_has_only_read_tools_and_spends_the_parents_budget():
     assert critic == {"lesson_read", "outline_read"} | (critic & {"write_todos"})
     for forbidden in ("propose_add_block", "memory_remember", "mode_switch", "lesson_search"):
         assert forbidden not in critic
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_delegation_opens_and_closes_a_child_span_under_the_master():
+    from mytutoros.platform.agent import events as agent_events
+
+    tools = all_tools()
+    client = ScriptedClient(
+        [
+            reply(
+                calls=[
+                    tool_call("task", {"description": "dig", "subagent_type": "researcher"})
+                ]
+            ),
+            reply(calls=[tool_call("lesson_read", {"lesson_id": "abc"})]),
+            reply("The lesson matches."),
+            reply("Final answer."),
+        ]
+    )
+    recorded = []
+    master = uuid4()
+    outcome = run(
+        client,
+        tools,
+        record=lambda kind, payload: recorded.append((kind, payload)),
+        task_id=master,
+    )
+    assert outcome.status == "ok", outcome
+    kinds = [kind for kind, _payload in recorded]
+    assert kinds[0] == "run.started"
+    started = next(payload for kind, payload in recorded if kind == "agent.started")
+    finished = next(payload for kind, payload in recorded if kind == "agent.finished")
+    assert started["agent_key"] == "researcher"
+    assert started["parent_span_id"] == str(master)
+    assert started["span_id"] != str(master)
+    assert finished["agent_key"] == "researcher"
+    assert finished["span_id"] == started["span_id"]
+    assert finished["parent_span_id"] == str(master)
+    assert finished["status"] == "ok"
+    assert finished["tokens"] > 0, "the delegation's model calls are attributed to its span"
+    assert kinds.index("agent.started") < kinds.index("agent.finished")
+    assert agent_events.current_delegation(master) is None, "no delegation leaks past the run"
 
 
 @pytest.mark.requires_package("deepagents")
