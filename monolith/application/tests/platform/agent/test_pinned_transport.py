@@ -210,3 +210,65 @@ def test_completion_and_probe_clients_are_pinned_only_for_member_settings(monkey
     make_probe(_member_settings())
     # Exactly the two member constructions pinned; both platform builds untouched.
     assert len(calls) == 2
+
+
+class SyncConnections:
+    """The sync inner transport: records where each request was really sent."""
+
+    def __init__(self):
+        self.sent = []
+
+    def handle_request(self, request):
+        import httpx
+
+        self.sent.append(
+            (request.url.host, request.headers["host"], request.extensions.get("sni_hostname"))
+        )
+        return httpx.Response(200, json={"data": []}, request=request)
+
+    def close(self):
+        pass
+
+
+def _sync_get(dns, connections, url=URL):
+    import httpx
+
+    from mytutoros.services.llm.pinned_transport import pinned_sync_transport
+
+    transport = pinned_sync_transport(httpx.Client, resolver=dns, inner=connections)
+    with httpx.Client(transport=transport) as client:
+        return client.get(url)
+
+
+def test_sync_connection_goes_to_the_checked_address_with_the_original_name():
+    dns, connections = Dns([PUBLIC]), SyncConnections()
+    assert _sync_get(dns, connections).status_code == 200
+    assert connections.sent == [(PUBLIC, "api.example.com", "api.example.com")]
+    assert dns.lookups == [("api.example.com", 443)]
+
+
+def test_sync_second_dns_answer_that_is_private_never_gets_a_connection():
+    dns, connections = Dns([PUBLIC], [PRIVATE]), SyncConnections()
+    _sync_get(dns, connections)
+    import httpx
+
+    with pytest.raises(httpx.ConnectError):
+        _sync_get(dns, connections)
+    assert [host for host, *_ in connections.sent] == [PUBLIC], connections.sent
+    assert len(dns.lookups) == 2
+
+
+def test_settings_probe_never_dials_a_rebound_private_address():
+    """Through settings_router._probe: the test-connection connect is pinned too (item 235)."""
+    from types import SimpleNamespace
+
+    from mytutoros.platform.agent.settings_router import _probe
+
+    dns, connections = Dns([PUBLIC], [PRIVATE]), SyncConnections()
+    resolved = SimpleNamespace(provider="openai", api_key="sk-member-secret")
+    first = _probe(resolved, "https://api.example.com", resolver=dns, inner=connections)
+    assert first["ok"] is True
+    assert connections.sent == [(PUBLIC, "api.example.com", "api.example.com")]
+    second = _probe(resolved, "https://api.example.com", resolver=dns, inner=connections)
+    assert second == {"ok": False, "code": "provider_unavailable", "reason": "request_failed"}
+    assert [host for host, *_ in connections.sent] == [PUBLIC], connections.sent

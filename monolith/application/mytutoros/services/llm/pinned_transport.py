@@ -11,6 +11,9 @@ name, so certificate verification is unchanged.
 It is used for member-set (BYOK) endpoints only. It does not follow redirects (the client is built
 with ``follow_redirects=False``), and it never resolves an address literal.
 
+:func:`pinned_sync_transport` is the same transport for a synchronous client (the settings
+test-connection probe), where the async variant cannot be used.
+
 One pool per client talks to one configured host, so connections are not shared across hosts.
 """
 
@@ -61,8 +64,77 @@ def pinned_transport(client_class, *, resolver=None, inner=None):
     return PinnedTransport()
 
 
+def pinned_sync_transport(client_class, *, resolver=None, inner=None):
+    """The synchronous twin of :func:`pinned_transport`, for a sync ``httpx.Client``.
+
+    ``client_class`` is the sync client class (``httpx.Client``); ``resolver`` and ``inner``
+    mean the same as there. The settings test-connection probe connects through this so its
+    connect goes to the address the endpoint check judged, never to a second DNS answer.
+    """
+    base = next(c for c in client_class.__mro__ if c.__name__ == "Client")
+    # A test double may replace the client class wholesale; only trust the derivation when the
+    # class really comes from an HTTP library module.
+    top = base.__module__.split(".")[0]
+    library = importlib.import_module(top if top in {"httpx", "httpx2"} else "httpx")
+    resolve = resolver or _resolve
+
+    class PinnedSyncTransport(library.BaseTransport):
+        def __init__(self):
+            self._inner = inner or library.HTTPTransport(
+                limits=library.Limits(max_connections=1000, max_keepalive_connections=100)
+            )
+
+        def handle_request(self, request):
+            host = request.url.host
+            default_port = 443 if request.url.scheme == "https" else 80
+            try:
+                addresses = _validated_sync(resolve, host, request.url.port or default_port)
+            except PinnedRefusal as refusal:
+                raise library.ConnectError(str(refusal)) from None
+            request.extensions = {**request.extensions, "sni_hostname": host}
+            error = None
+            for address in addresses:
+                request.url = request.url.copy_with(host=address)
+                try:
+                    return self._inner.handle_request(request)
+                except library.ConnectError as exc:
+                    error = exc
+            raise error
+
+        def close(self):
+            self._inner.close()
+
+    return PinnedSyncTransport()
+
+
 def _resolve(host, port):
     return socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+
+
+def _judge(addresses):
+    """Every address must be public, else the whole request is refused."""
+    from mytutoros.platform.agent import network_guard
+
+    if any(network_guard.is_blocked(address) for address in addresses):
+        raise PinnedRefusal("the endpoint resolved to a blocked address")
+    return [str(address) for address in addresses]
+
+
+def _validated_sync(resolver, host, port):
+    """Resolve once, synchronously; every answer must be public. Raises ``PinnedRefusal``."""
+    from mytutoros.platform.agent import network_guard
+
+    try:
+        literal = ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        try:
+            infos = resolver(host, port)
+            addresses = network_guard.addresses_from(infos)
+        except (OSError, UnicodeError, network_guard.UnsafeUrl):
+            raise PinnedRefusal("the endpoint did not resolve to a usable address") from None
+    else:
+        addresses = [literal]
+    return _judge(addresses)
 
 
 async def _validated(resolver, host, port):
@@ -82,9 +154,7 @@ async def _validated(resolver, host, port):
             raise PinnedRefusal("the endpoint did not resolve to a usable address") from None
     else:
         addresses = [literal]
-    if any(network_guard.is_blocked(address) for address in addresses):
-        raise PinnedRefusal("the endpoint resolved to a blocked address")
-    return [str(address) for address in addresses]
+    return _judge(addresses)
 
 
 class PinnedRefusal(OSError):
