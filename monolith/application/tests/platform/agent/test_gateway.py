@@ -69,6 +69,8 @@ def test_budget_rejects_before_provider_and_invalid_usage(tmp_path):
         {"profile_id": "test", "model_id": "test"},
         turn_host_factory=forbidden_host,
     )
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
     with pytest.raises(PlatformError) as error:
         gateway.run(
             ActorContext(uuid4(), uuid4(), uuid4()),
@@ -77,6 +79,13 @@ def test_budget_rejects_before_provider_and_invalid_usage(tmp_path):
             "Long prompt",
             "test",
             lambda: None,
+            resolved=ResolvedTurn(
+                provider="openai",
+                model="m",
+                base_url="https://api.example.com",
+                api_key="k",
+                binding="openai",
+            ),
         )
     assert error.value.code == "rate_limited"
     for usage in (
@@ -86,6 +95,26 @@ def test_budget_rejects_before_provider_and_invalid_usage(tmp_path):
     ):
         with pytest.raises(PlatformError):
             AgentPolicy().check_usage(usage)
+
+
+def test_resolving_gateway_refuses_an_unresolved_run(tmp_path):
+    # Item 216: a resolving gateway (no injected completion) cannot be run without a
+    # resolved turn, so no caller reaches the deployment key by passing None.
+    gateway = SDKGateway(
+        AgentPolicy(enabled=True),
+        StorageAdapter(tmp_path),
+        None,
+        None,
+        turn_host_factory=lambda *args: pytest.fail("unresolved run must not open a turn host"),
+    )
+    assert gateway.resolved_turns_enabled is True
+    import asyncio
+
+    actor = ActorContext(uuid4(), uuid4(), uuid4())
+    with pytest.raises(TypeError, match="resolved turn"):
+        gateway.run(actor, "tutor", {}, "prompt", "sub", lambda: None)
+    with pytest.raises(TypeError, match="resolved turn"):
+        asyncio.run(gateway._run(actor, "tutor", "{}", "sub", lambda: None))
 
 
 def test_sdk_without_probe_is_refused_at_start_without_a_grant(tmp_path):

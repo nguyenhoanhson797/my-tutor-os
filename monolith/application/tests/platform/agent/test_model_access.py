@@ -7,6 +7,7 @@ from mytutoros.platform.agent.adapters import StorageAdapter
 from mytutoros.platform.agent.gateway import SDKGateway
 from mytutoros.platform.agent.policy import AgentPolicy
 from mytutoros.platform.agent.provider import ProviderSettings, platform_llm_config
+from mytutoros.platform.agent.turn_credentials import ResolvedTurn
 from mytutoros.platform.context import ActorContext
 from mytutoros.platform.errors import PlatformError
 from mytutoros.services.config import provider_runtime
@@ -138,6 +139,16 @@ def _run_platform_turn(tmp_path, seen, probes=()):
         turn_host_factory=lambda registry, store: (_TurnHost(seen, probes), _Runtimes()),
     )
     with pytest.raises(PlatformError) as raised:
+        # A platform-funded run arrives as a resolved turn like any other layer (item 216);
+        # a missing platform setting refuses here, before any turn starts.
+        settings = ProviderSettings.from_environment()
+        resolved = ResolvedTurn(
+            provider="openai",
+            model=settings.model,
+            base_url=settings.base_url,
+            api_key=settings.api_key,
+            binding="openai",
+        )
         asyncio.run(
             gateway._run(
                 ActorContext(uuid4(), uuid4(), uuid4()),
@@ -145,6 +156,7 @@ def _run_platform_turn(tmp_path, seen, probes=()):
                 "{}",
                 "submission-1",
                 lambda: None,
+                resolved=resolved,
             )
         )
     return raised.value

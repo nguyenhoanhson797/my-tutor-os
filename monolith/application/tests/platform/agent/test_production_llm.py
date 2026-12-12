@@ -39,17 +39,6 @@ def test_production_client_sends_only_to_the_configured_endpoint(monkeypatch):
             200, content=json.dumps(body), headers={"content-type": "application/json"}
         )
 
-    llm = SimpleNamespace(
-        binding="openai",
-        model="gpt-4o-mini",
-        api_key="test-key",
-        base_url=ENDPOINT,
-        api_version=None,
-        extra_headers=None,
-        reasoning_effort=None,
-    )
-    monkeypatch.setattr("mytutoros.services.llm.get_llm_config", lambda: llm)
-
     original_kwargs = agentic_client.openai_sdk_client_kwargs
 
     def with_fake_transport(**kwargs):
@@ -59,7 +48,8 @@ def test_production_client_sends_only_to_the_configured_endpoint(monkeypatch):
 
     monkeypatch.setattr(agentic_client, "openai_sdk_client_kwargs", with_fake_transport)
 
-    client, model, binding, completion_kwargs = agent_loop._production_llm()
+    # A platform-funded run arrives as a resolved turn like any other layer (item 216).
+    client, model, binding, completion_kwargs = agent_loop._production_llm(_resolved(billing=None))
 
     async def call():
         return await client.chat.completions.create(
@@ -135,7 +125,7 @@ def test_agent_params_reach_the_request_and_cannot_raise_the_token_cap(monkeypat
     limits = SimpleNamespace(max_output_tokens=10_000)
 
     client, model, _, kwargs = agent_loop._production_llm(
-        limits=limits, params={"temperature": 0.7, "max_output_tokens": 64}
+        _resolved(), limits=limits, params={"temperature": 0.7, "max_output_tokens": 64}
     )
     _send(client, model, kwargs)
 
@@ -163,7 +153,7 @@ def test_an_unknown_agent_parameter_is_refused_with_its_field(monkeypatch):
     _fake_endpoint(monkeypatch)
 
     try:
-        agent_loop._production_llm(params={"api_key": "sneak"})
+        agent_loop._production_llm(_resolved(), params={"api_key": "sneak"})
     except PlatformError as refused:
         assert refused.code == "validation_error"
         assert refused.details == {"field": "api_key"}

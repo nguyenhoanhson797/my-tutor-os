@@ -835,3 +835,132 @@ def test_chat_daily_cap_is_unaffected_by_consolidation(planner_db, pg_factory, m
     with pytest.raises(PlatformError) as refused:
         _start_chat(w, "third question", w.actor)
     assert refused.value.code == "rate_limited"
+
+
+# ---------------------------------------------------------------------------------------
+# Billing follows the member layer (item 216)
+# ---------------------------------------------------------------------------------------
+
+
+class _ResolvedGateway(ScriptedGateway):
+    """A resolving gateway: the deployment completion must never be touched."""
+
+    resolved_turns_enabled = True
+
+    def __init__(self, replies=()):
+        super().__init__(replies)
+        self.platform_calls = []
+
+        async def deployment_completion(prompt, system):
+            self.platform_calls.append((prompt, system))
+            raise AssertionError("consolidation must not bill the deployment key")
+
+        self.completion = deployment_completion
+
+
+def _resolved_world(planner_db, pg_factory, monkeypatch, *, resolve):
+    w = _world(planner_db, pg_factory, monkeypatch)
+    w.gateway = _ResolvedGateway()
+    w.registry.job_handlers[JOB_KIND] = JobHandler(
+        "agent.run", consolidation_handler(w.gateway, w.ledger)
+    )
+    monkeypatch.setattr("mytutoros.platform.agent.turn_credentials.resolve_turn", resolve)
+    return w
+
+
+def _member_turn():
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
+    return ResolvedTurn(
+        provider="openai",
+        model="member-model",
+        base_url="https://member.example.com",
+        api_key="member-key",
+        binding="openai",
+        billing="byok",
+    )
+
+
+def test_consolidation_bills_the_member_key_not_the_deployment_one(
+    planner_db, pg_factory, monkeypatch
+):
+    from mytutoros.platform.agent.provider import ProviderSettings
+
+    w = _resolved_world(planner_db, pg_factory, monkeypatch, resolve=lambda *args: _member_turn())
+    activity = _ref("activity", _activity(w, _ago(60)))
+    reply = _reply([], [_fact("Across 1 session, prefers short blocks", activity)])
+    made = {}
+
+    def fake_make_completion(settings, **kwargs):
+        made["settings"] = settings
+        made["kwargs"] = kwargs
+
+        async def complete(prompt, system):
+            return reply
+
+        return complete
+
+    monkeypatch.setattr("mytutoros.platform.agent.provider.make_completion", fake_make_completion)
+    _consolidate(w)
+
+    [ledger] = _ledgers(w)
+    assert ledger.state == "done"
+    assert isinstance(made["settings"], ProviderSettings)
+    assert (made["settings"].api_key, made["settings"].base_url) == (
+        "member-key",
+        "https://member.example.com",
+    )
+    assert made["kwargs"].get("member") is True
+    assert w.gateway.platform_calls == [] and w.gateway.calls == []
+    assert len(_facts(w, "noticed")) == 1
+
+
+def test_consolidation_skips_named_when_the_saved_profile_is_switched_off(
+    planner_db, pg_factory, monkeypatch
+):
+    def refused(*args):
+        raise PlatformError(
+            "provider_unavailable",
+            "The saved provider profile is switched off",
+            details={"reason": "not_configured"},
+        )
+
+    w = _resolved_world(planner_db, pg_factory, monkeypatch, resolve=refused)
+    _activity(w, _ago(60))
+    made = []
+    monkeypatch.setattr(
+        "mytutoros.platform.agent.provider.make_completion",
+        lambda *args, **kwargs: made.append(args),
+    )
+    _consolidate(w)
+
+    [ledger] = _ledgers(w)
+    assert (ledger.state, ledger.reason) == ("skipped", "not_configured")
+    assert made == [] and w.gateway.platform_calls == []
+    assert _count(w, MemoryFact) == 0 and _count(w, MemoryNote) == 0
+
+
+def test_consolidation_skips_named_when_the_platform_key_is_not_allowed(
+    planner_db, pg_factory, monkeypatch
+):
+    def refused(*args):
+        # resolve_turn refuses when no member layer exists and allow_platform_key is false.
+        raise PlatformError(
+            "provider_unavailable",
+            "The AI provider is not configured",
+            details={"reason": "not_configured"},
+        )
+
+    w = _resolved_world(planner_db, pg_factory, monkeypatch, resolve=refused)
+    _activity(w, _ago(60))
+    made = []
+    monkeypatch.setattr(
+        "mytutoros.platform.agent.provider.make_completion",
+        lambda *args, **kwargs: made.append(args),
+    )
+    _consolidate(w)
+
+    [ledger] = _ledgers(w)
+    assert (ledger.state, ledger.reason) == ("skipped", "not_configured")
+    assert made == [] and w.gateway.platform_calls == []
+    assert _count(w, MemoryFact) == 0 and _count(w, MemoryNote) == 0
