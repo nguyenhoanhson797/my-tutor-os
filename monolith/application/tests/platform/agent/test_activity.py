@@ -316,9 +316,7 @@ def test_activity_routes_are_dark_until_the_flag_is_on(planner_db, pg_factory, t
     assert events.status_code == 404
 
 
-def test_activity_routes_serve_the_owner_and_hide_other_sessions(
-    planner_db, pg_factory, tmp_path
-):
+def test_activity_routes_serve_the_owner_and_hide_other_sessions(planner_db, pg_factory, tmp_path):
     app, conversation, owner_email, outsider_email = _activity_app(
         planner_db, pg_factory, tmp_path, enabled=True
     )

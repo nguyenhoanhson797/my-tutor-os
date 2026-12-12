@@ -455,7 +455,9 @@ def test_a_build_runs_its_lessons_through_the_host_and_is_traced_end_to_end(
     # e1257: agent.* rows are sub-agents only — no top-level agent.started/finished, and
     # every child delegation nests under the run (parent = task id).
     assert not [
-        e for e in stored if e.type in ("agent.started", "agent.finished") and e.parent_span_id is None
+        e
+        for e in stored
+        if e.type in ("agent.started", "agent.finished") and e.parent_span_id is None
     ]
     children = [e for e in stored if e.type == "agent.started" and e.parent_span_id is not None]
     assert children, "the lesson writers delegated under the master span"

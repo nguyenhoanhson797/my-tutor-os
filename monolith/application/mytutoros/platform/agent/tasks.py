@@ -514,9 +514,7 @@ SCOPE_KEYS = ("course_id", "lesson_id", "block_id", "enrollment_id")
 
 
 def scope_from_inputs(inputs: dict) -> dict:
-    return {
-        key: str(inputs[key]) for key in SCOPE_KEYS if inputs.get(key) not in (None, "")
-    }
+    return {key: str(inputs[key]) for key in SCOPE_KEYS if inputs.get(key) not in (None, "")}
 
 
 def start_task(session, actor, task_type, inputs, idempotency_key, gateway):

@@ -613,11 +613,7 @@ def test_a_delegation_opens_and_closes_a_child_span_under_the_master():
     tools = all_tools()
     client = ScriptedClient(
         [
-            reply(
-                calls=[
-                    tool_call("task", {"description": "dig", "subagent_type": "researcher"})
-                ]
-            ),
+            reply(calls=[tool_call("task", {"description": "dig", "subagent_type": "researcher"})]),
             reply(calls=[tool_call("lesson_read", {"lesson_id": "abc"})]),
             reply("The lesson matches."),
             reply("Final answer."),

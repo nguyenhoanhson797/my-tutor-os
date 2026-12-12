@@ -180,12 +180,16 @@ def list_sessions(
         # Title/first-message search is part of the page predicate, not a post-filter:
         # a page must stay full and the cursor must stay honest under ``q``.
         needle = f"%{q}%"
-        titled = select(AgentTask.id).where(
-            AgentTask.tenant_id == actor.tenant_id,
-            AgentTask.user_id == actor.user_id,
-            _session_expr() == grouped.c.session_id,
-            AgentTask.inputs["message"].astext.ilike(needle),
-        ).exists()
+        titled = (
+            select(AgentTask.id)
+            .where(
+                AgentTask.tenant_id == actor.tenant_id,
+                AgentTask.user_id == actor.user_id,
+                _session_expr() == grouped.c.session_id,
+                AgentTask.inputs["message"].astext.ilike(needle),
+            )
+            .exists()
+        )
         query = query.where(titled | CourseDraft.title.ilike(needle))
     if cursor:
         from datetime import datetime
@@ -198,9 +202,7 @@ def list_sessions(
         query = query.where(
             tuple_(grouped.c.last_at, grouped.c.session_id) < tuple_(last_at, session_id)
         )
-    query = query.order_by(grouped.c.last_at.desc(), grouped.c.session_id.desc()).limit(
-        limit + 1
-    )
+    query = query.order_by(grouped.c.last_at.desc(), grouped.c.session_id.desc()).limit(limit + 1)
     rows = session.execute(query).mappings().all()
     page = rows[:limit]
 
@@ -210,11 +212,7 @@ def list_sessions(
 
     sessions = []
     for row in page:
-        title = (
-            first_messages.get(row["session_id"])
-            or row["course_title"]
-            or row["task_type"]
-        )
+        title = first_messages.get(row["session_id"]) or row["course_title"] or row["task_type"]
         sessions.append(
             {
                 "id": row["session_id"],
@@ -280,14 +278,10 @@ def _event_counts(session, actor, session_ids):
         select(
             expr.label("session_id"),
             func.count(AgentEvent.seq).label("events"),
-            func.count(AgentEvent.seq)
-            .filter(AgentEvent.type == "tool_call")
-            .label("tools"),
+            func.count(AgentEvent.seq).filter(AgentEvent.type == "tool_call").label("tools"),
             func.count(AgentEvent.seq).filter(AgentEvent.type == "error").label("errors"),
             func.count(AgentEvent.seq)
-            .filter(
-                (AgentEvent.type == "agent.started") & AgentEvent.parent_span_id.is_not(None)
-            )
+            .filter((AgentEvent.type == "agent.started") & AgentEvent.parent_span_id.is_not(None))
             .label("subagents"),
         )
         .join(AgentTask, AgentTask.id == AgentEvent.task_id)
@@ -341,9 +335,7 @@ def session_events(
     if any(kind not in EVENT_TYPES for kind in kinds):
         raise PlatformError("validation_error", "Unknown activity event kind")
     if after_seq is not None and task_id is None:
-        raise PlatformError(
-            "validation_error", "after_seq is only meaningful with a task_id"
-        )
+        raise PlatformError("validation_error", "after_seq is only meaningful with a task_id")
     by_id = {task.id: task for task in tasks}
     if task_id is not None and task_id not in by_id:
         raise PlatformError("not_found")
@@ -382,7 +374,9 @@ def session_events(
     total_value = "5000+" if (total or 0) > EVENTS_TOTAL_CAP else int(total or 0)
 
     rows = session.execute(
-        query.order_by(AgentTask.created_at.asc(), AgentEvent.task_id.asc(), AgentEvent.seq.asc()).limit(limit + 1)
+        query.order_by(
+            AgentTask.created_at.asc(), AgentEvent.task_id.asc(), AgentEvent.seq.asc()
+        ).limit(limit + 1)
     ).all()
 
     events = []
@@ -406,9 +400,7 @@ def session_events(
     next_cursor = None
     if events and (truncated or len(rows) > len(events)):
         row, task_created, event = events[-1]
-        next_cursor = _encode_cursor(
-            [task_created.isoformat(), str(event.task_id), event.seq]
-        )
+        next_cursor = _encode_cursor([task_created.isoformat(), str(event.task_id), event.seq])
     return {
         "events": [row for row, _created, _event in events],
         "next_cursor": next_cursor,
