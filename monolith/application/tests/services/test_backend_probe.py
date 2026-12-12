@@ -752,3 +752,153 @@ def test_a_settings_save_probe_bypasses_the_cache(monkeypatch) -> None:
     assert settings_service._run_backend_probe() == []
     asyncio.run(probe.probe_backends())
     assert len(calls) == 8
+
+
+# ---- windowless turn/serve spawns + models seam kwargs (item 253 follow-up) --
+#
+# #381 covered the load-path probes. QA's condition: the two remaining spawn
+# sites (a streamed turn via ``stream_process_lines`` and the long-running
+# ``opencode serve``) go windowless too, cancellation of a windowless turn
+# still tears the child down, and the models/codex seams carry the same
+# spawn-kwargs pin as ``run_command``/``probe_version``.
+
+
+class _FakeStreamReader:
+    def __init__(self, *, block: bool = False) -> None:
+        self._block = block
+
+    async def read(self, _n: int) -> bytes:
+        if self._block:
+            await asyncio.sleep(60)
+        return b""
+
+
+class _FakeStreamProcess(_FakeProcess):
+    def __init__(self, out: bytes = b"", *, block: bool = False) -> None:
+        super().__init__(out)
+        if block:
+            self.returncode = None
+        self.stdout = _FakeStreamReader(block=block)
+        self.stderr = _FakeStreamReader(block=block)
+        self.terminated = False
+
+    def terminate(self) -> None:
+        self.terminated = True
+        self.returncode = -15
+
+
+def _capture_exec(captured: dict, process):
+    async def fake_exec(*args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return process
+
+    return fake_exec
+
+
+@pytest.mark.asyncio
+async def test_streamed_turn_spawns_windowless_on_windows(monkeypatch) -> None:
+    from mytutoros.services.subagent.process import stream_process_lines
+
+    _windowless(monkeypatch)
+    captured: dict = {}
+    monkeypatch.setattr(
+        asyncio, "create_subprocess_exec", _capture_exec(captured, _FakeStreamProcess())
+    )
+    items = [item async for item in stream_process_lines([sys.executable, "-c", "pass"])]
+    assert items == [("exit", "0")]
+    assert captured["kwargs"].get("creationflags") == 0x08000000
+
+
+@pytest.mark.asyncio
+async def test_cancelling_a_windowless_turn_still_terminates_the_child(monkeypatch) -> None:
+    from contextlib import suppress
+
+    from mytutoros.services.subagent.process import stream_process_lines
+
+    _windowless(monkeypatch)
+    captured: dict = {}
+    process = _FakeStreamProcess(block=True)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _capture_exec(captured, process))
+    agen = stream_process_lines([sys.executable, "-c", "pass"])
+    task = asyncio.create_task(agen.__anext__())
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
+    with suppress(Exception):
+        await agen.aclose()
+    assert process.terminated
+    assert captured["kwargs"].get("creationflags") == 0x08000000
+
+
+@pytest.mark.asyncio
+async def test_opencode_server_spawn_is_windowless_on_windows(monkeypatch) -> None:
+    from mytutoros.services.subagent import opencode_server
+
+    _windowless(monkeypatch)
+    captured: dict = {}
+    process = _FakeProcess()
+
+    async def fake_ready(_handle) -> None:
+        pass
+
+    monkeypatch.setattr(opencode_server, "_wait_ready", fake_ready)
+    monkeypatch.setattr(opencode_server, "resolve_cli_command", lambda cmd, path=None: list(cmd))
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _capture_exec(captured, process))
+    handle = await opencode_server._spawn(
+        "opencode", cwd="", env_prefix="OPENCODE", username="opencode"
+    )
+    assert handle.process is process
+    assert captured["kwargs"].get("creationflags") == 0x08000000
+
+
+@pytest.mark.asyncio
+async def test_codex_debug_models_spawn_is_windowless_on_windows(monkeypatch) -> None:
+    from mytutoros.services.subagent import codex_models
+
+    _windowless(monkeypatch)
+    captured: dict = {}
+    monkeypatch.setattr(codex_models, "resolve_cli_command", lambda cmd, path=None: list(cmd))
+    monkeypatch.setattr(
+        asyncio,
+        "create_subprocess_exec",
+        _capture_exec(captured, _FakeProcess(b'{"models": []}')),
+    )
+    _out, _err, code = await codex_models._run_debug_models("codex")
+    assert code == 0
+    assert captured["kwargs"].get("creationflags") == 0x08000000
+
+
+@pytest.mark.asyncio
+async def test_antigravity_models_spawn_is_windowless_on_windows(monkeypatch) -> None:
+    from mytutoros.services.subagent import models as models_mod
+
+    _windowless(monkeypatch)
+    captured: dict = {}
+    monkeypatch.setattr(models_mod, "resolve_cli_command", lambda cmd, path=None: list(cmd))
+    monkeypatch.setattr(
+        asyncio,
+        "create_subprocess_exec",
+        _capture_exec(captured, _FakeProcess(b"[]")),
+    )
+    _out, _err, code = await models_mod._run_antigravity_models("agy")
+    assert code == 0
+    assert captured["kwargs"].get("creationflags") == 0x08000000
+
+
+@pytest.mark.asyncio
+async def test_list_cli_models_spawn_is_windowless_on_windows(monkeypatch) -> None:
+    from mytutoros.services.subagent import models as models_mod
+
+    _windowless(monkeypatch)
+    captured: dict = {}
+    monkeypatch.setattr(models_mod, "resolve_cli_command", lambda cmd, path=None: list(cmd))
+    monkeypatch.setattr(
+        asyncio,
+        "create_subprocess_exec",
+        _capture_exec(captured, _FakeProcess(b"prov/model-x\n")),
+    )
+    result = await models_mod._list_cli_models("opencode")
+    assert [option.slug for option in result] == ["prov/model-x"]
+    assert captured["kwargs"].get("creationflags") == 0x08000000

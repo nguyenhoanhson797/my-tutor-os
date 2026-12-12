@@ -97,6 +97,7 @@ async def stream_process_lines(
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
+        **no_window_kwargs(),
     )
 
     queue: asyncio.Queue[ProcessLine | None] = asyncio.Queue()
