@@ -7024,5 +7024,6 @@
   "Your requests": "Your requests",
   "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.": "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.",
   "Model for this conversation": "Модель для цієї розмови",
-  "Default ({{model}})": "Типова ({{model}})"
+  "Default ({{model}})": "Типова ({{model}})",
+  "Your saved CLI tutor answers this conversation. The pinned model applies only when your saved tutor is a provider profile.": "Ваш збережений CLI-тьютор відповідає на цю розмову. Закріплена модель застосовується лише тоді, коли ваш збережений тьютор є профілем постачальника."
 }

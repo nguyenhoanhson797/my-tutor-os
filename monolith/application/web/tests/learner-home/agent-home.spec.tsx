@@ -191,6 +191,23 @@ const todayItem = {
   turns: 1,
 };
 
+const chatOption = (profile: string, model: string, label: string) => ({
+  profile_id: profile,
+  profile_name: label,
+  model_id: model,
+  model_name: model,
+  model,
+  provider: "custom",
+  provider_label: label,
+  supported_reasoning_efforts: [],
+});
+
+const pinOptions = [
+  chatOption("p-saved", "m-saved", "Saved Co"),
+  chatOption("p-ready", "m-ready", "Ready Co"),
+  chatOption("p-off", "m-off", "Off Co"),
+];
+
 const storedToday = {
   id: "c-today",
   course_id: null,
@@ -772,6 +789,107 @@ describe("agent home", () => {
     expect(
       screen.queryByRole("button", { name: "What should I study today?" }),
     ).not.toBeInTheDocument();
+  });
+
+  // status follows the pin. No pin keeps the bare request; a pin sends
+  // profile_id and model_id so the composer face describes the pinned profile.
+  function servePinStatus(statusPaths: string[], extra: Record<string, unknown> = {}) {
+    serve({
+      ...extra,
+      "/agent/models": {
+        options: pinOptions,
+        default: { profile_id: "p-saved", model_id: "m-saved" },
+        default_source: "saved",
+      },
+      "/agent/settings": { tutor_backend: { kind: "provider", profile_id: "p-saved" } },
+      "/agent/status": (path: string) => {
+        statusPaths.push(path);
+        if (path.includes("profile_id=p-off")) {
+          return { available: false, reason: "not_configured", model: null };
+        }
+        return { available: true, reason: null, model: "test-model" };
+      },
+    });
+  }
+
+  it("sends no pin params without a pin, then the pin params once a model is pinned", async () => {
+    const statusPaths: string[] = [];
+    servePinStatus(statusPaths);
+    render(<AgentHomePage />);
+
+    const input = await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    // The picker row is inside the box and hidden until the box has focus.
+    // (jsdom loads no Tailwind stylesheet, so assert the footer's hidden class
+    // rather than computed visibility; the real-browser render shows one row.)
+    expect(
+      screen.getByRole("combobox", { name: "Model for this conversation" }).closest(".hidden"),
+    ).not.toBeNull();
+    fireEvent.focusIn(input);
+    expect(
+      screen.getByRole("combobox", { name: "Model for this conversation" }).closest(".hidden"),
+    ).toBeNull();
+    const select = await screen.findByRole("combobox", { name: "Model for this conversation" });
+    await waitFor(() => expect(statusPaths).toContain("/agent/status"));
+    expect(statusPaths.some(path => path.includes("?"))).toBe(false);
+
+    fireEvent.change(select, { target: { value: "p-ready:m-ready" } });
+    await waitFor(() =>
+      expect(statusPaths).toContain("/agent/status?profile_id=p-ready&model_id=m-ready"),
+    );
+    expect(screen.getByText("Ready")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeEnabled();
+
+    // Without focus the box collapses back to its one input row.
+    fireEvent.focusOut(input);
+    expect(
+      screen.getByRole("combobox", { name: "Model for this conversation" }).closest(".hidden"),
+    ).not.toBeNull();
+  });
+
+  it("shows the offline face when the pinned profile is not configured", async () => {
+    const statusPaths: string[] = [];
+    servePinStatus(statusPaths);
+    render(<AgentHomePage />);
+
+    fireEvent.focusIn(
+      await screen.findByRole("textbox", { name: "Ask your learning agent…" }),
+    );
+    const select = await screen.findByRole("combobox", { name: "Model for this conversation" });
+    fireEvent.change(select, { target: { value: "p-off:m-off" } });
+
+    expect(
+      await screen.findByText("Your agent is offline. Everything below still works."),
+    ).toBeInTheDocument();
+    expect(statusPaths).toContain("/agent/status?profile_id=p-off&model_id=m-off");
+    expect(
+      screen.queryByRole("textbox", { name: "Ask your learning agent…" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("asks status for a stored thread's pinned model when the thread opens", async () => {
+    const statusPaths: string[] = [];
+    servePinStatus(statusPaths, {
+      "/agent/home/conversations": { items: [yesterdayItem] },
+      "/agent/conversations/c-old": {
+        id: "c-old",
+        course_id: null,
+        conversation_model: { profile_id: "p-ready", model_id: "m-ready" },
+        messages: [
+          { role: "user", content: "How do closures work?" },
+          { role: "assistant", content: "A closure keeps its scope." },
+        ],
+      },
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "History" }));
+    const dialog = await screen.findByRole("dialog", { name: "History" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Explain closures/ }));
+
+    expect(await screen.findByText("A closure keeps its scope.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(statusPaths).toContain("/agent/status?profile_id=p-ready&model_id=m-ready"),
+    );
   });
 
   it("keeps one conversation id across the turns of a thread", async () => {

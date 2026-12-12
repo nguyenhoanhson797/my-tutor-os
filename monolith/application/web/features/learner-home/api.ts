@@ -114,11 +114,21 @@ export const fetchRelease = (releaseId: string) =>
 /** Public catalog ratings, keyed back to a course by release id. */
 export const fetchCatalogRatings = () =>
   cachedGet<{ items: CatalogRatingView[] }>("/catalog/listings?limit=100");
-export const fetchAgentStatus = (force = false) =>
-  cachedGet<{ available: boolean; reason: string | null; model: string | null }>(
-    "/agent/status",
+export const fetchAgentStatus = (
+  force = false,
+  pin?: { profile_id: string; model_id: string } | null,
+) => {
+  // A pinned conversation asks for the profile its run would use; without a pin the
+  // request stays exactly `/agent/status`, as it always was.
+  const query =
+    pin?.profile_id && pin?.model_id
+      ? `?profile_id=${encodeURIComponent(pin.profile_id)}&model_id=${encodeURIComponent(pin.model_id)}`
+      : "";
+  return cachedGet<{ available: boolean; reason: string | null; model: string | null }>(
+    `/agent/status${query}`,
     force,
   );
+};
 
 // Thread reads and search are uncached: a thread is written by every turn, and
 // a search should reflect what the learner typed.
