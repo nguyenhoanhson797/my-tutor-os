@@ -578,6 +578,16 @@ def selectable_for_tutor(health: BackendHealth) -> tuple[bool, str | None]:
 # injected runner (tests) is never cached at all. A probe in which a backend
 # failed unexpectedly is not cached either — a transient spawn failure must
 # not be served for the whole TTL.
+#
+# Ordinary per-backend failure answers ARE cached for the same 30s, accepted
+# deliberately (item 253 follow-up, QA minor M1): ``not_installed`` from a
+# spawn OSError and ``error`` from a failed model list are health states like
+# ``signed_out``, with the same bounded staleness — the next probe after the
+# TTL retries them, and a sign-in/install is likewise picked up within the
+# minute. Not caching them would forfeit the whole-list cache whenever one
+# backend's model endpoint is down, re-spawning the other three on every
+# page load for the duration. The save-time probe still bypasses via
+# invalidation, so no save ever acts on a cached failure.
 _PROBE_CACHE_TTL_SECONDS = 30.0
 _probe_cache_lock = threading.Lock()
 _probe_cache: tuple[float, list[BackendHealth]] | None = None
