@@ -819,8 +819,15 @@ describe("agent home", () => {
 
     const input = await screen.findByRole("textbox", { name: "Ask your learning agent…" });
     // The picker row is inside the box and hidden until the box has focus.
-    expect(screen.queryByRole("combobox", { name: "Model for this conversation" })).toBeNull();
+    // (jsdom loads no Tailwind stylesheet, so assert the footer's hidden class
+    // rather than computed visibility; the real-browser render shows one row.)
+    expect(
+      screen.getByRole("combobox", { name: "Model for this conversation" }).closest(".hidden"),
+    ).not.toBeNull();
     fireEvent.focusIn(input);
+    expect(
+      screen.getByRole("combobox", { name: "Model for this conversation" }).closest(".hidden"),
+    ).toBeNull();
     const select = await screen.findByRole("combobox", { name: "Model for this conversation" });
     await waitFor(() => expect(statusPaths).toContain("/agent/status"));
     expect(statusPaths.some(path => path.includes("?"))).toBe(false);
@@ -834,7 +841,9 @@ describe("agent home", () => {
 
     // Without focus the box collapses back to its one input row.
     fireEvent.focusOut(input);
-    expect(screen.queryByRole("combobox", { name: "Model for this conversation" })).toBeNull();
+    expect(
+      screen.getByRole("combobox", { name: "Model for this conversation" }).closest(".hidden"),
+    ).not.toBeNull();
   });
 
   it("shows the offline face when the pinned profile is not configured", async () => {
