@@ -116,9 +116,10 @@ jobs:
       - name: Run redis_integration tests
         # The redis_integration marker selection (tests/runtime/coordination) needs a real
         # Redis at MYTUTOROS_TEST_REDIS_URL; unset, its fixtures skip. The job already
-        # provides a Redis service. The guard below fails the step if the selection
-        # executes nothing or anything skips, so this step can never pass by skipping:
-        # a green here means the marked tests ran and passed (D2).
+        # provides a Redis service. -rs names every skip in the log. The guard below fails
+        # the step if the selection executes nothing (zero passed) or if any skip carries
+        # the env-unavailable reasons, so this step can never pass by skipping the Redis
+        # tests; a named unrelated conditional skip does not fail it (D2, CTO ruling).
         env:
           PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
           PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
@@ -135,15 +136,15 @@ jobs:
           PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
           PYTHONPATH: monolith/application
         run: |
-          out="$(pytest -q -m redis_integration monolith/application/tests 2>&1)"; code=$?
+          out="$(pytest -q -rs -m redis_integration monolith/application/tests 2>&1)"; code=$?
           echo "$out"
           if [ "$code" -ne 0 ]; then exit "$code"; fi
           if ! echo "$out" | grep -Eq '[1-9][0-9]* passed'; then
             echo "redis_integration selection executed no tests"
             exit 1
           fi
-          if echo "$out" | grep -Eq '[1-9][0-9]* skipped'; then
-            echo "redis_integration tests skipped; the Redis service or MYTUTOROS_TEST_REDIS_URL is not executing them"
+          if echo "$out" | grep -E 'SKIPPED.*(MYTUTOROS_TEST_REDIS_URL|test Redis is unavailable)'; then
+            echo "redis_integration tests skipped for the env-unavailable reason above; the Redis service or MYTUTOROS_TEST_REDIS_URL is not executing them"
             exit 1
           fi
 
