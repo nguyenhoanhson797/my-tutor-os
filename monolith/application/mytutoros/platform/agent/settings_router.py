@@ -221,8 +221,10 @@ def test_connection(
     return _probe(resolved, base_url)
 
 
-def _probe(resolved, base_url):
+def _probe(resolved, base_url, *, resolver=None, inner=None):
     import httpx
+
+    from mytutoros.services.llm.pinned_transport import pinned_sync_transport
 
     provider = str(resolved.provider or "").lower()
     headers = {"accept": "application/json"}
@@ -235,9 +237,14 @@ def _probe(resolved, base_url):
     started = monotonic()
     try:
         # trust_env=False keeps HTTP(S)_PROXY out of the path: a proxy would connect to a
-        # different address than the one the SSRF guard just approved.
+        # different address than the one the SSRF guard just approved. The pinned transport
+        # makes the same guarantee for DNS: the connect goes to an address this client
+        # resolved and judged public, never to a second answer after the endpoint check.
         with httpx.Client(
-            timeout=TEST_TIMEOUT_SECONDS, follow_redirects=False, trust_env=False
+            timeout=TEST_TIMEOUT_SECONDS,
+            follow_redirects=False,
+            trust_env=False,
+            transport=pinned_sync_transport(httpx.Client, resolver=resolver, inner=inner),
         ) as client:
             reply = client.get(url, headers=headers)
     except httpx.TimeoutException:
