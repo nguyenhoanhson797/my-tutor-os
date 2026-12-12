@@ -619,7 +619,7 @@ class SDKGateway:
     def _require_runtime(self, resolved):
         # The worker never probes: its task was admitted by a fresh probe at start.
         self.policy.require_available()
-        unmet = self._readiness(require_provider=False)
+        unmet = self._readiness(require_provider=resolved is None)
         if unmet:
             raise PlatformError("provider_unavailable", unmet[1], details={"reason": unmet[0]})
 
@@ -891,12 +891,19 @@ class SDKGateway:
         emit=None,
         guard=None,
         *,
-        resolved,
+        resolved=None,
         policy=None,
     ):
-        # ``resolved`` is mandatory (item 216): the layer that wins is the layer charged, so
-        # no caller may reach the deployment key by passing None and falling through to the
-        # environment settings. Callers resolve through turn_credentials.resolve_turn first.
+        # ``resolved`` is mandatory for a resolving gateway (item 216): the layer that wins
+        # is the layer charged, so no caller may reach the deployment key by passing None
+        # and falling through to the environment settings. Callers resolve through
+        # turn_credentials.resolve_turn first. A gateway built with an injected completion
+        # (a test double) keeps its own client and needs no resolved turn.
+        if resolved is None and self.resolved_turns_enabled:
+            raise TypeError(
+                "SDKGateway.run() requires a resolved turn: resolve through "
+                "turn_credentials.resolve_turn first"
+            )
         self._require_runtime(resolved)
         policy = policy or self.policy
         content = json.dumps({"task_type": task_type, "prompt": prompt, "context": context})
@@ -927,9 +934,14 @@ class SDKGateway:
         emit=None,
         guard=None,
         *,
-        resolved,
+        resolved=None,
         policy=None,
     ):
+        if resolved is None and self.resolved_turns_enabled:
+            raise TypeError(
+                "SDKGateway._run() requires a resolved turn: resolve through "
+                "turn_credentials.resolve_turn first"
+            )
         policy = policy or self.policy
         from mytutoros.multi_user.context import reset_current_user, set_current_user
         from mytutoros.multi_user.models import CurrentUser, UserScope
@@ -952,10 +964,17 @@ class SDKGateway:
         try:
             # Pin the platform model for this turn and everything it starts, so no catalog
             # default can be reached from inside it. A resolved run pins that run's own layer.
-            # ``resolved`` is mandatory here (item 216): no environment fall-through remains.
-            settings = provider_settings_for(resolved)
-            complete = make_completion(settings, member=resolved.billing == "byok")
-            pin_token = set_platform_llm_config(platform_llm_config(settings, member=True))
+            # A resolving gateway always carries one (guarded above, item 216); only an
+            # injected-completion test double runs without, on its own client.
+            if resolved is not None:
+                settings = provider_settings_for(resolved)
+                complete = make_completion(settings, member=resolved.billing == "byok")
+            else:
+                settings = ProviderSettings.from_environment()
+                complete = self._complete
+            pin_token = set_platform_llm_config(
+                platform_llm_config(settings, member=resolved is not None)
+            )
             store = get_sqlite_session_store_for(get_current_path_service())
             boundary = _ModelCallBoundary(complete, emit or _discard, guard=guard)
             registry = RestrictedRegistry(restricted_capability(boundary, policy))

@@ -97,6 +97,26 @@ def test_budget_rejects_before_provider_and_invalid_usage(tmp_path):
             AgentPolicy().check_usage(usage)
 
 
+def test_resolving_gateway_refuses_an_unresolved_run(tmp_path):
+    # Item 216: a resolving gateway (no injected completion) cannot be run without a
+    # resolved turn, so no caller reaches the deployment key by passing None.
+    gateway = SDKGateway(
+        AgentPolicy(enabled=True),
+        StorageAdapter(tmp_path),
+        None,
+        None,
+        turn_host_factory=lambda *args: pytest.fail("unresolved run must not open a turn host"),
+    )
+    assert gateway.resolved_turns_enabled is True
+    import asyncio
+
+    actor = ActorContext(uuid4(), uuid4(), uuid4())
+    with pytest.raises(TypeError, match="resolved turn"):
+        gateway.run(actor, "tutor", {}, "prompt", "sub", lambda: None)
+    with pytest.raises(TypeError, match="resolved turn"):
+        asyncio.run(gateway._run(actor, "tutor", "{}", "sub", lambda: None))
+
+
 def test_sdk_without_probe_is_refused_at_start_without_a_grant(tmp_path):
     # 3.4 removed the model grant gate. Without a grant, a provider health probe is still
     # required at start, and the refusal happens before any provider call.
