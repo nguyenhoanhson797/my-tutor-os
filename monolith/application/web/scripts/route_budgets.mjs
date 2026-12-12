@@ -96,9 +96,16 @@ const NEXT_BIN = path.join(WEB_ROOT, "node_modules", "next", "dist", "bin", "nex
 // LessonThread) parse with, so they cannot be deferred. The card itself
 // (QuizCard) is already behind DeferredQuizCard and is not in these rows.
 //   /learn/today     200 -> 207   measured 201KB. 201 x 1.03 = 207.03 -> 207.
+//
+// Re-baselined for PR #369 (item 218: conversation pin on agent status, plus the
+// composer-box layout). Source of the measurement: the production build behind
+// CI run 48930590914 (head ad691681), which measured /learn/today at 208KB
+// against the 207KB budget. The growth is the in-box picker footer in
+// HomeComposer (focus tracking plus the Sender footer row).
+//   /learn/today     207 -> 214   measured 208KB. 208 x 1.03 = 214.24 -> 214.
 //   lesson           306 -> 321   measured 312KB. 312 x 1.03 = 321.36 -> 321.
 const ROUTE_TARGETS = [
-  { route: "/learn/today", requestPath: "/learn/today", budgetKb: 207 }, // 201KB measured on 5bd07789 x 1.03: quiz thread glue in the eager chat
+  { route: "/learn/today", requestPath: "/learn/today", budgetKb: 214 }, // 208KB measured on ad691681 x 1.03: in-box picker footer (item 218, PR #369)
   { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 321 }, // 312KB measured on 5bd07789 x 1.03: quiz thread glue in the eager lesson thread
   { route: "/settings/[section]", requestPath: "/settings/agents", budgetKb: 117 },
   { route: "/discover", requestPath: "/discover", budgetKb: 45 },
