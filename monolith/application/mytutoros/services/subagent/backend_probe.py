@@ -31,14 +31,18 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 import logging
 import os
 from pathlib import Path
 import re
 import shutil
+import threading
+import time
 from typing import Any
+
+from mytutoros.services.subagent.process import no_window_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +125,7 @@ async def run_command(command: Sequence[str], timeout: float) -> CommandOutput:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
+            **no_window_kwargs(),
         )
     except (OSError, ValueError) as exc:
         # A path that exists but cannot be executed is not "installed and
@@ -564,8 +569,60 @@ def selectable_for_tutor(health: BackendHealth) -> tuple[bool, str | None]:
     return True, None
 
 
-async def probe_backends(*, runner: CommandRunner | None = None) -> list[BackendHealth]:
-    """Probe exactly the four own-account backends, in contract order."""
+# A live probe spawns up to ten CLI commands (version, status and model list
+# per backend); every settings-page load and every CLI turn pre-check used to
+# pay that in full. The result is therefore cached briefly: long enough to
+# absorb repeat loads, short enough that a sign-in or install is seen again
+# within half a minute. The save-time probe invalidates the cache first (see
+# ``invalidate_probe_cache``), so a save never acts on a stale answer, and an
+# injected runner (tests) is never cached at all. A probe in which a backend
+# failed unexpectedly is not cached either — a transient spawn failure must
+# not be served for the whole TTL.
+_PROBE_CACHE_TTL_SECONDS = 30.0
+_probe_cache_lock = threading.Lock()
+_probe_cache: tuple[float, list[BackendHealth]] | None = None
+
+
+def _copy_health(health: BackendHealth) -> BackendHealth:
+    return replace(
+        health,
+        models=[dict(model) for model in health.models],
+        mode_policies=dict(health.mode_policies),
+    )
+
+
+def invalidate_probe_cache() -> None:
+    """Drop the cached probe result; the next live probe re-runs every command."""
+    global _probe_cache
+    with _probe_cache_lock:
+        _probe_cache = None
+
+
+def _cached_health() -> list[BackendHealth] | None:
+    with _probe_cache_lock:
+        if _probe_cache is None:
+            return None
+        stamped, health = _probe_cache
+        if time.monotonic() - stamped > _PROBE_CACHE_TTL_SECONDS:
+            return None
+        return [_copy_health(item) for item in health]
+
+
+async def probe_backends(
+    *, runner: CommandRunner | None = None, refresh: bool = False
+) -> list[BackendHealth]:
+    """Probe exactly the four own-account backends, in contract order.
+
+    With the default runner the result is cached for ``_PROBE_CACHE_TTL_SECONDS``
+    (``refresh=True`` re-probes and re-populates the cache); an injected runner
+    always runs live and neither reads nor writes the cache, so scripted tests
+    stay deterministic.
+    """
+    global _probe_cache
+    if runner is None and not refresh:
+        cached = _cached_health()
+        if cached is not None:
+            return cached
     run = runner or run_command
     results = await asyncio.gather(
         *(probe_backend(spec, run) for spec in BACKEND_SPECS),
@@ -591,6 +648,12 @@ async def probe_backends(*, runner: CommandRunner | None = None) -> list[Backend
                 reason=ERROR,
             )
         )
+    if runner is None and not any(isinstance(result, BaseException) for result in results):
+        with _probe_cache_lock:
+            _probe_cache = (
+                time.monotonic(),
+                [_copy_health(item) for item in health],
+            )
     return health
 
 
@@ -614,6 +677,7 @@ __all__ = [
     "SELECT_SIGN_IN_UNKNOWN",
     "SIGNED_OUT",
     "find_binary",
+    "invalidate_probe_cache",
     "parse_version",
     "probe_backend",
     "probe_backends",

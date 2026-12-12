@@ -42,6 +42,7 @@ import re
 from typing import Any
 
 from mytutoros.services.subagent.process import (
+    no_window_kwargs,
     not_found_detail,
     probe_version,
     resolve_cli_command,
@@ -341,6 +342,7 @@ async def _run_antigravity_models(cli: str, *, json_output: bool = True) -> tupl
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            **no_window_kwargs(),
         )
     except FileNotFoundError:
         return "", f"{cli} CLI not found on PATH", 127
@@ -450,6 +452,7 @@ async def _list_cli_models(cli_command: str, *, refresh: bool = False) -> list[M
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
+            **no_window_kwargs(),
         )
         out, _ = await asyncio.wait_for(process.communicate(), timeout=60.0 if refresh else 20.0)
     except FileNotFoundError:

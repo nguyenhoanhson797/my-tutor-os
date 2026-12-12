@@ -25,6 +25,7 @@ from mytutoros.platform.identity.models import utcnow
 from mytutoros.platform.identity.service import OPERATOR_PERMISSIONS
 from mytutoros.services.subagent.backend_probe import (
     BackendHealth,
+    invalidate_probe_cache,
     probe_backends,
     selectable_for_tutor,
 )
@@ -545,8 +546,11 @@ def _run_backend_probe() -> list[BackendHealth]:
     """Detection, live, for one save. The settings route runs sync in a worker thread.
 
     ``probe_backends`` is a coroutine function in production; a scripted probe in
-    tests may answer synchronously, so both shapes are accepted here.
+    tests may answer synchronously, so both shapes are accepted here. The brief
+    probe cache is invalidated first so a save never acts on a stale sign-in
+    answer (item 253).
     """
+    invalidate_probe_cache()
     result = probe_backends()
     if asyncio.iscoroutine(result):
         return asyncio.run(result)

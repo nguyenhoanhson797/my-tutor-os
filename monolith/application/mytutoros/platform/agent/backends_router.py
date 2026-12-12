@@ -9,8 +9,10 @@ side consumes it.
 
 The GET only reads: it runs each CLI's own version/status/model commands and
 returns what they say, with this owner's prefs merged onto each row. No token
-file, prompt or login flow is involved, and no response is cached, because the
-answer changes the moment the user signs in.
+file, prompt or login flow is involved. The probe result is cached briefly
+(30 s, item 253) so repeat loads do not respawn every CLI command; a sign-in
+or install is picked up at the latest when that TTL expires, and the
+save-time probe in settings invalidates the cache first.
 
 The answer describes the *host*, not a tenant: it is meant for the local and
 desktop profiles, where the machine is the learner's own. That is why it stays

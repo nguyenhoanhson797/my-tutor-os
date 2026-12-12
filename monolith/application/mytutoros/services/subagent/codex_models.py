@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from mytutoros.services.path_service import get_path_service
-from mytutoros.services.subagent.process import resolve_cli_command
+from mytutoros.services.subagent.process import no_window_kwargs, resolve_cli_command
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +105,7 @@ async def _run_debug_models(cli: str) -> tuple[str, str, int]:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            **no_window_kwargs(),
         )
     except FileNotFoundError:
         return "", f"{cli} CLI not found on PATH", 127

@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import shutil
+import subprocess
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,22 @@ def resolve_cli_command(cmd: Sequence[str], *, path: str | None = None) -> list[
     if resolved:
         return [resolved, *list(cmd[1:])]
     return list(cmd)
+
+
+def no_window_kwargs() -> dict[str, Any]:
+    """Spawn keywords that keep Windows from allocating a console window.
+
+    The server normally runs headless (desktop/service), so every console child
+    it starts — a probe today, and on the settings page that was one flashing
+    window per command per load — makes Windows create a brand-new console for
+    it. ``CREATE_NO_WINDOW`` suppresses that; stdout/stderr handles are
+    inherited independently, so captured output is unchanged. Off Windows there
+    is nothing to suppress and this is empty.
+    """
+    if os.name != "nt":
+        return {}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return {"creationflags": flags} if flags else {}
 
 
 # (channel, text) where channel is "stdout", "stderr", or "exit" (the final
@@ -175,6 +192,7 @@ async def probe_version(cmd: Sequence[str], *, timeout: float = 8.0) -> tuple[bo
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
+            **no_window_kwargs(),
         )
     except FileNotFoundError:
         return False, "not installed"
@@ -215,6 +233,7 @@ __all__ = [
     "MAX_FIELD_CHARS",
     "ProcessLine",
     "compact_field",
+    "no_window_kwargs",
     "not_found_detail",
     "probe_version",
     "truncate_field",
