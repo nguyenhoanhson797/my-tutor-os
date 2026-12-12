@@ -122,6 +122,34 @@ DAILY_TASKS = "daily_tasks"
 DAILY_TASKS_DEFAULT = 20
 DAILY_TASKS_CEILING = 2000
 
+#: PR B (item 29 remainder): the credit price and the two platform-key caps that ride the
+#: same JSONB family and the same layers as ``daily_tasks`` — no new migration, no second
+#: limits system. ``credits_per_1k_tokens`` is a price (credits charged per 1,000 tokens of
+#: platform-funded usage), set only by the workspace row or the operator env;
+#: ``monthly_credits`` is the total credit budget per calendar month and ``rpm`` the task
+#: starts per rolling minute. Both caps resolve as the minimum of the set layers (operator
+#: ceiling, workspace, member default, self), so a member can only lower their own cap,
+#: never raise the platform's. BYOK usage is charged nothing and counted nowhere; the
+#: enforcement lives in ``spend_limits.enforce_credits_rpm``. The ceilings here are the
+#: hard safety rails a save is checked against (deployment env may lower them); only they
+#: stay hardcoded.
+CREDIT_COST_PER_1K = "credits_per_1k_tokens"
+CREDIT_COST_DEFAULT = 1.0
+CREDIT_COST_CEILING = 10000.0
+MONTHLY_CREDITS = "monthly_credits"
+MONTHLY_CREDITS_CEILING = 1_000_000.0
+RPM_LIMIT = "rpm"
+RPM_DEFAULT = 60
+RPM_CEILING = 6000
+
+#: The non-SPECS fields and whether they are whole numbers. ``daily_tasks`` is whole.
+_FIELD_INTEGER = {
+    DAILY_TASKS: True,
+    CREDIT_COST_PER_1K: False,
+    MONTHLY_CREDITS: False,
+    RPM_LIMIT: True,
+}
+
 # --- rails: what a model and the deployment allow --------------------------------------------
 
 #: Tokens are bounded by the model's own context/output limits (and one deployment backstop).
@@ -235,6 +263,25 @@ def model_rails(provider=None, model=None, *, byok: bool = False, environ=None):
         DAILY_TASKS_CEILING,
     )
     rails[DAILY_TASKS] = (_env_number(environ, daily_env, daily_default), "deployment")
+    rails[CREDIT_COST_PER_1K] = (
+        _env_number(
+            environ, "PLATFORM_AGENT_CREDIT_COST_CEILING", CREDIT_COST_CEILING, integer=False
+        ),
+        "deployment",
+    )
+    rails[MONTHLY_CREDITS] = (
+        _env_number(
+            environ,
+            "PLATFORM_AGENT_MONTHLY_CREDITS_CEILING",
+            MONTHLY_CREDITS_CEILING,
+            integer=False,
+        ),
+        "deployment",
+    )
+    rails[RPM_LIMIT] = (
+        _env_number(environ, "PLATFORM_AGENT_RPM_CEILING", RPM_CEILING),
+        "deployment",
+    )
     return rails
 
 
@@ -288,7 +335,14 @@ def _rail(rails, name: str) -> int | float:
     if entry is not None:
         return entry
     spec = SPECS.get(name)
-    return spec.ceiling if spec is not None else DAILY_TASKS_CEILING
+    if spec is not None:
+        return spec.ceiling
+    return {
+        DAILY_TASKS: DAILY_TASKS_CEILING,
+        CREDIT_COST_PER_1K: CREDIT_COST_CEILING,
+        MONTHLY_CREDITS: MONTHLY_CREDITS_CEILING,
+        RPM_LIMIT: RPM_CEILING,
+    }.get(name, DAILY_TASKS_CEILING)
 
 
 def _rail_source(rails, name: str) -> str:
@@ -377,10 +431,10 @@ def parse(name: str, value: Any, *, rails=None) -> int | float | None:
     """
     if value is None:
         return None
-    if name not in SPECS and name != DAILY_TASKS:
+    if name not in SPECS and name not in _FIELD_INTEGER:
         raise ValueError("unknown_field")
     spec = SPECS.get(name)
-    integer = spec.integer if spec is not None else True
+    integer = spec.integer if spec is not None else _FIELD_INTEGER[name]
     ceiling = _rail(rails, name)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError("invalid")
@@ -410,7 +464,7 @@ def applied(name: str, stored: Any, *, rails=None) -> int | float | None:
     if stored is None or isinstance(stored, bool):
         return None
     spec = SPECS.get(name)
-    integer = spec.integer if spec is not None else True
+    integer = spec.integer if spec is not None else _FIELD_INTEGER.get(name, True)
     ceiling = _rail(rails, name)
     try:
         number = int(stored) if integer else float(stored)
@@ -451,6 +505,12 @@ def _saved(row: Any) -> dict[str, Any]:
 def _daily_saved(row: Any) -> Any:
     values = getattr(row, "limits", None) if row is not None else None
     return values.get(DAILY_TASKS) if isinstance(values, dict) else None
+
+
+def saved_value(row: Any, name: str) -> Any:
+    """One non-SPECS override a row carries (``daily_tasks``, the credit fields), or None."""
+    values = getattr(row, "limits", None) if row is not None else None
+    return values.get(name) if isinstance(values, dict) else None
 
 
 def _merge(kind: str, rows: dict[str, Any], byok: bool, *, rails=None) -> Limits:
@@ -568,9 +628,17 @@ def view(*, rows: dict[str, Any], byok: bool = False, rails=None) -> dict[str, A
 __all__ = [
     "BUILD",
     "CHAT",
+    "CREDIT_COST_CEILING",
+    "CREDIT_COST_DEFAULT",
+    "CREDIT_COST_PER_1K",
     "DAILY_TASKS",
     "DAILY_TASKS_CEILING",
     "DAILY_TASKS_DEFAULT",
+    "MONTHLY_CREDITS",
+    "MONTHLY_CREDITS_CEILING",
+    "RPM_CEILING",
+    "RPM_DEFAULT",
+    "RPM_LIMIT",
     "DEFAULTS",
     "DEFAULT",
     "KINDS",
@@ -585,5 +653,6 @@ __all__ = [
     "load_rows",
     "parse",
     "resolve",
+    "saved_value",
     "view",
 ]

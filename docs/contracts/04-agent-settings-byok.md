@@ -230,6 +230,21 @@ the run limits and resolved by `run_limits.daily_task_limit` (member default bet
 workspace row and a member's own override; a member's own value is the allowance only on a
 BYOK run). Returns the new `GET` body.
 
+PR B (item 29) adds three fields on the same body, stored in the same run-limits JSONB (no
+migration): `credits_per_1k_tokens` (the credit price per 1,000 tokens of platform-funded
+usage), `monthly_credits` (the total credit budget per calendar month) and `rpm` (task
+starts per rolling minute). The price is workspace-scope only (`422` with
+`details.fields = {"<scope>.credits_per_1k_tokens": "workspace_only"}` elsewhere) and resolves
+workspace row → `PLATFORM_AGENT_CREDITS_PER_1K_TOKENS` → default 1.0. The two caps resolve as
+the minimum of the set layers (operator env cap `PLATFORM_AGENT_MONTHLY_CREDITS` /
+`PLATFORM_AGENT_RPM`, workspace, member default, self), so a member can only lower their own
+cap; unset monthly credits mean uncapped and unset RPM defaults to 60. They are enforced at
+task start (`spend_limits.enforce_credits_rpm`) for platform-funded turns only: BYOK usage is
+charged no credits and BYOK starts count toward neither cap. Refusals are `429 rate_limited`
+with `details.scope` `"credits"` or `"rpm"`, the winning `layer`, `limit` and
+`retry_after_seconds`. The GET reports them under `limits.spend.credits` with this member's
+`spent_credits_month` and `rpm_used_last_minute`.
+
 - Permissions: `self` for any member; `workspace`, the member default and any member's row for
   a workspace admin (a platform admin qualifies everywhere). Everyone else gets
   `403 forbidden`.
