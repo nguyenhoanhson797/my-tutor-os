@@ -12,9 +12,12 @@ credential.
 
 from __future__ import annotations
 
+import asyncio
 import builtins
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -568,3 +571,184 @@ async def test_a_missing_or_signed_out_tool_is_not_selectable() -> None:
         },
     )
     assert _selectable(signed_out) == (False, "not_available")
+
+
+# ---- hidden spawn + probe cache (item 253) -----------------------------------
+#
+# Opening AI & Models spawned every CLI probe through a console host, so each
+# load flashed a window per command. Two fixes: probe spawns pass
+# CREATE_NO_WINDOW on Windows, and the live probe result is cached briefly so
+# repeated loads (and the per-turn pre-check) do not respawn the whole set.
+
+
+@pytest.fixture(autouse=True)
+def _fresh_probe_cache():
+    probe.invalidate_probe_cache()
+    yield
+    probe.invalidate_probe_cache()
+
+
+class _FakeProcess:
+    def __init__(self, out: bytes = b"tool 1.2.3\n") -> None:
+        self._out = out
+        self.returncode = 0
+
+    async def communicate(self):
+        return self._out, None
+
+    async def wait(self):
+        return self.returncode
+
+    def kill(self) -> None:
+        pass
+
+    def terminate(self) -> None:
+        pass
+
+
+def _windowless(monkeypatch) -> None:
+    """Pretend to be on Windows for the spawn-kwargs helpers."""
+    monkeypatch.setattr(subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
+    monkeypatch.setattr("os.name", "nt")
+
+
+def test_no_window_kwargs_track_the_platform(monkeypatch) -> None:
+    from mytutoros.services.subagent.process import no_window_kwargs
+
+    _windowless(monkeypatch)
+    assert no_window_kwargs() == {"creationflags": 0x08000000}
+    monkeypatch.setattr("os.name", "posix")
+    assert no_window_kwargs() == {}
+
+
+@pytest.mark.asyncio
+async def test_run_command_spawns_windowless_on_windows(monkeypatch) -> None:
+    _windowless(monkeypatch)
+    captured: dict = {}
+
+    async def fake_exec(*args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return _FakeProcess()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(probe, "find_binary", lambda name, path=None: f"/fake/{name}")
+    out = await probe.run_command(["claude", "--version"], 5.0)
+    assert out.ok
+    assert out.output == "tool 1.2.3"
+    assert captured["kwargs"].get("creationflags") == 0x08000000
+
+
+@pytest.mark.asyncio
+async def test_probe_version_spawns_windowless_on_windows(monkeypatch) -> None:
+    from mytutoros.services.subagent.process import probe_version
+
+    _windowless(monkeypatch)
+    captured: dict = {}
+
+    async def fake_exec(*args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return _FakeProcess(b"1.2.3\n")
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    ok, text = await probe_version([sys.executable, "--version"])
+    assert ok
+    assert text == "1.2.3"
+    assert captured["kwargs"].get("creationflags") == 0x08000000
+
+
+@pytest.mark.asyncio
+async def test_repeated_live_probes_within_the_ttl_reuse_the_cache(monkeypatch) -> None:
+    calls: list[list[str]] = []
+
+    async def fake_run(command, timeout):
+        calls.append(list(command))
+        return CommandOutput(ran=False)
+
+    monkeypatch.setattr(probe, "run_command", fake_run)
+    first = await probe.probe_backends()
+    second = await probe.probe_backends()
+    assert [item.id for item in first] == [item.id for item in second]
+    # One version probe per backend in total, not one per load.
+    assert len(calls) == 4
+
+    # ``refresh`` always re-probes (the save-time path uses invalidation instead).
+    await probe.probe_backends(refresh=True)
+    assert len(calls) == 8
+
+
+@pytest.mark.asyncio
+async def test_the_probe_cache_expires_after_its_ttl(monkeypatch) -> None:
+    calls: list[list[str]] = []
+
+    async def fake_run(command, timeout):
+        calls.append(list(command))
+        return CommandOutput(ran=False)
+
+    monkeypatch.setattr(probe, "run_command", fake_run)
+    await probe.probe_backends()
+    assert len(calls) == 4
+    monkeypatch.setattr(probe, "_PROBE_CACHE_TTL_SECONDS", -1.0)
+    await probe.probe_backends()
+    assert len(calls) == 8
+
+
+@pytest.mark.asyncio
+async def test_an_injected_runner_bypasses_the_cache() -> None:
+    run, calls = _scripted({})
+    await probe.probe_backends(runner=run)
+    await probe.probe_backends(runner=run)
+    assert len(calls) == 8
+
+
+@pytest.mark.asyncio
+async def test_a_probe_that_failed_unexpectedly_is_not_cached(monkeypatch) -> None:
+    calls: list[list[str]] = []
+
+    async def flaky(command, timeout):
+        calls.append(list(command))
+        if command[0] == "claude":
+            raise RuntimeError("boom")
+        return CommandOutput(ran=False)
+
+    monkeypatch.setattr(probe, "run_command", flaky)
+    first = await probe.probe_backends()
+    assert first[0].reason == "error"
+    await probe.probe_backends()
+    # Re-probed rather than served the failure from cache for the whole TTL.
+    assert len(calls) == 8
+
+
+@pytest.mark.asyncio
+async def test_cached_results_are_copies_the_caller_cannot_poison(monkeypatch) -> None:
+    async def fake_run(command, timeout):
+        return CommandOutput(ran=False)
+
+    monkeypatch.setattr(probe, "run_command", fake_run)
+    first = await probe.probe_backends()
+    first[0].models.append({"id": "x", "label": "x"})
+    first[0].mode_policies["cli"] = "blocked"
+    second = await probe.probe_backends()
+    assert second[0].models == []
+    assert second[0].mode_policies == {"cli": "conditions"}
+
+
+def test_a_settings_save_probe_bypasses_the_cache(monkeypatch) -> None:
+    from mytutoros.platform.agent import settings_service
+
+    calls: list[list[str]] = []
+
+    async def fake_run(command, timeout):
+        calls.append(list(command))
+        return CommandOutput(ran=False)
+
+    monkeypatch.setattr(probe, "run_command", fake_run)
+    asyncio.run(probe.probe_backends())
+    assert len(calls) == 4
+    # The save-time probe is documented as live; it must not serve (or leave) a
+    # stale cached answer, even when tests replace the probe itself.
+    monkeypatch.setattr(settings_service, "probe_backends", lambda: [])
+    assert settings_service._run_backend_probe() == []
+    asyncio.run(probe.probe_backends())
+    assert len(calls) == 8
