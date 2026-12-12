@@ -817,6 +817,10 @@ describe("agent home", () => {
     servePinStatus(statusPaths);
     render(<AgentHomePage />);
 
+    const input = await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    // The picker row is inside the box and hidden until the box has focus.
+    expect(screen.queryByRole("combobox", { name: "Model for this conversation" })).toBeNull();
+    fireEvent.focusIn(input);
     const select = await screen.findByRole("combobox", { name: "Model for this conversation" });
     await waitFor(() => expect(statusPaths).toContain("/agent/status"));
     expect(statusPaths.some(path => path.includes("?"))).toBe(false);
@@ -827,6 +831,10 @@ describe("agent home", () => {
     );
     expect(screen.getByText("Ready")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeEnabled();
+
+    // Without focus the box collapses back to its one input row.
+    fireEvent.focusOut(input);
+    expect(screen.queryByRole("combobox", { name: "Model for this conversation" })).toBeNull();
   });
 
   it("shows the offline face when the pinned profile is not configured", async () => {
@@ -834,6 +842,9 @@ describe("agent home", () => {
     servePinStatus(statusPaths);
     render(<AgentHomePage />);
 
+    fireEvent.focusIn(
+      await screen.findByRole("textbox", { name: "Ask your learning agent…" }),
+    );
     const select = await screen.findByRole("combobox", { name: "Model for this conversation" });
     fireEvent.change(select, { target: { value: "p-off:m-off" } });
 

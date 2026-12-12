@@ -77,12 +77,15 @@ export function HomeComposer({
   const { t } = useTranslation();
   const router = useRouter();
   const [active, setActive] = useState(0);
+  // The picker row lives inside the box and shows only while focus is in the box:
+  // unfocused, the composer is the one input row.
+  const [focused, setFocused] = useState(false);
   // Escape closes the suggestion list until the draft changes again.
   const [dismissed, setDismissed] = useState(false);
   const commands = useMemo(() => slashCommands(continueHref, t), [continueHref, t]);
 
   if (available === null) {
-    // 5.5rem is the measured height of the composer card, so the status resolving does not jump.
+    // Holds the composer's place while the status read resolves.
     return (
       <div role="status" aria-label={t("Loading…")}>
         <Skeleton className="h-composer-skeleton w-full rounded-card" />
@@ -204,7 +207,15 @@ export function HomeComposer({
         <span className="min-w-0 truncate">{statusText}</span>
       </div>
 
-      <div className="home-composer dt-composer rounded-panel border border-border-strong bg-card px-3 py-1 shadow-card">
+      <div
+        className="home-composer dt-composer rounded-panel border border-border-strong bg-card px-3 pb-2 pt-3 shadow-card"
+        onFocus={() => setFocused(true)}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setFocused(false);
+          }
+        }}
+      >
         <Sender
           ref={senderRef}
           value={draft}
@@ -214,22 +225,37 @@ export function HomeComposer({
           disabled={disabled}
           placeholder={t("Ask your learning agent…")}
           aria-label={t("Ask your learning agent…")}
+          suffix={false}
+          // The footer stays mounted (the Sender enables Enter-submit from its send
+          // button) but is hidden until focus is in the box, so the unfocused
+          // composer is the one input row.
+          footer={oriNode => (
+            <div
+              className={
+                focused || busy || menuOpen
+                  ? "flex items-center justify-between gap-2 pt-2"
+                  : "hidden"
+              }
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                {modelOptions ? (
+                  <ChatModelPicker
+                    options={modelOptions.options}
+                    defaultOption={modelOptions.defaultOption}
+                    choice={modelOptions.choice}
+                    onChange={modelOptions.onChange}
+                    disabled={busy || disabled}
+                    savedTutorBackendKind={modelOptions.savedTutorBackendKind}
+                  />
+                ) : null}
+                <p className="hidden min-w-0 truncate text-micro text-muted-foreground md:block">
+                  {t("Enter to send")} · {t("Type / for actions")}
+                </p>
+              </div>
+              <div className="shrink-0">{oriNode}</div>
+            </div>
+          )}
         />
-      </div>
-      <div className="flex items-center justify-between gap-2 px-1">
-        {modelOptions ? (
-          <ChatModelPicker
-            options={modelOptions.options}
-            defaultOption={modelOptions.defaultOption}
-            choice={modelOptions.choice}
-            onChange={modelOptions.onChange}
-            disabled={busy || disabled}
-            savedTutorBackendKind={modelOptions.savedTutorBackendKind}
-          />
-        ) : null}
-        <p className="min-w-0 truncate text-micro text-muted-foreground">
-          {t("Enter to send")} · {t("Type / for actions")}
-        </p>
       </div>
     </div>
   );
