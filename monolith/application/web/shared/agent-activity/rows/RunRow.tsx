@@ -10,7 +10,7 @@ export function RunRow(props: RowKindProps) {
   const { t } = useTranslation("activity");
   const payload = props.row.event.payload ?? {};
   const model = typeof payload.model === "string" ? payload.model : "";
-  const finished = props.row.event.type === "agent.finished";
+  const finished = props.row.event.type === "run.finished";
   const state = finished ? t("finished") : t("started");
   const title = model ? `${state} · ${model}` : state;
   return (

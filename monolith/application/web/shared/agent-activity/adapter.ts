@@ -13,15 +13,24 @@
  * - `kinds` and `q` are server-side filters, and every events page carries a `total` that is the
  *   count matching them (capped, reported as `"5000+"`).
  *
- * PR A ships the fixture implementation only; no product surface mounts the drawer and no
- * backend call is made. A later PR replaces the fixture with the real HTTP calls behind this
- * same interface.
+ * Two implementations sit behind this interface: the fixture (tests and the
+ * lab harness only) and the HTTP adapter the product shell mounts, which
+ * reads today's task-event endpoints and tolerates the contract kinds the
+ * parallel backend brief adds. Corrections e1212/e1257 supersede the memo
+ * where they conflict: `run.started`/`run.finished` group a run,
+ * `agent.started`/`agent.finished` are sub-agents only and only ever nest,
+ * there is no `background` mode in v1, and `getRunSummary` carries
+ * `tokens`/`cost_usd` beside its counts.
  */
 
-export type ActivityMode = "chat" | "build" | "teach" | "background";
+/**
+ * The modes v1 knows (correction e1257, superseding the memo): `background`
+ * is dropped — no task type maps to it, and v1 invents no tag to keep it.
+ */
+export type ActivityMode = "chat" | "build" | "teach";
 
-/** The mode filter the drawer offers. `background` is a mode but not a pill in the mock. */
-export const ACTIVITY_MODES: readonly ActivityMode[] = ["chat", "build", "teach", "background"];
+/** The mode filter the drawer offers, in the mock's pill order. */
+export const ACTIVITY_MODES: readonly ActivityMode[] = ["chat", "build", "teach"];
 
 export type ActivityStatus = "running" | "done" | "failed" | "cancelled";
 
@@ -47,7 +56,12 @@ export interface ActivitySession {
   taskId?: string;
   startedAt: string;
   endedAt?: string;
-  status: ActivityStatus;
+  /**
+   * The session's own status when the listing carries one. The home-thread
+   * listing v1 reads for chat carries none, so the real adapter omits it
+   * rather than guessing from a turn count.
+   */
+  status?: ActivityStatus;
   /** `turns` is the count of distinct `taskId`s in the session. */
   counts?: { events: number; turns: number };
   /** `min(seq) > 1` in any task: a pruned banner, never a failure. */
@@ -99,11 +113,18 @@ export interface ActivityEventsPage {
   total: number | `${number}+`;
 }
 
+/**
+ * One run's cold-start numbers (correction e1257): lessons (or one turn)
+ * counted, plus the measured usage from its `run.finished` row. `tokens` and
+ * `cost_usd` are null until a run has finished and reported them.
+ */
 export interface ActivityRunSummary {
   status: string;
   total: number;
   done: number;
   failed: number;
+  tokens: number | null;
+  cost_usd: number | null;
 }
 
 export interface ListSessionsQuery {

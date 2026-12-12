@@ -76,6 +76,23 @@ describe("the drawer shell", () => {
     expect(screen.getAllByText("review_rejected").length).toBeGreaterThan(0);
   });
 
+  it("shows a teach session's model.call row", async () => {
+    mount({ sessionId: "conv-lesson-21nov", mode: "teach" });
+    await screen.findByRole("tree", { name: "Events" });
+    await waitFor(() => expect(screen.getAllByText("model").length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/claude-sonnet/).length).toBeGreaterThan(0);
+  });
+
+  it("picks a past session from the history select", async () => {
+    mount();
+    await screen.findByRole("tree", { name: "Events" });
+    const picker = screen.getByRole("combobox", { name: "History" });
+    await userEvent.selectOptions(picker, "conv-older");
+    await waitFor(() =>
+      expect(screen.getAllByText(/Why the split\?/).length).toBeGreaterThan(0),
+    );
+  });
+
   it("renders a sub-agent's children with the same components, indented one level", async () => {
     mount();
     const tree = await screen.findByRole("tree", { name: "Events" });

@@ -8,12 +8,13 @@
  * below it (the tree is the page, the detail a second screen with a back
  * button). The one addition to `OverlayPanel` this needs is `size="wide"`.
  *
- * PR A mounts this on no product surface. The only opener is the lab page, with
- * the fixture adapter; the provider is not in the app shell yet.
+ * The product shell mounts the provider with the HTTP adapter and one
+ * entry point in the top bar; the lab page mounts it with the fixture
+ * adapter. Both render this same shell.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, ChevronDown, Pause, Play, X } from "lucide-react";
+import { ArrowDownToLine, Pause, Play, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "./Badge";
@@ -34,6 +35,7 @@ import type {
 } from "@/shared/agent-activity/adapter";
 import { ACTIVITY_INPUT_KINDS } from "@/shared/agent-activity/adapter";
 import { ActivityDetail } from "@/shared/agent-activity/ActivityDetail";
+import { FilterMenu } from "@/shared/agent-activity/FilterMenu";
 import {
   buildTree,
   effectiveMode,
@@ -72,6 +74,7 @@ const KIND_LABEL: Record<RowKind, string> = {
   proposal: "proposal",
   "build.lesson": "lesson",
   subagent: "sub-agent",
+  model: "model",
 };
 
 const INPUT_LABEL: Record<ActivityInputKind, string> = {
@@ -83,6 +86,7 @@ const INPUT_LABEL: Record<ActivityInputKind, string> = {
 
 export function AgentActivityDrawer({
   adapter,
+  scope,
   id,
   mode,
   preset,
@@ -143,7 +147,10 @@ export function AgentActivityDrawer({
   const treeRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  // Sessions: one call, filtered by the mode pill.
+  // Sessions: one call, filtered by the mode pill. An opener that names a
+  // task, course or lesson the listing does not carry (today: every build
+  // and teach run) still resolves to that run's own descriptor — identity
+  // from the opener, never events invented from it.
   useEffect(() => {
     let active = true;
     adapter
@@ -152,7 +159,19 @@ export function AgentActivityDrawer({
         page => {
           if (!active) return;
           setSessions(page.items);
-          setSession(page.items.find(item => item.id === id) ?? page.items[0] ?? null);
+          const descriptor: ActivitySession | null =
+            id && scope && scope !== "session"
+              ? {
+                  id,
+                  mode: mode ?? (preset === "build" ? "build" : "chat"),
+                  title: null,
+                  startedAt: "",
+                  ...(scope === "task" ? { taskId: id } : {}),
+                  ...(scope === "course" ? { courseId: id } : {}),
+                  ...(scope === "lesson" ? { lessonId: id } : {}),
+                }
+              : null;
+          setSession(page.items.find(item => item.id === id) ?? descriptor ?? page.items[0] ?? null);
           setListFailed(false);
         },
         () => {
@@ -165,7 +184,7 @@ export function AgentActivityDrawer({
     return () => {
       active = false;
     };
-  }, [adapter, id, modeFilter, retryToken]);
+  }, [adapter, id, mode, preset, scope, modeFilter, retryToken]);
 
   // Search is server-side: typing becomes `q` after a short pause.
   useEffect(() => {
@@ -399,9 +418,33 @@ export function AgentActivityDrawer({
         />
         <IconButton label={t("Close")} icon={<X aria-hidden className="h-4 w-4" />} size="sm" onClick={onClose} />
       </div>
-      <p className="truncate px-4 pb-2 text-size-micro text-muted-foreground">
-        {session ? `${t(mode_ ?? "background")} › ${session.title ?? session.id}` : t("Sessions")}
-      </p>
+      <div className="flex items-center gap-2 px-4 pb-2">
+        <p className="min-w-0 flex-1 truncate text-size-micro text-muted-foreground">
+          {session ? `${t(mode_ ?? "chat")} › ${session.title ?? session.id}` : t("Sessions")}
+        </p>
+        <select
+          aria-label={t("History")}
+          value={session?.id ?? ""}
+          disabled={!sessions || sessions.length === 0}
+          onChange={event => {
+            const next =
+              [...(sessions ?? []), ...(session && !(sessions ?? []).some(item => item.id === session.id) ? [session] : [])].find(
+                item => item.id === event.target.value,
+              ) ?? null;
+            if (next) setSession(next);
+          }}
+          className="max-w-44 shrink-0 truncate rounded-control border border-border bg-card px-2 py-1 text-size-micro text-foreground"
+        >
+          {session && !(sessions ?? []).some(item => item.id === session.id) ? (
+            <option value={session.id}>{session.title ?? session.id}</option>
+          ) : null}
+          {(sessions ?? []).map(item => (
+            <option key={item.id} value={item.id}>
+              {item.title ?? item.id}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-2">
         {MODE_PILLS.map(pill => (
           <button
@@ -639,56 +682,5 @@ export function AgentActivityDrawer({
         </div>
       </div>
     </OverlayPanel>
-  );
-}
-
-/** A compact checkbox menu for the kinds and inputs filters. */
-function FilterMenu<T extends string>({
-  label,
-  entries,
-  selected,
-  onChange,
-}: {
-  label: string;
-  entries: readonly { value: T; label: string }[];
-  selected: readonly T[];
-  onChange: (values: readonly T[]) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <span className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="true"
-        onClick={() => setOpen(current => !current)}
-        className="rounded-chip border border-border bg-card px-2.5 py-0.5 text-size-micro text-muted-foreground hover:bg-muted"
-      >
-        {label} <ChevronDown aria-hidden className="inline h-3 w-3" />
-      </button>
-      {open ? (
-        <div className="absolute left-0 top-full z-10 mt-1 w-44 rounded-card border border-border bg-card p-1 shadow-popover">
-          {entries.map(entry => (
-            <label
-              key={entry.value}
-              className="flex items-center gap-2 rounded-control px-2 py-1 text-size-sm text-foreground hover:bg-muted"
-            >
-              <input
-                type="checkbox"
-                checked={selected.includes(entry.value)}
-                onChange={event =>
-                  onChange(
-                    event.target.checked
-                      ? [...selected, entry.value]
-                      : selected.filter(value => value !== entry.value),
-                  )
-                }
-              />
-              {entry.label}
-            </label>
-          ))}
-        </div>
-      ) : null}
-    </span>
   );
 }

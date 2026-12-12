@@ -30,7 +30,6 @@
   "chat": "对话",
   "build": "构建",
   "teach": "教学",
-  "background": "后台",
   "run": "运行",
   "message": "消息",
   "input": "输入",
@@ -38,6 +37,7 @@
   "proposal": "建议",
   "lesson": "课程",
   "sub-agent": "子智能体",
+  "model": "模型",
   "context": "上下文",
   "memory": "记忆",
   "attachment": "附件",
@@ -84,5 +84,6 @@
   "The drawer is not mounted on a product surface yet.": "抽屉尚未挂载到任何产品界面。",
   "Open the activity drawer": "打开活动抽屉",
   "ok": "正常",
-  "{{name}} · {{count}} events": "{{name}} · {{count}} 个事件"
+  "{{name}} · {{count}} events": "{{name}} · {{count}} 个事件",
+  "Emit a live event": "发送实时事件"
 }

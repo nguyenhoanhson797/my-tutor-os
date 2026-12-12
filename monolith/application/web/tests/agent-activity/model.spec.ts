@@ -18,9 +18,14 @@ function event(over: Partial<ActivityEvent> & Pick<ActivityEvent, "seq">): Activ
 
 describe("rowKindOf", () => {
   it("reads the envelope's type before any payload", () => {
-    expect(rowKindOf(event({ seq: 1, type: "agent.started" }))).toBe("run");
-    expect(rowKindOf(event({ seq: 2, type: "agent.started", parentSpanId: "task-1" }))).toBe("subagent");
-    expect(rowKindOf(event({ seq: 3, type: "agent.finished" }))).toBe("run");
+    // Corrections e1212/e1257: run.* is the run; agent.* only ever nests.
+    expect(rowKindOf(event({ seq: 1, type: "run.started" }))).toBe("run");
+    expect(rowKindOf(event({ seq: 2, type: "run.finished" }))).toBe("run");
+    expect(rowKindOf(event({ seq: 3, type: "agent.started" }))).toBe("subagent");
+    expect(rowKindOf(event({ seq: 4, type: "agent.started", parentSpanId: "task-1" }))).toBe("subagent");
+    expect(rowKindOf(event({ seq: 5, type: "agent.finished" }))).toBe("subagent");
+    expect(rowKindOf(event({ seq: 6, type: "model.call" }))).toBe("model");
+    expect(rowKindOf(event({ seq: 7, type: "remembered" }))).toBe("input");
     expect(rowKindOf(event({ seq: 4, type: "tool_call" }))).toBe("tool");
     expect(rowKindOf(event({ seq: 5, type: "tool_result" }))).toBe("tool");
     expect(rowKindOf(event({ seq: 6, type: "proposal" }))).toBe("proposal");
@@ -75,7 +80,7 @@ describe("spans: depth and the page-boundary guard", () => {
 
   it("counts a span's events for the collapsed group row", () => {
     const rows = rowsFor([
-      event({ seq: 1, type: "agent.started", spanId: "task-1" }),
+      event({ seq: 1, type: "run.started", spanId: "task-1" }),
       event({ seq: 2, type: "agent.started", spanId: "span-p", parentSpanId: "task-1", actor: "planner" }),
       event({ seq: 3, type: "thinking", spanId: "span-p", parentSpanId: "task-1" }),
       event({ seq: 4, type: "agent.finished", spanId: "span-p", parentSpanId: "task-1" }),
@@ -83,6 +88,49 @@ describe("spans: depth and the page-boundary guard", () => {
     const group = rows.find(row => row.kind === "subagent" && row.event.type === "agent.started");
     expect(group?.subagent?.agentKey).toBe("planner");
     expect(group?.subagent?.eventCount).toBe(3);
+  });
+});
+
+describe("model, input and error rows", () => {
+  it("a model.call row carries its model, tokens and duration as received", () => {
+    const rows = rowsFor([
+      event({
+        seq: 1,
+        type: "model.call",
+        payload: { model: "claude-sonnet", tokens_total: 1040, cost_usd: 0.0042, duration_ms: 640 },
+      }),
+    ]);
+    expect(rows[0].kind).toBe("model");
+    expect(rows[0].title).toBe("claude-sonnet");
+    expect(rows[0].durationMs).toBe(640);
+    expect(rows[0].status).toBe("ok");
+  });
+
+  it("a stored remembered event is a memory input row with its first fact", () => {
+    const rows = rowsFor([
+      event({
+        seq: 1,
+        type: "remembered",
+        payload: { items: [{ category: "preference", text: "prefers morning practice" }] },
+      }),
+    ]);
+    expect(rows[0].kind).toBe("input");
+    expect(rows[0].inputKind).toBe("memory");
+    expect(rows[0].title).toBe("prefers morning practice");
+  });
+
+  it("an input payload kind names the filter when the envelope carries none", () => {
+    const rows = rowsFor([
+      event({ seq: 1, type: "input", payload: { kind: "message", text: "hello" } }),
+    ]);
+    expect(rows[0].inputKind).toBe("chat");
+    expect(rows[0].title).toBe("hello");
+  });
+
+  it("an error row shows its code as failed, not a build line", () => {
+    const rows = rowsFor([event({ seq: 1, type: "error", payload: { code: "provider_unavailable" } })]);
+    expect(rows[0].status).toBe("failed");
+    expect(rows[0].title).toBe("provider_unavailable");
   });
 });
 
@@ -174,6 +222,12 @@ describe("the fixture adapter honours the contract", () => {
     const summary = await fixture.getRunSummary({ taskId: "task-build-1" });
     expect(summary.failed).toBeGreaterThan(0);
     expect(summary.status).toBe("failed");
+    // The e1257 shape: usage is null until a run.finished row reports it.
+    expect(summary.tokens).toBeNull();
+    expect(summary.cost_usd).toBeNull();
+    const teach = await fixture.getRunSummary({ taskId: "conv-lesson-21nov" });
+    expect(teach.tokens).toBe(1040);
+    expect(teach.cost_usd).toBe(0.0042);
   });
 
   it("subscribe delivers live events and unsubscribes cleanly", () => {

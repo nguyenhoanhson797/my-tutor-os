@@ -9,6 +9,7 @@
 import { BuildLessonRow } from "./BuildLessonRow";
 import { InputRow } from "./InputRow";
 import { MessageRow } from "./MessageRow";
+import { ModelRow } from "./ModelRow";
 import { ProposalRow } from "./ProposalRow";
 import { RunRow } from "./RunRow";
 import { SubagentRow } from "./SubagentRow";
@@ -33,6 +34,8 @@ export function RowFor(props: RowKindProps) {
       return <BuildLessonRow {...props} />;
     case "subagent":
       return <SubagentRow {...props} />;
+    case "model":
+      return <ModelRow {...props} />;
     case "message":
     default:
       return <MessageRow {...props} />;

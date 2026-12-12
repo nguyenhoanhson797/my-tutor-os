@@ -27,6 +27,7 @@ const CHIP_TONE: Record<string, string> = {
   proposal: "bg-info-surface text-info-foreground",
   "build.lesson": "bg-warning-surface text-warning-foreground",
   subagent: "bg-surface-muted text-foreground",
+  model: "bg-info-surface text-info-foreground",
 };
 
 export interface RowLineProps {

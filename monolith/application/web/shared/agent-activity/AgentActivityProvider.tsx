@@ -101,3 +101,13 @@ export function useAgentActivity(): AgentActivityContextValue {
   }
   return value;
 }
+
+/**
+ * The opener hook without the throw, for shell chrome that also renders
+ * outside the provider (signed-out and public pages mount no drawer). The
+ * signed-in shell mounts the provider once, so its entry point is always
+ * reachable there and absent — never broken — everywhere else.
+ */
+export function useOptionalAgentActivity(): AgentActivityContextValue | null {
+  return useContext(AgentActivityContext);
+}
