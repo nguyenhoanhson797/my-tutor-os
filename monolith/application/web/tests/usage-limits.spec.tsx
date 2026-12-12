@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import UsageLimitsSettingsSection from "@/features/settings/sections/usage/UsageLimitsSettingsSection";
+import { PlatformApiError } from "@/shared/api/platform";
 import type {
+  AgentRunLimits,
   AgentSettings,
   AgentSettingsApi,
   AgentSpendLimits,
@@ -159,6 +161,68 @@ function memberApi(overrides: Partial<AgentSettings> = {}) {
       }),
     ),
   });
+}
+
+/** The twelve #81 remainder fields, at their #81 defaults and rails. */
+function runLimits(overrides: Partial<AgentRunLimits> = {}): AgentRunLimits {
+  const chat = {
+    max_cost_usd: 0.1,
+    task_timeout_seconds: 40,
+    completion_max_tokens: 8192,
+    completion_timeout_seconds: 120,
+    max_input_chars: 24000,
+    prompt_max_chars: 4000,
+    context_max_total_chars: 24000,
+    home_context_max_chars: 11000,
+    history_max_messages: 12,
+    history_max_message_chars: 4000,
+    max_quiz_blocks: 10,
+    max_remembered: 3,
+  };
+  const build = {
+    ...chat,
+    max_cost_usd: 1,
+    prompt_max_chars: 16000,
+  };
+  const sources = {
+    ...Object.fromEntries(Object.keys(chat).map((name) => [name, "default"])),
+    // The caller's own override above is what binds for this non-billable field.
+    history_max_messages: "user",
+  };
+  return {
+    resolved: {
+      chat: { values: chat, sources },
+      build: { values: build, sources },
+    },
+    kinds: { chat: ["home_chat"], build: ["builder_chat"] },
+    ceilings: {
+      max_cost_usd: 10,
+      task_timeout_seconds: 600,
+      completion_max_tokens: 32000,
+      completion_timeout_seconds: 600,
+      max_input_chars: 400000,
+      prompt_max_chars: 32000,
+      context_max_total_chars: 400000,
+      home_context_max_chars: 200000,
+      history_max_messages: 50,
+      history_max_message_chars: 32000,
+      max_quiz_blocks: 50,
+      max_remembered: 20,
+    },
+    tenant: {},
+    user: { history_max_messages: 12 },
+    user_applies: true,
+    daily_tasks: { value: 20, source: "default", ceiling: 200, tenant: null, user: null },
+    ...overrides,
+  };
+}
+
+function memberRunApi(run: AgentRunLimits) {
+  return memberApi({ limits: { spend: spend(), run } });
+}
+
+function runSection() {
+  return screen.getByRole("heading", { name: "Run limits" }).closest("section")!;
 }
 
 beforeEach(() => {
@@ -377,5 +441,163 @@ describe("usage & limits page", () => {
 
     expect(await screen.findByText("network down")).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("shows all twelve remaining run-limit fields for the caller, with Now and Max", async () => {
+    render(<UsageLimitsSettingsSection api={memberRunApi(runLimits())} />);
+
+    await screen.findByRole("heading", { name: "Run limits" });
+    const section = runSection();
+    for (const label of [
+      "Maximum cost per run (USD)",
+      "Task timeout (seconds)",
+      "Completion tokens (tokens)",
+      "Completion timeout (seconds)",
+      "Request input length (characters)",
+      "Prompt length (characters)",
+      "Total context length (characters)",
+      "Home context length (characters)",
+      "History messages kept (messages)",
+      "History message length (characters)",
+      "Quiz blocks per reply (blocks)",
+      "Facts remembered per reply (facts)",
+    ]) {
+      expect(within(section).getByLabelText(label)).toBeInTheDocument();
+    }
+    // The caller's own override is the draft; the hint states the effective
+    // value, its source and the rail (chat and build agree here).
+    expect(within(section).getByLabelText("History messages kept (messages)")).toHaveValue(12);
+    expect(within(section).getByText("Now 12 (Yours). Max 50.")).toBeVisible();
+    // A member sees no tenant editor, and the #89 fields are not duplicated here.
+    expect(screen.queryByRole("heading", { name: "Workspace run limits" })).toBeNull();
+    expect(within(section).queryByLabelText("Output tokens per call (tokens)")).toBeNull();
+    // The caller's own key pays, so the billable caveat stays quiet.
+    expect(within(section).queryByText(/Billable limits you set here/)).toBeNull();
+  });
+
+  it("omits a run-limit field the payload does not carry instead of inventing it", async () => {
+    const run = runLimits();
+    delete run.ceilings.max_remembered;
+    render(<UsageLimitsSettingsSection api={memberRunApi(run)} />);
+
+    await screen.findByRole("heading", { name: "Run limits" });
+    expect(within(runSection()).queryByLabelText("Facts remembered per reply (facts)")).toBeNull();
+    expect(within(runSection()).getByLabelText("Quiz blocks per reply (blocks)")).toBeInTheDocument();
+  });
+
+  it("saves the caller's run limits with only the changed fields, decimals included", async () => {
+    const api = memberRunApi(runLimits());
+    render(<UsageLimitsSettingsSection api={api} />);
+
+    await screen.findByRole("heading", { name: "Run limits" });
+    const section = runSection();
+    fireEvent.change(within(section).getByLabelText("Maximum cost per run (USD)"), {
+      target: { value: "0.5" },
+    });
+    fireEvent.change(within(section).getByLabelText("History messages kept (messages)"), {
+      target: { value: "15" },
+    });
+    fireEvent.click(within(section).getByRole("button", { name: "Save limits" }));
+
+    await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+    expect(api.saveSettings).toHaveBeenCalledWith({
+      limits: { run: { user: { max_cost_usd: 0.5, history_max_messages: 15 } } },
+    });
+  });
+
+  it("resets a field to inherit by saving null", async () => {
+    const api = memberRunApi(runLimits());
+    render(<UsageLimitsSettingsSection api={api} />);
+
+    await screen.findByRole("heading", { name: "Run limits" });
+    const section = runSection();
+    fireEvent.click(within(section).getByRole("button", { name: "Reset History messages kept" }));
+    expect(within(section).getByLabelText("History messages kept (messages)")).toHaveValue(null);
+    fireEvent.click(within(section).getByRole("button", { name: "Save limits" }));
+
+    await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+    expect(api.saveSettings).toHaveBeenCalledWith({
+      limits: { run: { user: { history_max_messages: null } } },
+    });
+  });
+
+  it("refuses a value above the rail and a fractional or zero value before any request", async () => {
+    const api = memberRunApi(runLimits());
+    render(<UsageLimitsSettingsSection api={api} />);
+
+    await screen.findByRole("heading", { name: "Run limits" });
+    const section = runSection();
+    fireEvent.change(within(section).getByLabelText("Facts remembered per reply (facts)"), {
+      target: { value: "21" },
+    });
+    fireEvent.change(within(section).getByLabelText("Task timeout (seconds)"), {
+      target: { value: "1.5" },
+    });
+    fireEvent.change(within(section).getByLabelText("Maximum cost per run (USD)"), {
+      target: { value: "0" },
+    });
+
+    expect(within(section).getByText("Maximum is 20.")).toBeVisible();
+    expect(within(section).getByText("Enter a whole number greater than zero.")).toBeVisible();
+    expect(
+      within(section).getByText("Enter a number greater than zero, or leave it empty to inherit."),
+    ).toBeVisible();
+    expect(within(section).getByRole("button", { name: "Save limits" })).toBeDisabled();
+    expect(api.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it("warns that a personal billable value applies only while the caller's own key pays", async () => {
+    render(<UsageLimitsSettingsSection api={memberRunApi(runLimits({ user_applies: false }))} />);
+
+    await screen.findByRole("heading", { name: "Run limits" });
+    expect(
+      within(runSection()).getByText(
+        "Billable limits you set here apply only while your own key pays. Platform-key runs keep the workspace or default number.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("maps a server field error back to the run-limit field", async () => {
+    const api = memberRunApi(runLimits());
+    (api.saveSettings as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new PlatformApiError(422, {
+        code: "validation_error",
+        message: "Agent limits must stay inside the safety rails",
+        details: { fields: { "limits.run.user.max_cost_usd": "above_ceiling" } },
+        request_id: "r-run",
+      }),
+    );
+    render(<UsageLimitsSettingsSection api={api} />);
+
+    await screen.findByRole("heading", { name: "Run limits" });
+    const section = runSection();
+    fireEvent.change(within(section).getByLabelText("Maximum cost per run (USD)"), {
+      target: { value: "5" },
+    });
+    fireEvent.click(within(section).getByRole("button", { name: "Save limits" }));
+
+    expect(
+      await within(section).findByText("Some limits were refused. Check the fields marked below."),
+    ).toBeVisible();
+    expect(within(section).getByText(/Maximum is/)).toBeVisible();
+  });
+
+  it("saves the tenant run limits only in the admin-gated workspace editor", async () => {
+    const api = ownerApi({ limits: { spend: spend(), run: runLimits() } });
+    render(<UsageLimitsSettingsSection api={api} />);
+
+    await screen.findByRole("heading", { name: "Workspace run limits" });
+    const workspaceBlock = screen
+      .getByRole("heading", { name: "Workspace run limits" })
+      .closest("div")!;
+    fireEvent.change(within(workspaceBlock).getByLabelText("Prompt length (characters)"), {
+      target: { value: "9000" },
+    });
+    fireEvent.click(within(workspaceBlock).getByRole("button", { name: "Save limits" }));
+
+    await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+    expect(api.saveSettings).toHaveBeenCalledWith({
+      limits: { run: { tenant: { prompt_max_chars: 9000 } } },
+    });
   });
 });
