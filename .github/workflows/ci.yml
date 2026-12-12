@@ -119,7 +119,7 @@ jobs:
         # provides a Redis service. -rs names every skip in the log. The guard below fails
         # the step if the selection executes nothing (zero passed) or if any skip carries
         # the env-unavailable reasons, so this step can never pass by skipping the Redis
-        # tests; a named unrelated conditional skip does not fail it (D2, CTO ruling).
+        # tests; a named unrelated conditional skip does not fail it.
         env:
           PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
           PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
