@@ -40,7 +40,7 @@ describe("5,000 events", () => {
       {
         session: {
           id: "task-long-1",
-          mode: "background",
+          mode: "chat",
           title: "Evaluation run",
           startedAt: events[0].at,
           status: "running",

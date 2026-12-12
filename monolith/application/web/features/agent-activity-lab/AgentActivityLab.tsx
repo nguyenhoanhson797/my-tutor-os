@@ -9,12 +9,12 @@
  * provider with the fixture adapter, so opening the drawer makes no backend call.
  */
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Card } from "@/shared/ui";
 import { AgentActivityProvider, useAgentActivity } from "@/shared/agent-activity/AgentActivityProvider";
-import { createFixtureAdapter } from "@/shared/agent-activity/fixture";
+import { createFixtureAdapter, type FixtureAdapter } from "@/shared/agent-activity/fixture";
 import { rowKindOf } from "@/shared/agent-activity/model";
 import { useActivityCatalog } from "@/shared/agent-activity/useActivityCatalog";
 import type { ActivityMode } from "@/shared/agent-activity/adapter";
@@ -22,7 +22,8 @@ import type { ActivityMode } from "@/shared/agent-activity/adapter";
 function Openers() {
   const { t } = useTranslation("activity");
   const catalogReady = useActivityCatalog();
-  const { openActivity } = useAgentActivity();
+  const { openActivity, adapter } = useAgentActivity();
+  const liveSeq = useRef(900);
 
   const open = (mode: ActivityMode, id: string, preset?: string) =>
     openActivity({ scope: mode === "build" ? "task" : "session", id, mode, preset });
@@ -50,13 +51,26 @@ function Openers() {
         <Button variant="secondary" onClick={() => open("teach", "conv-lesson-21nov")}>
           {t("teach")}
         </Button>
-        <Button variant="secondary" onClick={() => open("background", "task-long-1")}>
+        <Button variant="secondary" onClick={() => open("chat", "task-long-1")}>
           5,000
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            liveSeq.current += 1;
+            (adapter as FixtureAdapter).emitLive("conv-home-21nov", {
+              taskId: "task-home-turn-1",
+              seq: liveSeq.current,
+              at: new Date().toISOString(),
+              type: "thinking",
+              spanId: "task-home-turn-1",
+              payload: { text: `live chunk ${liveSeq.current}` },
+            });
+          }}
+        >
+          {t("Emit a live event")}
+        </Button>
       </div>
-      <p className="text-size-micro text-muted-foreground">
-        {t("The drawer is not mounted on a product surface yet.")}
-      </p>
     </Card>
   );
 }

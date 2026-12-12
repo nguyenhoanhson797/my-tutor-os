@@ -30,7 +30,6 @@
   "chat": "trò chuyện",
   "build": "xây dựng",
   "teach": "giảng dạy",
-  "background": "nền",
   "run": "lượt chạy",
   "message": "tin nhắn",
   "input": "đầu vào",
@@ -38,6 +37,7 @@
   "proposal": "đề xuất",
   "lesson": "bài học",
   "sub-agent": "tác nhân con",
+  "model": "mô hình",
   "context": "ngữ cảnh",
   "memory": "bộ nhớ",
   "attachment": "tệp đính kèm",
@@ -84,5 +84,6 @@
   "The drawer is not mounted on a product surface yet.": "Ngăn kéo chưa được gắn vào bề mặt sản phẩm nào.",
   "Open the activity drawer": "Mở ngăn kéo hoạt động",
   "ok": "ổn",
-  "{{name}} · {{count}} events": "{{name}} · {{count}} sự kiện"
+  "{{name}} · {{count}} events": "{{name}} · {{count}} sự kiện",
+  "Emit a live event": "Phát sự kiện trực tiếp"
 }

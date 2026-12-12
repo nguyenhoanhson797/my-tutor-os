@@ -120,7 +120,7 @@ export function fixtureSessions(eventCount = 5_000): ActivitySession[] {
     },
     {
       id: "task-long-1",
-      mode: "background",
+      mode: "chat",
       surface: "eval",
       title: "Evaluation run · 5,000 events",
       taskId: "task-long-1",
@@ -142,7 +142,7 @@ export function curatedEvents(): ActivityEvent[] {
   const span = "span-planner-1";
   const at = (ms: number) => iso(T0, ms);
   return [
-    { taskId: task, seq: 1, at: at(0), type: "agent.started", spanId: master, actor: "tutor", payload: { model: "claude-sonnet" } },
+    { taskId: task, seq: 1, at: at(0), type: "run.started", spanId: master, actor: "tutor", payload: { mode: "chat", task_type: "home_chat", model: "claude-sonnet", engine: "deepagents" } },
     {
       taskId: task, seq: 2, at: at(0), type: "input", spanId: master,
       input: { kind: "chat", ref: "turn-1" },
@@ -188,7 +188,7 @@ export function curatedEvents(): ActivityEvent[] {
     // Back on the master span.
     { taskId: task, seq: 18, at: at(51_000), type: "tool_call", spanId: master, tool: { name: "remember", args: { facts: 2 }, ok: true, ms: 61 }, payload: { call_id: "c5", name: "remember", kind: "memory", args: "2 facts" } },
     { taskId: task, seq: 19, at: at(51_061), type: "tool_result", spanId: master, payload: { call_id: "c5", ok: true, duration_ms: 61, summary: "saved" } },
-    { taskId: task, seq: 20, at: at(52_000), type: "agent.finished", spanId: master, actor: "tutor", payload: { status: "done", started_at: at(0), model: "claude-sonnet" } },
+    { taskId: task, seq: 20, at: at(52_000), type: "run.finished", spanId: master, actor: "tutor", payload: { status: "ok", duration_ms: 52_000, tokens: 1_840, cost_usd: 0.0123 } },
   ];
 }
 
@@ -250,11 +250,12 @@ export function teachEvents(): ActivityEvent[] {
   const task = "task-lesson-1";
   const at = (ms: number) => iso(T0, 7_200_000 + ms);
   return [
-    { taskId: task, seq: 1, at: at(0), type: "agent.started", spanId: task, actor: "tutor" },
+    { taskId: task, seq: 1, at: at(0), type: "run.started", spanId: task, actor: "tutor", payload: { mode: "teach", task_type: "learner_chat", model: "claude-sonnet", engine: "tool-loop" } },
     { taskId: task, seq: 2, at: at(0), type: "input", spanId: task, input: { kind: "attachment", ref: "attachment:notes.pdf" }, payload: { text: "attachment · notes.pdf" } },
     { taskId: task, seq: 3, at: at(500), type: "tool_call", spanId: task, tool: { name: "lesson.read", args: { lessonId: "lesson-2" }, ok: true, ms: 120 }, payload: { call_id: "t1", name: "lesson.read", kind: "read", args: "lesson-2" } },
     { taskId: task, seq: 4, at: at(620), type: "tool_result", spanId: task, payload: { call_id: "t1", ok: true, duration_ms: 120 } },
-    { taskId: task, seq: 5, at: at(1_000), type: "agent.finished", spanId: task, actor: "tutor", payload: { status: "done", started_at: at(0) } },
+    { taskId: task, seq: 5, at: at(700), type: "model.call", spanId: task, payload: { model: "claude-sonnet", tokens_in: 900, tokens_out: 140, tokens_total: 1_040, tokens_cache_read: 0, tokens_cache_creation: 0, cost_usd: 0.0042, duration_ms: 640, streamed: true } },
+    { taskId: task, seq: 6, at: at(1_000), type: "run.finished", spanId: task, actor: "tutor", payload: { status: "ok", duration_ms: 1_000, tokens: 1_040, cost_usd: 0.0042 } },
   ];
 }
 
@@ -263,9 +264,9 @@ export function olderChatEvents(): ActivityEvent[] {
   const task = "task-old-turn-1";
   const at = (ms: number) => iso(T0, -86_400_000 + ms);
   return [
-    { taskId: task, seq: 1, at: at(0), type: "agent.started", spanId: task, actor: "tutor" },
+    { taskId: task, seq: 1, at: at(0), type: "run.started", spanId: task, actor: "tutor", payload: { mode: "chat", task_type: "home_chat", model: "claude-sonnet" } },
     { taskId: task, seq: 2, at: at(0), type: "input", spanId: task, input: { kind: "chat", ref: "old-1" }, payload: { text: "Why the split?" } },
-    { taskId: task, seq: 3, at: at(2_000), type: "agent.finished", spanId: task, actor: "tutor", payload: { status: "done", started_at: at(0) } },
+    { taskId: task, seq: 3, at: at(2_000), type: "run.finished", spanId: task, actor: "tutor", payload: { status: "ok", duration_ms: 2_000 } },
   ];
 }
 
@@ -335,11 +336,11 @@ export function generatedEvents(count: number, seed = 79): ActivityEvent[] {
       rows.push({ ...base, type: "status", payload: { code: "mode.switch", text: `switched mode ${seq}` } });
       continue;
     }
-    rows.push({ ...base, type: "agent.usage", payload: { tokens: seq * 3, cost_usd: 0.0001 * seq } });
+    rows.push({ ...base, type: "model.call", payload: { model: "claude-sonnet", tokens_total: seq * 3, tokens_in: seq * 2, tokens_out: seq, cost_usd: 0.0001 * seq, duration_ms: 120, streamed: false } });
   }
 
-  rows.unshift({ taskId: task, seq: 0, at: iso(T0, 0), type: "agent.started", spanId: master, actor: "tutor", payload: { model: "claude-sonnet" } });
-  rows.push({ taskId: task, seq: count + 1, at: iso(T0, (count + 1) * 37), type: "agent.finished", spanId: master, actor: "tutor", payload: { status: "done", started_at: iso(T0, 0) } });
+  rows.unshift({ taskId: task, seq: 0, at: iso(T0, 0), type: "run.started", spanId: master, actor: "tutor", payload: { mode: "chat", task_type: "home_chat", model: "claude-sonnet", engine: "deepagents" } });
+  rows.push({ taskId: task, seq: count + 1, at: iso(T0, (count + 1) * 37), type: "run.finished", spanId: master, actor: "tutor", payload: { status: "ok", duration_ms: (count + 1) * 37 } });
   return rows;
 }
 
@@ -483,18 +484,23 @@ export function createFixtureAdapter(
     async getRunSummary(query: { taskId: string }): Promise<ActivityRunSummary> {
       const rows = bySession.get(query.taskId) ?? [];
       const done = rows.filter(
-        event => event.type === "agent.finished" || event.payload?.code === "course_build.done",
+        event => event.type === "run.finished" || event.payload?.code === "course_build.done",
       ).length;
       const failed = rows.filter(event => {
         const code = event.payload?.code;
         return code === "course_build.cancelled" || event.payload?.state === "failed";
       }).length;
-      const finished = rows.some(event => event.type === "agent.finished");
+      const finished = rows.some(event => event.type === "run.finished");
+      const finishRow = rows.find(event => event.type === "run.finished");
+      const tokens = typeof finishRow?.payload?.tokens === "number" ? finishRow.payload.tokens : null;
+      const cost = typeof finishRow?.payload?.cost_usd === "number" ? finishRow.payload.cost_usd : null;
       return {
         status: failed ? "failed" : finished ? "done" : "running",
         total: rows.length,
         done,
         failed,
+        tokens,
+        cost_usd: cost,
       };
     },
 
@@ -510,7 +516,7 @@ export function createFixtureAdapter(
   };
 }
 
-/** The mode filter labels, in the mock's pill order (`background` is a filter, not a pill). */
+/** The mode filter labels, in the mock's pill order. */
 export const MODE_PILLS: readonly ActivityMode[] = ["chat", "build", "teach"];
 
 /** Session statuses the picker draws; exported for tests that build sessions. */

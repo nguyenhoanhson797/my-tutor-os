@@ -30,7 +30,6 @@
   "chat": "чат",
   "build": "створення",
   "teach": "навчання",
-  "background": "фонове",
   "run": "запуск",
   "message": "повідомлення",
   "input": "вхід",
@@ -38,6 +37,7 @@
   "proposal": "пропозиція",
   "lesson": "урок",
   "sub-agent": "субагент",
+  "model": "модель",
   "context": "контекст",
   "memory": "пам'ять",
   "attachment": "вкладення",
@@ -84,5 +84,6 @@
   "The drawer is not mounted on a product surface yet.": "Панель ще не підключена до жодної поверхні продукту.",
   "Open the activity drawer": "Відкрити панель активності",
   "ok": "гаразд",
-  "{{name}} · {{count}} events": "{{name}} · {{count}} подій"
+  "{{name}} · {{count}} events": "{{name}} · {{count}} подій",
+  "Emit a live event": "Надіслати подію наживо"
 }

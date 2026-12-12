@@ -1,7 +1,7 @@
 "use client";
 
 import "@/features/platform/shell/theme.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -20,6 +20,8 @@ import {
 } from "@/features/platform/shell/routes";
 import { anonymousNav, isPublicDiscoverPath, navFromContext } from "@/features/app-shell/nav";
 import { AppShell } from "@/features/app-shell/AppShell";
+import { AgentActivityProvider } from "@/shared/agent-activity/AgentActivityProvider";
+import { createHttpActivityAdapter } from "@/shared/agent-activity/httpAdapter";
 import { Button, InlineAlert } from "@/shared/ui";
 import { ShellSkeleton } from "./ShellSkeleton";
 
@@ -257,11 +259,33 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   return <div className="h-dvh">{content}</div>;
 }
 
+/**
+ * The activity drawer, mounted once for the signed-in shell and keyed by
+ * the account: signing out or switching workspace remounts it closed, so
+ * one owner's trace can never sit open under another owner's session. The
+ * drawer chunk itself stays lazy behind the provider's opener.
+ */
+function ActivityShell({ children }: { children: React.ReactNode }) {
+  const { session } = usePlatformSession();
+  const adapter = useMemo(() => createHttpActivityAdapter(), []);
+  if (!session?.user) return <>{children}</>;
+  return (
+    <AgentActivityProvider
+      key={`${session.user.id}:${session.tenant?.id ?? "none"}`}
+      adapter={adapter}
+    >
+      {children}
+    </AgentActivityProvider>
+  );
+}
+
 export function ProductAppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mt-product">
       <SessionProvider>
-        <ProductGate>{children}</ProductGate>
+        <ActivityShell>
+          <ProductGate>{children}</ProductGate>
+        </ActivityShell>
       </SessionProvider>
     </div>
   );

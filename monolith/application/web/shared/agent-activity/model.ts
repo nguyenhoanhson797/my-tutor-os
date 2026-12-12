@@ -7,8 +7,8 @@
  * `course_build.*` family — so this module reuses it rather than re-parsing those
  * payloads: `applyActivityEvent`, `buildRowText` and `formatDuration` are the same
  * functions the chat timeline calls. What is new here is only what the chat
- * reducer was never asked for: the `run`, `input`, `proposal`, `message` and
- * `build.lesson` kinds, and the span tree.
+ * reducer was never asked for: the `run`, `input`, `proposal`, `message`,
+ * `build.lesson` and `model` kinds, and the span tree.
  *
  * Everything in this file is pure so the perf spec can drive 5,000 events through
  * it with no DOM.
@@ -48,6 +48,7 @@ export const ROW_KINDS = [
   "proposal",
   "build.lesson",
   "subagent",
+  "model",
 ] as const;
 
 export type RowKind = (typeof ROW_KINDS)[number];
@@ -60,12 +61,20 @@ const FILTERABLE_KINDS: readonly RowKind[] = [
   "tool",
   "proposal",
   "build.lesson",
+  "model",
 ];
 
-/** `agent.started` / `agent.finished` with a span opens and closes a delegation. */
+/**
+ * `agent.started` / `agent.finished` open and close a sub-agent delegation
+ * (correction e1257): they are sub-agents only and only ever nest. The run
+ * itself is grouped by `run.started` / `run.finished`, never by `agent.*`
+ * and never derived from the task row.
+ */
 const AGENT_STARTED = "agent.started";
 const AGENT_FINISHED = "agent.finished";
-const AGENT_USAGE = "agent.usage";
+const RUN_STARTED = "run.started";
+const RUN_FINISHED = "run.finished";
+const MODEL_CALL = "model.call";
 
 /** Lesson states the build fold reports (`shared/course-build/buildEvents.ts`). */
 const LESSON_STATES = new Set([
@@ -160,18 +169,18 @@ function isAgentEvent(event: ActivityEvent): boolean {
 }
 
 /**
- * The row kind of one event. The envelope's `type` is the discriminator; the
- * payload only breaks ties inside a family (an `agent.started` is a delegation
- * when it has a `parentSpanId`, and the run's own start otherwise).
+ * The row kind of one event. The envelope's `type` is the discriminator.
+ * Corrections e1212/e1257: `run.*` is the run, `agent.*` only ever nests as a
+ * sub-agent, one `model.call` is one model row, and the stored `remembered`
+ * event is the memory write the inputs filter names.
  */
 export function rowKindOf(event: ActivityEvent): RowKind {
   const type = event.type;
 
-  if (isAgentEvent(event)) {
-    return event.parentSpanId ? "subagent" : "run";
-  }
-
-  if (type === AGENT_USAGE) return "run";
+  if (type === RUN_STARTED || type === RUN_FINISHED) return "run";
+  if (isAgentEvent(event)) return "subagent";
+  if (type === MODEL_CALL) return "model";
+  if (type === "remembered") return "input";
 
   // A build event may name its family in `type` or in `payload.code` on a
   // `status` event; both are the same `course_build.*` family the build fold reads.
@@ -214,6 +223,32 @@ function inputTitle(kind: ActivityInputKind, ref: string | undefined, payload: R
   if (text) return text;
   if (ref) return ref;
   return kind;
+}
+
+/**
+ * The input kind a stored `input` payload names when the envelope carries no
+ * `input` field of its own. The backend writes `message` for the user's own
+ * words; context and memory reads are the parallel brief's kinds, mapped
+ * here so they render correctly the moment they arrive.
+ */
+function payloadInputKind(payload: Record<string, unknown>): ActivityInputKind | undefined {
+  const kind = str(payload.kind, 40);
+  if (kind === "message" || kind === "chat") return "chat";
+  if (kind === "context") return "context";
+  if (kind === "memory" || kind === "memory_read" || kind === "memory.read") return "memory";
+  if (kind === "attachment") return "attachment";
+  return undefined;
+}
+
+/** The first fact a stored `remembered` event kept, for its input row's line. */
+function rememberedTitle(payload: Record<string, unknown>): string {
+  const items = payload.items;
+  if (!Array.isArray(items)) return "";
+  for (const item of items) {
+    const text = str(record(item)?.text, 200);
+    if (text) return text;
+  }
+  return "";
 }
 
 function lessonTitle(payload: Record<string, unknown>): string {
@@ -308,7 +343,7 @@ export function rowFor(event: ActivityEvent, depth: number): ActivityRow {
     }
 
     case "run": {
-      const finish = event.type === AGENT_FINISHED;
+      const finish = event.type === RUN_FINISHED;
       const status =
         str(payload.status, 40) || (finish ? "done" : "running");
       const model = str(payload.model, 80);
@@ -332,16 +367,43 @@ export function rowFor(event: ActivityEvent, depth: number): ActivityRow {
     }
 
     case "input": {
-      const kindOfInput = event.input?.kind ?? "context";
+      const kindOfInput =
+        event.input?.kind ??
+        (event.type === "remembered" ? "memory" : undefined) ??
+        payloadInputKind(payload) ??
+        "context";
       const ref = event.input?.ref;
+      const remembered = event.type === "remembered" ? rememberedTitle(payload) : "";
       return {
         ...base,
-        title: inputTitle(kindOfInput, ref, payload),
+        title: remembered || inputTitle(kindOfInput, ref, payload),
         inputKind: kindOfInput,
         summary: ref,
         detail: {
           payload: prettyValue(event.payload),
           triggeredBy: { kind: kindOfInput, ref },
+        },
+      };
+    }
+
+    case "model": {
+      const modelName = str(payload.model, 120) || MODEL_CALL;
+      const tokens = typeof payload.tokens_total === "number" ? payload.tokens_total : null;
+      const cost = typeof payload.cost_usd === "number" ? payload.cost_usd : null;
+      return {
+        ...base,
+        title: modelName,
+        summary: [
+          tokens !== null ? `${tokens}` : "",
+          cost !== null ? `$${cost.toFixed(4)}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        status: payload.error ? "failed" : "ok",
+        durationMs: typeof payload.duration_ms === "number" ? payload.duration_ms : null,
+        detail: {
+          result: prettyValue(payload),
+          payload: prettyValue(event.payload),
         },
       };
     }
@@ -401,6 +463,15 @@ export function rowFor(event: ActivityEvent, depth: number): ActivityRow {
         return {
           ...base,
           title: chat.text,
+          detail: { payload: prettyValue(event.payload) },
+        };
+      }
+      if (event.type === "error") {
+        const text = str(payload.message, 200) || str(payload.code, 80) || str(payload.reason, 200);
+        return {
+          ...base,
+          title: text || event.type,
+          status: "failed",
           detail: { payload: prettyValue(event.payload) },
         };
       }
