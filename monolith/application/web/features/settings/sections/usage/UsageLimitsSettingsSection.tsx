@@ -11,7 +11,9 @@ import {
   type AgentSettings,
   type AgentSettingsApi,
   type SaveLimitsInput,
+  type SaveSettingsInput,
 } from "@/lib/agent-settings";
+import { RunLimitEditor, RunLimitReadView, hasRunLimitFields } from "./runLimitFields";
 import {
   CeilingCard,
   MemberRow,
@@ -75,6 +77,16 @@ export default function UsageLimitsSettingsSection({ api: injected }: UsageLimit
     async (input: SaveLimitsInput) => {
       const next = await api.saveLimits(input);
       setSettings(next);
+    },
+    [api],
+  );
+
+  /** Run limits write through `PUT /agent/settings`, as the #89 card did. */
+  const saveSettings = useCallback(
+    async (input: SaveSettingsInput) => {
+      const next = await api.saveSettings(input);
+      setSettings(next);
+      return next;
     },
     [api],
   );
@@ -215,6 +227,46 @@ export default function UsageLimitsSettingsSection({ api: injected }: UsageLimit
               onSave={saveLimits}
             />
             <CeilingCard ceiling={spend.ceiling ?? null} />
+          </div>
+        </SettingSection>
+      ) : null}
+
+      {run && hasRunLimitFields(run) ? (
+        <SettingSection
+          title={t("Run limits")}
+          description={t(
+            "What one run may spend and how much it may read. Empty fields inherit the workspace or deployment default.",
+          )}
+        >
+          <div className="grid gap-6 py-5">
+            <div>
+              <h3 className="mb-1 font-label text-size-compact text-foreground">
+                {t("Your run limits")}
+              </h3>
+              {canEditOwn ? (
+                <RunLimitEditor
+                  run={run}
+                  scope="user"
+                  idPrefix="run-limits-self"
+                  onSave={saveSettings}
+                />
+              ) : (
+                <RunLimitReadView run={run} />
+              )}
+            </div>
+            {canEditWorkspace ? (
+              <div>
+                <h3 className="mb-1 font-label text-size-compact text-foreground">
+                  {t("Workspace run limits")}
+                </h3>
+                <RunLimitEditor
+                  run={run}
+                  scope="tenant"
+                  idPrefix="run-limits-workspace"
+                  onSave={saveSettings}
+                />
+              </div>
+            ) : null}
           </div>
         </SettingSection>
       ) : null}
