@@ -160,6 +160,18 @@ class ClaudeCodeBackend(SubagentBackend):
                     continue
                 if channel == "stderr":
                     if line.strip():
+                        # Decision (item 255): ``[claude-code:unrecognized_model]``
+                        # is accepted, not pinned away. This driver deliberately
+                        # inherits the user's own ``~/.claude`` configuration —
+                        # including a gateway base URL with its own model ids
+                        # (e.g. deepseek-* via an Anthropic-compatible gateway) —
+                        # so the id is unknown to the CLI's model registry by
+                        # construction. Consequence: the warning prints once per
+                        # run on stderr (surfaced here as a log line, never as
+                        # answer text), the turn still runs on the gateway model,
+                        # and the CLI may apply its default limits for an unknown
+                        # id. Pinning a harness-known id would silently change
+                        # which model the user's gateway serves.
                         await emit(EVENT_LOG, line, {"stream": "stderr"})
                     continue
                 event = _parse_json(line)
@@ -217,13 +229,15 @@ class ClaudeCodeBackend(SubagentBackend):
                     text = str(block.get("text") or "").strip()
                     if text:
                         assistant_text.append(text)
-                        await emit(EVENT_TEXT, text, block, _merge("txt", msg_id, idx))
+                        merge_idx = _finalize_index(stream, msg_id, "txt", idx)
+                        await emit(EVENT_TEXT, text, block, _merge("txt", msg_id, merge_idx))
                 elif btype == "tool_use":
                     await emit(EVENT_TOOL, _render_tool_use(block), block)
                 elif btype == "thinking":
                     text = str(block.get("thinking") or block.get("text") or "").strip()
                     if text:
-                        await emit(EVENT_REASONING, text, block, _merge("rsn", msg_id, idx))
+                        merge_idx = _finalize_index(stream, msg_id, "rsn", idx)
+                        await emit(EVENT_REASONING, text, block, _merge("rsn", msg_id, merge_idx))
             return
 
         if etype == "user":
@@ -266,10 +280,16 @@ class ClaudeCodeBackend(SubagentBackend):
         if itype == "message_start":
             stream["msg_id"] = _message_id(inner)
             stream["blocks"] = {}
+            stream["kinds"] = {}
             return
         if itype == "content_block_start":
             block = inner.get("content_block")
-            seed = str(block.get("text") or "") if isinstance(block, dict) else ""
+            seed = ""
+            if isinstance(block, dict):
+                seed = str(block.get("text") or block.get("thinking") or "")
+                prefix = _stream_prefix(str(block.get("type") or ""))
+                if prefix:
+                    stream.setdefault("kinds", {})[inner.get("index")] = prefix
             stream["blocks"][inner.get("index")] = seed
             return
         if itype != "content_block_delta":
@@ -280,15 +300,42 @@ class ClaudeCodeBackend(SubagentBackend):
         idx = inner.get("index")
         dtype = str(delta.get("type") or "")
         if dtype == "text_delta":
+            stream.setdefault("kinds", {}).setdefault(idx, "txt")
             acc = stream["blocks"].get(idx, "") + str(delta.get("text") or "")
             stream["blocks"][idx] = acc
             await emit(EVENT_TEXT, acc.strip(), inner, _merge("txt", stream.get("msg_id"), idx))
         elif dtype == "thinking_delta":
+            stream.setdefault("kinds", {}).setdefault(idx, "rsn")
             acc = stream["blocks"].get(idx, "") + str(delta.get("thinking") or "")
             stream["blocks"][idx] = acc
             await emit(
                 EVENT_REASONING, acc.strip(), inner, _merge("rsn", stream.get("msg_id"), idx)
             )
+
+
+def _stream_prefix(btype: str) -> str:
+    return {"text": "txt", "thinking": "rsn"}.get(btype, "")
+
+
+def _finalize_index(stream: dict[str, Any], msg_id: str, prefix: str, fallback: int) -> Any:
+    """The streamed block index a completed ``assistant`` block finalizes.
+
+    The CLI sends one assistant event per block, so a block's position within
+    its event is not its index in the message (item 255: the text block
+    finalized as :0 while its deltas streamed under :1, landing on a second
+    merge row). Blocks finalize in stream order, so the n-th completed block
+    of a kind takes the n-th streamed index of that kind; with no streamed
+    block to match (no partial messages), the event-local index stands.
+    """
+    kinds = stream.get("kinds") or {}
+    streamed = [index for index, kind in kinds.items() if kind == prefix]
+    finalized = stream.setdefault("finalized", {})
+    key = (msg_id, prefix)
+    count = int(finalized.get(key) or 0)
+    finalized[key] = count + 1
+    if count < len(streamed):
+        return streamed[count]
+    return fallback
 
 
 def _message_id(obj: dict[str, Any]) -> str:

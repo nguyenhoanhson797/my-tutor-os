@@ -447,13 +447,9 @@ async def test_claude_result_success_is_decided_by_is_error_alone() -> None:
 
     # The rule is unconditional in both directions: no is_error field is not a
     # failure, and the subtype never flips the verdict on its own.
-    result, _ = await _drive(
-        backend, [{"type": "result", "subtype": "success", "result": "Fine."}]
-    )
+    result, _ = await _drive(backend, [{"type": "result", "subtype": "success", "result": "Fine."}])
     assert result.success is True
-    result, _ = await _drive(
-        backend, [{"type": "result", "subtype": "error", "result": "boom"}]
-    )
+    result, _ = await _drive(backend, [{"type": "result", "subtype": "error", "result": "boom"}])
     assert result.success is True
 
 
@@ -523,6 +519,98 @@ async def test_claude_partial_messages_stream_cumulative_text() -> None:
         ("Hel", "txt:msg_1:0"),
         ("Hello", "txt:msg_1:0"),
         ("Hello", "txt:msg_1:0"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_claude_per_block_assistant_events_finalize_under_the_stream_index() -> None:
+    # Item 255, recorded shape: the CLI sends one ``assistant`` event per block
+    # (thinking first, then text), so enumerating blocks within each event
+    # numbered the text block :0 while its deltas streamed under the API block
+    # index :1. The final then landed on a different merge id and rendered as
+    # a second copy. The finalize must reuse the streamed block's index.
+    backend = ClaudeCodeBackend()
+    captured: list[tuple[str, str, str]] = []
+
+    async def emit(kind, text, raw, meta=None):
+        captured.append((kind, text, (meta or {}).get("merge_id", "")))
+
+    result = ConsultResult()
+    assistant_text: list[str] = []
+    stream: dict = {"msg_id": "", "blocks": {}}
+    events = [
+        {"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_1"}}},
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_start",
+                "index": 0,
+                "content_block": {"type": "thinking", "thinking": ""},
+            },
+        },
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "index": 0,
+                "delta": {"type": "thinking_delta", "thinking": "Let"},
+            },
+        },
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "index": 0,
+                "delta": {"type": "thinking_delta", "thinking": " me"},
+            },
+        },
+        {
+            "type": "assistant",
+            "message": {"id": "msg_1", "content": [{"type": "thinking", "thinking": "Let me"}]},
+        },
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_start",
+                "index": 1,
+                "content_block": {"type": "text", "text": ""},
+            },
+        },
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "index": 1,
+                "delta": {"type": "text_delta", "text": "Pen"},
+            },
+        },
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "index": 1,
+                "delta": {"type": "text_delta", "text": " = 15"},
+            },
+        },
+        {
+            "type": "assistant",
+            "message": {"id": "msg_1", "content": [{"type": "text", "text": "Pen = 15"}]},
+        },
+    ]
+    for ev in events:
+        await backend._handle_event(ev, result, assistant_text, stream, emit)
+
+    reasoning = [(t, mid) for k, t, mid in captured if k == "reasoning"]
+    assert reasoning == [
+        ("Let", "rsn:msg_1:0"),
+        ("Let me", "rsn:msg_1:0"),
+        ("Let me", "rsn:msg_1:0"),
+    ]
+    texts = [(t, mid) for k, t, mid in captured if k == "text"]
+    assert texts == [
+        ("Pen", "txt:msg_1:1"),
+        ("Pen = 15", "txt:msg_1:1"),
+        ("Pen = 15", "txt:msg_1:1"),
     ]
 
 
@@ -1091,6 +1179,8 @@ def test_antigravity_plain_table_keeps_older_builds_working() -> None:
     ]
     # An error message is not a model list.
     assert _parse_antigravity_models("Error: not signed in") is None
+
+
 # ---- Codex: an absent cache is refreshable -----------------------------------
 
 # Recorded from ``codex debug models`` on codex-cli 0.132.0 (Windows 11); the

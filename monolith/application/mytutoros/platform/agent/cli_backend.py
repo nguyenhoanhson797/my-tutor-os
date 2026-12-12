@@ -195,11 +195,34 @@ def _bridge(emit: Any, *, max_events: int = MAX_EVENTS, max_text: int = MAX_TEXT
     changes. ``tool_call``/``tool_result`` pair on one synthetic id so the
     timeline collapses them into one row; ``result`` is not bridged because the
     final answer travels in the outcome, not the stream.
+
+    Drivers stream text/reasoning as the running full text of one block under
+    a ``merge_id`` (item 255), while the run stream's ``thinking`` and
+    ``content_delta`` events are append-deltas. The bridge therefore emits
+    only what is new since the previous emission for that merge id — the same
+    accumulation rule the handoff relay applies — so a cumulative snapshot is
+    never re-appended by consumers. Events without a merge id pass through
+    unchanged (drivers that already emit deltas or one-shot lines).
     """
     state = {"n": 0, "tool_call_id": None, "truncated": False}
+    seen: dict[str, str] = {}
 
     def _capped(text: Any) -> str:
         return str(text or "")[:max_text]
+
+    def _delta(kind: str, event) -> str:
+        merge = str((getattr(event, "meta", None) or {}).get("merge_id") or "")
+        text = str(event.text or "")
+        if not merge:
+            return text
+        key = f"{kind}:{merge}"
+        previous = seen.get(key)
+        seen[key] = text
+        if previous is None:
+            return text
+        if text.startswith(previous):
+            return text[len(previous) :]
+        return ""
 
     async def on_event(event) -> None:
         if emit is None:
@@ -213,11 +236,13 @@ def _bridge(emit: Any, *, max_events: int = MAX_EVENTS, max_text: int = MAX_TEXT
         kind = event.kind
         text = _capped(event.text)
         if kind == EVENT_TEXT:
-            if text:
-                emit("content_delta", {"text": text})
+            delta = _capped(_delta(kind, event))
+            if delta:
+                emit("content_delta", {"text": delta})
         elif kind == EVENT_REASONING:
-            if text:
-                emit("thinking", {"text": text})
+            delta = _capped(_delta(kind, event))
+            if delta:
+                emit("thinking", {"text": delta})
         elif kind == EVENT_TOOL:
             call_id = f"cli:{state['n']}"
             state["tool_call_id"] = call_id

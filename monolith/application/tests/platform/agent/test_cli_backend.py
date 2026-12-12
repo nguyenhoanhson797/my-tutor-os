@@ -106,8 +106,10 @@ class FakeBackend:
                 "cwd_exists": os.path.isdir(cwd) if cwd else None,
             }
         )
-        for kind, text in self.events:
-            await on_event(SubagentEvent(kind=kind, text=text))
+        for entry in self.events:
+            kind, text = entry[:2]
+            meta = entry[2] if len(entry) > 2 else {}
+            await on_event(SubagentEvent(kind=kind, text=text, meta=meta))
         return self.result
 
 
@@ -345,6 +347,67 @@ def test_a_very_long_event_text_is_trimmed():
     _outcome, captured = _events_bridge(("text", "x" * 5000))
 
     assert captured[0][1]["text"] == "x" * 2000
+
+
+# Item 255: drivers stream cumulative block text under a merge_id (the running
+# text on every delta, finalized by the complete block). The run stream's
+# thinking/content_delta events are deltas that consumers append, so the
+# bridge must emit only what is new — forwarding the cumulative text verbatim
+# rebuilt the already-seen prefix on every chunk (the duplicated-thinking
+# tower). The sequences below mirror the recorded real Claude stream shape.
+
+
+def test_cumulative_reasoning_bridges_as_deltas_exactly_once():
+    merge = {"merge_id": "rsn:msg_1:0"}
+    _outcome, captured = _events_bridge(
+        ("reasoning", "Let", merge),
+        ("reasoning", "Let me", merge),
+        ("reasoning", "Let me solve", merge),
+        ("reasoning", "Let me solve", merge),  # the complete-block final, unchanged
+    )
+
+    thinking = [payload["text"] for kind, payload in captured if kind == "thinking"]
+    assert thinking == ["Let", " me", " solve"]
+    assert "".join(thinking) == "Let me solve"
+
+
+def test_cumulative_text_bridges_as_content_deltas_exactly_once():
+    merge = {"merge_id": "txt:msg_1:1"}
+    _outcome, captured = _events_bridge(
+        ("text", "Pen", merge),
+        ("text", "Pen =", merge),
+        ("text", "Pen =", merge),
+    )
+
+    deltas = [payload["text"] for kind, payload in captured if kind == "content_delta"]
+    assert deltas == ["Pen", " ="]
+
+
+def test_unmerged_events_pass_through_unchanged():
+    _outcome, captured = _events_bridge(
+        ("reasoning", "first "),
+        ("reasoning", "second"),
+        ("text", "Hello"),
+    )
+
+    assert captured == [
+        ("thinking", {"text": "first "}),
+        ("thinking", {"text": "second"}),
+        ("content_delta", {"text": "Hello"}),
+    ]
+
+
+def test_distinct_merge_ids_grow_independently():
+    first = {"merge_id": "rsn:msg_1:0"}
+    second = {"merge_id": "rsn:msg_2:0"}
+    _outcome, captured = _events_bridge(
+        ("reasoning", "alpha", first),
+        ("reasoning", "beta", second),
+        ("reasoning", "alpha beta", first),
+    )
+
+    thinking = [payload["text"] for kind, payload in captured if kind == "thinking"]
+    assert thinking == ["alpha", "beta", " beta"]
 
 
 # --- session continuity across turns ----------------------------------------------
