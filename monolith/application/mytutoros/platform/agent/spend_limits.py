@@ -22,6 +22,7 @@ but never platform USD, so the USD caps are not checked for a BYOK turn.
 from dataclasses import dataclass
 from datetime import timedelta
 import os
+from types import SimpleNamespace
 from uuid import UUID
 
 from sqlalchemy import and_, select
@@ -30,6 +31,7 @@ from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import Membership, User, utcnow
 from mytutoros.platform.jobs.models import Job
 
+from . import run_limits
 from .models import AgentPolicySettings, AgentTask
 
 SELF = "self"
@@ -51,7 +53,18 @@ TOKEN_FIELDS = ("daily_tokens", "monthly_tokens")
 #: The daily task allowance. It rides the same layers but is stored with the run limits and
 #: resolved by ``run_limits.daily_task_limit``, so the PATCH carries it beside the four caps.
 DAILY_TASKS = "daily_tasks"
+#: PR B (item 29 remainder): the credit price and caps, stored in the same JSONB beside
+#: ``daily_tasks``. ``credits_per_1k_tokens`` is a price (workspace row or operator env
+#: only); ``monthly_credits`` and ``rpm`` are caps resolved as the minimum of the set
+#: layers, exactly like the spend caps above. See ``run_limits`` for the fields and rails.
+CREDIT_FIELDS = (
+    run_limits.CREDIT_COST_PER_1K,
+    run_limits.MONTHLY_CREDITS,
+    run_limits.RPM_LIMIT,
+)
+CREDIT_CAP_FIELDS = (run_limits.MONTHLY_CREDITS, run_limits.RPM_LIMIT)
 DAY_SECONDS = 86400
+MINUTE_SECONDS = 60
 IN_FLIGHT_STATES = ("queued", "running")
 LOAD_SCOPES = (DB_USER_SCOPE, DB_TENANT_SCOPE, DB_MEMBER_DEFAULT_SCOPE)
 
@@ -326,6 +339,163 @@ def enforce_turn_caps(session, actor, rows, effective, *, max_total_tokens, byok
             )
 
 
+def resolve_credits(rows, *, environ=None) -> dict:
+    """The credit price and caps for one member's platform-funded turns.
+
+    The price is the workspace row's ``credits_per_1k_tokens``, else the operator env
+    (``PLATFORM_AGENT_CREDITS_PER_1K_TOKENS``), else the built-in default: a member's own
+    row cannot set what the platform charges. The caps resolve as the minimum of the set
+    layers (operator env cap, workspace, member default, self) — the spend rule — so a
+    member can lower their own cap but never raise the platform's. Stored values clamp to
+    their rails on read. Unset monthly credits mean uncapped; unset RPM falls back to the
+    built-in default, so the start rate is bounded out of the box.
+    """
+    rails = run_limits.default_rails(environ=environ)
+    cost = run_limits.applied(
+        run_limits.CREDIT_COST_PER_1K,
+        run_limits.saved_value(rows.get(WORKSPACE), run_limits.CREDIT_COST_PER_1K),
+        rails=rails,
+    )
+    cost_source = WORKSPACE
+    if cost is None:
+        env_cost = _env_number(environ, "PLATFORM_AGENT_CREDITS_PER_1K_TOKENS")
+        if env_cost > 0:
+            clamped = run_limits.applied(run_limits.CREDIT_COST_PER_1K, env_cost, rails=rails)
+            cost = float(clamped) if clamped is not None else env_cost
+            cost_source = CEILING
+    if cost is None:
+        cost, cost_source = run_limits.CREDIT_COST_DEFAULT, "default"
+
+    def cap(field, env_name, default):
+        candidates = []
+        env_cap = _env_number(environ, env_name)
+        if env_cap > 0:
+            clamped = run_limits.applied(field, env_cap, rails=rails)
+            if clamped is not None:
+                candidates.append((CEILING, clamped))
+        for layer in (WORKSPACE, MEMBER_DEFAULT, SELF):
+            value = run_limits.applied(
+                field, run_limits.saved_value(rows.get(layer), field), rails=rails
+            )
+            if value is not None:
+                candidates.append((layer, value))
+        if not candidates:
+            return (default, "default" if default is not None else None)
+        layer, best = candidates[0]
+        for name, value in candidates[1:]:
+            if value < best:
+                layer, best = name, value
+        return best, layer
+
+    monthly, monthly_layer = cap(run_limits.MONTHLY_CREDITS, "PLATFORM_AGENT_MONTHLY_CREDITS", None)
+    rpm, rpm_layer = cap(run_limits.RPM_LIMIT, "PLATFORM_AGENT_RPM", run_limits.RPM_DEFAULT)
+    return {
+        "cost_per_1k_tokens": float(cost),
+        "cost_source": cost_source,
+        "monthly_credits": float(monthly) if monthly is not None else None,
+        "monthly_layer": monthly_layer,
+        "rpm": int(rpm),
+        "rpm_layer": rpm_layer,
+    }
+
+
+def _member_usage_since(session, actor, since):
+    """This member's ``(usage, state, created_at)`` rows since a cutoff, oldest first."""
+    return session.execute(
+        select(AgentTask.usage, Job.state, AgentTask.created_at)
+        .outerjoin(Job, Job.id == AgentTask.job_id)
+        .where(
+            AgentTask.tenant_id == actor.tenant_id,
+            AgentTask.user_id == actor.user_id,
+            AgentTask.created_at >= since,
+        )
+        .order_by(AgentTask.created_at)
+    ).all()
+
+
+def _platform_row(usage, state) -> bool:
+    """True when a usage row counts against the platform caps (BYOK never does)."""
+    if usage is None:
+        return state in IN_FLIGHT_STATES
+    return str(usage.get("billing") or "").lower() != "byok"
+
+
+def credits_spent_month(session, actor, rate, *, reserve_tokens=0) -> float:
+    """Credits this member's platform usage earned this calendar month.
+
+    Settled rows charge ``total_tokens`` at the resolved price; an in-flight row reserves
+    ``reserve_tokens`` (the caller's per-turn cap, or a build's whole total) until it
+    settles. BYOK rows are skipped entirely: own-key usage is charged nothing.
+    """
+    spent = 0.0
+    for usage, state, _created in _member_usage_since(session, actor, _month_start(utcnow())):
+        if not _platform_row(usage, state):
+            continue
+        tokens = reserve_tokens if usage is None else int(usage.get("total_tokens") or 0)
+        spent += tokens * rate / 1000.0
+    return spent
+
+
+def rpm_window(session, actor):
+    """``(count, oldest)`` of this member's platform starts in the rolling last minute."""
+    cutoff = utcnow() - timedelta(seconds=MINUTE_SECONDS)
+    count = 0
+    oldest = None
+    for usage, state, created_at in _member_usage_since(session, actor, cutoff):
+        if not _platform_row(usage, state):
+            continue
+        count += 1
+        oldest = created_at if oldest is None else min(oldest, created_at)
+    return count, oldest
+
+
+def enforce_credits_rpm(session, actor, rows, *, max_total_tokens, environ=None):
+    """Refuse a platform-funded start past the monthly credit total or the RPM cap.
+
+    Callers invoke this only for a turn the platform pays for (a BYOK turn never reaches
+    it and is exempt in full); settled BYOK usage inside the windows is likewise not
+    counted. The refusal names the layer whose cap was reached, like the spend caps.
+    """
+    flds = run_limits
+    resolved = resolve_credits(rows, environ=environ)
+    now = utcnow()
+    if resolved["monthly_credits"] is not None:
+        spent = credits_spent_month(
+            session, actor, resolved["cost_per_1k_tokens"], reserve_tokens=max_total_tokens
+        )
+        if spent >= resolved["monthly_credits"]:
+            raise PlatformError(
+                "rate_limited",
+                "Monthly credit limit reached",
+                details={
+                    "scope": "credits",
+                    "layer": resolved["monthly_layer"],
+                    "field": flds.MONTHLY_CREDITS,
+                    "limit": resolved["monthly_credits"],
+                    "spent_credits_month": spent,
+                    "retry_after_seconds": max(
+                        int((_next_month_start(now) - now).total_seconds()), 1
+                    ),
+                },
+            )
+    count, oldest = rpm_window(session, actor)
+    if count >= resolved["rpm"]:
+        retry = MINUTE_SECONDS
+        if oldest is not None:
+            retry = max(int((oldest + timedelta(seconds=MINUTE_SECONDS) - now).total_seconds()), 1)
+        raise PlatformError(
+            "rate_limited",
+            "Too many requests per minute",
+            details={
+                "scope": "rpm",
+                "layer": resolved["rpm_layer"],
+                "field": flds.RPM_LIMIT,
+                "limit": resolved["rpm"],
+                "retry_after_seconds": retry,
+            },
+        )
+
+
 def _layer_view(row, source, unset):
     values = row_values(row)
     return {
@@ -368,10 +538,46 @@ def members_view(session, *, tenant_id, limit=500):
     ]
 
 
+def credits_view(session, actor, rows, *, environ=None) -> dict:
+    """The ``limits.spend.credits`` block: price, caps and this member's current usage."""
+    resolved = resolve_credits(rows, environ=environ)
+    rate = resolved["cost_per_1k_tokens"]
+    # Settings reads run in schemas that may not carry the tasks table yet (the small
+    # planner schema creates it per test), and unit-test sessions have no bind at all; a
+    # missing table reads as no usage, not an error.
+    from sqlalchemy import inspect as sa_inspect
+
+    get_bind = getattr(session, "get_bind", None)
+    has_tasks = False
+    if callable(get_bind):
+        try:
+            has_tasks = sa_inspect(get_bind()).has_table("platform_agent_tasks")
+        except Exception:
+            has_tasks = False
+    if has_tasks:
+        spent = credits_spent_month(session, actor, rate)
+        used, _oldest = rpm_window(session, actor)
+    else:
+        spent, used = 0.0, 0
+    env_monthly = _env_number(environ, "PLATFORM_AGENT_MONTHLY_CREDITS")
+    env_rpm = _env_number(environ, "PLATFORM_AGENT_RPM")
+    return {
+        **resolved,
+        "spent_credits_month": spent,
+        "rpm_used_last_minute": used,
+        "ceiling": {
+            "monthly_credits": env_monthly if env_monthly > 0 else None,
+            "rpm": int(env_rpm) if env_rpm > 0 else None,
+            "source": "env",
+        },
+    }
+
+
 def view(session, *, tenant_id, user_id, environ=None, include_members=False) -> dict:
     """The ``limits.spend`` block of ``GET /agent/settings``."""
     rows = load_rows(session, tenant_id=tenant_id, user_id=user_id)
     effective = resolve(rows, environ=environ)
+    actor = SimpleNamespace(tenant_id=tenant_id, user_id=user_id)
     return {
         "self": _layer_view(rows.get(SELF), SELF, "inherit"),
         "workspace": _layer_view(rows.get(WORKSPACE), WORKSPACE, "unset"),
@@ -379,6 +585,7 @@ def view(session, *, tenant_id, user_id, environ=None, include_members=False) ->
         "ceiling": ceiling_view(environ),
         "members": members_view(session, tenant_id=tenant_id) if include_members else [],
         "effective": {**effective.values, "layers": effective.layers},
+        "credits": credits_view(session, actor, rows, environ=environ),
     }
 
 
@@ -458,6 +665,34 @@ def _clean_value(scope, field, raw, bound):
     return number
 
 
+def _credit_bound(field, layer, rows, *, environ):
+    """The largest credit cap a save on ``layer`` may set: its rail, lowered by every
+    layer above it (the operator env cap, the workspace row, and — for a member's own
+    row — the member default), mirroring the spend-cap bounds."""
+    rails = run_limits.default_rails(environ=environ)
+    candidates = [float(rails[field][0])]
+    env_name = {
+        run_limits.MONTHLY_CREDITS: "PLATFORM_AGENT_MONTHLY_CREDITS",
+        run_limits.RPM_LIMIT: "PLATFORM_AGENT_RPM",
+    }[field]
+    env_cap = _env_number(environ, env_name)
+    if env_cap > 0:
+        candidates.append(env_cap)
+    if layer != WORKSPACE:
+        workspace = run_limits.applied(
+            field, run_limits.saved_value(rows.get(WORKSPACE), field), rails=rails
+        )
+        if workspace is not None:
+            candidates.append(float(workspace))
+    if layer == SELF:
+        member_default = run_limits.applied(
+            field, run_limits.saved_value(rows.get(MEMBER_DEFAULT), field), rails=rails
+        )
+        if member_default is not None:
+            candidates.append(float(member_default))
+    return min(candidates)
+
+
 def save_spend_limits(session, actor, body, *, environ=None) -> dict:
     """Save one spend-cap layer, partially. Returns the full settings view.
 
@@ -487,6 +722,7 @@ def save_spend_limits(session, actor, body, *, environ=None) -> dict:
         )
     sent = [field for field in FIELDS if field in body]
     has_daily_tasks = DAILY_TASKS in body
+    credit_sent = [field for field in CREDIT_FIELDS if field in body]
     admin = is_workspace_admin(actor)
 
     # Which layer the write lands on: the workspace row, the member-default row, or one
@@ -538,7 +774,13 @@ def save_spend_limits(session, actor, body, *, environ=None) -> dict:
             )
         layer, target_user_id = SELF, actor.user_id
 
-    if not sent and not has_daily_tasks:
+    if run_limits.CREDIT_COST_PER_1K in credit_sent and layer != WORKSPACE:
+        # The credit price is what the platform charges; a member cannot set their own.
+        raise PlatformError(
+            "validation_error",
+            details={"fields": {f"{scope}.{run_limits.CREDIT_COST_PER_1K}": "workspace_only"}},
+        )
+    if not sent and not has_daily_tasks and not credit_sent:
         raise PlatformError(
             "validation_error",
             details={"fields": {"fields": "required"}},
@@ -566,28 +808,44 @@ def save_spend_limits(session, actor, body, *, environ=None) -> dict:
         if getattr(row, field) != value:
             setattr(row, field, value)
             changed.append(f"limits.spend.{layer}.{field}")
-    if has_daily_tasks:
-        # The daily task allowance rides the same layer and is stored with the run limits,
-        # where ``run_limits.daily_task_limit`` resolves it (member default between the
-        # workspace row and a member's own override).
-        try:
-            value = run_limits.parse(
-                DAILY_TASKS, body[DAILY_TASKS], rails=run_limits.default_rails(environ=environ)
-            )
-        except ValueError as error:
-            raise PlatformError(
-                "validation_error",
-                details={"fields": {f"{layer}.{DAILY_TASKS}": str(error)}},
-            ) from None
+    # ``daily_tasks`` and the credit fields ride the same layers and are stored with the
+    # run limits JSONB, where ``run_limits`` resolves them. The credit caps additionally
+    # bound by the layers above them, like the spend caps: a member default may not sit
+    # above the workspace cap, nor a member's own cap above either.
+    jsonb_fields = ([DAILY_TASKS] if has_daily_tasks else []) + credit_sent
+    if jsonb_fields:
+        rails = run_limits.default_rails(environ=environ)
         merged = dict(row.limits or {})
-        if value is None:
-            if DAILY_TASKS in merged:
-                merged.pop(DAILY_TASKS)
-                changed.append(f"limits.spend.{layer}.{DAILY_TASKS}")
-        elif merged.get(DAILY_TASKS) != value:
-            merged[DAILY_TASKS] = value
-            changed.append(f"limits.spend.{layer}.{DAILY_TASKS}")
-        if changed:
+        jsonb_changed = False
+        for field in jsonb_fields:
+            try:
+                value = run_limits.parse(field, body[field], rails=rails)
+            except ValueError as error:
+                raise PlatformError(
+                    "validation_error",
+                    details={"fields": {f"{layer}.{field}": str(error)}},
+                ) from None
+            if field in CREDIT_CAP_FIELDS and value is not None:
+                bound = _credit_bound(field, layer, rows, environ=environ)
+                if bound is not None and value > bound:
+                    raise PlatformError(
+                        "validation_error",
+                        "This cap is above the ceiling the operator set for this layer",
+                        details={
+                            "fields": {f"{scope}.{field}": "above_ceiling"},
+                            "ceiling": bound,
+                        },
+                    )
+            if value is None:
+                if field in merged:
+                    merged.pop(field)
+                    changed.append(f"limits.spend.{layer}.{field}")
+                    jsonb_changed = True
+            elif merged.get(field) != value:
+                merged[field] = value
+                changed.append(f"limits.spend.{layer}.{field}")
+                jsonb_changed = True
+        if jsonb_changed:
             row.limits = merged
     if changed:
         row.updated_by = actor.user_id

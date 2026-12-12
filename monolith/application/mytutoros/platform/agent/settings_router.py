@@ -73,6 +73,13 @@ class SpendLimitsInput(BaseModel):
     daily_tokens: int | None = None
     monthly_tokens: int | None = None
     daily_tasks: int | None = None
+    # PR B (item 29): the credit price (workspace scope only) and the monthly credit
+    # total / RPM caps, stored with the run limits and enforced for platform-funded
+    # turns in ``spend_limits.enforce_credits_rpm``. No gt constraints on purpose: the
+    # service refuses non-positive values with field details (see above).
+    credits_per_1k_tokens: float | None = None
+    monthly_credits: float | None = None
+    rpm: int | None = None
 
 
 class KeyInput(BaseModel):
