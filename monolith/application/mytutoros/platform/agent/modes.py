@@ -132,6 +132,10 @@ _CHAT = AgentMode(
             "plan.today",
             "courses.available",
             "course.start",
+            # The same quiz card the teach mode shows: a learner asks in the home chat too,
+            # and the home_chat allowlist already carries both tools.
+            "quiz.present",
+            "quiz.grade",
         }
     )
     | MODE_TOOL_NAMES
@@ -274,6 +278,11 @@ _TEACH = AgentMode(
             "lesson.search",
             "memory.remember",
             "quiz.check",
+            # The quiz card in the chat and the answers it sends back: a learner who asks
+            # for a quiz is in this mode, so presenting and grading must be reachable here,
+            # inside the learner_chat allowlist that already carries both.
+            "quiz.present",
+            "quiz.grade",
             "practice.next",
             "progress.mark",
         }
