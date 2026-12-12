@@ -98,6 +98,9 @@ services:
       PLATFORM_STAGED_OBJECTS_PATH: /var/lib/tutor/staged/staged-objects.jsonl
       PLATFORM_AGENT_STATE_ROOT: /var/lib/tutor/home/agent
       PLATFORM_AGENT_ENABLED: "false"
+      PLATFORM_LLM_MODEL: ${PLATFORM_LLM_MODEL:-}
+      PLATFORM_LLM_PRICE_IN_PER_MTOK: ${PLATFORM_LLM_PRICE_IN_PER_MTOK:-}
+      PLATFORM_LLM_PRICE_OUT_PER_MTOK: ${PLATFORM_LLM_PRICE_OUT_PER_MTOK:-}
       MYTUTOROS_HOME: /var/lib/tutor/home
       PLATFORM_SIGNING_KEY: ${PLATFORM_SIGNING_KEY:?Set PLATFORM_SIGNING_KEY in deploy/.env}
       PLATFORM_PUBLIC_BASE_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
