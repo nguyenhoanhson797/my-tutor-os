@@ -30,7 +30,6 @@
   "chat": "Chat",
   "build": "Aufbau",
   "teach": "Lernen",
-  "background": "Hintergrund",
   "run": "Lauf",
   "message": "Nachricht",
   "input": "Eingabe",
@@ -38,6 +37,7 @@
   "proposal": "Vorschlag",
   "lesson": "Lektion",
   "sub-agent": "Sub-Agent",
+  "model": "Modell",
   "context": "Kontext",
   "memory": "Memory",
   "attachment": "Anhang",
@@ -84,5 +84,6 @@
   "The drawer is not mounted on a product surface yet.": "Die Schublade ist noch an keiner Produktoberfläche eingebunden.",
   "Open the activity drawer": "Aktivitäts-Schublade öffnen",
   "ok": "ok",
-  "{{name}} · {{count}} events": "{{name}} · {{count}} Ereignisse"
+  "{{name}} · {{count}} events": "{{name}} · {{count}} Ereignisse",
+  "Emit a live event": "Live-Ereignis auslösen"
 }

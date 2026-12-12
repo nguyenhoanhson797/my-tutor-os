@@ -30,7 +30,6 @@
   "chat": "czat",
   "build": "budowanie",
   "teach": "nauka",
-  "background": "tło",
   "run": "uruchomienie",
   "message": "wiadomość",
   "input": "wejście",
@@ -38,6 +37,7 @@
   "proposal": "propozycja",
   "lesson": "lekcja",
   "sub-agent": "podagent",
+  "model": "model",
   "context": "kontekst",
   "memory": "pamięć",
   "attachment": "załącznik",
@@ -84,5 +84,6 @@
   "The drawer is not mounted on a product surface yet.": "Panel nie jest jeszcze podłączony do żadnego widoku produktu.",
   "Open the activity drawer": "Otwórz panel aktywności",
   "ok": "ok",
-  "{{name}} · {{count}} events": "{{name}} · {{count}} zdarzeń"
+  "{{name}} · {{count}} events": "{{name}} · {{count}} zdarzeń",
+  "Emit a live event": "Wyemituj zdarzenie na żywo"
 }

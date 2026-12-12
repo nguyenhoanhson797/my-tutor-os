@@ -10,6 +10,7 @@ import { Button } from "@/shared/ui/antd";
 import { AccountMenu } from "./AccountMenu";
 import { LanguageSwitcher } from "./LanguageMenu";
 import type { NavTabKey, ShellNav } from "./nav";
+import { TopNavActivityButton } from "./TopNavActivityButton";
 import { TopNavSearch } from "./TopNavSearch";
 
 export interface TopNavProps {
@@ -88,6 +89,7 @@ export function TopNav({
       ) : null}
 
       <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+        {nav.anonymous ? null : <TopNavActivityButton />}
         <TopNavSearch />
         {nav.anonymous ? (
           <>

@@ -30,7 +30,6 @@
   "chat": "chat",
   "build": "build",
   "teach": "teach",
-  "background": "background",
   "run": "run",
   "message": "message",
   "input": "input",
@@ -38,6 +37,7 @@
   "proposal": "proposal",
   "lesson": "lesson",
   "sub-agent": "sub-agent",
+  "model": "model",
   "context": "context",
   "memory": "memory",
   "attachment": "attachment",
@@ -84,5 +84,6 @@
   "The drawer is not mounted on a product surface yet.": "The drawer is not mounted on a product surface yet.",
   "Open the activity drawer": "Open the activity drawer",
   "ok": "ok",
-  "{{name}} · {{count}} events": "{{name}} · {{count}} events"
+  "{{name}} · {{count}} events": "{{name}} · {{count}} events",
+  "Emit a live event": "Emit a live event"
 }
