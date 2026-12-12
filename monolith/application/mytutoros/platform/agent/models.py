@@ -267,6 +267,16 @@ class ProviderModel(Base):
     context_window: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     max_output_tokens: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     multimodal: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Picker flags (migration 0046): a favourite sorts to the top of the owner's chat picker
+    # within this profile; a hidden model leaves the picker for new picks. Neither touches
+    # credential or billing resolution, and a conversation pinned to a hidden model keeps
+    # running (see provider_profiles.list_chat_models for the saved-default exception).
+    favourite: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
+    hidden: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
     reasoning_effort: Mapped[str | None] = mapped_column(String(20), nullable=True)
     extra_params: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

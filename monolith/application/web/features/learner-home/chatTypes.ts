@@ -26,6 +26,10 @@ export interface ChatModelOption {
   model: string;
   provider: string;
   provider_label: string;
+  /** Pinned to the top of the picker within its profile by the server's ordering. */
+  favourite?: boolean;
+  /** Only present on the saved default the server kept listed so the picker can label it. */
+  hidden?: boolean;
   supported_reasoning_efforts: string[];
 }
 

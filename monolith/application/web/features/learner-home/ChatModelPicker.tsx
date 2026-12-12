@@ -58,8 +58,11 @@ export function ChatModelPicker({
   // The model the effort applies to: the explicit choice, or the resolved default when on Default.
   const resolved = selected ?? defaultOption;
   const efforts = resolved?.supported_reasoning_efforts ?? [];
+  // A hidden model reaches the picker only as the saved default the server kept listed,
+  // so its label says so; every other hidden model never arrives here.
   const label = (option: ChatModelOption) =>
-    `${option.provider_label || option.provider} · ${option.model_name || option.model}`;
+    `${option.provider_label || option.provider} · ${option.model_name || option.model}` +
+    (option.hidden ? ` · ${t("Hidden")}` : "");
 
   const items: NativeSelectOption<string>[] = [
     {

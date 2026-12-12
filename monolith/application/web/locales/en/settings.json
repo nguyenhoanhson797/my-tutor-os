@@ -1169,5 +1169,13 @@
   "Text and images": "Text and images",
   "Input types": "Input types",
   "A saved provider has no provider type yet. Use a custom endpoint.": "A saved provider has no provider type yet. Use a custom endpoint.",
-  "This default is what course builds, search, embeddings and summaries use when no chat is open.": "This default is what course builds, search, embeddings and summaries use when no chat is open."
+  "This default is what course builds, search, embeddings and summaries use when no chat is open.": "This default is what course builds, search, embeddings and summaries use when no chat is open.",
+  "Favourite": "Favourite",
+  "Unfavourite": "Unfavourite",
+  "Not favourite": "Not favourite",
+  "Chat picker": "Chat picker",
+  "Hidden": "Hidden",
+  "Shown": "Shown",
+  "Hide": "Hide",
+  "Show": "Show"
 }

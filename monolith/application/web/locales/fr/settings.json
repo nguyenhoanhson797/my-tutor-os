@@ -1170,5 +1170,13 @@
   "Text and images": "Texte et images",
   "Input types": "Types d’entrée",
   "A saved provider has no provider type yet. Use a custom endpoint.": "Un fournisseur enregistré n’a pas encore de type. Utilisez un point d’accès personnalisé.",
-  "This default is what course builds, search, embeddings and summaries use when no chat is open.": "Ce modèle par défaut sert à la création de cours, à la recherche, aux embeddings et aux résumés lorsqu'aucun chat n'est ouvert."
+  "This default is what course builds, search, embeddings and summaries use when no chat is open.": "Ce modèle par défaut sert à la création de cours, à la recherche, aux embeddings et aux résumés lorsqu'aucun chat n'est ouvert.",
+  "Favourite": "Favori",
+  "Unfavourite": "Retirer des favoris",
+  "Not favourite": "Pas un favori",
+  "Chat picker": "Sélecteur de discussion",
+  "Hidden": "Masqué",
+  "Shown": "Visible",
+  "Hide": "Masquer",
+  "Show": "Afficher"
 }

@@ -493,6 +493,7 @@ export function ProviderProfileDetail({
                 profile.models.map((model) => (
                   <option key={model.model_id} value={model.model_id}>
                     {model.display_name || model.model_id}
+                    {model.hidden ? ` · ${t("Hidden")}` : ""}
                   </option>
                 ))
               )}

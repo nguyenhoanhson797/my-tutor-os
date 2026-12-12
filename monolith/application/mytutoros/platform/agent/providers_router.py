@@ -39,6 +39,8 @@ class ModelEntry(BaseModel):
     context_window: int | None = None
     max_output_tokens: int | None = None
     multimodal: bool = False
+    favourite: bool = False
+    hidden: bool = False
     reasoning_effort: str | None = None
     extra_params: dict | None = None
 

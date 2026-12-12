@@ -170,6 +170,8 @@ def _wire(model_id, **overrides):
         "context_window": None,
         "max_output_tokens": None,
         "multimodal": False,
+        "favourite": False,
+        "hidden": False,
         "reasoning_effort": None,
         "extra_params": {},
     }
@@ -344,6 +346,66 @@ def test_models_replace_and_validation_leave_the_previous_list_intact(pg_factory
     emptied = client.put(path, json=_models(), headers=headers)
     assert emptied.status_code == 200, emptied.text
     assert emptied.json()["models"] == []
+
+
+def test_model_picker_flags_round_trip_and_shape_the_chat_list(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.setenv("PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode())
+    client, _, headers = _seed(pg_factory, tmp_path)
+    profile = _create(client, headers)
+    path = f"/api/v1/agent/providers/{profile['id']}/models"
+
+    plain = _wire("plain-model")
+    star = _wire("star-model", favourite=True)
+    secret = _wire("secret-model", hidden=True)
+    saved = client.put(path, json=_models(plain, star, secret), headers=headers)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["models"] == [plain, star, secret]
+
+    # The flags ride the wholesale save and survive a reload.
+    listed = client.get("/api/v1/agent/providers", headers=headers).json()
+    assert listed["providers"][0]["models"] == [plain, star, secret]
+
+    keyed = client.put(
+        f"/api/v1/agent/providers/{profile['id']}/key", json={"api_key": SENTINEL}, headers=headers
+    )
+    assert keyed.status_code == 200, keyed.text
+
+    chat = client.get("/api/v1/agent/models", headers=headers)
+    assert chat.status_code == 200, chat.text
+    options = chat.json()["options"]
+    # The favourite sorts first within the profile; the hidden model is not offered.
+    assert [o["model_id"] for o in options] == ["star-model", "plain-model"]
+    assert options[0]["favourite"] is True
+    assert options[0]["hidden"] is False
+
+    # The ruling: a saved tutor choice naming the hidden model keeps resolving, and the
+    # picker still lists it — labelled hidden — as the default, so the composer never
+    # names a setting the chat does not use. Hide applies to new picks only.
+    choice = client.put(
+        "/api/v1/agent/settings",
+        json={
+            "tutor_backend": {
+                "kind": "profile",
+                "profile_id": profile["id"],
+                "model": "secret-model",
+            }
+        },
+        headers=headers,
+    )
+    assert choice.status_code == 200, choice.text
+
+    chat = client.get("/api/v1/agent/models", headers=headers)
+    assert chat.status_code == 200, chat.text
+    body = chat.json()
+    assert [o["model_id"] for o in body["options"]] == [
+        "star-model",
+        "plain-model",
+        "secret-model",
+    ]
+    kept = body["options"][2]
+    assert kept["hidden"] is True
+    assert body["default"] == {"profile_id": profile["id"], "model_id": "secret-model"}
+    assert body["default_source"] == "saved"
 
 
 def test_the_key_is_write_only_and_bound_to_its_profile(pg_factory, tmp_path, monkeypatch):

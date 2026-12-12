@@ -56,6 +56,8 @@ it("shows Ready for an enabled profile with its key and a model", () => {
           context_window: null,
           max_output_tokens: null,
           multimodal: false,
+          favourite: false,
+          hidden: false,
           reasoning_effort: null,
           extra_params: {},
         },
