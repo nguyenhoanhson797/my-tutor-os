@@ -664,6 +664,32 @@ def test_span_columns_round_trip(planner_db):
     assert events[1]["parent_span_id"] == str(parent)
 
 
+def test_events_inside_a_delegation_inherit_the_child_span(planner_db):
+    from mytutoros.platform.agent.events import pop_delegation, push_delegation
+
+    session, actor, _, task_id, _ = _task(planner_db, key="events-delegation")
+    child = uuid4()
+    append_event(session, task_id, "status", {"code": "working"})
+    push_delegation(task_id, child, task_id)
+    try:
+        append_event(session, task_id, "tool_call", {"tool": "lesson.read"})
+        append_event(
+            session,
+            task_id,
+            "agent.started",
+            {"agent_key": "researcher", "span_id": str(child), "parent_span_id": str(task_id)},
+        )
+    finally:
+        pop_delegation(task_id, child)
+    append_event(session, task_id, "done", {"status": "ok"})
+    events = list_events(session, actor, task_id, include_internal=True)["events"]
+    by_type = [(event["type"], event["span_id"], event["parent_span_id"]) for event in events]
+    assert by_type[0] == ("status", str(task_id), None), "the master span is the task id"
+    assert by_type[1] == ("tool_call", str(child), str(task_id))
+    assert by_type[2] == ("agent.started", str(child), str(task_id))
+    assert by_type[3] == ("done", str(task_id), None)
+
+
 def test_run_summary_counts_lessons_and_reads_finished_usage(planner_db):
     session, actor, _, task_id, _ = _task(planner_db, key="events-summary")
     for lesson in ("a", "b", "c"):

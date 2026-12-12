@@ -206,6 +206,13 @@ class PlatformSettings:
             os.environ.get("PLATFORM_AGENT_A2UI_ENABLED", "").strip().lower() == "true"
         )
     )
+    # The activity drawer history API (item 79 backend slice). Off by default: the routes
+    # answer 404 until the drawer ships, so enabling this is the only change.
+    agent_activity_enabled: bool = field(
+        default_factory=lambda: (
+            os.environ.get("PLATFORM_AGENT_ACTIVITY_ENABLED", "").strip().lower() == "true"
+        )
+    )
     # The most characters of the "Learner profile" block every agent run carries (0 turns it off).
     agent_profile_max_chars: int = field(
         default_factory=lambda: _bounded_int("PLATFORM_AGENT_PROFILE_MAX_CHARS", 600, 0, 4000)

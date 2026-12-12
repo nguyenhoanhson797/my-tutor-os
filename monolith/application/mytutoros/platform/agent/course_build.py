@@ -629,6 +629,8 @@ class AuthorContext:
     trace: Any = None
     #: Stores a narration event (a tool call or its result) on the build's event stream.
     record: Callable[[str, dict[str, Any]], None] = lambda event_type, payload: None
+    #: The build task's id: the master span lesson delegations nest under (item 79).
+    task_id: Any = None
 
 
 def _lesson_message(
@@ -701,6 +703,8 @@ async def author_lesson(
         max_model_calls=max(12, budget.tool_calls),
         pulse=ctx.pulse,
         provider_key=BUILD_PROVIDER_KEY,
+        master_span=ctx.task_id,
+        span_sink=ctx.record,
     )
     # The lesson's tools run through the platform host, as a chat's do: the course_build allowlist,
     # the creator's access re-checked on each call, this lesson's budget, narration, and a span.
@@ -878,6 +882,13 @@ async def author_lesson(
         reason = error.code if isinstance(error, PlatformError) else "provider_unavailable"
         logger.warning("Course build lesson %s failed: %s", work.lesson_id, type(error).__name__)
         raise LessonFailed(reason, tokens=tokens, cost=cost) from None
+    finally:
+        # A lesson that ended mid-delegation leaves no ToolMessage to close its span;
+        # drop the task's registry entries (item 79) so they cannot tag the next lesson.
+        if ctx.task_id is not None:
+            from .events import clear_delegations
+
+            clear_delegations(ctx.task_id)
 
     tokens, cost = spent()
     accepted = stage.verdict is not None and stage.verdict[0] == "accept"
@@ -1274,6 +1285,8 @@ def start_build(session, actor, course_id, idempotency_key: str) -> dict[str, An
         user_id=actor.user_id,
         task_type=TASK_TYPE,
         inputs=inputs,
+        last_mode="build",
+        scope={"course_id": str(course_id)},
     )
     session.info.setdefault("agent_pending", {})[row.id] = row
     try:
@@ -1470,11 +1483,71 @@ class CourseBuildHandler(PhasedJobHandler):
             )
 
     def run(self, loaded: LoadedBuild, lease) -> BuildOutcome:
+        # The run envelope (item 79, e1257): ``run.started`` opens inside ``_run_build``
+        # once the creator's model client exists, exactly as a chat run opens after its
+        # credential resolves; this wrapper closes it with the measured usage, on success
+        # and on failure alike. ``agent.*`` rows stay sub-agent-only (lesson delegations).
+        # A build refused before that point (the model cannot be reached) publishes no
+        # envelope, as a chat refusal does not.
+        opened: dict[str, bool] = {}
+        started_at = time.monotonic()
+        try:
+            outcome = self._run_build(loaded, lease, opened)
+        except BaseException as error:
+            if opened:
+                self._finish_envelope(
+                    loaded,
+                    started_at,
+                    status="failed",
+                    code=getattr(error, "code", None) or "internal_error",
+                )
+            raise
+        if opened:
+            self._finish_envelope(
+                loaded,
+                started_at,
+                status="cancelled" if outcome.cancelled else "ok",
+                usage=outcome.usage,
+            )
+        return outcome
+
+    def _finish_envelope(self, loaded, started_at, *, status, code=None, usage=None):
+        scope = JobScope()
+        duration_ms = int(round((time.monotonic() - started_at) * 1000))
+        payload: dict[str, Any] = {
+            "status": "ok" if status == "ok" else "failed",
+            "duration_ms": duration_ms,
+        }
+        if status == "cancelled":
+            payload["code"] = "cancelled"
+        elif code:
+            payload["code"] = code
+        if isinstance(usage, dict):
+            if usage.get("total_tokens") is not None:
+                payload["tokens"] = usage["total_tokens"]
+            if usage.get("total_cost_usd") is not None:
+                payload["cost_usd"] = usage["total_cost_usd"]
+        self._record(loaded.task_id, scope, "run.finished", payload)
+
+    def _run_build(self, loaded: LoadedBuild, lease, opened: dict) -> BuildOutcome:
         scope = JobScope()
         task_id = loaded.task_id
         emit = lambda code, text_, payload: self._emit(task_id, scope, code, text_, payload)  # noqa: E731
         pulse = lambda: self._pulse(loaded, lease, scope)  # noqa: E731
         client, model, completion_kwargs = self._model(loaded, scope, emit)
+        opened["yes"] = True
+        self._record(
+            task_id,
+            scope,
+            "run.started",
+            {
+                "mode": "build",
+                "task_type": TASK_TYPE,
+                "model": model,
+                "engine": "deepagents",
+                "course_id": str(loaded.course_id),
+            },
+        )
         with session_scope(self.factory) as current:
             self._bind(current)
             tag(current, scope)
@@ -1531,6 +1604,7 @@ class CourseBuildHandler(PhasedJobHandler):
                     record=lambda event_type, payload: self._record(
                         task_id, scope, event_type, payload
                     ),
+                    task_id=task_id,
                 )
                 emit(
                     EVENT_STARTED,

@@ -508,6 +508,15 @@ def _price_gate(session, actor, gateway, byok):
     require_price_when_capped()
 
 
+#: The grouping keys the activity history filters by (item 79), copied from a run's
+#: inputs onto its task row at start. Only ids the client already sent; nothing derived.
+SCOPE_KEYS = ("course_id", "lesson_id", "block_id", "enrollment_id")
+
+
+def scope_from_inputs(inputs: dict) -> dict:
+    return {key: str(inputs[key]) for key in SCOPE_KEYS if inputs.get(key) not in (None, "")}
+
+
 def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     inputs = TaskInputs.model_validate(inputs).model_dump(mode="json")
     if task_type == "learner_chat":
@@ -622,6 +631,8 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
             conversation_id,
             kind={"home_chat": HOME_KIND, "learner_chat": LESSON_KIND}.get(task_type),
         )
+    from . import modes
+
     row = AgentTask(
         id=uuid4(),
         tenant_id=actor.tenant_id,
@@ -629,6 +640,8 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
         task_type=task_type,
         inputs=inputs,
         conversation_id=UUID(str(conversation_id)) if conversation_id else None,
+        last_mode=modes.start_mode_for(task_type),
+        scope=scope_from_inputs(inputs) or None,
     )
     # The resolver must see the pending object before enqueue authorization, but
     # defer its FK insert until the foundation job exists.
@@ -1080,6 +1093,15 @@ class AgentTaskHandler(PhasedJobHandler):
                 if verdict is not None and len(verdicts) < MAX_QUIZ_RESULTS:
                     verdicts.append(verdict)
             self._store_event(loaded.task_id, event_type, payload, loaded.scope)
+            # A mode switch moves the task row's provenance with the event (item 79), so
+            # the history list filters by the mode the run ended in, not only its start.
+            if (
+                event_type == "status"
+                and isinstance(payload, dict)
+                and payload.get("code") == "mode_changed"
+                and payload.get("to") in ("chat", "build", "teach")
+            ):
+                self._record_last_mode(loaded.task_id, payload["to"])
 
         def pulse():
             self._pulse(loaded, lease)
@@ -1248,6 +1270,7 @@ class AgentTaskHandler(PhasedJobHandler):
                             model=getattr(self.gateway, "model", None),
                             limits=limits,
                             tracer_run=traced,
+                            task_id=loaded.task_id,
                         )
                     )
                 elif langgraph:
@@ -1538,6 +1561,10 @@ class AgentTaskHandler(PhasedJobHandler):
             engine = getattr(self.gateway, "engine", None)
             if engine:
                 payload["engine"] = engine
+        # Run grouping is the ``run.started``/``run.finished`` pair (item 79, e1257):
+        # ``agent.started``/``agent.finished`` are sub-agent delegations only, never the
+        # top-level run. Every event of this run still carries span_id = task id by
+        # default, and a delegation's events nest under it.
         self._store_event(loaded.task_id, "run.started", payload, loaded.scope)
         self._emit_input(loaded)
         if envelope is not None:
@@ -1635,6 +1662,18 @@ class AgentTaskHandler(PhasedJobHandler):
         )
         policy.check_usage(usage, own_key=bool(resolved is not None and resolved.billing))
         return output, usage, provenance
+
+    def _record_last_mode(self, task_id, mode):
+        """Move a task row's ``last_mode`` after a mode switch. Best effort, like the log."""
+        try:
+            with session_scope(self.factory) as current:
+                row = current.get(AgentTask, task_id)
+                if row is not None:
+                    row.last_mode = mode
+        except Exception as error:
+            logger.warning(
+                "Agent task %s last_mode was not updated: %s", task_id, type(error).__name__
+            )
 
     def _store_event(
         self, task_id, event_type, payload, scope=None, span_id=None, parent_span_id=None

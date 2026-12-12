@@ -359,6 +359,8 @@ def build_chat_model(
     max_model_calls: int,
     pulse: Any = None,
     provider_key: str = PROVIDER_KEY,
+    master_span: Any = None,
+    span_sink: Any = None,
 ):
     """The platform client as a LangChain chat model (built lazily: langchain is optional).
 
@@ -383,6 +385,14 @@ def build_chat_model(
         provider: str = PROVIDER_KEY
         #: One counter for the whole run; copies made by ``bind_tools`` share it.
         counters: dict[str, int] = {}
+        #: The master span id (the task id) delegations nest under, or None when the
+        #: caller writes no span rows (item 79).
+        master_span: Any = None
+        #: Where ``agent.started``/``agent.finished`` rows go (the run's telemetry sink).
+        span_sink: Any = None
+        #: Delegations in flight, by tool call id: span, context token, start, name, tokens.
+        #: Copies made by ``bind_tools`` share this dict, like ``counters``.
+        spans: dict[str, Any] = {}
 
         @property
         def _llm_type(self) -> str:
@@ -398,7 +408,51 @@ def build_chat_model(
         def _generate(self, messages, stop=None, run_manager=None, **kwargs):
             raise NotImplementedError("the platform agent only runs asynchronously")
 
+        def _emit_span(self, event_type, payload):
+            # Telemetry never fails a model call: the sink swallows its own store errors,
+            # and anything else raised here is the sink's, not the model's.
+            try:
+                self.span_sink(event_type, payload)
+            except Exception:
+                return
+
+        def _finish_spans(self, messages):
+            """Close delegations whose result is already in this call's history (item 79).
+
+            A ``task`` tool result arriving as a ToolMessage is the boundary the framework
+            gives us: the child span closes (still on the delegation stack while its
+            ``agent.finished`` row is written, so the row carries it) before this call's
+            own events, which land back on the master span. Delegation state lives in the
+            events module's per-task registry, not a context variable: LangGraph snapshots
+            contexts at graph invoke, so a variable set here never reaches the delegation.
+            """
+            if self.span_sink is None or not self.spans:
+                return
+            from mytutoros.platform.agent.events import delegation_tokens, pop_delegation
+
+            for message in messages:
+                call_id = getattr(message, "tool_call_id", None)
+                if not call_id or call_id not in self.spans:
+                    continue
+                span_id, started_at, agent = self.spans.pop(call_id)
+                try:
+                    self._emit_span(
+                        "agent.finished",
+                        {
+                            "agent_key": agent,
+                            "span_id": str(span_id),
+                            "parent_span_id": str(self.master_span),
+                            "status": "ok",
+                            "duration_ms": int(round((time.monotonic() - started_at) * 1000)),
+                            "tokens": delegation_tokens(span_id),
+                        },
+                    )
+                finally:
+                    # The row is telemetry; the registry entry must still close.
+                    pop_delegation(self.master_span, span_id)
+
         async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            self._finish_spans(messages)
             self.counters["model_calls"] = self.counters.get("model_calls", 0) + 1
             # The caps that end a run: model calls, wall clock and tokens, checked before every
             # call so a looping agent stops here rather than at the outer timeout. The reason
@@ -429,6 +483,15 @@ def build_chat_model(
             response = await self.client.chat.completions.create(**request)
             choice = response.choices[0].message
             usage.add_from_response(response)
+            if self.master_span is not None and self.span_sink is not None:
+                # Attribute this call's tokens to the delegation span it ran under. The
+                # registry top is that span even inside the sub-agent's own graph (see
+                # ``_finish_spans``); the initiating master call runs before the push.
+                from mytutoros.platform.agent.events import add_delegation_tokens
+
+                add_delegation_tokens(
+                    self.master_span, int(getattr(response.usage, "total_tokens", 0) or 0)
+                )
             reasoning = getattr(choice, "reasoning_content", None) or getattr(
                 choice, "reasoning", None
             )
@@ -456,6 +519,25 @@ def build_chat_model(
                 elif call["name"] == SUBAGENT_TOOL:
                     agent = str(call["args"].get("subagent_type") or "")[:40]
                     narrator.status("subagent_started", f"Delegating to {agent}", agent=agent)
+                    if self.span_sink is not None and self.master_span is not None:
+                        # Open the child span (item 79): events the delegation writes from
+                        # here carry it until its result closes it in ``_finish_spans``.
+                        from mytutoros.platform.agent.events import (
+                            new_span_id,
+                            push_delegation,
+                        )
+
+                        span_id = new_span_id()
+                        push_delegation(self.master_span, span_id, self.master_span)
+                        self.spans[call["id"]] = (span_id, time.monotonic(), agent)
+                        self._emit_span(
+                            "agent.started",
+                            {
+                                "agent_key": agent,
+                                "span_id": str(span_id),
+                                "parent_span_id": str(self.master_span),
+                            },
+                        )
             narrator.flush()
             message = AIMessage(
                 content=choice.content or "", tool_calls=calls, invalid_tool_calls=invalid
@@ -468,6 +550,8 @@ def build_chat_model(
         completion_kwargs=dict(completion_kwargs),
         counters={},
         provider=provider_key,
+        master_span=master_span,
+        span_sink=span_sink,
     )
 
 
@@ -645,6 +729,7 @@ async def run_deepagents_agent(
     model: str | None = None,
     limits: run_limits.Limits | None = None,
     tracer_run=None,
+    task_id: Any = None,
 ) -> AgentOutcome:
     """Run one ``home_chat`` task through deepagents.
 
@@ -828,6 +913,8 @@ async def run_deepagents_agent(
                 MODEL_CALL_FLOOR, budget.tool_calls * MODEL_CALLS_PER_TOOL_CALL + MODEL_CALL_FLOOR
             ),
             pulse=pulse,
+            master_span=task_id,
+            span_sink=record,
         )
         agent = create_deep_agent(
             model=chat_model,
@@ -889,6 +976,12 @@ async def run_deepagents_agent(
         return AgentOutcome(status="error", code="provider_unavailable", usage=usage_summary())
     finally:
         narrator.flush()
+        if task_id is not None:
+            # A run that ended mid-delegation leaves no ToolMessage to close the span;
+            # drop its registry entries so the process does not accumulate them.
+            from .events import clear_delegations
+
+            clear_delegations(task_id)
         if heartbeat is not None:
             heartbeat.cancel()
             result = await asyncio.gather(heartbeat, return_exceptions=True)

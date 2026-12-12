@@ -438,3 +438,36 @@ def test_a_build_runs_its_lessons_through_the_host_and_is_traced_end_to_end(
         if event.type == "tool_call"
     ]
     assert "build.stage_blocks" in names
+
+    # The activity envelope (item 79): the build opens and closes its master span, and the
+    # writer delegations nest under it with their tool calls tagged to the child span.
+    from mytutoros.platform.agent.events import run_summary
+
+    stored = (
+        session.query(AgentEvent)
+        .filter(AgentEvent.task_id == task.id)
+        .order_by(AgentEvent.seq)
+        .all()
+    )
+    types = [event.type for event in stored]
+    assert types[0] == "run.started"
+    assert types[-1] == "run.finished"
+    # e1257: agent.* rows are sub-agents only — no top-level agent.started/finished, and
+    # every child delegation nests under the run (parent = task id).
+    assert not [
+        e
+        for e in stored
+        if e.type in ("agent.started", "agent.finished") and e.parent_span_id is None
+    ]
+    children = [e for e in stored if e.type == "agent.started" and e.parent_span_id is not None]
+    assert children, "the lesson writers delegated under the master span"
+    assert all(str(e.parent_span_id) == str(task.id) for e in children)
+    child_spans = {e.span_id for e in children}
+    finished_children = [
+        e for e in stored if e.type == "agent.finished" and e.parent_span_id is not None
+    ]
+    assert {e.span_id for e in finished_children} == child_spans
+    assert any(e.type == "tool_call" and e.parent_span_id is not None for e in stored)
+    summary = run_summary(session, actor, task.id)
+    assert set(summary) == {"status", "total", "done", "failed", "tokens", "cost_usd"}
+    assert summary["total"] == 1, "the one-lesson build counts its lesson"
