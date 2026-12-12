@@ -597,6 +597,41 @@ function Get-BackendEnvironment([string]$App, [string]$StateDir) {
     return $vars
 }
 
+# Item 201: arm periodic faulthandler dumps in the gate venv so the next offline-pytest exit hang
+# names its thread by itself (the hang seen once on 2026-12-06 left a complete JUnit and, killed
+# ten minutes later, no dump to read). The sitecustomize written here is inert unless
+# MYTUTOROS_GATE_FAULTHANDLER_DUMP is set, which only the offline pytest step sets (see the backend
+# loop), so CI, the other steps and ordinary venv use are unaffected. Every python in the venv
+# (the pytest controller and any xdist workers) then dumps all thread tracebacks to that per-run
+# file every MYTUTOROS_GATE_FAULTHANDLER_SECONDS seconds (60), and Invoke-Step prunes the file
+# when a clean short run never fired it. Written into the venv at gate time, so a cached venv
+# gains it without being rebuilt.
+function Write-GateFaulthandlerSitecustomize([string]$Venv) {
+    $sitePackages = Join-Path $Venv 'Lib\site-packages'
+    if (-not (Test-Path -LiteralPath $sitePackages)) { return }
+    $expected = @'
+# Written by monolith/runtime/check-pr.ps1 (item 201). Inert unless the gate sets
+# MYTUTOROS_GATE_FAULTHANDLER_DUMP for one step; CI and ordinary runs never set it.
+import os as _os
+
+_gate_dump = _os.environ.get("MYTUTOROS_GATE_FAULTHANDLER_DUMP", "").strip()
+if _gate_dump:
+    try:
+        import faulthandler as _faulthandler
+
+        _gate_fh = open(_gate_dump, "a", buffering=1, encoding="utf-8", errors="replace")
+        _faulthandler.enable(_gate_fh, all_threads=True)
+        _gate_seconds = int(_os.environ.get("MYTUTOROS_GATE_FAULTHANDLER_SECONDS", "60") or "60")
+        if _gate_seconds > 0:
+            _faulthandler.dump_traceback_later(_gate_seconds, repeat=True, file=_gate_fh)
+    except Exception:
+        pass
+'@
+    $path = Join-Path $sitePackages 'sitecustomize.py'
+    $current = if (Test-Path -LiteralPath $path) { [IO.File]::ReadAllText($path) } else { $null }
+    if ($current -ne $expected) { [IO.File]::WriteAllText($path, $expected) }
+}
+
 # A command run under its own deadline and logged the way the steps log: its output goes to LogPath
 # (replacing it, or appended with -Append). A kill at the deadline takes the whole process tree, is
 # noted in the log, and marks the step TIMEOUT through $script:StepTimedOut. It returns the exit code,
@@ -679,6 +714,15 @@ function Invoke-Step {
         foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process') }
         $timer.Stop()
         $script:StepJUnitPath = ''
+    }
+    # Item 201: a step armed with a faulthandler dump path (the offline pytest step) leaves its
+    # periodic thread dump in the run folder. An empty file means the arm never fired (a clean
+    # short run), so it is pruned and the run holds no dump file; a kept dump is named in the note.
+    $dumpPath = $Environment['MYTUTOROS_GATE_FAULTHANDLER_DUMP']
+    if ($dumpPath -and (Test-Path -LiteralPath $dumpPath)) {
+        $dumpItem = Get-Item -LiteralPath $dumpPath
+        if ($dumpItem.Length -eq 0) { Remove-Item -LiteralPath $dumpPath -Force }
+        else { $script:StepNote += "faulthandler dump kept: $(Split-Path -Leaf $dumpPath) ($($dumpItem.Length) bytes)" }
     }
     $tests = if ($JUnitPath) { Read-JUnit $JUnitPath } else { $null }
     if ($PytestJUnit) {
@@ -1222,6 +1266,7 @@ try {
             Directory = $worktree; LogName = 'backend-pytest-offline.log'
             JUnitPath = (Join-Path $script:RunDir 'junit-backend-offline.xml')
             PytestJUnit = $true
+            FaulthandlerDump = $true
             Command = $offlinePytestCommand
             Arguments = (New-PytestArguments -PytestPath $PytestPath -JUnitPath (Join-Path $script:RunDir 'junit-backend-offline.xml') -MarkerExpression 'not integration and not redis_integration')
         },
@@ -1272,9 +1317,16 @@ try {
         $pythonReady = $install.Status -eq 'PASS'
         # Why the Python steps did not run: a failed install, or an install killed at its deadline.
         $pythonSkip = Get-PythonSkipReason -InstallStatus $install.Status
+        if ($pythonReady) { Write-GateFaulthandlerSitecustomize -Venv $venv }
         foreach ($step in $backendSteps) {
             if (-not $pythonReady) { Add-SkippedStep -Group 'Backend' -Name $step.Name -Reason $pythonSkip; continue }
-            $params = @{ Group = 'Backend'; Name = $step.Name; Directory = $step.Directory; LogName = $step.LogName; Command = $step.Command; Arguments = $step.Arguments; Environment = $backendEnv }
+            $stepEnv = $backendEnv
+            if ($step.FaulthandlerDump) {
+                $stepEnv = $backendEnv.Clone()
+                $stepEnv['MYTUTOROS_GATE_FAULTHANDLER_DUMP'] = Join-Path $script:RunDir 'faulthandler-offline.log'
+                $stepEnv['MYTUTOROS_GATE_FAULTHANDLER_SECONDS'] = '60'
+            }
+            $params = @{ Group = 'Backend'; Name = $step.Name; Directory = $step.Directory; LogName = $step.LogName; Command = $step.Command; Arguments = $step.Arguments; Environment = $stepEnv }
             if ($step.JUnitPath) { $params.JUnitPath = $step.JUnitPath }
             if ($step.PytestJUnit) { $params.PytestJUnit = $true }
             Invoke-Step @params | Out-Null
