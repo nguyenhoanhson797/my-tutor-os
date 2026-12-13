@@ -327,7 +327,7 @@ class TestChannelOnboarding:
         cancelled = client.delete(f"/api/partners/ada/channel-onboarding/{started['session_id']}")
         assert cancelled.json()["status"] == "cancelled"
 
-    def test_onboarding_routes_carry_the_partner_manage_gate(self, monkeypatch):
+    def test_onboarding_routes_carry_the_partner_manage_gate(self, monkeypatch, tmp_path):
         """The real app must gate the onboarding routes on *manage*, not just auth.
 
         These routes write a channel bot token into the partner's config, so
@@ -377,6 +377,27 @@ class TestChannelOnboarding:
         # route from a merely authenticated one.
         monkeypatch.setattr(auth_service, "AUTH_SECRET", "test-secret")
         monkeypatch.setattr(auth_service, "POCKETBASE_ENABLED", False)
+        # Tokens are revalidated against the user store per request
+        # (audit F-864d3c0381), so the non-admin caller must be a stored user.
+        from mytutoros.multi_user import identity
+
+        monkeypatch.setattr(identity, "USERS_FILE", tmp_path / "users.json")
+        monkeypatch.setattr(identity, "migrate_legacy_multi_user_tree", lambda: None)
+        monkeypatch.setattr(auth_service, "AUTH_USERNAME", "")
+        monkeypatch.setattr(auth_service, "AUTH_PASSWORD_HASH", "")
+        identity._write_users(
+            {
+                "not-an-admin": {
+                    "id": "u-1",
+                    "hash": auth_service.hash_password("password1234"),
+                    "role": "user",
+                    "created_at": "2026-12-13T00:00:00+00:00",
+                    "disabled": False,
+                    "avatar": "",
+                    "preset": "standard",
+                }
+            }
+        )
         token = auth_service.create_token("not-an-admin", role="user", user_id="u-1")
         # No context manager: this must not run the app's lifespan.
         client = TestClient(api_main.app)
