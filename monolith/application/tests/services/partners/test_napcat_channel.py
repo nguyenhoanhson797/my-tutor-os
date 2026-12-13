@@ -697,3 +697,146 @@ class TestPinnedResolver:
         resolver = PinnedResolver(lookup=self._lookup(["93.184.216.34", "169.254.169.254"]))
         with pytest.raises(OSError):
             await resolver.resolve("images.example.test", 443, socket.AF_INET)
+
+
+class _FakeContent:
+    def __init__(self, body: bytes):
+        self._body = body
+
+    def iter_chunked(self, _size):
+        body = self._body
+
+        async def _gen():
+            yield body
+
+        return _gen()
+
+
+class _FakeResponse:
+    def __init__(self, status: int, body: bytes):
+        self.status = status
+        self.content = _FakeContent(body)
+
+
+class _FakeSession:
+    """Dummy aiohttp session: optionally judges the host through a real
+    ``PinnedResolver`` (scripted lookup) before "dialing", like the connector
+    would, and records the address it dialed. No network is touched."""
+
+    def __init__(self, body=b"fake-png-bytes", status=200, resolver=None):
+        self._body = body
+        self._status = status
+        self._resolver = resolver
+        self.requests: list[str] = []
+        self.dialed: list[str] = []
+
+    def get(self, url, allow_redirects=True):  # noqa: ARG002 - mirrors aiohttp's signature
+        assert allow_redirects is False, "outbound fetch must not follow redirects"
+        session = self
+
+        class _Get:
+            async def __aenter__(_self):
+                if session._resolver is not None:
+                    import socket
+                    from urllib.parse import urlparse
+
+                    parsed = urlparse(url)
+                    results = await session._resolver.resolve(
+                        parsed.hostname,
+                        parsed.port or (443 if parsed.scheme == "https" else 80),
+                        socket.AF_INET,
+                    )
+                    session.dialed.append(results[0]["host"])
+                session.requests.append(url)
+                return _FakeResponse(session._status, session._body)
+
+            async def __aexit__(_self, *exc):
+                return False
+
+        return _Get()
+
+
+def _scripted_lookup(*answers):
+    scripted = [list(answer) for answer in answers]
+
+    def lookup(host, port, family, socktype):  # noqa: ARG001
+        answer = scripted.pop(0) if len(scripted) > 1 else scripted[0]
+        return [(2, 1, 6, "", (address, port or 0)) for address in answer]
+
+    return lookup
+
+
+class TestOutboundRemoteImage:
+    """A remote outbound image is downloaded in-process and reaches the
+    sidecar as base64 bytes only — never as a URL/ref for it to resolve."""
+
+    URL = "https://images.example.test/pic.png"
+
+    @pytest.mark.asyncio
+    async def test_legitimate_remote_image_reaches_sidecar_as_bytes_not_url(self):
+        import base64
+
+        ch = _make_channel()
+        fake = _FakeSession()
+        ch._http = fake
+        with patch(
+            "mytutoros.partners.channels.napcat.validate_url_target", return_value=(True, "")
+        ):
+            seg = await ch._build_image_segment(self.URL)
+        assert seg == {
+            "type": "image",
+            "data": {"file": "base64://" + base64.b64encode(b"fake-png-bytes").decode()},
+        }
+        assert self.URL not in seg["data"]["file"]
+        assert fake.requests == [self.URL]
+
+    @pytest.mark.asyncio
+    async def test_blocked_target_is_rejected_without_any_fetch(self):
+        ch = _make_channel()
+        fake = _FakeSession()
+        ch._http = fake
+        with patch(
+            "mytutoros.partners.channels.napcat.validate_url_target",
+            return_value=(False, "Blocked: resolves to a private/internal address"),
+        ):
+            seg = await ch._build_image_segment(self.URL)
+        assert seg is None
+        assert fake.requests == []
+
+    @pytest.mark.asyncio
+    async def test_rebinding_answer_cannot_change_the_destination(self):
+        import base64
+
+        from mytutoros.partners.network import PinnedResolver
+
+        ch = _make_channel()
+        resolver = PinnedResolver(lookup=_scripted_lookup(["93.184.216.34"], ["10.0.0.5"]))
+        fake = _FakeSession(resolver=resolver)
+        ch._http = fake
+        with patch(
+            "mytutoros.partners.channels.napcat.validate_url_target", return_value=(True, "")
+        ):
+            first = await ch._build_image_segment(self.URL)
+            second = await ch._build_image_segment(self.URL)
+        assert first == {
+            "type": "image",
+            "data": {"file": "base64://" + base64.b64encode(b"fake-png-bytes").decode()},
+        }
+        assert second is None
+        assert fake.dialed == ["93.184.216.34"]
+
+    @pytest.mark.asyncio
+    async def test_oversized_and_redirected_remote_images_are_dropped(self):
+        ch = _make_channel(max_image_bytes=4)
+        ch._http = _FakeSession()
+        with patch(
+            "mytutoros.partners.channels.napcat.validate_url_target", return_value=(True, "")
+        ):
+            assert await ch._build_image_segment(self.URL) is None
+
+        ch2 = _make_channel()
+        ch2._http = _FakeSession(status=302)
+        with patch(
+            "mytutoros.partners.channels.napcat.validate_url_target", return_value=(True, "")
+        ):
+            assert await ch2._build_image_segment(self.URL) is None
