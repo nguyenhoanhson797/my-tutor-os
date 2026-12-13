@@ -73,3 +73,27 @@ def test_load_parsed_paper_supports_nested_hybrid_auto_output(tmp_path: Path) ->
     assert markdown_content == "# Exam content"
     assert content_list == [{"type": "text", "text": "Question 1"}]
     assert discovered_images_dir == images_dir
+
+
+def test_discovery_never_follows_symlink_outside_the_paper_dir(tmp_path: Path) -> None:
+    """Audit F-6b44ae47ba: a symlinked subdir escaping the paper dir must not
+    be selected as the content dir, even when it sorts first."""
+    import pytest
+
+    question_extractor = _load_question_extractor_module()
+    paper_dir = tmp_path / "mimic_exam"
+    real_dir = paper_dir / "zz_real"
+    real_dir.mkdir(parents=True)
+    (real_dir / "exam.md").write_text("# Inside content", encoding="utf-8")
+
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir()
+    (outside_dir / "secret.md").write_text("# Outside content", encoding="utf-8")
+    try:
+        (paper_dir / "aa_link").symlink_to(outside_dir, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlink creation not permitted on this platform")
+
+    markdown_content, _content_list, _images = question_extractor.load_parsed_paper(paper_dir)
+
+    assert markdown_content == "# Inside content"
