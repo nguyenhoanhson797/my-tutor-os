@@ -44,7 +44,9 @@ def test_lookup_reads_through_to_the_base() -> None:
 def test_overlay_tools_are_visible_without_touching_the_base() -> None:
     base = _base(_Tool("rag"))
     owned = _Tool("mcp_mynotion_search", deferred=True, provider="mynotion")
-    scoped = ScopedToolRegistry(base=base, overlay=[owned])
+    scoped = ScopedToolRegistry(
+        base=base, overlay=[owned], allowed=Allowlist.of(["mcp_mynotion_search"])
+    )
 
     assert scoped.get("mcp_mynotion_search") is owned
     assert "mcp_mynotion_search" in scoped.list_tools()
@@ -98,6 +100,25 @@ async def test_execute_refuses_an_off_list_overlay_tool() -> None:
     result = await scoped.execute("mcp_mynotion_search")
     assert result.success is False
     assert owned.calls == []
+
+
+@pytest.mark.asyncio
+async def test_execute_refuses_provider_tools_when_allowlist_is_omitted() -> None:
+    """Audit F-d9c6b645fe: an omitted allowlist must fail closed, not
+    silently become unrestricted — for base-registry and overlay tools alike."""
+    denied_base = _Tool("mcp_secret_read", deferred=True, provider="secret")
+    denied_overlay = _Tool("mcp_mynotion_search", deferred=True, provider="mynotion")
+    scoped = ScopedToolRegistry(base=_base(denied_base), overlay=[denied_overlay])
+
+    base_result = await scoped.execute("mcp_secret_read")
+    overlay_result = await scoped.execute("mcp_mynotion_search")
+
+    assert base_result.success is False
+    assert overlay_result.success is False
+    assert denied_base.calls == []
+    assert denied_overlay.calls == []
+    # And provider tools are not even visible under the omitted default.
+    assert scoped.list_tools() == []
 
 
 @pytest.mark.asyncio

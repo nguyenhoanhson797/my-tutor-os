@@ -9,6 +9,7 @@ import json
 from typing import Any
 
 from mytutoros.core.tool_protocol import BaseTool, ToolDefinition, ToolLookup, ToolResult
+from mytutoros.runtime.providers.allowlist import Allowlist
 from mytutoros.runtime.registry.scoped_registry import ScopedToolRegistry
 
 from .pipeline import PageIndexPipeline
@@ -199,7 +200,14 @@ async def build_pageindex_tool_context(
     provider = resolve_bound_provider(base_dir, resource.name)
     if provider in {CLOUD_PROVIDER, OSS_PROVIDER}:
         bundle = await build_sdk_tool_bundle(resource.name, base_dir, provider=provider)
-        registry = ScopedToolRegistry(base=base_registry, overlay=bundle.tools)
+        # Audit F-d9c6b645fe: only this KB's bundle tools are authorised in
+        # the reading loop — deferred base-registry (MCP/plugin) tools are
+        # refused at execute even though they share the process registry.
+        registry = ScopedToolRegistry(
+            base=base_registry,
+            overlay=bundle.tools,
+            allowed=Allowlist.of(tool.name for tool in bundle.tools),
+        )
         return PageIndexToolContext(
             provider=provider,
             registry=registry,

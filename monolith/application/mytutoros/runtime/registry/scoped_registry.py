@@ -17,6 +17,11 @@ cannot express, both of which a user-facing external-tool store needs:
 Built-in tools are untouched by the allowlist: which built-ins mount is
 already decided per turn by ``tool_composition``. The allowlist here governs
 only *provider* (deferred) tools.
+
+An omitted ``allowed`` is deny-all for provider tools, never unrestricted
+(audit F-d9c6b645fe): a construction site that forgets the argument must
+fail closed. Callers that truly mean unrestricted pass
+``Allowlist.unrestricted()`` explicitly.
 """
 
 from __future__ import annotations
@@ -54,7 +59,7 @@ class ScopedToolRegistry:
         refusal_message: str = "",
     ) -> None:
         self._base = base
-        self._allowed = allowed or Allowlist.unrestricted()
+        self._allowed = allowed if allowed is not None else Allowlist.of([])
         self._refusal_message = refusal_message or _DEFAULT_REFUSAL
         self._overlay: dict[str, BaseTool] = {}
         for tool in overlay:
