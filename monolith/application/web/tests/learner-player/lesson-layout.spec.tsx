@@ -36,6 +36,17 @@ vi.mock("@/shared/api/platform", async () => {
   return { ...actual, platformFetch: vi.fn() };
 });
 
+const openActivity = vi.hoisted(() => vi.fn());
+
+vi.mock("@/shared/agent-activity/AgentActivityProvider", () => ({
+  useOptionalAgentActivity: () => ({
+    openActivity,
+    closeActivity: vi.fn(),
+    request: null,
+    adapter: undefined,
+  }),
+}));
+
 const blocks = [
   { id: "b1", type: "rich_text", schemaVersion: 1, data: { markdown: "Welcome to React." } },
   {
@@ -148,6 +159,7 @@ function chatPanel() {
 }
 
 beforeEach(() => {
+  openActivity.mockClear();
   vi.mocked(platformFetch).mockImplementation(async (path: string) => baseRespond(path) as never);
 });
 
@@ -190,6 +202,20 @@ describe("lesson player at 1440 and above", () => {
       "aria-pressed",
       "false",
     );
+  });
+
+  it("carries the chromeless activity entry in its bar, opening the session-scoped drawer", async () => {
+    await renderPlayer();
+
+    const bar = screen.getByRole("navigation", { name: "Breadcrumb" }).closest("header");
+    expect(bar).not.toBeNull();
+    const entry = within(bar as HTMLElement).getByRole("button", {
+      name: "Open agent activity",
+    });
+    expect(entry).toHaveAttribute("aria-haspopup", "dialog");
+    expect(entry).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(entry);
+    expect(openActivity).toHaveBeenCalledWith({ scope: "session", id: "" });
   });
 
   it("lists modules and lessons, marks the open lesson and links every visitable lesson", async () => {
