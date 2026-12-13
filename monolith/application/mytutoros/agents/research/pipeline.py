@@ -2800,6 +2800,14 @@ class _BlockLoopHost:
             trace_id_prefix=f"research-{self._block.block_id}-iter",
             tool_timeout=self._pipeline.tool_timeout,
             tool_max_retries=self._pipeline.tool_max_retries,
+            # Audit F-f732671910: retrieved evidence is prompt-injection
+            # surface, so the block loop's evidence allowlist is enforced at
+            # dispatch (the #397 offered gate), not just in the prompt and
+            # schemas. _block_tool_names() already includes the PageIndex
+            # and scientific MCP names surfaced this run; anything else the
+            # model names is refused pre-execution with a rejection tool
+            # message, mirroring _RephraseLoopHost.
+            offered_tool_names=self._pipeline._block_tool_names(),
         )
         pageindex_sources = [
             source for source in outcome.sources if source.get("type") == "pageindex"
@@ -2855,6 +2863,12 @@ class _BlockLoopHost:
             tool_call_id = str(tm.get("tool_call_id") or "")
             tool_name, tool_args = call_meta_by_id.get(tool_call_id, ("", {}))
             if not _is_citable_tool(tool_name):
+                continue
+            # A dispatch refusal is not evidence: never summarise/substitute
+            # it — the model must see the rejection itself (audit F-f732671910).
+            if (outcome.tool_metadata_by_id.get(tool_call_id) or {}).get("error") == (
+                "tool_not_offered"
+            ):
                 continue
             raw_answer = str(tm.get("content") or "")
             if not raw_answer.strip():

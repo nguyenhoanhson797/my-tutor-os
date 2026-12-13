@@ -80,6 +80,98 @@ async def test_block_host_passes_tool_policy_to_dispatcher(
     assert captured["tool_max_retries"] == 2
 
 
+@pytest.mark.asyncio
+async def test_block_dispatch_refuses_tools_outside_the_evidence_allowlist(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Audit F-f732671910: a steered block-loop model naming a non-evidence
+    built-in (``write_memory``, ``exec``) must be refused at dispatch —
+    the registry never executes it — while an offered evidence tool runs."""
+    import asyncio as _asyncio
+
+    from mytutoros.core.tool_protocol import ToolDefinition, ToolResult
+
+    class _RecordingRegistry:
+        def __init__(self) -> None:
+            self.executed: list[str] = []
+
+        def get(self, name: str):
+            if name not in {"web_search", "write_memory", "exec"}:
+                return None
+
+            class _Tool:
+                def get_definition(self) -> ToolDefinition:
+                    return ToolDefinition(name=name, description="tool", parameters=[])
+
+            return _Tool()
+
+        async def execute(self, name: str, **kwargs) -> ToolResult:
+            self.executed.append(name)
+            return ToolResult(content=f"ran {name}", success=True)
+
+    class _FakeCitations:
+        async def generate_research_citation_id_async(self, _block_id):
+            return "cite1"
+
+        async def add_citation_async(self, *_args):
+            return None
+
+    monkeypatch.setattr("mytutoros.agents.research.pipeline.get_llm_config", lambda: _FakeLLM())
+    monkeypatch.setattr(
+        "mytutoros.agents.research.pipeline.get_tool_registry", lambda: _FakeRegistry()
+    )
+
+    pipeline = ResearchPipeline(language="en", runtime_config={})
+    registry = _RecordingRegistry()
+    pipeline.registry = registry
+    pipeline._block_tool_names = lambda: ["web_search"]
+
+    async def _fake_summary(**_kwargs):
+        return "summary"
+
+    pipeline._summarise_tool_result = _fake_summary
+
+    bus = StreamBus()
+    events: list = []
+
+    async def _consume() -> None:
+        async for event in bus.subscribe():
+            events.append(event)
+
+    reader = _asyncio.create_task(_consume())
+    await _asyncio.sleep(0)
+    host = _BlockLoopHost(
+        pipeline=pipeline,
+        block=TopicBlock(block_id="block_1", sub_topic="topic", overview=""),
+        queue=DynamicTopicQueue("topic", max_length=1),
+        citations=_FakeCitations(),
+        topic="topic",
+        stream=bus,
+        context=UnifiedContext(session_id="s1", user_message="m"),
+        client=None,
+    )
+    outcome = await host.dispatch_tools(
+        iteration=0,
+        tool_calls=[
+            {"id": "c1", "name": "write_memory", "arguments": "{}"},
+            {"id": "c2", "name": "exec", "arguments": "{}"},
+            {"id": "c3", "name": "web_search", "arguments": "{}"},
+        ],
+    )
+    await bus.close()
+    await reader
+
+    assert registry.executed == ["web_search"]
+    by_id = {m["tool_call_id"]: m for m in outcome.tool_messages}
+    assert "not offered" in by_id["c1"]["content"]
+    assert "not offered" in by_id["c2"]["content"]
+    assert outcome.tool_metadata_by_id["c1"]["error"] == "tool_not_offered"
+    assert outcome.tool_metadata_by_id["c2"]["error"] == "tool_not_offered"
+    # Offered evidence tool ran and was summarised/recorded as usual; the
+    # refusals reached the model as refusals, not as summaries of refusals.
+    assert by_id["c3"]["content"] == "[cite1] summary"
+
+
 def test_tool_policy_defaults_bound_a_stall_without_multiplying_a_slow_tool(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
