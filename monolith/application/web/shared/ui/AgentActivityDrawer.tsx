@@ -201,6 +201,9 @@ export function AgentActivityDrawer({
     adapter
       .loadEvents({
         sessionId: session.id,
+        // A build opener (the builder pill) names its task: pass it through so the
+        // adapter reads that run directly instead of resolving the id as a course.
+        ...(session.taskId ? { taskId: session.taskId } : {}),
         limit: PAGE_SIZE,
         kinds: kindFilter.length ? kindFilter : undefined,
         q: debounced || undefined,
@@ -625,6 +628,7 @@ export function AgentActivityDrawer({
                           session
                             ? adapter.loadEvents({
                                 sessionId: session.id,
+                                ...(session.taskId ? { taskId: session.taskId } : {}),
                                 cursor,
                                 limit: PAGE_SIZE,
                                 kinds: kindFilter.length ? kindFilter : undefined,
