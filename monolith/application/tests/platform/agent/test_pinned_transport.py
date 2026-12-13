@@ -141,7 +141,10 @@ def test_a_custom_blocked_policy_replaces_the_public_only_judgement():
     def get(dns, connections):
         async def call():
             transport = pinned_transport(
-                DefaultAsyncHttpxClient, resolver=dns, inner=connections, blocked=is_disallowed_address
+                DefaultAsyncHttpxClient,
+                resolver=dns,
+                inner=connections,
+                blocked=is_disallowed_address,
             )
             async with httpx2.AsyncClient(transport=transport) as client:
                 return await client.get(URL)
