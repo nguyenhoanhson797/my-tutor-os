@@ -115,8 +115,10 @@ jobs:
         # executed count separately (D1 migrate rule (f): the directory is
         # gated, not just nightly). Its conftest bootstraps main.yaml, so
         # standalone collection works in this fresh checkout.
+        # PROBE (close unmerged): -n auto measurement vs serial base
+        # (2333 passed / 8 skipped / 554.71s on #405). Evidence only.
         run: |
-          pytest -q monolith/application/tests/platform
+          pytest -q -n auto monolith/application/tests/platform
           pytest -q monolith/application/tests/i18n
 
       - name: Run redis_integration tests
