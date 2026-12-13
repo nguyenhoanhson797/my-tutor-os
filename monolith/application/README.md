@@ -462,7 +462,11 @@ Open [http://127.0.0.1:3782](http://127.0.0.1:3782). The container creates `/app
 origin (`:3782`); the in-container Next.js middleware forwards `/api/*` and
 `/ws/*` to the backend server-side. For the common single-container case you
 don't configure an API base at all — just point your reverse proxy / TLS
-terminator at `:3782`. You only need an API base for a **split deployment**
+terminator at `:3782`. The GHCR Compose file publishes both ports on
+`127.0.0.1` only, and auth is off by default, so remote use **requires** a
+TLS-terminating reverse proxy that also authenticates the caller in front of
+the frontend port — never drop the `127.0.0.1:` prefix to expose the ports
+directly. You only need an API base for a **split deployment**
 (backend in a separate container/host): set `next_public_api_base` in
 `data/user/settings/system.json` to the in-network address the frontend server
 uses to reach the backend (it's read server-side, never sent to the browser).

@@ -116,6 +116,23 @@ def test_default_compose_files_do_not_reserve_codex_callback_ports() -> None:
         assert not any(re.search(r"(^|:)145[57]:", str(port)) for port in ports), name
 
 
+def test_ghcr_compose_publishes_ports_on_loopback_only() -> None:
+    """The GHCR quickstart must not publish on 0.0.0.0 (audit F-16bc119ced).
+
+    Docker treats a bare ``host:container`` mapping as published on all
+    interfaces. With auth off by default that exposes the app to the
+    network; remote use goes through a TLS, authenticating reverse proxy
+    on the host instead (see README "Remote Docker / reverse proxy").
+    """
+    root = Path(__file__).resolve().parents[2]
+    ports = _compose_service(root, "docker-compose.ghcr.yml")["ports"]
+
+    assert set(ports) == {
+        "127.0.0.1:${MYTUTOROS_DOCKER_BACKEND_PORT:-8001}:${MYTUTOROS_DOCKER_BACKEND_PORT:-8001}",
+        "127.0.0.1:${MYTUTOROS_DOCKER_FRONTEND_PORT:-3782}:${MYTUTOROS_DOCKER_FRONTEND_PORT:-3782}",
+    }
+
+
 def test_codex_oauth_overlay_forwards_loopback_callbacks_to_frontend() -> None:
     """The temporary overlay routes browser callbacks through the Web broker."""
     root = Path(__file__).resolve().parents[2]

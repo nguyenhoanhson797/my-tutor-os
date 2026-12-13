@@ -32,6 +32,9 @@
 #   because Docker maps port 8001 from the container to your local machine.
 #
 # REMOTE SERVER deployment (Docker on a server, accessed from another machine):
+#   The published ports below stay bound to 127.0.0.1. Put a TLS-terminating,
+#   authenticating reverse proxy on the host in front of the frontend port
+#   (see README "Remote Docker / reverse proxy"); do not widen the bind.
 #   Set system.next_public_api_base_external to your server's public IP or hostname, e.g.:
 #     "next_public_api_base_external": "http://203.0.113.10:8001"
 #   Without this, the browser will try to reach localhost:8001 on the USER'S laptop
@@ -61,9 +64,15 @@ services:
     pull_policy: always
     container_name: mytutoros
     restart: unless-stopped
+    # Loopback-only publishes (127.0.0.1:), matching compose.yaml. Never drop
+    # the prefix: Docker would listen on 0.0.0.0 and, with auth off by
+    # default, expose the app to the network (audit F-16bc119ced). For
+    # remote access, front the frontend port with a TLS-terminating,
+    # authenticating reverse proxy on this host instead (see README
+    # "Remote Docker / reverse proxy").
     ports:
-      - "${MYTUTOROS_DOCKER_BACKEND_PORT:-8001}:${MYTUTOROS_DOCKER_BACKEND_PORT:-8001}"
-      - "${MYTUTOROS_DOCKER_FRONTEND_PORT:-3782}:${MYTUTOROS_DOCKER_FRONTEND_PORT:-3782}"
+      - "127.0.0.1:${MYTUTOROS_DOCKER_BACKEND_PORT:-8001}:${MYTUTOROS_DOCKER_BACKEND_PORT:-8001}"
+      - "127.0.0.1:${MYTUTOROS_DOCKER_FRONTEND_PORT:-3782}:${MYTUTOROS_DOCKER_FRONTEND_PORT:-3782}"
 
     volumes:
       # Persist every workspace and deployment secret across recreation.
