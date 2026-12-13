@@ -202,10 +202,16 @@ services:
       - /tmp
       - /home/runner
     pids_limit: 256
-    # Aligned with the largest request the app sends here: the Manim
-    # renderer asks for memory_mb=4096 (agents/math_animator/renderer.py),
-    # so the cgroup cap must cover it or every render fails closed.
-    mem_limit: 4g
+    # Headroom above the largest request the app sends here: the Manim
+    # renderer asks for memory_mb=4096 (agents/math_animator/renderer.py)
+    # as a per-process RLIMIT_AS, while this cap bounds the aggregate RSS
+    # of the whole process tree (runner + manim + latex/ffmpeg children),
+    # so it sits above the request instead of equal to it. This is a
+    # local/dev-compose ceiling, not a reservation: on a ~1GB pilot host
+    # (e2-micro) the cap never binds before the host OOM-kills, renders
+    # stay fail-closed there, and no Docker-venue render is promised on
+    # such a host.
+    mem_limit: 6g
     # cgroup-enforced RSS cap is the authoritative memory backstop; the
     # per-command RLIMIT_AS in server.py is a cheaper secondary guard.
 

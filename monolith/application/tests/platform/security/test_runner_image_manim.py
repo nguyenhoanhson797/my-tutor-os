@@ -30,9 +30,11 @@ def test_runner_image_installs_manim_pip_package() -> None:
     text = _runner_dockerfile()
     pip_at = text.index("pip install --no-cache-dir")
     # The manim entry must appear inside a pip install list (line-continued
-    # tokens), not merely in a comment.
+    # tokens), not merely in a comment, pinned to the compatible range the
+    # renderer argv was verified against (0.19-0.22) for build reproducibility.
     pip_block = text[pip_at : text.index("\n\n", pip_at)]
-    assert "manim" in pip_block.split()
+    tokens = [token.strip('"') for token in pip_block.split()]
+    assert "manim>=0.19,<0.23" in tokens
 
 
 def test_runner_image_installs_ffmpeg_and_latex_toolchain() -> None:
@@ -55,9 +57,13 @@ def _service_mem_limit(compose_path: Path, service: str) -> str:
 
 
 def test_app_compose_runner_mem_cap_aligns_with_render_request() -> None:
-    # The renderer requests memory_mb=4096 (renderer.py:_RENDER_MEMORY_MB);
-    # the cgroup cap must not sit below the per-command RLIMIT_AS request.
-    assert _service_mem_limit(APP_ROOT / "docker-compose.yml", "sandbox-runner") == "4g"
+    # The renderer requests memory_mb=4096 (renderer.py:_RENDER_MEMORY_MB)
+    # as a per-process RLIMIT_AS; the cgroup cap is the *aggregate* RSS
+    # ceiling (runner server + manim + latex/dvisvgm/ffmpeg children), so
+    # it sits above the request with headroom rather than equal to it.
+    # Equality (4g) left zero room for the child processes the render
+    # spawns under the same cgroup.
+    assert _service_mem_limit(APP_ROOT / "docker-compose.yml", "sandbox-runner") == "6g"
 
 
 @pytest.mark.parametrize("compose_name", ["compose.managed.yaml", "compose.prod.yaml"])

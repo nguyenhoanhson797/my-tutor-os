@@ -100,10 +100,11 @@ RUN pip install --no-cache-dir \
         lxml \
         defusedxml \
         Pillow \
-        manim
+        "manim>=0.19,<0.23"
 
-# manim (community edition): the math animator's renderer invokes
-# `python -m manim` inside this sandbox with a 4096MB/300s request
+# manim (community edition, pinned to the >=0.19,<0.23 range the
+# renderer's argv was verified against): the math animator's renderer
+# invokes `python -m manim` inside this sandbox with a 4096MB/300s request
 # (agents/math_animator/renderer.py after the #387 reroute — generated
 # code must never run on the host). Without the package here every Docker
 # venue render fails closed. It is the largest addition to this image;
