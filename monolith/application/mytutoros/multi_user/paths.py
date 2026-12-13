@@ -155,6 +155,13 @@ def get_account_path_service() -> PathService:
 
     user = get_current_user_or_none()
     if user is None:
+        from .context import auth_enabled
+
+        if auth_enabled():
+            raise LookupError(
+                "No current user context installed: request auth or an explicit "
+                "user_context must establish identity before workspace resolution"
+            )
         return PathService.get_instance()
     if user.scope.kind == "user":
         ensure_scope_workspace(user.scope)
@@ -165,6 +172,40 @@ def get_current_path_service() -> PathService:
     from mytutoros.services.workspace.context import scoped_path_service
 
     return scoped_path_service(get_account_path_service())
+
+
+def _resolve_partner_owner(partner_user_id_value: str) -> tuple[str, PathService]:
+    """Owner-keyed assets of a partner scope belong to the partner's owner.
+
+    A partner with no recorded owner is admin-managed (partners created
+    before ownership existed read that way everywhere else), so the local
+    administrator is its owner by definition rather than by fallback. A
+    recorded owner that no longer resolves fails closed instead of landing
+    on the administrator — the exact confusion this resolver exists to stop.
+    """
+    from mytutoros.core.identities import PARTNER_USER_PREFIX
+
+    from .context import auth_enabled
+
+    partner_id = partner_user_id_value.removeprefix(PARTNER_USER_PREFIX)
+    try:
+        from .partner_access import partner_owner_id
+
+        owner_id = partner_owner_id(partner_id)
+    except Exception:
+        if auth_enabled():
+            raise LookupError(f"Partner owner could not be resolved for {partner_id!r}") from None
+        return LOCAL_ADMIN_ID, get_admin_path_service()
+    if not owner_id or owner_id == LOCAL_ADMIN_ID:
+        return LOCAL_ADMIN_ID, get_admin_path_service()
+    from mytutoros.services.partners.interaction import actor_for_account
+
+    owner = actor_for_account(owner_id)
+    if owner is None:
+        raise LookupError(f"Partner owner account is unavailable: {owner_id}")
+    if owner.scope.kind == "user":
+        ensure_scope_workspace(owner.scope)
+    return owner.id, get_path_service_for_scope(owner.scope)
 
 
 def _resolve_owner() -> tuple[str, PathService]:
@@ -185,12 +226,22 @@ def _resolve_owner() -> tuple[str, PathService]:
 
     user = get_current_user_or_none()
     if user is None:
-        # No request scope: CLI runs and background jobs act as the deployment.
+        # No request scope. AUTH-off single-user installs act as the
+        # deployment (CLI runs, background jobs); with authentication on
+        # there is no deployment identity to borrow — fail closed rather
+        # than keying owner assets to the most privileged account.
+        from .context import auth_enabled
+
+        if auth_enabled():
+            raise LookupError(
+                "No current user context installed: request auth or an explicit "
+                "user_context must establish identity before owner resolution"
+            )
         return LOCAL_ADMIN_ID, PathService.get_instance()
     if is_partner_user_id(user.id):
         # A partner is a synthetic user, not a person: it has a workspace but no
         # account, so an asset keyed to an account belongs to its owner.
-        return LOCAL_ADMIN_ID, get_admin_path_service()
+        return _resolve_partner_owner(user.id)
     if user.scope.kind == "user":
         ensure_scope_workspace(user.scope)
         return user.id, get_path_service_for_scope(user.scope)

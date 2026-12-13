@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 
-from mytutoros.multi_user.context import get_current_user
+from mytutoros.multi_user.context import auth_enabled, get_current_user
 from mytutoros.multi_user.models import LOCAL_ADMIN_ID
 from mytutoros.multi_user.paths import local_admin_user, user_context
 from mytutoros.services.partners.interaction import actor_for_account
@@ -13,7 +13,13 @@ from mytutoros.services.workspace.context import workspace_context
 
 
 def workspace_owner(owner_id: str):
-    owner_id = owner_id or LOCAL_ADMIN_ID
+    if not owner_id:
+        # No recorded owner. Only AUTH-off single-user mode may read that as
+        # the local administrator; with authentication on, an ownerless
+        # partner must not execute inside the administrator's workspace tree.
+        if auth_enabled():
+            raise WorkspaceError("The partner's workspace owner is unavailable.")
+        owner_id = LOCAL_ADMIN_ID
     if owner_id == LOCAL_ADMIN_ID:
         return local_admin_user()
     # Creation and configuration already have an authenticated owner. IM
