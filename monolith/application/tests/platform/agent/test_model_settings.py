@@ -125,23 +125,35 @@ def test_a_member_url_cannot_take_a_workspace_or_platform_key():
     )
     with pytest.raises(PlatformError) as refused:
         resolve_credential(
-            member_url, workspace_key, tenant_id=TENANT, user_id=USER,
-            allow_platform_key=False, environ=env,
+            member_url,
+            workspace_key,
+            tenant_id=TENANT,
+            user_id=USER,
+            allow_platform_key=False,
+            environ=env,
         )
     assert refused.value.details["reason"] == "key_url_layer_mismatch"
 
     with pytest.raises(PlatformError) as refused:
         resolve_credential(
-            member_url, Layer(), tenant_id=TENANT, user_id=USER,
-            allow_platform_key=True, environ=env,
+            member_url,
+            Layer(),
+            tenant_id=TENANT,
+            user_id=USER,
+            allow_platform_key=True,
+            environ=env,
         )
     assert refused.value.details["reason"] == "key_url_layer_mismatch"
 
     workspace_url = Layer(base_url="https://member.example/v1")
     with pytest.raises(PlatformError) as refused:
         resolve_credential(
-            Layer(), workspace_url, tenant_id=TENANT, user_id=USER,
-            allow_platform_key=True, environ=env,
+            Layer(),
+            workspace_url,
+            tenant_id=TENANT,
+            user_id=USER,
+            allow_platform_key=True,
+            environ=env,
         )
     assert refused.value.details["reason"] == "key_url_layer_mismatch"
 
@@ -168,8 +180,12 @@ def test_same_layer_and_higher_layer_urls_still_resolve():
         key_last4="0002",
     )
     resolved = resolve_credential(
-        Layer(), workspace, tenant_id=TENANT, user_id=USER,
-        allow_platform_key=False, environ=env,
+        Layer(),
+        workspace,
+        tenant_id=TENANT,
+        user_id=USER,
+        allow_platform_key=False,
+        environ=env,
     )
     assert resolved.api_key == "sk-ws-key-0002"
 
@@ -178,8 +194,12 @@ def test_same_layer_and_higher_layer_urls_still_resolve():
         provider="openai", key_ciphertext=_sealed(key="sk-user-key-0001"), key_last4="0001"
     )
     resolved = resolve_credential(
-        user_no_url, workspace, tenant_id=TENANT, user_id=USER,
-        allow_platform_key=False, environ=env,
+        user_no_url,
+        workspace,
+        tenant_id=TENANT,
+        user_id=USER,
+        allow_platform_key=False,
+        environ=env,
     )
     assert resolved.api_key == "sk-user-key-0001"
     assert resolved.base_url == "https://ws.example/v1"

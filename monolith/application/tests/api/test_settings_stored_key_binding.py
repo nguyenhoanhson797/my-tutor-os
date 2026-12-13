@@ -108,9 +108,7 @@ def test_a_fresh_key_keeps_the_test_any_endpoint_flow(client, fetch):
 
 
 def test_endpoint_binding_normalizes_slash_and_default_port():
-    assert (
-        settings._bind_stored_endpoint(STORED_URL + "/", STORED_URL) == STORED_URL + "/"
-    )
+    assert settings._bind_stored_endpoint(STORED_URL + "/", STORED_URL) == STORED_URL + "/"
     assert (
         settings._bind_stored_endpoint("https://api.example.test:443/v1", STORED_URL)
         == "https://api.example.test:443/v1"

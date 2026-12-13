@@ -2136,9 +2136,7 @@ async def fetch_models_from_provider(payload: FetchModelsPayload):
             if profile:
                 # The restored stored key may only travel to its profile's own endpoint,
                 # never to a caller-supplied base URL (see _bind_stored_endpoint).
-                base_url = _bind_stored_endpoint(
-                    base_url, str(profile.get("base_url") or "")
-                )
+                base_url = _bind_stored_endpoint(base_url, str(profile.get("base_url") or ""))
         if not api_format and profile:
             api_format = str(profile.get("api_format") or "")
 
