@@ -115,8 +115,11 @@ jobs:
         # executed count separately (D1 migrate rule (f): the directory is
         # gated, not just nightly). Its conftest bootstraps main.yaml, so
         # standalone collection works in this fresh checkout.
+        # -n auto (Option B landing, probe #408 evidence: exact parity
+        # 2333 passed/8 skipped vs serial, job wall 8m35s vs 12m03s serial).
+        # i18n stays serial below; redis_integration is its own step.
         run: |
-          pytest -q monolith/application/tests/platform
+          pytest -q -n auto monolith/application/tests/platform
           pytest -q monolith/application/tests/i18n
 
       - name: Run redis_integration tests
