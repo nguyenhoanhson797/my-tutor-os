@@ -1829,11 +1829,11 @@ async def set_default_kb(kb_name: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-def _link_allow_unlisted() -> bool:
-    """Whether the caller may link a folder outside the configured roots.
+def _privileged_caller() -> bool:
+    """Whether the caller is privileged for allowlist purposes.
 
     Admins — and the auth-disabled local owner, who has no current-user
-    record — may; anyone else must stay inside
+    record — are; for folder linking anyone else must stay inside
     ``MYTUTOROS_LINKED_FOLDER_ROOTS`` and is rejected when no roots are
     configured (fail closed instead of the old any-directory default;
     audit #25/#31/#79).
@@ -1860,7 +1860,7 @@ async def connect_obsidian_vault(payload: ConnectObsidianRequest):
     if not name or not vault_path:
         raise HTTPException(status_code=400, detail="Both name and vault_path are required.")
     try:
-        folder = assert_path_allowed(vault_path, allow_unlisted=_link_allow_unlisted())
+        folder = assert_path_allowed(vault_path, allow_unlisted=_privileged_caller())
         manager = get_kb_manager()
         entry = manager.register_obsidian_vault(name, str(folder))
         return {"status": "connected", "name": name, "vault_path": entry["vault_path"]}
@@ -1932,11 +1932,11 @@ async def probe_linked_folder_route(payload: ProbeFolderRequest):
     if not folder_path:
         raise HTTPException(status_code=400, detail="folder_path is required.")
     try:
-        folder = assert_path_allowed(folder_path, allow_unlisted=_link_allow_unlisted())
+        folder = assert_path_allowed(folder_path, allow_unlisted=_privileged_caller())
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     result = probe_linked_folder(
-        str(folder), payload.rag_provider, allow_unlisted=_link_allow_unlisted()
+        str(folder), payload.rag_provider, allow_unlisted=_privileged_caller()
     )
     return result.to_dict()
 
@@ -1955,12 +1955,12 @@ async def connect_linked_folder_route(payload: ConnectFolderRequest):
     if not name or not folder_path:
         raise HTTPException(status_code=400, detail="Both name and folder_path are required.")
     try:
-        folder = assert_path_allowed(folder_path, allow_unlisted=_link_allow_unlisted())
+        folder = assert_path_allowed(folder_path, allow_unlisted=_privileged_caller())
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
     result = probe_linked_folder(
-        str(folder), payload.rag_provider, allow_unlisted=_link_allow_unlisted()
+        str(folder), payload.rag_provider, allow_unlisted=_privileged_caller()
     )
     if not result.ok:
         raise HTTPException(status_code=400, detail=result.error or "Folder is not linkable.")
@@ -2209,9 +2209,34 @@ def _resolve_ima_credentials(client_id: str, api_key: str) -> ImaCredentials:
     return get_account_credentials()
 
 
+def _assert_ima_saved_pair_allowed(client_id: str, api_key: str) -> None:
+    """Reserve the saved deployment IMA credential pair for admins.
+
+    ``_resolve_ima_credentials`` falls back to the account-level pair when
+    a request supplies neither half. Without this gate any authenticated
+    user could enumerate/bind libraries in the deployment's IMA account
+    without knowing its credentials (QA ruling on #428). Callers who
+    supply their own credentials (at least one half — a half-supplied
+    pair never touches the saved pair) are unaffected; privileged
+    callers (admin / auth-disabled local owner) keep using the saved pair.
+    """
+    if (client_id or "").strip() or (api_key or "").strip():
+        return
+    if _privileged_caller():
+        return
+    raise HTTPException(
+        status_code=403,
+        detail=(
+            "Using the saved IMA credentials requires an admin. "
+            "Supply your own Client ID and API key, or ask an administrator."
+        ),
+    )
+
+
 @router.post("/knowledge-bases/list-ima", response_model=ListImaResponse)
 async def list_ima_route(payload: ListImaRequest):
     """List IMA knowledge bases without storing or echoing credentials."""
+    _assert_ima_saved_pair_allowed(payload.client_id, payload.api_key)
     credentials = _resolve_ima_credentials(payload.client_id, payload.api_key)
     if not credentials.complete:
         raise HTTPException(status_code=400, detail="Client ID and API key are required.")
@@ -2355,6 +2380,7 @@ async def probe_ima_route(payload: ProbeImaRequest):
     """
     from mytutoros.services.rag.pipelines.ima.probe import probe_knowledge_base
 
+    _assert_ima_saved_pair_allowed(payload.client_id, payload.api_key)
     credentials = _resolve_ima_credentials(payload.client_id, payload.api_key)
     result = await probe_knowledge_base(
         credentials.client_id,
@@ -2377,6 +2403,7 @@ async def connect_ima_route(payload: ConnectImaRequest):
     """
     from mytutoros.services.rag.pipelines.ima.probe import probe_knowledge_base
 
+    _assert_ima_saved_pair_allowed(payload.client_id, payload.api_key)
     name = (payload.name or "").strip()
     if not name:
         raise HTTPException(status_code=400, detail="Knowledge base name is required.")
@@ -4433,9 +4460,9 @@ async def link_folder(kb_name: str, request: LinkFolderRequest):
     try:
         manager, resolved_name, _ = _writable_kb(kb_name)
         _assert_not_connected_kb(resolved_name, _load_kb_entry_or_404(manager, resolved_name))
-        folder = assert_path_allowed(request.folder_path, allow_unlisted=_link_allow_unlisted())
+        folder = assert_path_allowed(request.folder_path, allow_unlisted=_privileged_caller())
         folder_info = manager.link_folder(
-            resolved_name, str(folder), allow_unlisted=_link_allow_unlisted()
+            resolved_name, str(folder), allow_unlisted=_privileged_caller()
         )
         logger.info(f"Linked folder '{request.folder_path}' to KB '{kb_name}'")
         return LinkedFolderInfo(**folder_info)
@@ -4517,7 +4544,7 @@ async def sync_folder(kb_name: str, folder_id: str, background_tasks: Background
         # again so folders linked before this check existed (or outside a
         # since-configured jail) cannot ingest into the KB (audit #25/#79).
         try:
-            assert_path_allowed(folder_path, allow_unlisted=_link_allow_unlisted())
+            assert_path_allowed(folder_path, allow_unlisted=_privileged_caller())
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
 
