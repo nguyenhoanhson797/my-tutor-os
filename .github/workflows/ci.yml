@@ -154,6 +154,92 @@ jobs:
             exit 1
           fi
 
+  # Phase 1 of the Backend job split (Option A): tests/api runs as its own
+  # job so its wall is measured against the D5 ceiling separately — the
+  # single backend job above breached 12m on 2 of its last 5 PR runs before
+  # tests/api would have joined it. NOT a required check yet: branch
+  # protection is untouched in Phase 1; requiring it is Phase 2, only after
+  # green evidence on main. tests/core joins later under its own
+  # measurement, not in this job.
+  backend-api:
+    name: Backend api tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: tutor
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mytutoros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tutor -d mytutoros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            monolith/application/requirements.txt
+            monolith/application/requirements/*.txt
+
+      - name: Install product dependencies
+        # Same installs as the backend job above (locked product deps, then
+        # exact-pinned test tools), so this job proves the same environment.
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes -r monolith/application/requirements/lock.txt
+          pip install -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
+          pip install -e monolith/application --no-deps
+
+      - name: Create runtime state files
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
+          touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
+
+      - name: Run api tests
+        env:
+          PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          # Alembic's env.py requires this even when a test supplies its own connection. Same
+          # throwaway CI database; the migration tests work in isolated schemas.
+          PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          PLATFORM_REDIS_URL: redis://127.0.0.1:6379/0
+          PLATFORM_PUBLIC_BASE_URL: http://localhost:3000
+          PLATFORM_FRONTEND_ORIGINS: http://localhost:3000
+          PLATFORM_INSECURE_LOOPBACK_COOKIES: "true"
+          PLATFORM_SIGNUP_CHALLENGE: "off"
+          PLATFORM_MAINTENANCE: "false"
+          PLATFORM_SIGNING_KEY: ci-signing-key-0123456789abcdef0123456789abcdef
+          PLATFORM_DELETION_LEDGER_PATH: ${{ runner.temp }}/tutor/deletion-ledger.jsonl
+          PLATFORM_STAGED_OBJECTS_PATH: ${{ runner.temp }}/tutor/staged.jsonl
+          # Account lifecycle needs a workspace root, outside the ledger directory.
+          PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
+          PYTHONPATH: monolith/application
+        # Own invocation so the job log carries the executed count separately
+        # (D1 migrate evidence style, as with tests/i18n). The directory's
+        # conftest bootstraps main.yaml, so standalone collection works in
+        # this fresh checkout.
+        run: |
+          pytest -q monolith/application/tests/api
+
   web:
     name: Web checks
     runs-on: ubuntu-24.04
