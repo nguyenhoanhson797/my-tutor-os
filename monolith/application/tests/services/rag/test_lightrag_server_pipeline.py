@@ -163,6 +163,26 @@ def test_probe_unreachable_server_reports_error() -> None:
     assert "Could not reach" in (probe.error or "")
 
 
+def test_default_client_connects_through_the_pinned_transport() -> None:
+    # No injected transport: the caller-configured URL must be address-checked at connect.
+    client = LightRagServerClient(LightRagServerConfig("http://lightrag.example.test", "k"))
+    http_client = client._open()
+    try:
+        assert type(http_client._transport).__name__ == "PinnedTransport"
+    finally:
+        asyncio.run(http_client.aclose())
+
+
+def test_probe_refuses_a_metadata_address_without_dialing() -> None:
+    # The default (unpinned) client would fetch http://169.254.169.254/auth-status; the
+    # pinned connect judges the literal address first and refuses. No network is touched:
+    # an address literal is judged, never resolved or dialed.
+    probe = asyncio.run(probe_server("http://169.254.169.254", "dummy-key"))
+    assert probe.ok is False
+    assert probe.reachable is False
+    assert "Could not reach" in (probe.error or "")
+
+
 # ----- pipeline ----------------------------------------------------------
 
 

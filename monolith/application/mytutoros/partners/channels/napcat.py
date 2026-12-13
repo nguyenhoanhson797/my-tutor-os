@@ -29,7 +29,7 @@ from mytutoros.partners.bus.queue import MessageBus
 from mytutoros.partners.channels.base import BaseChannel
 from mytutoros.partners.config.schema import DeliveryOverrides
 from mytutoros.partners.helpers import safe_filename
-from mytutoros.partners.network import validate_url_target
+from mytutoros.partners.network import PinnedResolver, validate_url_target
 
 _DOWNLOAD_TIMEOUT = aiohttp.ClientTimeout(total=60)
 _ACTION_TIMEOUT = 20.0
@@ -98,7 +98,13 @@ class NapcatChannel(BaseChannel):
             return
 
         self._running = True
-        self._http = aiohttp.ClientSession(timeout=_DOWNLOAD_TIMEOUT)
+        # The download session resolves only through PinnedResolver: the address aiohttp
+        # dials is the address it judged non-private, so a rebinding answer between
+        # _download_image's validate_url_target check and the connect cannot redirect
+        # the fetch to a private/internal range.
+        self._http = aiohttp.ClientSession(
+            timeout=_DOWNLOAD_TIMEOUT, connector=aiohttp.TCPConnector(resolver=PinnedResolver())
+        )
 
         backoff = iter((5, 10))  # then 30s forever
         while self._running:

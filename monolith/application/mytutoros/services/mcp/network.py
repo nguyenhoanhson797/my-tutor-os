@@ -72,6 +72,19 @@ def _is_blocked(
     return any(normalized in net for net in networks)
 
 
+def is_disallowed_address(
+    addr: ipaddress.IPv4Address | ipaddress.IPv6Address, *, strict: bool = False
+) -> bool:
+    """Whether one resolved address is disallowed under this module's policy.
+
+    The predicate form of :func:`validate_mcp_url`'s judgement, for a connect path that
+    resolves once itself (the pinned transport) and must judge each address it resolved
+    rather than the URL as text. The default (non-strict) posture blocks link-local,
+    metadata and ``0.0.0.0/8`` while allowing a self-hosted server's LAN address.
+    """
+    return _is_blocked(addr, strict=strict)
+
+
 def validate_mcp_url(
     url: str, *, strict: bool = False, trusted_origin: str | None = None
 ) -> tuple[bool, str]:
@@ -143,7 +156,7 @@ async def validate_mcp_url_async(
     )
 
 
-__all__ = ["validate_mcp_url", "validate_mcp_url_async"]
+__all__ = ["is_disallowed_address", "validate_mcp_url", "validate_mcp_url_async"]
 
 
 _RFC1918 = tuple(

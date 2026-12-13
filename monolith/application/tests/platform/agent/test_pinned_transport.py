@@ -132,6 +132,35 @@ def test_the_member_clients_are_built_on_the_pinned_transport():
     assert "http_client" not in platform
 
 
+def test_a_custom_blocked_policy_replaces_the_public_only_judgement():
+    # A caller-configured self-hosted server (LightRAG) keeps its surface's posture: a LAN
+    # address is legitimate, a metadata address is not. The pinning mechanics are unchanged:
+    # one judged resolution, Host and SNI preserved.
+    from mytutoros.services.mcp.network import is_disallowed_address
+
+    def get(dns, connections):
+        async def call():
+            transport = pinned_transport(
+                DefaultAsyncHttpxClient,
+                resolver=dns,
+                inner=connections,
+                blocked=is_disallowed_address,
+            )
+            async with httpx2.AsyncClient(transport=transport) as client:
+                return await client.get(URL)
+
+        return asyncio.run(call())
+
+    lan = Connections()
+    assert get(Dns(["192.168.1.20"]), lan).status_code == 200
+    assert lan.sent == [("192.168.1.20", "api.example.com", "api.example.com")]
+
+    refused = Connections()
+    with pytest.raises(httpx2.ConnectError):
+        get(Dns(["169.254.169.254"]), refused)
+    assert refused.sent == []
+
+
 def test_the_address_policy_is_the_one_the_endpoint_check_uses():
     assert network_guard.is_blocked(network_guard.addresses_from(["10.0.0.1"])[0])
     assert not network_guard.is_blocked(network_guard.addresses_from([PUBLIC])[0])
