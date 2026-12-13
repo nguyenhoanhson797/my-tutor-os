@@ -158,15 +158,23 @@ def _desktop_local_session(request, session):
     """Return a new session for this install's local owner, or None when not allowed.
 
     The flag is the desktop runtime's, read from the process environment; a request
-    cannot set it. ``ensure_local_owner`` refuses once any real account exists, so this
-    never becomes a bypass beside a hosted tenant. The caller builds the view and
-    commits: the read after this one must see a committed row, not an open insert.
+    cannot set it. The caller must also present this install's desktop secret:
+    loopback proves the machine, the secret proves the shell. The caller builds
+    the view and commits: the read after this one must see a committed row, not
+    an open insert.
     """
     if not request.app.state.settings.desktop_local_auth:
         return None
     # Only this machine's own web server may sign in this way. A desktop install binds its
     # API to loopback; if it were ever exposed on a LAN, a remote caller still gets nothing.
     if client_ip(request) not in {"127.0.0.1", "::1", "::ffff:127.0.0.1"}:
+        return None
+    # Any local process can call from loopback, so loopback alone is not
+    # authority: the shell presents the per-install secret only it holds
+    # (settings refuse to offer this path at all without one).
+    presented = request.headers.get("x-mytutoros-desktop-secret", "")
+    expected = request.app.state.settings.desktop_local_secret or ""
+    if not expected or not hmac.compare_digest(presented, expected):
         return None
     owner = ensure_local_owner(session)
     if owner is None:

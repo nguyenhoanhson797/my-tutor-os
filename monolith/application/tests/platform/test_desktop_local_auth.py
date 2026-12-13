@@ -30,6 +30,8 @@ pytestmark = pytest.mark.integration
 
 PASSWORD = "a valid long password"
 HOSTED = "https://app.example.test"
+# Dummy per-install secret (never a real one): the shell's stand-in.
+DESKTOP_SECRET = "test-desktop-local-secret-0123456789"
 
 
 class AllowAll:
@@ -45,17 +47,27 @@ class RecordingMail:
         self.tokens[(address, purpose)] = token
 
 
-def _client(pg_factory, tmp_path, *, mail=None, peer=("127.0.0.1", 50000), **overrides):
+def _client(
+    pg_factory,
+    tmp_path,
+    *,
+    mail=None,
+    peer=("127.0.0.1", 50000),
+    secret_header=DESKTOP_SECRET,
+    **overrides,
+):
     with pg_factory() as session:
         CourseDraft.__table__.create(session.get_bind(), checkfirst=True)
         session.commit()
     ledger = tmp_path / "deletions.jsonl"
     ledger.write_text("")
+    overrides.setdefault("desktop_local_secret", DESKTOP_SECRET)
     settings = PlatformSettings(
         insecure_loopback_cookies=True,
         deletion_ledger_path=str(ledger),
         **overrides,
     )
+    headers = {"x-mytutoros-desktop-secret": secret_header} if secret_header else {}
     return TestClient(
         create_app(
             settings,
@@ -64,6 +76,7 @@ def _client(pg_factory, tmp_path, *, mail=None, peer=("127.0.0.1", 50000), **ove
             email_adapter=mail,
         ),
         client=peer,
+        headers=headers,
     )
 
 
@@ -187,6 +200,42 @@ def test_a_request_from_another_machine_never_gets_the_local_owner(pg_factory, t
     assert client.get("/api/v1/ui/context").status_code == 401
     users, _, _ = _rows(pg_factory)
     assert users == []
+
+
+def test_loopback_caller_without_the_install_secret_gets_no_owner(pg_factory, tmp_path):
+    # Loopback alone is not authority: any local process can call from
+    # 127.0.0.1, so without the per-install secret it stays anonymous.
+    client = _client(pg_factory, tmp_path, desktop_local_auth=True, secret_header=None)
+
+    assert client.get("/api/v1/auth/session").json()["user"] is None
+    assert client.get("/api/v1/ui/context").status_code == 401
+    users, _, _ = _rows(pg_factory)
+    assert users == []
+
+
+def test_loopback_caller_with_a_wrong_secret_gets_no_owner(pg_factory, tmp_path):
+    client = _client(
+        pg_factory,
+        tmp_path,
+        desktop_local_auth=True,
+        secret_header="wrong-secret-wrong-secret-00",
+    )
+
+    assert client.get("/api/v1/auth/session").json()["user"] is None
+    assert client.get("/api/v1/ui/context").status_code == 401
+    users, _, _ = _rows(pg_factory)
+    assert users == []
+
+
+def test_local_auth_without_a_desktop_secret_is_refused_at_settings():
+    with pytest.raises(ValueError, match="MYTUTOROS_DESKTOP_LOCAL_SECRET"):
+        PlatformSettings(
+            desktop_local_auth=True,
+            insecure_loopback_cookies=False,
+            signing_key="test-signing-key",
+            profile="local",
+            frontend_origins=("http://localhost:3000",),
+        )
 
 
 def test_a_hosted_deployment_cannot_enable_the_local_owner():

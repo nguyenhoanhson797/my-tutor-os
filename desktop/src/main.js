@@ -322,6 +322,41 @@ async function waitForShell(window, timeoutMs = SHELL_TIMEOUT_MS) {
   return null;
 }
 
+/**
+ * Ask the local API for this install's owner session, presenting the
+ * per-install desktop secret only this shell holds, and park the issued
+ * cookie in the web session jar. The cookie then authenticates the first
+ * session read whether the page reaches the API directly or through the web
+ * server's proxy. Failures are logged and left fail-closed (sign-in wall),
+ * never retried into a bare loopback issuance: the API mints nothing
+ * without the secret.
+ */
+async function primeDesktopLocalSession() {
+  if (!secrets || !secrets.desktopLocalSecret) return;
+  try {
+    const response = await session.defaultSession.fetch(
+      `${config.API_URL}/api/v1/auth/session`,
+      { headers: { "x-mytutoros-desktop-secret": secrets.desktopLocalSecret } },
+    );
+    const setCookies =
+      typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+    for (const header of setCookies) {
+      const pair = String(header).split(";")[0];
+      const eq = pair.indexOf("=");
+      if (eq <= 0) continue;
+      await session.defaultSession.cookies.set({
+        url: config.API_URL,
+        name: pair.slice(0, eq).trim(),
+        value: pair.slice(eq + 1).trim(),
+        path: "/",
+        httpOnly: true,
+      });
+    }
+  } catch (error) {
+    appendLog(`desktop session priming failed: ${error.message}`);
+  }
+}
+
 async function openApp(url) {
   if (quitting) return;
   if (splashTimer) {
@@ -430,6 +465,7 @@ async function startMonolith() {
     await runtime.up({
       trace: (stage, detail) => trace.mark(stage, detail),
     });
+    await primeDesktopLocalSession();
     await openApp(startUrl);
     trace.mark("ready");
   } finally {
@@ -655,6 +691,19 @@ async function bootstrap() {
         sawFirstData = true;
         trace.mark("first-data-response", `status=${details.statusCode}`);
       }
+    },
+  );
+  // Direct calls to the local API carry this install's desktop secret so the
+  // local-owner session path can tell the shell from any other loopback
+  // caller. The store value is read lazily: registration precedes
+  // ensureSecrets, requests only happen afterwards.
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: [`${config.API_URL}/*`] },
+    (details, callback) => {
+      if (secrets && secrets.desktopLocalSecret) {
+        details.requestHeaders["x-mytutoros-desktop-secret"] = secrets.desktopLocalSecret;
+      }
+      callback({ requestHeaders: details.requestHeaders });
     },
   );
   try {
@@ -1346,6 +1395,14 @@ async function smokeTest() {
     checks.push([
       "secrets created once",
       first.secrets.postgresPassword === second.secrets.postgresPassword && first.secrets.postgresPassword.length === 48,
+    ]);
+    checks.push([
+      "desktop local secret created once and reaches the API env",
+      first.secrets.desktopLocalSecret === second.secrets.desktopLocalSecret &&
+        typeof first.secrets.desktopLocalSecret === "string" &&
+        first.secrets.desktopLocalSecret.length >= 32 &&
+        config.platformEnv(home, first.secrets).MYTUTOROS_DESKTOP_LOCAL_SECRET ===
+          first.secrets.desktopLocalSecret,
     ]);
     const env = config.platformEnv(home, first.secrets);
     checks.push([
