@@ -9,7 +9,10 @@ the subagent capability drives them live, nothing is indexed.
 
 Local CLIs run on the host with the host user's credentials; remote backends
 use deployment-wide server configuration. Detection is therefore machine-
-global. Unavailable runtimes are not offered by the connection UI.
+global. Unavailable runtimes are not offered by the connection UI. Creating
+or messaging a local-CLI connection and syncing its catalog are admin-only
+(security audit F-4d82c784b2/F-869cf5ec34); remote backends keep the
+knowledge-module gate.
 """
 
 from __future__ import annotations
@@ -17,12 +20,18 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from mytutoros.api.routers.auth import require_admin
+from mytutoros.api.routers.auth import (
+    AUTH_ENABLED,
+    TokenPayload,
+    require_admin,
+    require_auth,
+)
 from mytutoros.multi_user.knowledge_access import account_kb_manager
 from mytutoros.services.subagent import (
     detect_all,
@@ -34,6 +43,51 @@ from mytutoros.services.subagent import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _is_admin_caller(caller: TokenPayload | None) -> bool:
+    """Whether this caller may drive a host CLI. Mirrors ``require_admin``:
+    with AUTH disabled every request is the synthetic local admin (the
+    single-user desktop owner flow), so the gate is open exactly there."""
+    if not AUTH_ENABLED:
+        return True
+    return caller is not None and getattr(caller, "role", None) == "admin"
+
+
+def _require_admin_for_local_cli(backend, caller: TokenPayload | None) -> None:
+    """403 for a non-admin using a local-CLI connection (audit F-4d82c784b2).
+
+    Remote backends keep the knowledge-module gate; only host CLIs — which
+    run with the host user's credentials and filesystem — are admin-only.
+    """
+    if backend is None or not getattr(backend, "local_cli", True):
+        return
+    if _is_admin_caller(caller):
+        return
+    raise HTTPException(status_code=403, detail="Admin access required")
+
+
+def _caller_workspace_root() -> Path:
+    from mytutoros.multi_user.paths import get_account_path_service
+
+    return Path(get_account_path_service().user_data_dir()).resolve()
+
+
+def _assert_cwd_confined(resolved: Path) -> None:
+    """Jail a non-admin caller's connection cwd to their own workspace.
+
+    Defense in depth behind the admin gate (which already refuses non-admin
+    local-CLI use outright): the stored cwd stays inside the caller's account
+    data, or an operator-configured link root, even if the gate is ever
+    narrowed. Admins are exempt — their connections are the host owner's own
+    machine — and the plain existence/allowlist check
+    (``assert_path_allowed``) always applies to everyone.
+    """
+    from mytutoros.services.rag.linked_kb import allowed_link_roots
+
+    roots = [_caller_workspace_root(), *allowed_link_roots()]
+    if not any(resolved == root or root in resolved.parents for root in roots):
+        raise ValueError("This folder is outside your workspace.")
 
 
 class ConnectSubagentRequest(BaseModel):
@@ -68,7 +122,7 @@ async def backend_options():
     return {"backends": [o.to_dict() for o in options]}
 
 
-@router.post("/backends/{kind}/sync")
+@router.post("/backends/{kind}/sync", dependencies=[Depends(require_admin)])
 async def sync_backend(kind: str):
     """Re-pull one backend's model catalog (the settings "sync" button).
 
@@ -117,8 +171,16 @@ async def list_connections():
 
 
 @router.post("/connections")
-async def create_connection(payload: ConnectSubagentRequest):
-    """Connect a local or remote subagent as a selectable KB."""
+async def create_connection(
+    payload: ConnectSubagentRequest,
+    caller: TokenPayload | None = Depends(require_auth),
+):
+    """Connect a local or remote subagent as a selectable KB.
+
+    A local CLI executes on the host as the app user, so creating one is
+    admin-only (audit F-4d82c784b2); a non-admin cwd is additionally jailed
+    to the caller's workspace before that gate is evaluated.
+    """
     name = (payload.name or "").strip()
     agent_kind = (payload.agent_kind or "").strip()
     if not name or not agent_kind:
@@ -135,9 +197,14 @@ async def create_connection(payload: ConnectSubagentRequest):
         try:
             from mytutoros.services.rag.linked_kb import assert_path_allowed
 
-            resolved_cwd = str(assert_path_allowed(raw_cwd))
+            resolved = assert_path_allowed(raw_cwd)
+            if not _is_admin_caller(caller):
+                _assert_cwd_confined(resolved)
+            resolved_cwd = str(resolved)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    _require_admin_for_local_cli(backend, caller)
 
     from mytutoros.modules.catalog import require_module
 
@@ -189,7 +256,11 @@ def _ndjson(obj: dict) -> str:
 
 
 @router.post("/connections/{name}/message")
-async def message_connection(name: str, payload: SubagentMessageRequest):
+async def message_connection(
+    name: str,
+    payload: SubagentMessageRequest,
+    caller: TokenPayload | None = Depends(require_auth),
+):
     """Send a message straight to a connected subagent and stream its run.
 
     This is the sidebar's "talk to the agent directly" path: it resumes the same
@@ -221,6 +292,11 @@ async def message_connection(name: str, payload: SubagentMessageRequest):
     backend = get_backend(kind)
     if backend is None:
         raise HTTPException(status_code=400, detail=f"Unknown agent kind: {kind!r}")
+
+    # Messaging a local CLI drives the host agent directly (audit
+    # F-4d82c784b2): admin-only, whatever permission mode is stored. The
+    # mode refusal for non-admins is subsumed by this gate on this router.
+    _require_admin_for_local_cli(backend, caller)
 
     config = load_subagent_settings().backend(kind)
     skey = session_key(payload.chat_session_id, name) if payload.chat_session_id else ""
