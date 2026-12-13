@@ -89,7 +89,7 @@ def test_probe_rejects_pageindex(tmp_path: Path) -> None:
 
 
 def test_probe_errors_when_no_index(tmp_path: Path) -> None:
-    result = probe_linked_folder(str(tmp_path), "llamaindex")
+    result = probe_linked_folder(str(tmp_path), "llamaindex", allow_unlisted=True)
     assert not result.ok
     assert result.error
 
@@ -99,7 +99,7 @@ def test_probe_finds_ready_llamaindex_index(tmp_path: Path, monkeypatch) -> None
     # Current embedding matches what the index was built with.
     monkeypatch.setattr(emb_sig, "signature_from_embedding_config", lambda: _SIG)
 
-    result = probe_linked_folder(str(tmp_path), "llamaindex")
+    result = probe_linked_folder(str(tmp_path), "llamaindex", allow_unlisted=True)
     assert result.ok
     assert result.version == "version-1"
     assert result.doc_count == 3
@@ -111,7 +111,7 @@ def test_probe_warns_on_embedding_mismatch(tmp_path: Path, monkeypatch) -> None:
     _write_llamaindex_index(tmp_path, signature="0000different0000")
     monkeypatch.setattr(emb_sig, "signature_from_embedding_config", lambda: _SIG)
 
-    result = probe_linked_folder(str(tmp_path), "llamaindex")
+    result = probe_linked_folder(str(tmp_path), "llamaindex", allow_unlisted=True)
     # A mismatch is a warning, not a hard block — the user may switch models.
     assert result.ok
     assert result.embedding.compatible is False
@@ -123,7 +123,7 @@ def test_probe_unverifiable_embedding_is_a_warning(tmp_path: Path, monkeypatch) 
     # No embedding configured → can't verify compatibility.
     monkeypatch.setattr(emb_sig, "signature_from_embedding_config", lambda: None)
 
-    result = probe_linked_folder(str(tmp_path), "llamaindex")
+    result = probe_linked_folder(str(tmp_path), "llamaindex", allow_unlisted=True)
     assert result.ok
     assert result.embedding.compatible is None
     assert result.warnings
@@ -133,14 +133,32 @@ def test_probe_rejects_wrong_engine(tmp_path: Path) -> None:
     # A llamaindex-style index (docstore.json) probed as lightrag should fail:
     # lightrag's ready-marker globs won't match, so no ready version is found.
     _write_llamaindex_index(tmp_path, signature=_SIG.hash())
-    result = probe_linked_folder(str(tmp_path), "lightrag")
+    result = probe_linked_folder(str(tmp_path), "lightrag", allow_unlisted=True)
     assert not result.ok
 
 
-def test_assert_path_allowed_default_permissive(tmp_path: Path) -> None:
+def test_assert_path_allowed_fails_closed_without_roots(tmp_path: Path, monkeypatch) -> None:
+    # Audit #79: with no configured roots, a non-admin caller must not be
+    # able to link an arbitrary server folder (fail open was the defect).
+    # An admin caller (allow_unlisted) still may.
+    monkeypatch.delenv("MYTUTOROS_LINKED_FOLDER_ROOTS", raising=False)
     folder = tmp_path / "vault"
     folder.mkdir()
-    assert assert_path_allowed(str(folder)) == folder.resolve()
+    with pytest.raises(ValueError):
+        assert_path_allowed(str(folder))
+    assert assert_path_allowed(str(folder), allow_unlisted=True) == folder.resolve()
+
+
+def test_probe_enforces_allowlist_internally(tmp_path: Path, monkeypatch) -> None:
+    # The probe itself must not inspect/disclose a folder the caller may
+    # not link (audit #79): no version/doc_count for unlisted paths.
+    monkeypatch.delenv("MYTUTOROS_LINKED_FOLDER_ROOTS", raising=False)
+    _write_llamaindex_index(tmp_path, signature=_SIG.hash(), docs=2)
+    result = probe_linked_folder(str(tmp_path), "llamaindex")
+    assert not result.ok
+    assert result.error
+    assert result.version is None
+    assert result.doc_count is None
 
 
 def test_assert_path_allowed_rejects_missing(tmp_path: Path) -> None:
@@ -160,3 +178,5 @@ def test_assert_path_allowed_enforces_allowlist(tmp_path: Path, monkeypatch) -> 
     assert assert_path_allowed(str(inside)) == inside.resolve()
     with pytest.raises(ValueError):
         assert_path_allowed(str(outside))
+    # Admin callers bypass the roots jail (their own machine, by design).
+    assert assert_path_allowed(str(outside), allow_unlisted=True) == outside.resolve()

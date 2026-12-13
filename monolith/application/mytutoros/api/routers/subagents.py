@@ -81,9 +81,9 @@ def _assert_cwd_confined(resolved: Path) -> None:
     Defense in depth behind the admin gate (which already refuses non-admin
     local-CLI use outright): the stored cwd stays inside the caller's account
     data, or an operator-configured link root, even if the gate is ever
-    narrowed. Admins are exempt — their connections are the host owner's own
-    machine — and the plain existence/allowlist check
-    (``assert_path_allowed``) always applies to everyone.
+    narrowed. Admins are exempt - their connections are the host owner's own
+    machine. The plain existence check (``assert_path_allowed``) always
+    applies to everyone; this confinement check is the non-admin jail.
     """
     from mytutoros.services.rag.linked_kb import allowed_link_roots
 
@@ -199,7 +199,11 @@ async def create_connection(
         try:
             from mytutoros.services.rag.linked_kb import assert_path_allowed
 
-            resolved = assert_path_allowed(raw_cwd)
+            # allow_unlisted: the linking allowlist's fail-closed default is
+            # for KB linking; here the non-admin jail is _assert_cwd_confined
+            # below (workspace + configured roots), so keep the plain
+            # existence/optional-jail resolution for cwd selection.
+            resolved = assert_path_allowed(raw_cwd, allow_unlisted=True)
             if not _is_admin_caller(caller):
                 _assert_cwd_confined(resolved)
             resolved_cwd = str(resolved)

@@ -1955,30 +1955,34 @@ class KnowledgeBaseManager:
 
         return True
 
-    def link_folder(self, kb_name: str, folder_path: str) -> dict:
+    def link_folder(self, kb_name: str, folder_path: str, *, allow_unlisted: bool = False) -> dict:
         """
         Link a local folder to a knowledge base.
 
         Args:
             kb_name: Knowledge base name
             folder_path: Path to local folder (supports ~, relative paths)
+            allow_unlisted: Privileged (admin) caller — bypasses the
+                linking allowlist. Non-privileged callers must stay inside
+                MYTUTOROS_LINKED_FOLDER_ROOTS and are rejected when no
+                roots are configured (fail closed; audit #25/#31/#79).
 
         Returns:
             Dict with folder info including id, path, and file count
 
         Raises:
-            ValueError: If KB not found or folder doesn't exist
+            ValueError: If KB not found, folder doesn't exist, or the
+                folder is outside the locations allowed for linking
         """
         if kb_name not in self.list_knowledge_bases():
             raise ValueError(f"Knowledge base not found: {kb_name}")
 
-        # Normalize path (cross-platform: handles ~, relative paths, etc.)
-        folder = Path(folder_path).expanduser().resolve()
+        # Enforce the linking allowlist here (service layer) so no caller
+        # can register an arbitrary server folder by skipping the route
+        # check. Resolves ~ / relative paths and symlinks.
+        from mytutoros.services.rag.linked_kb import assert_path_allowed
 
-        if not folder.exists():
-            raise ValueError(f"Folder does not exist: {folder}")
-        if not folder.is_dir():
-            raise ValueError(f"Path is not a directory: {folder}")
+        folder = assert_path_allowed(folder_path, allow_unlisted=allow_unlisted)
 
         files = FileTypeRouter.collect_supported_files(folder, recursive=True)
 
