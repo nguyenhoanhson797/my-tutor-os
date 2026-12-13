@@ -37,6 +37,7 @@ from mytutoros.services.subagent import (
     detect_all,
     list_backend_kinds,
     load_subagent_settings,
+    may_drive_local_cli,
     save_subagent_settings,
     settings_from_dict,
 )
@@ -46,12 +47,13 @@ router = APIRouter()
 
 
 def _is_admin_caller(caller: TokenPayload | None) -> bool:
-    """Whether this caller may drive a host CLI. Mirrors ``require_admin``:
-    with AUTH disabled every request is the synthetic local admin (the
-    single-user desktop owner flow), so the gate is open exactly there."""
-    if not AUTH_ENABLED:
-        return True
-    return caller is not None and getattr(caller, "role", None) == "admin"
+    """Whether this caller may drive a host CLI. Thin delegate to the
+    canonical predicate (slice 1c): semantics unchanged — with AUTH
+    disabled every request is the synthetic local admin (the single-user
+    desktop owner flow), so the gate is open exactly there. This router's
+    own ``AUTH_ENABLED`` module value is passed through so existing patch
+    points keep working."""
+    return may_drive_local_cli(caller, auth_enabled=AUTH_ENABLED)
 
 
 def _require_admin_for_local_cli(backend, caller: TokenPayload | None) -> None:

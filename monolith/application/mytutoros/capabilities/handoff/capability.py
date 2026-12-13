@@ -364,7 +364,11 @@ class HandoffCapability(TurnCapability):
     ) -> tuple[_Writer, str]:
         from mytutoros.knowledge.kb_types import SUBAGENT_KB_TYPE
         from mytutoros.multi_user.knowledge_access import resolve_kb_metadata
-        from mytutoros.services.subagent import get_backend, load_subagent_settings
+        from mytutoros.services.subagent import (
+            get_backend,
+            load_subagent_settings,
+            may_drive_local_cli,
+        )
         from mytutoros.services.subagent.sessions import remember_session
 
         meta = resolve_kb_metadata(connection)
@@ -380,7 +384,7 @@ class HandoffCapability(TurnCapability):
         # caller's cwd/config — a learner-triggered handoff must not drive a
         # local CLI with the host user's credentials. Remote kinds keep the
         # knowledge-module gate, exactly as the router scopes it.
-        if getattr(backend, "local_cli", True) and not _may_drive_local_cli():
+        if getattr(backend, "local_cli", True) and not may_drive_local_cli():
             raise HandoffError("Admin access required to hand this turn to a local agent CLI.")
         name = str(meta.get("name") or connection)
         cwd = str(meta.get("cwd") or "").strip()
@@ -490,25 +494,6 @@ class _AgentRelay:
         while self.open_tools:
             _, call_id = self.open_tools.pop(0)
             await self.writer.tool_result(call_id, self.tool_names.pop(call_id, "tool"), "")
-
-
-def _may_drive_local_cli() -> bool:
-    """Whether this caller may drive a host CLI through handoff.
-
-    Mirrors the subagents router's ``_is_admin_caller`` (#386): with AUTH
-    disabled the turn belongs to the synthetic local admin (single-user
-    desktop owner flow); with AUTH enabled only a real admin current user
-    qualifies — no user context fails closed rather than falling back to
-    the local-admin default.
-    """
-    from mytutoros.services.auth import AUTH_ENABLED
-
-    if not AUTH_ENABLED:
-        return True
-    from mytutoros.multi_user.context import get_current_user_or_none
-
-    user = get_current_user_or_none()
-    return bool(user is not None and user.is_admin)
 
 
 def _session(context: UnifiedContext, connection: str) -> tuple[str, str | None]:
