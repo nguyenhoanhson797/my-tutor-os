@@ -15,6 +15,7 @@ import json
 import logging
 import time
 from typing import Any, List, Literal, Optional
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response, StreamingResponse
@@ -1966,6 +1967,83 @@ async def apply_catalog(payload: CatalogPayload | None = None):
     }
 
 
+def _endpoint_key(url: str):
+    """The identity of an endpoint for binding: scheme, host, port and path, nothing else."""
+    parsed = urlsplit((url or "").strip())
+    try:
+        port = parsed.port
+    except ValueError:
+        return ("invalid", (url or "").strip().lower())
+    if port is None:
+        port = 443 if parsed.scheme.lower() == "https" else 80 if parsed.scheme.lower() == "http" else None
+    return (
+        parsed.scheme.lower(),
+        (parsed.hostname or "").lower(),
+        port,
+        parsed.path.rstrip("/"),
+    )
+
+
+def _bind_stored_endpoint(caller_url: str, stored_url: str | None) -> str:
+    """The URL a restored (masked) stored secret may be sent to: its own stored endpoint.
+
+    A mask in the payload means the credential is restored from the stored profile/connection
+    by ID, while the base URL in the same payload is caller-chosen. Without this binding, any
+    caller able to reach the route could have a stored key sent to an arbitrary server they
+    control, and the key would travel in the auth header. A fresh key typed into the form is
+    the caller's own key and keeps the test-any-endpoint flow; a stored key must first be
+    saved against a new endpoint (which rebinds it) before it may be tested there. An absent
+    caller URL falls back to the stored endpoint; a profile with no stored endpoint has
+    nothing to bind to and keeps the caller's URL.
+    """
+    stored = (stored_url or "").strip()
+    caller = (caller_url or "").strip()
+    if not stored:
+        return caller
+    if not caller:
+        return stored
+    if _endpoint_key(caller) != _endpoint_key(stored):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Saved credentials can only be sent to their saved endpoint. "
+                "Save the endpoint first, or enter the key again."
+            ),
+        )
+    return caller
+
+
+def _payload_has_mask(payload: ProviderProbePayload) -> bool:
+    """Whether any credential in the payload is a mask, i.e. a stored secret to restore."""
+    api_key = payload.api_key
+    if api_key == CATALOG_SECRET_MASK or (
+        isinstance(api_key, list) and CATALOG_SECRET_MASK in api_key
+    ):
+        return True
+    headers = payload.extra_headers
+    if isinstance(headers, str):
+        try:
+            headers = json.loads(headers)
+        except ValueError:
+            return False
+    return isinstance(headers, dict) and CATALOG_SECRET_MASK in headers.values()
+
+
+def _stored_profile_url(source: dict, payload: ProviderProbePayload) -> str | None:
+    """The stored base URL of the connection/profile a masked payload resolves its secret from."""
+    if payload.connection_id:
+        for connection in source.get("connections", []) or []:
+            if isinstance(connection, dict) and connection.get("id") == payload.connection_id:
+                return str(connection.get("base_url") or "")
+        return None
+    if payload.profile_id:
+        service = (source.get("services", {}) or {}).get(payload.service, {}) or {}
+        for profile in service.get("profiles", []) or []:
+            if isinstance(profile, dict) and profile.get("id") == payload.profile_id:
+                return str(profile.get("base_url") or "")
+    return None
+
+
 @router.post("/test-provider")
 async def test_provider_connection(payload: ProviderProbePayload):
     """Test current form credentials, resolving masks from draft/live settings by ID."""
@@ -2005,12 +2083,19 @@ async def test_provider_connection(payload: ProviderProbePayload):
         raise HTTPException(
             status_code=400, detail="Saved credentials were not found. Enter the key again."
         )
+    probe_base_url = payload.base_url
+    if _payload_has_mask(payload):
+        # The key (or a header credential) is restored from storage by ID; it may only be
+        # sent to that profile/connection's own stored endpoint, never to a caller URL.
+        probe_base_url = _bind_stored_endpoint(
+            payload.base_url, _stored_profile_url(source, payload)
+        )
     if payload.service == "search":
         return await probe_search_provider(
-            payload.binding, payload.base_url, key, proxy=payload.proxy
+            payload.binding, probe_base_url, key, proxy=payload.proxy
         )
     return await probe_provider(
-        payload.binding, payload.base_url, key, payload.api_format, headers, payload.api_version
+        payload.binding, probe_base_url, key, payload.api_format, headers, payload.api_version
     )
 
 
@@ -2047,6 +2132,12 @@ async def fetch_models_from_provider(payload: FetchModelsPayload):
         )
         if api_key == CATALOG_SECRET_MASK:
             api_key = profile.get("api_key") if profile else None
+            if profile:
+                # The restored stored key may only travel to its profile's own endpoint,
+                # never to a caller-supplied base URL (see _bind_stored_endpoint).
+                base_url = _bind_stored_endpoint(
+                    base_url, str(profile.get("base_url") or "")
+                )
         if not api_format and profile:
             api_format = str(profile.get("api_format") or "")
 

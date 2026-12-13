@@ -134,6 +134,31 @@ def resolve_metadata(user: Layer, workspace: Layer, *, allow_platform_key: bool,
     )
 
 
+#: Trust order of the layers that can supply a base URL or a key: a member's own row is the
+#: least trusted, the operator's environment the most. A key may be sent to a URL some other
+#: layer chose only when that layer is at least as trusted as the key's layer: the member's own
+#: key may go to the workspace or environment endpoint the deployment resolved for the turn
+#: (contract 04 per-field precedence), but a workspace or platform key must never follow a
+#: member-chosen URL, or the member could point the higher layer's key at a server they control.
+_LAYER_TRUST = {USER: 0, WORKSPACE: 1, PLATFORM: 2, ENV: 2}
+
+
+def _require_key_url_binding(metadata):
+    """Refuse a credential whose base URL came from a less trusted layer than its key.
+
+    An absent base URL (``NONE``) is not a mismatch: the send sites fall back to the provider
+    catalog default, an endpoint no layer chose. The refusal names no URL and no key.
+    """
+    if metadata.key_source == NONE or metadata.base_url_source == NONE:
+        return
+    if _LAYER_TRUST.get(metadata.base_url_source, 0) < _LAYER_TRUST.get(metadata.key_source, 0):
+        raise PlatformError(
+            "provider_unavailable",
+            "The saved provider key cannot be used with this endpoint",
+            details={"reason": "key_url_layer_mismatch"},
+        )
+
+
 def resolve_credential(
     user: Layer,
     workspace: Layer,
@@ -147,11 +172,15 @@ def resolve_credential(
     """The turn path: metadata plus the winning key, decrypted from its own row.
 
     A sealed value that fails to open is a configuration error, not a reason to fall back to a
-    different layer: silently using another key would bill the wrong owner (gate R6).
+    different layer: silently using another key would bill the wrong owner (gate R6). The winning
+    key is likewise never sent to a base URL a less trusted layer supplied
+    (:func:`_require_key_url_binding`): per-field precedence decides WHICH layer pays, this decides
+    whether that layer's key may travel to the resolved endpoint at all.
     """
     metadata = resolve_metadata(
         user, workspace, allow_platform_key=allow_platform_key, environ=environ
     )
+    _require_key_url_binding(metadata)
     if metadata.key_source == PLATFORM:
         api_key = (
             (os.environ if environ is None else environ).get("PLATFORM_LLM_API_KEY", "").strip()

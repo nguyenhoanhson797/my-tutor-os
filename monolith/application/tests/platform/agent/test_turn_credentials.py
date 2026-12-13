@@ -161,6 +161,45 @@ def test_a_stored_base_url_is_checked_again_before_the_client_is_built(captured)
     assert "config" not in captured
 
 
+def test_a_member_url_with_a_workspace_key_refuses_at_send_and_test_sites(captured, monkeypatch):
+    # #37/#38/#61: the member's row sets only the endpoint, the workspace row pays. Neither
+    # the turn (send) nor the settings test-connection may send the workspace key there.
+    from mytutoros.platform.agent import settings_service
+
+    monkeypatch.setattr(turn_credentials, "require_safe_endpoint", lambda url: url)
+    rows = [
+        _row("user", base_url="https://member.example.test/v1"),
+        _row("workspace", sealed=_sealed(), last4="cdef"),
+    ]
+    with pytest.raises(PlatformError) as refused:
+        _resolve(rows)
+    assert refused.value.details["reason"] == "key_url_layer_mismatch"
+    assert "config" not in captured
+
+    with pytest.raises(PlatformError) as refused:
+        settings_service.resolved_endpoint(
+            _Session(rows=rows), ActorContext(MEMBER, TENANT, uuid4())
+        )
+    assert refused.value.details["reason"] == "key_url_layer_mismatch"
+
+
+def test_a_workspace_url_with_the_workspace_key_still_resolves(captured, monkeypatch):
+    monkeypatch.setattr(turn_credentials, "require_safe_endpoint", lambda url: url)
+    resolved = _resolve(
+        [
+            _row(
+                "workspace",
+                base_url="https://ws.example.test/v1",
+                sealed=_sealed(),
+                last4="cdef",
+            )
+        ]
+    )
+    assert resolved.billing == "byok"
+    assert resolved.base_url == "https://ws.example.test/v1"
+    assert resolved.api_key == SECRET
+
+
 def test_missing_settings_refuse_with_not_configured(captured):
     with pytest.raises(PlatformError) as refused:
         _resolve()

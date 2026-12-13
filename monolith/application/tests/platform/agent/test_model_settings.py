@@ -112,6 +112,79 @@ def test_credential_decrypts_the_winning_layer_only():
     assert from_workspace.key_source == "workspace"
 
 
+def test_a_member_url_cannot_take_a_workspace_or_platform_key():
+    # The member's own row supplies only the base URL; the winning key belongs to a higher
+    # layer. Sending it to the member-chosen endpoint would hand the workspace/platform key
+    # to a server the member controls, so the credential refuses before any decryption.
+    env = _environ()
+    member_url = Layer(base_url="https://member.example/v1")
+    workspace_key = Layer(
+        provider="openai",
+        key_ciphertext=_sealed(scope=TENANT, key="sk-ws-key-0002"),
+        key_last4="0002",
+    )
+    with pytest.raises(PlatformError) as refused:
+        resolve_credential(
+            member_url, workspace_key, tenant_id=TENANT, user_id=USER,
+            allow_platform_key=False, environ=env,
+        )
+    assert refused.value.details["reason"] == "key_url_layer_mismatch"
+
+    with pytest.raises(PlatformError) as refused:
+        resolve_credential(
+            member_url, Layer(), tenant_id=TENANT, user_id=USER,
+            allow_platform_key=True, environ=env,
+        )
+    assert refused.value.details["reason"] == "key_url_layer_mismatch"
+
+    workspace_url = Layer(base_url="https://member.example/v1")
+    with pytest.raises(PlatformError) as refused:
+        resolve_credential(
+            Layer(), workspace_url, tenant_id=TENANT, user_id=USER,
+            allow_platform_key=True, environ=env,
+        )
+    assert refused.value.details["reason"] == "key_url_layer_mismatch"
+
+
+def test_same_layer_and_higher_layer_urls_still_resolve():
+    # Same-layer pairs, and a member key going to a workspace/environment endpoint (the
+    # documented per-field precedence), keep working exactly as before.
+    env = _environ()
+    user = Layer(
+        provider="openai",
+        base_url="https://user.example/v1",
+        key_ciphertext=_sealed(key="sk-user-key-0001"),
+        key_last4="0001",
+    )
+    resolved = resolve_credential(
+        user, Layer(), tenant_id=TENANT, user_id=USER, allow_platform_key=False, environ=env
+    )
+    assert resolved.api_key == "sk-user-key-0001"
+
+    workspace = Layer(
+        provider="openai",
+        base_url="https://ws.example/v1",
+        key_ciphertext=_sealed(scope=TENANT, key="sk-ws-key-0002"),
+        key_last4="0002",
+    )
+    resolved = resolve_credential(
+        Layer(), workspace, tenant_id=TENANT, user_id=USER,
+        allow_platform_key=False, environ=env,
+    )
+    assert resolved.api_key == "sk-ws-key-0002"
+
+    # A member key with no member URL uses the workspace URL, as contract 04 resolved before.
+    user_no_url = Layer(
+        provider="openai", key_ciphertext=_sealed(key="sk-user-key-0001"), key_last4="0001"
+    )
+    resolved = resolve_credential(
+        user_no_url, workspace, tenant_id=TENANT, user_id=USER,
+        allow_platform_key=False, environ=env,
+    )
+    assert resolved.api_key == "sk-user-key-0001"
+    assert resolved.base_url == "https://ws.example/v1"
+
+
 def test_a_failing_user_key_does_not_fall_back_to_the_workspace_key():
     # R6: silently billing the workspace would be the wrong owner.
     env = _environ()
