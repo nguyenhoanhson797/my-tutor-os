@@ -136,6 +136,7 @@ async def _run_dispatch(
     retrieve_meta_factory: Any = None,
     tool_timeout: float | None = None,
     tool_max_retries: int = 0,
+    offered_tool_names: Any = None,
 ) -> list[StreamEvent]:
     """Dispatch through a real StreamBus and return everything it emitted."""
     bus = StreamBus()
@@ -160,6 +161,7 @@ async def _run_dispatch(
         retrieve_meta_factory=retrieve_meta_factory,
         tool_timeout=tool_timeout,
         tool_max_retries=tool_max_retries,
+        offered_tool_names=offered_tool_names,
     )
     await bus.close()
     await consumer
@@ -472,3 +474,101 @@ async def test_intermediate_progress_from_non_retrieve_tool_reaches_stream() -> 
         if _call_id_of(e) == call_id and e.type == StreamEventType.PROGRESS
     ]
     assert ordered == ["call_status", "tool_log", "call_status"]
+
+
+# --- offered-tool allowlist at dispatch (audit X-fbc72fe9a9) -------------------
+#
+# A partner/chat turn may only execute tools actually offered to the model
+# this turn. A model (possibly steered by an untrusted sender) that emits a
+# call for a non-offered built-in such as ``exec`` must be refused at dispatch,
+# before the registry executes anything. Callers that pass no offered set keep
+# the legacy behaviour.
+
+
+class _RecordingRegistry:
+    def __init__(self) -> None:
+        self.executed: list[str] = []
+
+    def get(self, name: str) -> Any:
+        if name not in {"exec", "rag"}:
+            return None
+
+        class _Tool:
+            def get_definition(self) -> ToolDefinition:
+                return ToolDefinition(name=name, description="tool", parameters=[])
+
+        return _Tool()
+
+    async def execute(self, name: str, **kwargs: Any) -> ToolResult:
+        self.executed.append(name)
+        return ToolResult(content=f"ran {name}", success=True)
+
+
+async def _dispatch_outcome(tool_calls: list[dict[str, Any]], *, registry: Any, offered: Any):
+    bus = StreamBus()
+    events: list[StreamEvent] = []
+
+    async def _consume() -> None:
+        async for event in bus.subscribe():
+            events.append(event)
+
+    consumer = asyncio.create_task(_consume())
+    await asyncio.sleep(0)
+    outcome = await dispatch_tool_calls(
+        tool_calls=tool_calls,
+        context=UnifiedContext(session_id="s1", user_message="hi"),
+        stream=bus,
+        source="chat",
+        stage="responding",
+        iteration_index=0,
+        registry=registry,
+        offered_tool_names=offered,
+    )
+    await bus.close()
+    await consumer
+    return outcome
+
+
+@pytest.mark.asyncio
+async def test_unoffered_exec_call_is_refused_before_execution() -> None:
+    registry = _RecordingRegistry()
+    outcome = await _dispatch_outcome(
+        [
+            {"id": "c1", "name": "exec", "arguments": '{"code": "whoami"}'},
+            {"id": "c2", "name": "rag", "arguments": '{"query": "x"}'},
+        ],
+        registry=registry,
+        offered={"rag"},
+    )
+
+    assert registry.executed == ["rag"]
+    by_id = {m["tool_call_id"]: m for m in outcome.tool_messages}
+    assert "not offered" in by_id["c1"]["content"]
+    assert outcome.tool_metadata_by_id["c1"]["error"] == "tool_not_offered"
+    assert by_id["c2"]["content"] == "ran rag"
+
+
+@pytest.mark.asyncio
+async def test_offered_exec_call_still_executes() -> None:
+    registry = _RecordingRegistry()
+    outcome = await _dispatch_outcome(
+        [{"id": "c1", "name": "exec", "arguments": '{"code": "whoami"}'}],
+        registry=registry,
+        offered={"exec"},
+    )
+
+    assert registry.executed == ["exec"]
+    assert outcome.tool_messages[0]["content"] == "ran exec"
+
+
+@pytest.mark.asyncio
+async def test_no_offered_set_keeps_legacy_dispatch_behaviour() -> None:
+    registry = _RecordingRegistry()
+    outcome = await _dispatch_outcome(
+        [{"id": "c1", "name": "exec", "arguments": '{"code": "whoami"}'}],
+        registry=registry,
+        offered=None,
+    )
+
+    assert registry.executed == ["exec"]
+    assert outcome.tool_messages[0]["content"] == "ran exec"

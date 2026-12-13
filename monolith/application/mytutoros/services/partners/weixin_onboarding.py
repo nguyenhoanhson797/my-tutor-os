@@ -295,14 +295,27 @@ async def _persist_token(partner_id: str, outcome: QrOutcome) -> None:
         raise RuntimeError("Partner not found")
     channels = dict(getattr(existing, "channels", None) or {})
     entry = dict(channels.get(CHANNEL) or {})
+    # The allowlist is seeded from the proven scanner identity, never "*"
+    # (audit X-fbc72fe9a9): a wildcard persisted at QR-bind time lets any
+    # WeChat sender drive the partner turn forever. An empty allow_from
+    # means "deny everyone" (ChannelManager skips the listener), so when the
+    # scan proves no identity and no specific allowlist exists yet, fail
+    # closed instead of minting an open binding. A pre-existing "*" from an
+    # earlier bind is stripped on rescan rather than carried forward.
+    scanner = (outcome.user_id or "").strip()
+    allow_from = [item for item in entry.get("allow_from", []) or [] if item and item != "*"]
+    if scanner and scanner not in allow_from:
+        allow_from.append(scanner)
+    if not allow_from:
+        raise RuntimeError(
+            "WeChat confirmed the login but returned no scanner identity; "
+            "refusing to persist an open allow_from"
+        )
     entry["token"] = outcome.token
     if outcome.base_url:
         entry["base_url"] = outcome.base_url
     entry["enabled"] = True
-    # An empty allow_from means "deny everyone" and ChannelManager skips the
-    # listener entirely. A QR-created binding must be usable immediately;
-    # owners can narrow this list after the first message reveals an id.
-    entry["allow_from"] = [item for item in entry.get("allow_from", []) or [] if item] or ["*"]
+    entry["allow_from"] = allow_from
     channels[CHANNEL] = entry
     existing.channels = channels
     manager.save_config(partner_id, existing)

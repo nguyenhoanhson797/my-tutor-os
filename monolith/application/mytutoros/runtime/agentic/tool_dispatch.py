@@ -20,7 +20,7 @@ messages, accumulated sources, and pause/terminate signals for the loop.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 import json
 import logging
@@ -145,9 +145,23 @@ async def dispatch_tool_calls(
     trace_id_prefix: str = "iter",
     tool_timeout: float | None = None,
     tool_max_retries: int = 0,
+    offered_tool_names: Iterable[str] | None = None,
 ) -> DispatchOutcome:
-    """Execute tool calls in parallel and assemble a :class:`DispatchOutcome`."""
+    """Execute tool calls in parallel and assemble a :class:`DispatchOutcome`.
+
+    ``offered_tool_names``, when given, is the turn's offered-tool allowlist
+    (audit X-fbc72fe9a9): a call whose canonical name is not in it is refused
+    before execution, so a model — possibly steered by an untrusted sender —
+    cannot reach a tool the turn never offered (e.g. a host ``exec``) merely
+    by emitting its name. ``None`` keeps the legacy behaviour for callers
+    that have no offered set to enforce.
+    """
     registry = registry or get_tool_registry()
+    offered_canonical: frozenset[str] | None = None
+    if offered_tool_names is not None:
+        offered_canonical = frozenset(
+            _resolve_tool_request(registry, str(name), {})[0] for name in offered_tool_names
+        )
 
     skipped_calls = tool_calls[MAX_PARALLEL_TOOL_CALLS:]
     if len(tool_calls) > MAX_PARALLEL_TOOL_CALLS:
@@ -230,6 +244,18 @@ async def dispatch_tool_calls(
                 tool_name=prepared[tool_index][1],
             )
         _tcid, tool_name, exec_args = prepared[tool_index]
+        if offered_canonical is not None:
+            canonical_name, _resolved = _resolve_tool_request(
+                registry, tool_name, raw_args[tool_index]
+            )
+            if canonical_name not in offered_canonical:
+                return await _not_offered_refusal(
+                    tool_name=tool_name,
+                    stream=stream,
+                    source=source,
+                    stage=stage,
+                    trace_meta=per_tool_trace_meta[tool_index],
+                )
         rejection = await _reject_if_args_missing(
             registry=registry,
             tool_name=tool_name,
@@ -430,6 +456,49 @@ def _duplicate_stub_result(
     return {
         "result_text": result_text,
         "sources": [],
+    }
+
+
+async def _not_offered_refusal(
+    *,
+    tool_name: str,
+    stream: StreamBus,
+    source: str,
+    stage: str,
+    trace_meta: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Refuse a call for a tool this turn never offered (audit X-fbc72fe9a9).
+
+    Same terminal shape as the missing-args rejection: the sub-trace closes
+    with ``call_state="error"`` via ``progress`` (never a stream ERROR, which
+    a partner turn would treat as a transport failure and re-run), and the
+    model gets a tool result it can correct from next round.
+    """
+    message = (
+        f"Tool '{tool_name}' is not available in this conversation: it was "
+        "not offered to the model this turn, so the call was not executed. "
+        "Only tools offered for this turn can be called."
+    )
+    logger.warning("Rejected %s before dispatch: tool not offered this turn", tool_name)
+    if trace_meta is not None:
+        await stream.progress(
+            f"{tool_name} not dispatched: tool not offered this turn",
+            source=source,
+            stage=stage,
+            metadata=derive_trace_metadata(
+                trace_meta,
+                trace_kind="call_status",
+                call_state="error",
+                error=message,
+            ),
+        )
+    return {
+        "result_text": message,
+        "success": False,
+        "sources": [],
+        "metadata": {"error": "tool_not_offered"},
+        "terminate_turn": False,
+        "pause_for_user": None,
     }
 
 

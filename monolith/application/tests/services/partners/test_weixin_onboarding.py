@@ -164,7 +164,14 @@ async def test_a_confirmed_scan_writes_the_token_into_the_channel_config(
 ) -> None:
     _stub_exchange(
         monkeypatch,
-        outcomes=[QrOutcome(status="confirmed", token="bot-token", base_url="https://edge")],
+        outcomes=[
+            QrOutcome(
+                status="confirmed",
+                token="bot-token",
+                base_url="https://edge",
+                user_id="scanner-1",
+            )
+        ],
     )
     started = await weixin_onboarding.start_login("p1")
 
@@ -174,7 +181,8 @@ async def test_a_confirmed_scan_writes_the_token_into_the_channel_config(
     assert stub_partner["channels"]["weixin"]["token"] == "bot-token"
     assert stub_partner["channels"]["weixin"]["base_url"] == "https://edge"
     assert stub_partner["channels"]["weixin"]["enabled"] is True
-    assert stub_partner["channels"]["weixin"]["allow_from"] == ["*"]
+    # Audit X-fbc72fe9a9: the proven scanner identity is persisted, never "*".
+    assert stub_partner["channels"]["weixin"]["allow_from"] == ["scanner-1"]
     assert stub_partner["written"] is True
 
 
@@ -211,7 +219,10 @@ async def test_a_running_partner_reloads_with_the_new_identity(monkeypatch) -> N
 
     manager = _Manager()
     monkeypatch.setattr("mytutoros.services.partners.manager.get_partner_manager", lambda: manager)
-    _stub_exchange(monkeypatch, outcomes=[QrOutcome(status="confirmed", token="live-token")])
+    _stub_exchange(
+        monkeypatch,
+        outcomes=[QrOutcome(status="confirmed", token="live-token", user_id="scanner-1")],
+    )
 
     started = await weixin_onboarding.start_login("p1")
     status = await weixin_onboarding.poll_login("p1", started["session_id"])
@@ -219,7 +230,52 @@ async def test_a_running_partner_reloads_with_the_new_identity(monkeypatch) -> N
     assert status["status"] == "confirmed"
     assert manager.reloaded_with == "live-token"
     assert manager.instance.config.channels["weixin"]["enabled"] is True
-    assert manager.instance.config.channels["weixin"]["allow_from"] == ["*"]
+    assert manager.instance.config.channels["weixin"]["allow_from"] == ["scanner-1"]
+
+
+@pytest.mark.asyncio
+async def test_a_confirmed_scan_without_scanner_identity_fails_closed(
+    monkeypatch, stub_partner
+) -> None:
+    """No proven identity and no existing allowlist: never persist "*" (X-fbc72fe9a9)."""
+    _stub_exchange(monkeypatch, outcomes=[QrOutcome(status="confirmed", token="bot-token")])
+    started = await weixin_onboarding.start_login("p1")
+
+    status = await weixin_onboarding.poll_login("p1", started["session_id"])
+
+    assert status["status"] == "error"
+    assert not stub_partner.get("written")
+    assert stub_partner["channels"]["weixin"].get("allow_from") != ["*"]
+    assert "token" not in stub_partner["channels"]["weixin"]
+
+
+@pytest.mark.asyncio
+async def test_a_rescan_strips_a_preexisting_wildcard_allowlist(monkeypatch, stub_partner) -> None:
+    stub_partner["channels"]["weixin"]["allow_from"] = ["*", "friend-1"]
+    _stub_exchange(
+        monkeypatch,
+        outcomes=[QrOutcome(status="confirmed", token="bot-token", user_id="scanner-1")],
+    )
+    started = await weixin_onboarding.start_login("p1")
+
+    status = await weixin_onboarding.poll_login("p1", started["session_id"])
+
+    assert status["status"] == "confirmed"
+    assert stub_partner["channels"]["weixin"]["allow_from"] == ["friend-1", "scanner-1"]
+
+
+@pytest.mark.asyncio
+async def test_an_existing_allowlist_survives_a_scan_without_identity(
+    monkeypatch, stub_partner
+) -> None:
+    stub_partner["channels"]["weixin"]["allow_from"] = ["friend-1"]
+    _stub_exchange(monkeypatch, outcomes=[QrOutcome(status="confirmed", token="bot-token")])
+    started = await weixin_onboarding.start_login("p1")
+
+    status = await weixin_onboarding.poll_login("p1", started["session_id"])
+
+    assert status["status"] == "confirmed"
+    assert stub_partner["channels"]["weixin"]["allow_from"] == ["friend-1"]
 
 
 @pytest.mark.asyncio
@@ -323,7 +379,9 @@ async def test_a_session_belonging_to_another_partner_is_not_readable(
 
 @pytest.mark.asyncio
 async def test_a_settled_attempt_stops_re_running_the_exchange(monkeypatch, stub_partner) -> None:
-    _stub_exchange(monkeypatch, outcomes=[QrOutcome(status="confirmed", token="t")])
+    _stub_exchange(
+        monkeypatch, outcomes=[QrOutcome(status="confirmed", token="t", user_id="scanner-1")]
+    )
     started = await weixin_onboarding.start_login("p1")
     await weixin_onboarding.poll_login("p1", started["session_id"])
 

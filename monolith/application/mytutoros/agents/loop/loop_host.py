@@ -321,6 +321,30 @@ class AgentLoopHost:
             ),
         )
 
+    def _offered_tool_names(self) -> set[str] | None:
+        """Tools actually offered to the model this turn (audit X-fbc72fe9a9).
+
+        The union of the live schema catalog (native schemas, including
+        deferred tools loaded mid-turn) and the pipeline's composed tool
+        list (the DSML/text-protocol surface when no native catalog exists).
+        Returns ``None`` only when neither source exists — partially
+        initialised loops in tests — which leaves dispatch ungated rather
+        than blocking every call on missing bookkeeping.
+        """
+        names: set[str] = set()
+        catalog = getattr(self.loop, "_tool_schema_catalog", None)
+        if catalog:
+            for schema in catalog:
+                function = schema.get("function") if isinstance(schema, dict) else None
+                if isinstance(function, dict) and function.get("name"):
+                    names.add(str(function["name"]))
+        composed = getattr(self.pipeline, "_last_enabled_tools", None)
+        if composed is not None:
+            names.update(str(name) for name in composed)
+        if catalog is None and composed is None:
+            return None
+        return names
+
     async def dispatch_tools(self) -> dict[str, bool]:
         result = self.result
         assert result is not None
@@ -359,6 +383,7 @@ class AgentLoopHost:
             stream=self.stream,
             iteration_index=self.state.tool_steps,
             stage=self.loop.stage,
+            offered_tool_names=self._offered_tool_names(),
         )
         self.state.sources.extend(self.dispatch.sources)
         self.messages.extend(self.dispatch.tool_messages)

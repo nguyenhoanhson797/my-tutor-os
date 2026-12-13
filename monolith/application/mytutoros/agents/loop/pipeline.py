@@ -23,6 +23,7 @@ silently takes a tool away. A loop that wants a narrower surface overrides
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterable
 import logging
 import os
 from pathlib import Path
@@ -255,6 +256,9 @@ class AgenticLoopPipeline:
         self.registry: ToolLookup = get_tool_registry()
         self._usage = UsageTracker(model=self.model)
         self._tool_view: ProviderToolView | None = None
+        # Composed tool names for the current turn (set in run()); the
+        # loop host offers these to dispatch as the offered-tool allowlist.
+        self._last_enabled_tools: list[str] | None = None
         self._deferred_loader: DeferredToolLoader | None = None
         self._deferred_pool: list[Any] = []
         self._exec_enabled = False
@@ -407,6 +411,7 @@ class AgenticLoopPipeline:
         await self._prepare_kb_manifests(context)
         self._exec_enabled = await self._exec_allowed(context)
         enabled_tools = self._compose_enabled_tools(context)
+        self._last_enabled_tools = list(enabled_tools)
         use_native_tools = bool(enabled_tools) and self._can_use_native_tool_calling()
         tool_schemas = (
             self._build_llm_tool_schemas(enabled_tools, context) if use_native_tools else None
@@ -1188,6 +1193,7 @@ class AgenticLoopPipeline:
         stream: StreamBus,
         iteration_index: int,
         stage: str = "exploring",
+        offered_tool_names: Iterable[str] | None = None,
     ) -> DispatchOutcome:
         # Capabilities may bind records to text the turn has actually published.
         # Model messages also contain discarded/private prose and are not proof
@@ -1224,6 +1230,7 @@ class AgenticLoopPipeline:
             too_many_tool_calls_message=too_many,
             tool_error_message_factory=tool_error_message_factory(self._t),
             trace_id_prefix=f"{self.event_source}-loop",
+            offered_tool_names=offered_tool_names,
         )
 
     async def _notify_pause_hooks(
