@@ -1084,7 +1084,7 @@ class ProviderModeUpdate(BaseModel):
     mode: str
 
 
-@router.put("/knowledge-bases/rag-providers/{provider}/mode")
+@router.put("/knowledge-bases/rag-providers/{provider}/mode", dependencies=[Depends(require_admin)])
 async def set_rag_provider_mode(provider: str, payload: ProviderModeUpdate):
     """Persist the default retrieval mode for a mode-aware engine.
 
@@ -1137,7 +1137,9 @@ async def get_pageindex_pipeline_config():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/knowledge-bases/rag-pipelines/pageindex/config")
+@router.put(
+    "/knowledge-bases/rag-pipelines/pageindex/config", dependencies=[Depends(require_admin)]
+)
 async def update_pageindex_pipeline_config(payload: PageIndexConfigUpdate):
     """Persist the deployment-level PageIndex Cloud credential."""
     try:
@@ -1190,7 +1192,7 @@ async def get_ima_pipeline_config():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/knowledge-bases/rag-pipelines/ima/config")
+@router.put("/knowledge-bases/rag-pipelines/ima/config", dependencies=[Depends(require_admin)])
 async def update_ima_pipeline_config(payload: ImaConfigUpdate):
     """Persist the account-level IMA Client ID / API key."""
     try:
@@ -1260,7 +1262,9 @@ async def get_llamaindex_pipeline_config():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/knowledge-bases/rag-pipelines/llamaindex/config")
+@router.put(
+    "/knowledge-bases/rag-pipelines/llamaindex/config", dependencies=[Depends(require_admin)]
+)
 async def update_llamaindex_pipeline_config(payload: LlamaIndexConfigUpdate):
     """Persist the LlamaIndex engine knobs.
 
@@ -1300,7 +1304,7 @@ async def get_graphrag_pipeline_config():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/knowledge-bases/rag-pipelines/graphrag/config")
+@router.put("/knowledge-bases/rag-pipelines/graphrag/config", dependencies=[Depends(require_admin)])
 async def update_graphrag_pipeline_config(payload: GraphRagConfigUpdate):
     """Persist GraphRAG's query knobs. Takes effect on the next query."""
     try:
@@ -1446,7 +1450,9 @@ async def get_lightrag_server_pipeline_config():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/knowledge-bases/rag-pipelines/lightrag-server/config")
+@router.put(
+    "/knowledge-bases/rag-pipelines/lightrag-server/config", dependencies=[Depends(require_admin)]
+)
 async def update_lightrag_server_pipeline_config(payload: LightRagServerConfigUpdate):
     """Persist reusable defaults without changing existing KB bindings."""
     try:
@@ -1628,7 +1634,7 @@ class ActiveModelUpdate(BaseModel):
     model_id: str
 
 
-@router.put("/knowledge-bases/rag-pipelines/active-model")
+@router.put("/knowledge-bases/rag-pipelines/active-model", dependencies=[Depends(require_admin)])
 async def set_rag_active_model(payload: ActiveModelUpdate):
     """Set the active model for an engine's required kind, applied immediately.
 
@@ -1997,7 +2003,7 @@ class ConnectWeKnoraRequest(BaseModel):
     knowledge_base_id: str
 
 
-@router.post("/knowledge-bases/probe-lightrag-server")
+@router.post("/knowledge-bases/probe-lightrag-server", dependencies=[Depends(require_admin)])
 async def probe_lightrag_server_route(payload: ProbeLightRagServerRequest):
     """Test-connect to an external LightRAG server before binding a KB to it.
 
@@ -2021,7 +2027,7 @@ async def probe_lightrag_server_route(payload: ProbeLightRagServerRequest):
     return result.to_dict()
 
 
-@router.post("/knowledge-bases/connect-lightrag-server")
+@router.post("/knowledge-bases/connect-lightrag-server", dependencies=[Depends(require_admin)])
 async def connect_lightrag_server_route(payload: ConnectLightRagServerRequest):
     """Connect an external LightRAG server as a retrieval-only knowledge base.
 

@@ -2464,6 +2464,59 @@ def test_weknora_connection_routes_are_admin_gated() -> None:
         assert any(dependency.call is require_admin for dependency in route.dependant.dependencies)
 
 
+def test_global_rag_settings_routes_are_admin_gated() -> None:
+    """Deployment-global RAG config writes + LightRAG probe/connect are admin-only.
+
+    Audit #24/#110 (global settings PUTs) and the gate half of #109
+    (LightRAG probe/connect SSRF surface): these write deployment-wide
+    credentials/settings or make the server fetch caller-chosen URLs, so a
+    non-admin tenant must not reach them — matching the already-gated
+    LightRAG config PUT and WeKnora/Kiwox connect routes.
+    """
+    from mytutoros.api.routers.auth import require_admin
+
+    gated_paths = {
+        "/knowledge-bases/rag-providers/{provider}/mode",
+        "/knowledge-bases/rag-pipelines/pageindex/config",
+        "/knowledge-bases/rag-pipelines/ima/config",
+        "/knowledge-bases/rag-pipelines/llamaindex/config",
+        "/knowledge-bases/rag-pipelines/graphrag/config",
+        "/knowledge-bases/rag-pipelines/lightrag-server/config",
+        "/knowledge-bases/rag-pipelines/active-model",
+        "/knowledge-bases/probe-lightrag-server",
+        "/knowledge-bases/connect-lightrag-server",
+    }
+    routes = {
+        route.path: route
+        for route in knowledge_router_module.router.routes
+        if route.path in gated_paths
+    }
+    assert set(routes) == gated_paths
+    for route in routes.values():
+        assert any(dependency.call is require_admin for dependency in route.dependant.dependencies)
+
+
+@pytest.mark.parametrize("role, expected", [("user", 403), ("admin", 200)])
+def test_shared_pageindex_settings_require_admin_over_http(monkeypatch, tmp_path, role, expected):
+    auth = importlib.import_module("mytutoros.api.routers.auth")
+    service = RuntimeSettingsService(tmp_path, process_env={})
+    monkeypatch.setattr(config_module, "get_runtime_settings_service", lambda: service)
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    app = _build_app()
+
+    async def authenticated():
+        return SimpleNamespace(role=role)
+
+    app.dependency_overrides[auth.require_auth] = authenticated
+    before = service.load_pageindex(include_process_overrides=False).get("api_key", "")
+    response = TestClient(app).put(
+        "/api/knowledge-bases/rag-pipelines/pageindex/config", json={"api_key": "sk-test-1"}
+    )
+    assert response.status_code == expected
+    after = service.load_pageindex(include_process_overrides=False).get("api_key", "")
+    assert after == ("sk-test-1" if role == "admin" else before)
+
+
 def test_connect_weknora_rejects_failed_probe(monkeypatch, tmp_path: Path) -> None:
     manager = _FakeKBManager(tmp_path / "knowledge_bases")
     monkeypatch.setattr(knowledge_router_module, "get_kb_manager", lambda: manager)
