@@ -101,6 +101,11 @@ class _ReadingHost:
             start_retrieval_message="Reading PageIndex documents",
             too_many_tool_calls_message="Too many tool calls in one round.",
             trace_id_prefix=f"{self.source}-pageindex",
+            # Audit F-d9c6b645fe dispatch layer: the reading loop offers
+            # only the bundle schemas, so anything else the model names —
+            # including non-deferred built-ins that fall through the scoped
+            # registry to the process registry — is refused pre-execution.
+            offered_tool_names=[tool.name for tool in self.tool_context.tools],
         )
 
     async def resolve_pause(self, dispatch: DispatchOutcome) -> bool:
