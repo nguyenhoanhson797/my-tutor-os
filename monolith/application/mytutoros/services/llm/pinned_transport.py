@@ -8,8 +8,9 @@ same rule as the check), and connects to the first one that accepts a connection
 host stays in the ``Host`` header and, through the ``sni_hostname`` extension, in the TLS server
 name, so certificate verification is unchanged.
 
-It is used for member-set (BYOK) endpoints only. It does not follow redirects (the client is built
-with ``follow_redirects=False``), and it never resolves an address literal.
+It is used for member-set (BYOK) endpoints, and for a caller-configured external server
+(LightRAG) under that surface's own address policy via ``blocked``. It does not follow redirects
+(the client is built with ``follow_redirects=False``), and it never resolves an address literal.
 
 :func:`pinned_sync_transport` is the same transport for a synchronous client (the settings
 test-connection probe), where the async variant cannot be used.
@@ -25,11 +26,14 @@ import ipaddress
 import socket
 
 
-def pinned_transport(client_class, *, resolver=None, inner=None):
+def pinned_transport(client_class, *, resolver=None, inner=None, blocked=None):
     """A transport for ``client_class`` (the SDK client class: httpx or httpx2 flavoured).
 
     ``resolver(host, port)`` returns ``getaddrinfo``-style tuples; ``inner`` is the transport that
     performs the connection (default: the library's own, with the SDK's connection limits).
+    ``blocked(address)`` replaces the public-only judgement with another surface's address policy
+    (for a self-hosted LAN server whose legitimate addresses are private but whose link-local and
+    metadata ranges are not); the default is that policy, unchanged.
     """
     base = next(c for c in client_class.__mro__ if c.__name__ == "AsyncClient")
     library = importlib.import_module(base.__module__.split(".")[0])
@@ -45,7 +49,9 @@ def pinned_transport(client_class, *, resolver=None, inner=None):
             host = request.url.host
             default_port = 443 if request.url.scheme == "https" else 80
             try:
-                addresses = await _validated(resolve, host, request.url.port or default_port)
+                addresses = await _validated(
+                    resolve, host, request.url.port or default_port, blocked=blocked
+                )
             except PinnedRefusal as refusal:
                 raise library.ConnectError(str(refusal)) from None
             request.extensions = {**request.extensions, "sni_hostname": host}
@@ -64,12 +70,12 @@ def pinned_transport(client_class, *, resolver=None, inner=None):
     return PinnedTransport()
 
 
-def pinned_sync_transport(client_class, *, resolver=None, inner=None):
+def pinned_sync_transport(client_class, *, resolver=None, inner=None, blocked=None):
     """The synchronous twin of :func:`pinned_transport`, for a sync ``httpx.Client``.
 
-    ``client_class`` is the sync client class (``httpx.Client``); ``resolver`` and ``inner``
-    mean the same as there. The settings test-connection probe connects through this so its
-    connect goes to the address the endpoint check judged, never to a second DNS answer.
+    ``client_class`` is the sync client class (``httpx.Client``); ``resolver``, ``inner`` and
+    ``blocked`` mean the same as there. The settings test-connection probe connects through this
+    so its connect goes to the address the endpoint check judged, never to a second DNS answer.
     """
     base = next(c for c in client_class.__mro__ if c.__name__ == "Client")
     # A test double may replace the client class wholesale; only trust the derivation when the
@@ -88,7 +94,9 @@ def pinned_sync_transport(client_class, *, resolver=None, inner=None):
             host = request.url.host
             default_port = 443 if request.url.scheme == "https" else 80
             try:
-                addresses = _validated_sync(resolve, host, request.url.port or default_port)
+                addresses = _validated_sync(
+                    resolve, host, request.url.port or default_port, blocked=blocked
+                )
             except PinnedRefusal as refusal:
                 raise library.ConnectError(str(refusal)) from None
             request.extensions = {**request.extensions, "sni_hostname": host}
@@ -111,17 +119,23 @@ def _resolve(host, port):
     return socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
 
 
-def _judge(addresses):
-    """Every address must be public, else the whole request is refused."""
-    from mytutoros.platform.agent import network_guard
+def _judge(addresses, blocked=None):
+    """Every address must pass the policy, else the whole request is refused.
 
-    if any(network_guard.is_blocked(address) for address in addresses):
+    ``blocked`` overrides the public-only policy (see :func:`pinned_transport`); the default
+    reads ``network_guard.is_blocked`` exactly as before.
+    """
+    if blocked is None:
+        from mytutoros.platform.agent import network_guard
+
+        blocked = network_guard.is_blocked
+    if any(blocked(address) for address in addresses):
         raise PinnedRefusal("the endpoint resolved to a blocked address")
     return [str(address) for address in addresses]
 
 
-def _validated_sync(resolver, host, port):
-    """Resolve once, synchronously; every answer must be public. Raises ``PinnedRefusal``."""
+def _validated_sync(resolver, host, port, blocked=None):
+    """Resolve once, synchronously; every answer must pass. Raises ``PinnedRefusal``."""
     from mytutoros.platform.agent import network_guard
 
     try:
@@ -134,11 +148,11 @@ def _validated_sync(resolver, host, port):
             raise PinnedRefusal("the endpoint did not resolve to a usable address") from None
     else:
         addresses = [literal]
-    return _judge(addresses)
+    return _judge(addresses, blocked=blocked)
 
 
-async def _validated(resolver, host, port):
-    """Resolve once; every answer must be public, else the whole request is refused.
+async def _validated(resolver, host, port, blocked=None):
+    """Resolve once; every answer must pass, else the whole request is refused.
 
     An address literal is not looked up, only judged. Raises ``PinnedRefusal``.
     """
@@ -154,7 +168,7 @@ async def _validated(resolver, host, port):
             raise PinnedRefusal("the endpoint did not resolve to a usable address") from None
     else:
         addresses = [literal]
-    return _judge(addresses)
+    return _judge(addresses, blocked=blocked)
 
 
 class PinnedRefusal(OSError):

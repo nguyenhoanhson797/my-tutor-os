@@ -52,11 +52,24 @@ class LightRagServerClient:
             # LightRAG server authenticates with an ``X-API-Key`` header
             # (its ``LIGHTRAG_API_KEY``); absent when the server runs open.
             headers["X-API-Key"] = self._config.api_key
+        transport = self._transport
+        if transport is None:
+            # The server URL is caller-configured and was never address-checked: pin the
+            # connect to the one resolution this client judged, under the same posture the
+            # sibling WeKnora client validates with (metadata/link-local blocked, a
+            # self-hosted LAN server allowed). A DNS answer that flips after any earlier
+            # look therefore cannot redirect the probe, the connect, or a later retrieval
+            # to a blocked range; Host and TLS server name stay the configured host.
+            from mytutoros.services.llm.pinned_transport import pinned_transport
+            from mytutoros.services.mcp.network import is_disallowed_address
+
+            transport = pinned_transport(httpx.AsyncClient, blocked=is_disallowed_address)
         return httpx.AsyncClient(
             base_url=self._config.base_url,
             headers=headers,
             timeout=self._timeout,
-            transport=self._transport,
+            transport=transport,
+            follow_redirects=False,
         )
 
     @staticmethod

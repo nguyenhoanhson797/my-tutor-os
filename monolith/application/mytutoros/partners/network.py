@@ -9,10 +9,13 @@ Ported from nanobot's ``security/network.py``, trimmed to what channels use.
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import suppress
 import ipaddress
 import socket
 from urllib.parse import urlparse
+
+import aiohttp
 
 _BLOCKED_NETWORKS = [
     ipaddress.ip_network("0.0.0.0/8"),
@@ -99,3 +102,59 @@ def validate_url_target(url: str, *, allow_loopback: bool = False) -> tuple[bool
             return False, f"Blocked: {hostname} resolves to private/internal address {addr}"
 
     return True, ""
+
+
+class PinnedResolver(aiohttp.abc.AbstractResolver):
+    """An aiohttp resolver that connects only to addresses it has itself judged.
+
+    ``validate_url_target`` resolves a hostname and refuses private ranges, but the HTTP
+    client then resolves the same name again to connect: an answer that flips between the
+    two (DNS rebinding) reaches the blocked range. This resolver removes the second,
+    unjudged lookup from the connect path: each connection resolves the host once through
+    it, every answer must be non-private (the same ranges ``validate_url_target`` blocks),
+    and the validated addresses are what aiohttp dials. The original hostname stays the
+    request host and, through aiohttp's ``server_hostname``, the TLS name, so certificate
+    verification is unchanged. No loopback allowance: channel media URLs are external.
+    """
+
+    def __init__(self, *, lookup=None):
+        # ``lookup(host, port, family, type)`` mirrors ``socket.getaddrinfo``; injectable
+        # for tests. The default resolves through the system resolver off the event loop.
+        self._lookup = lookup or socket.getaddrinfo
+
+    async def resolve(self, host, port=0, family=socket.AF_INET):
+        try:
+            infos = await asyncio.to_thread(
+                self._lookup, host, port or None, family, socket.SOCK_STREAM
+            )
+        except (OSError, UnicodeError) as exc:
+            raise OSError(f"Cannot resolve hostname: {host}") from exc
+        results = []
+        seen = set()
+        for info in infos:
+            try:
+                addr = ipaddress.ip_address(str(info[4][0]).split("%")[0])
+            except (ValueError, IndexError, TypeError) as exc:
+                raise OSError(f"Cannot resolve hostname: {host}") from exc
+            if _is_private(addr):
+                raise OSError(f"Blocked: {host} resolves to a private/internal address")
+            text = str(addr)
+            if text in seen:
+                continue
+            seen.add(text)
+            results.append(
+                {
+                    "hostname": host,
+                    "host": text,
+                    "port": port,
+                    "family": socket.AF_INET6 if addr.version == 6 else socket.AF_INET,
+                    "proto": 0,
+                    "flags": 0,
+                }
+            )
+        if not results:
+            raise OSError(f"Cannot resolve hostname: {host}")
+        return results
+
+    async def close(self):
+        pass

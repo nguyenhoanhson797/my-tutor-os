@@ -638,3 +638,62 @@ class TestChannelSchema:
         assert "qq" in schemas
         assert "napcat" in schemas
         assert schemas["qq"]["display_name"] != schemas["napcat"]["display_name"]
+
+
+class TestPinnedResolver:
+    """The image download connects only to the address the resolver itself judged (#35)."""
+
+    @staticmethod
+    def _lookup(*answers):
+        """A getaddrinfo stand-in answering one scripted answer per call, then the last."""
+        scripted = [list(answer) for answer in answers]
+
+        def lookup(host, port, family, socktype):  # noqa: ARG001
+            answer = scripted.pop(0) if len(scripted) > 1 else scripted[0]
+            return [
+                (2, 1, 6, "", (address, port or 0))
+                for address in answer
+            ]
+
+        return lookup
+
+    @pytest.mark.asyncio
+    async def test_public_answer_is_returned_with_the_original_hostname(self):
+        import socket
+
+        from mytutoros.partners.network import PinnedResolver
+
+        resolver = PinnedResolver(lookup=self._lookup(["93.184.216.34"]))
+        results = await resolver.resolve("images.example.test", 443, socket.AF_INET)
+        assert results == [
+            {
+                "hostname": "images.example.test",
+                "host": "93.184.216.34",
+                "port": 443,
+                "family": socket.AF_INET,
+                "proto": 0,
+                "flags": 0,
+            }
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_private_answer_is_refused_at_connect_time(self):
+        # validate_url_target saw the first (public) answer; the connect-time resolution
+        # now answers private. The resolver refuses instead of handing it to aiohttp.
+        import socket
+
+        from mytutoros.partners.network import PinnedResolver
+
+        resolver = PinnedResolver(lookup=self._lookup(["10.0.0.5"]))
+        with pytest.raises(OSError):
+            await resolver.resolve("images.example.test", 443, socket.AF_INET)
+
+    @pytest.mark.asyncio
+    async def test_one_private_address_among_public_ones_refuses_the_answer(self):
+        import socket
+
+        from mytutoros.partners.network import PinnedResolver
+
+        resolver = PinnedResolver(lookup=self._lookup(["93.184.216.34", "169.254.169.254"]))
+        with pytest.raises(OSError):
+            await resolver.resolve("images.example.test", 443, socket.AF_INET)
