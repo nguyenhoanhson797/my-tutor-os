@@ -67,6 +67,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import traceback
 from typing import Any
 
@@ -98,6 +99,14 @@ _DEFAULT_TIMEOUT_S = 30
 _DEFAULT_MEMORY_MB = 512
 _DEFAULT_CPU_SECONDS = 30
 _DEFAULT_MAX_OUTPUT_CHARS = 10_000
+
+# Hard per-stream ceiling on captured output (audit F-7068ade4ee): past this
+# many bytes (or 8x the caller's retained cap, whichever is larger) the
+# command is killed instead of being drained until the timeout, so one
+# runaway command cannot spin the shared runner. Retention itself is always
+# bounded by the caller's max_output_chars head+tail sample either way.
+_HARD_OUTPUT_CEILING_MIN = 1_000_000
+_HARD_OUTPUT_CEILING_MULTIPLIER = 8
 
 # Generous file-descriptor ceiling: high enough for normal tooling (git, build
 # steps), low enough to bound a runaway fd leak.
@@ -153,17 +162,83 @@ def is_authorized(headers: Any, environ: Any = None) -> bool:
     )
 
 
-def _truncate_head_tail(text: str, max_chars: int) -> str:
-    """Cap *text* to *max_chars*, keeping the head and tail (eliding the middle).
+class _BoundedCapture:
+    """Drain one output pipe on a reader thread, retaining bounded head+tail.
 
-    Matches the head+tail style used by ``ExecResult.render`` so the most
-    useful context (start of output and final error lines) survives.
+    Memory stays O(max_chars) no matter how much the command writes: the
+    middle of the stream is counted and discarded as it arrives (mirrors
+    ``backends._capture_limited``). Past the hard ceiling the command is
+    killed once, so an unbounded emitter cannot keep the shared runner busy
+    until the wall-clock timeout either (audit F-7068ade4ee).
     """
-    if max_chars <= 0 or len(text) <= max_chars:
-        return text
-    half = max_chars // 2
-    dropped = len(text) - max_chars
-    return text[:half] + f"\n\n... ({dropped:,} chars truncated) ...\n\n" + text[-half:]
+
+    def __init__(
+        self,
+        stream: Any,
+        max_chars: int,
+        hard_ceiling: int,
+        proc: subprocess.Popen,
+    ) -> None:
+        self._stream = stream
+        self._max_chars = max_chars
+        self._hard_ceiling = hard_ceiling
+        self._proc = proc
+        self._lock = threading.Lock()
+        self._head = bytearray()
+        self._tail = bytearray()
+        self._total = 0
+        self._ceiling_hit = False
+
+    def run(self) -> None:
+        if self._stream is None:
+            return
+        while True:
+            try:
+                chunk = self._stream.read1(64 * 1024)
+            except (OSError, ValueError):
+                return
+            if not chunk:
+                return
+            overflow = b""
+            with self._lock:
+                self._total += len(chunk)
+                head_capacity = self._max_chars - len(self._head)
+                if head_capacity > 0:
+                    accepted = chunk[:head_capacity]
+                    self._head.extend(accepted)
+                    overflow = chunk[len(accepted) :]
+                else:
+                    overflow = chunk
+                if overflow:
+                    self._tail.extend(overflow)
+                    if len(self._tail) > self._max_chars:
+                        del self._tail[: len(self._tail) - self._max_chars]
+                past_ceiling = self._total > self._hard_ceiling
+            if past_ceiling and not self._ceiling_hit:
+                self._ceiling_hit = True
+                try:
+                    self._proc.kill()
+                except OSError:
+                    pass
+
+    def render(self) -> str:
+        """Assemble the retained sample with the usual head+tail elision."""
+        with self._lock:
+            head = bytes(self._head)
+            tail = bytes(self._tail)
+            total = self._total
+        if total <= self._max_chars:
+            return head.decode("utf-8", errors="replace")
+        half = self._max_chars // 2
+        prefix = head[:half] if half else b""
+        suffix = tail[-half:] if half else b""
+        dropped = total - self._max_chars
+        marker = f"\n\n... ({dropped:,} chars truncated) ...\n\n"
+        return (
+            prefix.decode("utf-8", errors="replace")
+            + marker
+            + suffix.decode("utf-8", errors="replace")
+        )
 
 
 def _build_preexec_fn(memory_mb: int, cpu_seconds: int):
@@ -288,50 +363,59 @@ def execute(payload: dict[str, Any]) -> dict[str, Any]:
 
     preexec_fn = _build_preexec_fn(memory_mb, cpu_seconds)
 
+    hard_ceiling = max(
+        _HARD_OUTPUT_CEILING_MIN,
+        max_output_chars * _HARD_OUTPUT_CEILING_MULTIPLIER,
+    )
     try:
-        completed = subprocess.run(  # noqa: S602 - shell=True is the contract
+        proc = subprocess.Popen(  # noqa: S602 - shell=True is the contract
             argv or command,
             # An argv request is exec'd directly; only the shell-string form gets
             # a shell. See the "Argv note" in the module docstring.
-            shell=not argv,  # nosec B602 — the runner exists to execute shell commands in-sandbox
+            shell=not argv,  # nosec B602 - the runner exists to execute shell commands in-sandbox
             cwd=workdir,
             env=env,
-            timeout=timeout_s,
-            capture_output=True,
-            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             preexec_fn=preexec_fn,  # POSIX-only; None elsewhere
         )
-    except subprocess.TimeoutExpired as exc:
-        # Surface whatever was captured before the kill, head+tail capped.
-        stdout = _decode(exc.stdout)
-        stderr = _decode(exc.stderr)
-        return {
-            "stdout": _truncate_head_tail(stdout, max_output_chars),
-            "stderr": _truncate_head_tail(stderr, max_output_chars),
-            "exit_code": 124,  # conventional "timed out" exit status
-            "timed_out": True,
-            "error": "",
-        }
     except (OSError, ValueError) as exc:
-        # Spawn failure (bad cwd, exec error, ...) — a runner-level problem.
+        # Spawn failure (bad cwd, exec error, ...) - a runner-level problem.
         return _error_result(f"{type(exc).__name__}: {exc}")
 
+    # Drain both pipes on reader threads with bounded retention (audit
+    # F-7068ade4ee): capturing full output in memory first was an OOM vector
+    # against the shared runner process.
+    captures = [
+        _BoundedCapture(proc.stdout, max_output_chars, hard_ceiling, proc),
+        _BoundedCapture(proc.stderr, max_output_chars, hard_ceiling, proc),
+    ]
+    readers = [threading.Thread(target=capture.run, daemon=True) for capture in captures]
+    for reader in readers:
+        reader.start()
+
+    timed_out = False
+    try:
+        returncode = proc.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        returncode = proc.wait()
+    # Readers hit EOF once the process (and its pipes) are done; a descendant
+    # holding a pipe open must not hang the response, hence the join bound.
+    for reader in readers:
+        reader.join(timeout=5)
+
     return {
-        "stdout": _truncate_head_tail(completed.stdout or "", max_output_chars),
-        "stderr": _truncate_head_tail(completed.stderr or "", max_output_chars),
-        "exit_code": completed.returncode,
-        "timed_out": False,
+        "stdout": captures[0].render(),
+        "stderr": captures[1].render(),
+        "exit_code": 124 if timed_out else returncode,  # 124: conventional timeout status
+        "timed_out": timed_out,
         "error": "",
     }
-
-
-def _decode(value: Any) -> str:
-    """Coerce captured stream output (str | bytes | None) to str."""
-    if value is None:
-        return ""
-    if isinstance(value, bytes):
-        return value.decode("utf-8", errors="replace")
-    return str(value)
 
 
 def _int(value: Any, default: int) -> int:
