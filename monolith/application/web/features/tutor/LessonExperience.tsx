@@ -10,6 +10,7 @@ import { LessonMap } from "@/features/player/LessonMap";
 import { NotesPanel } from "@/features/player/NotesPanel";
 import { LessonSessionProvider, useLesson } from "@/features/player/useLessonSession";
 import { Button, OverlayPanel } from "@/shared/ui";
+import { ChromelessActivityButton } from "@/shared/agent-activity/ChromelessActivityButton";
 import { TutorTranscript } from "./TutorTranscript";
 import styles from "./tutor.module.css";
 import { useLessonSettings, type LessonSettingsModel } from "./useLessonSettings";
@@ -81,6 +82,11 @@ function AgenticLessonStage({
       <TutorTranscript
         onSwitchMode={onSwitchMode}
         settings={settings}
+        activityEntry={
+          // The chromeless activity entry (item 273) on the Guided face too:
+          // this face is the lesson default, and it has no LessonChrome bar.
+          <ChromelessActivityButton request={{ scope: "session", id: "" }} />
+        }
         mapToggle={
           <div className="hidden lg:inline-flex">
             <Button
