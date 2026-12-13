@@ -93,7 +93,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
           touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
 
-      - name: Run platform tests
+      - name: Run platform and i18n tests
         env:
           PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
           # Alembic's env.py requires this even when a test supplies its own connection. Same
@@ -111,7 +111,13 @@ jobs:
           # Account lifecycle needs a workspace root, outside the ledger directory.
           PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
           PYTHONPATH: monolith/application
-        run: pytest -q monolith/application/tests/platform
+        # tests/i18n runs as its own invocation so the job log carries its
+        # executed count separately (D1 migrate rule (f): the directory is
+        # gated, not just nightly). Its conftest bootstraps main.yaml, so
+        # standalone collection works in this fresh checkout.
+        run: |
+          pytest -q monolith/application/tests/platform
+          pytest -q monolith/application/tests/i18n
 
       - name: Run redis_integration tests
         # The redis_integration marker selection (tests/runtime/coordination) needs a real
