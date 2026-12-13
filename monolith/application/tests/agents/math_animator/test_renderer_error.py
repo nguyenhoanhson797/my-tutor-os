@@ -72,6 +72,33 @@ def test_valid_manim_code_passes_the_allowlist() -> None:
     validate_manim_code(_VALID_SCENE)
 
 
+_LEGIT_CHAINS_SCENE = """\
+import manim
+import math
+import numpy as np
+from manim import *
+
+
+class MainScene(Scene):
+    def __init__(self):
+        pass
+
+    def construct(self):
+        n = np.linalg.norm([1, 0])
+        manim.config.pixel_width
+        self.camera.background_color
+        label = Text("hi").scale(2)
+        self.play(FadeIn(Text("x").scale(2)))
+        point = np.array([n, 0, 0])
+        tau = 2 * math.pi
+        self.wait(1)
+"""
+
+
+def test_legitimate_module_and_call_chains_pass() -> None:
+    validate_manim_code(_LEGIT_CHAINS_SCENE)
+
+
 @pytest.mark.parametrize(
     "payload",
     [
@@ -107,6 +134,34 @@ def test_valid_manim_code_passes_the_allowlist() -> None:
         "from manim import os\nclass S(Scene):\n    def construct(self):\n        pass\n",
         # QA BLOCK payloads: format field access on a plain attribute
         "from manim import *\nclass S(Scene):\n    def construct(self):\n        '{0.real}'.format(1)\n",
+        # QA re-review BLOCK (attempt 1): stepwise module walk to subprocess
+        "import manim\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        a = manim.utils\n        b = a.tex_file_writing\n        c = b.subprocess\n        c.run(['echo', 'pwned'])\n",
+        # QA re-review BLOCK: intermediate-variable deep access
+        "import manim\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        x = manim.utils\n        x.tex_file_writing.generate_tex_file\n",
+        # QA re-review BLOCK: helper return trick
+        "import manim\nfrom manim import *\n\n\ndef helper():\n    return manim.utils\n\n\nclass S(Scene):\n    def construct(self):\n        helper().tex_file_writing.generate_tex_file\n",
+        # Stepwise variant: tuple assignment routing
+        "import manim\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        a, b = manim.utils, manim\n        a.tex_file_writing.generate_tex_file\n",
+        # Stepwise variant: dict container routing
+        "import manim\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        d = {'m': manim.utils}\n        d['m'].tex_file_writing.generate_tex_file\n",
+        # Stepwise variant: list subscript routing
+        "import manim\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        lst = [manim.utils]\n        lst[0].tex_file_writing.generate_tex_file\n",
+        # Stepwise variant: default-arg capture of a module chain
+        "import manim\nfrom manim import *\n\n\ndef helper(m=manim.utils):\n    return m\n\n\nclass S(Scene):\n    def construct(self):\n        pass\n",
+        # Stepwise variant: call-arg routing of a module chain
+        "import manim\nfrom manim import *\n\n\ndef helper(m):\n    return m.tex_file_writing\n\n\nclass S(Scene):\n    def construct(self):\n        helper(manim.utils)\n",
+        # Stepwise variant: default-arg alias of the module root itself
+        "import manim\nfrom manim import *\n\n\ndef helper(m=manim):\n    u = m.utils\n    v = u.tex_file_writing\n    return v\n\n\nclass S(Scene):\n    def construct(self):\n        pass\n",
+        # Stepwise variant: comprehension routing of the module root
+        "import manim\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        lst = [m.utils for m in [manim]]\n        lst[0].tex_file_writing.generate_tex_file\n",
+        # Stepwise variant: for-loop routing of the module root
+        "import manim\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        for m in [manim]:\n            u = m.utils\n            v = u.tex_file_writing\n            w = v\n",
+        # Stepwise variant: call-arg routing by module name
+        "import manim\nfrom manim import *\n\n\ndef helper(m):\n    u = m.utils\n    return u\n\n\nclass S(Scene):\n    def construct(self):\n        helper(manim)\n",
+        # Dangerous module name as an attribute (defense in depth)
+        "import math\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        v = math.os\n",
+        # Dangerous module name as an attribute on a non-imported root
+        "from manim import *\nclass S(Scene):\n    def construct(self):\n        v = obj.subprocess\n",
     ],
 )
 def test_malicious_generated_code_is_rejected(payload: str) -> None:

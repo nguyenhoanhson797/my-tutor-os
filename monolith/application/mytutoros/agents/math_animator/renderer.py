@@ -43,6 +43,16 @@ QUALITY_FLAG_MAP = {
 # format-string traversal (`.format`/`.format_map` field access is invisible
 # to the AST), and deep module surface (dotted imports, dangerous
 # ImportFrom aliases, deep attribute chains through imported packages).
+# QA re-review attempt 1 then executed stepwise aliasing (a = manim.utils;
+# b = a.tex_file_writing; c = b.subprocess; c.run(...)), which resets any
+# per-expression depth count. Attempt 2 takes the stricter CTO-ruling shape
+# (B): a chain rooted at an imported module (or a plain-name alias of one)
+# may only be consumed immediately — as a call target, in arithmetic /
+# comparison, interpolated in an f-string, as a class base / annotation, or
+# as a bare discarded expression. Rebinding it into a variable, return,
+# argument, container, subscript, or default is rejected, so there is no
+# aliasing boundary for depth to reset at. Dangerous module names are also
+# rejected as attribute names anywhere, defense in depth.
 _ALLOWED_IMPORT_ROOTS = frozenset({"manim", "numpy", "math"})
 _FORBIDDEN_IMPORT_ALIASES = frozenset(
     {
@@ -83,6 +93,7 @@ _FORBIDDEN_IMPORT_ALIASES = frozenset(
     }
 )
 _FORBIDDEN_ATTRIBUTES = frozenset({"format", "format_map"})
+_DANGEROUS_ATTRIBUTES = _FORBIDDEN_IMPORT_ALIASES | frozenset({"Popen", "popen", "system"})
 _MAX_ATTRIBUTE_DEPTH = 2
 
 
@@ -141,6 +152,185 @@ _CHILD_ENV_KEEP = (
 )
 
 
+def _chain_root_name(node: ast.AST) -> str | None:
+    cursor = node
+    while isinstance(cursor, ast.Attribute):
+        cursor = cursor.value
+    return cursor.id if isinstance(cursor, ast.Name) else None
+
+
+def _collect_immediate(node: ast.AST | None, marked: set[int]) -> None:
+    """Mark attribute chains consumed on the spot (call target, arithmetic,
+    comparison, f-string interpolation) — never stored or passed onward."""
+    if isinstance(node, ast.Attribute):
+        cursor: ast.AST = node
+        while isinstance(cursor, ast.Attribute):
+            marked.add(id(cursor))
+            cursor = cursor.value
+    elif isinstance(node, ast.Call):
+        _collect_immediate(node.func, marked)
+    elif isinstance(node, ast.BinOp):
+        _collect_immediate(node.left, marked)
+        _collect_immediate(node.right, marked)
+    elif isinstance(node, ast.UnaryOp):
+        _collect_immediate(node.operand, marked)
+    elif isinstance(node, ast.Compare):
+        _collect_immediate(node.left, marked)
+        for comparator in node.comparators:
+            _collect_immediate(comparator, marked)
+    elif isinstance(node, ast.FormattedValue):
+        _collect_immediate(node.value, marked)
+        _collect_immediate(node.format_spec, marked)
+    elif isinstance(node, ast.JoinedStr):
+        for value in node.values:
+            _collect_immediate(value, marked)
+
+
+def _module_root_names(tree: ast.AST) -> tuple[set[str], set[str]]:
+    """(directly imported bindings, those plus plain-name aliases of them).
+
+    Aliases propagate through ``x = manim``, tuple unpacking of names, and
+    parameters whose default is a module name — the cheap capture forms.
+    An attribute-valued rebinding is rejected by the immediate-use rule
+    itself, so it never needs to propagate.
+    """
+    direct: set[str] = set()
+    nodes = list(ast.walk(tree))
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                direct.add(alias.asname or alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name != "*":
+                    direct.add(alias.asname or alias.name)
+
+    roots = set(direct)
+
+    def _pairs(targets: list[ast.expr], values: list[ast.expr]) -> None:
+        for target, value in zip(targets, values, strict=False):
+            if isinstance(target, ast.Name) and isinstance(value, ast.Name) and value.id in roots:
+                roots.add(target.id)
+
+    def _target_names(target: ast.AST) -> list[str]:
+        if isinstance(target, ast.Name):
+            return [target.id]
+        if isinstance(target, (ast.Tuple, ast.List)):
+            names: list[str] = []
+            for elt in target.elts:
+                names.extend(_target_names(elt))
+            return names
+        return []
+
+    def _iter_yields_root(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id in roots
+        if isinstance(expr, (ast.Tuple, ast.List, ast.Set)):
+            return any(isinstance(elt, ast.Name) and elt.id in roots for elt in expr.elts)
+        return False
+
+    def _param_defaults(arguments: ast.arguments) -> None:
+        positional = [*arguments.posonlyargs, *arguments.args]
+        defaults = [None] * (len(positional) - len(arguments.defaults)) + list(arguments.defaults)
+        for param, default in zip(positional, defaults, strict=False):
+            if isinstance(default, ast.Name) and default.id in roots:
+                roots.add(param.arg)
+        for param, default in zip(arguments.kwonlyargs, arguments.kw_defaults, strict=False):
+            if isinstance(default, ast.Name) and default.id in roots:
+                roots.add(param.arg)
+
+    func_params: dict[str, list[str]] = {}
+    for node in nodes:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            arguments = node.args
+            names = [param.arg for param in (*arguments.posonlyargs, *arguments.args)]
+            names += [param.arg for param in arguments.kwonlyargs]
+            func_params.setdefault(node.name, []).extend(names)
+
+    changed = True
+    while changed:
+        before = len(roots)
+        for node in nodes:
+            if isinstance(node, ast.Assign):
+                value = node.value
+                if isinstance(value, (ast.Tuple, ast.List)):
+                    for target in node.targets:
+                        if isinstance(target, (ast.Tuple, ast.List)):
+                            _pairs(target.elts, value.elts)
+                        elif isinstance(value, ast.Name) and value.id in roots:
+                            roots.update(_target_names(target))
+                elif isinstance(value, ast.Name) and value.id in roots:
+                    for target in node.targets:
+                        roots.update(_target_names(target))
+            elif (
+                isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and isinstance(node.value, ast.Name)
+                and node.value.id in roots
+            ):
+                roots.add(node.target.id)
+            elif isinstance(node, ast.NamedExpr) and isinstance(node.value, ast.Name):
+                if node.value.id in roots:
+                    roots.update(_target_names(node.target))
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                _param_defaults(node.args)
+            elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+                if _iter_yields_root(node.iter):
+                    roots.update(_target_names(node.target))
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                for item in node.items:
+                    if isinstance(item.context_expr, ast.Name) and item.context_expr.id in roots:
+                        if item.optional_vars is not None:
+                            roots.update(_target_names(item.optional_vars))
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                params = func_params.get(node.func.id, [])
+                for param, arg in zip(params, node.args, strict=False):
+                    if isinstance(arg, ast.Name) and arg.id in roots:
+                        roots.add(param)
+                for keyword in node.keywords:
+                    if (
+                        keyword.arg
+                        and keyword.arg in params
+                        and isinstance(keyword.value, ast.Name)
+                        and keyword.value.id in roots
+                    ):
+                        roots.add(keyword.arg)
+        changed = len(roots) != before
+    return direct, roots
+
+
+def _immediately_consumed(tree: ast.AST, direct_roots: set[str]) -> set[int]:
+    marked: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            _collect_immediate(node.func, marked)
+        elif isinstance(
+            node, (ast.BinOp, ast.UnaryOp, ast.Compare, ast.FormattedValue, ast.JoinedStr)
+        ):
+            _collect_immediate(node, marked)
+        elif isinstance(node, ast.Expr) and _chain_root_name(node.value) in direct_roots:
+            _collect_immediate(node.value, marked)
+        elif isinstance(node, ast.ClassDef):
+            for base in node.bases:
+                _collect_immediate(base, marked)
+        elif isinstance(node, ast.AnnAssign):
+            _collect_immediate(node.annotation, marked)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _collect_immediate(node.returns, marked)
+            arguments = node.args
+            params = [
+                *arguments.posonlyargs,
+                *arguments.args,
+                *arguments.kwonlyargs,
+                arguments.vararg,
+                arguments.kwarg,
+            ]
+            for param in params:
+                if param is not None:
+                    _collect_immediate(param.annotation, marked)
+    return marked
+
+
 def validate_manim_code(code: str) -> None:
     """Reject generated code outside the Manim allowlist. Raises ``ValueError``."""
     try:
@@ -167,6 +357,9 @@ def validate_manim_code(code: str) -> None:
                 f"top-level {type(node).__name__} statements are not allowed "
                 "in generated Manim code"
             )
+
+    direct_roots, module_roots = _module_root_names(tree)
+    consumed = _immediately_consumed(tree, direct_roots)
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -204,6 +397,14 @@ def validate_manim_code(code: str) -> None:
                 raise ValueError(f"dunder access {node.attr!r} is not allowed in generated code")
             if node.attr in _FORBIDDEN_ATTRIBUTES:
                 raise ValueError(f"attribute {node.attr!r} is not allowed in generated code")
+            if node.attr in _DANGEROUS_ATTRIBUTES:
+                raise ValueError(f"attribute {node.attr!r} is not allowed in generated code")
+            if _chain_root_name(node) in module_roots and id(node) not in consumed:
+                raise ValueError(
+                    "module-rooted attribute chains may only be used immediately "
+                    "(called, interpolated, compared, or in arithmetic), "
+                    "never rebound, returned, or passed onward"
+                )
             depth = 0
             cursor: ast.AST = node
             while isinstance(cursor, ast.Attribute):
