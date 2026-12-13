@@ -12,6 +12,16 @@ from dataclasses import dataclass, field
 from enum import Enum
 import shlex
 
+# Runner authentication wire constants (audit F-82a4c2f89c). The runner
+# executes shell commands for whoever presents this per-deployment shared
+# secret; it is injected only into the app and runner containers via
+# RUNNER_TOKEN_ENV and sent as ``Authorization: Bearer <token>``.
+# ``runner/server.py`` carries its own copies because the runner image
+# ships that one file standalone — equality is pinned by
+# tests/platform/security/test_sandbox_runner_auth.py.
+RUNNER_TOKEN_ENV = "MYTUTOROS_SANDBOX_RUNNER_TOKEN"
+RUNNER_AUTH_HEADER = "Authorization"
+
 
 class IsolationLevel(str, Enum):
     """How strongly a backend isolates an execution from the host.

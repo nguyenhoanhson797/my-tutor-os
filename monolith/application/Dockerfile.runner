@@ -9,7 +9,15 @@
 #
 # Build/run (normally orchestrated by docker-compose, not by hand):
 #   docker build -f Dockerfile.runner -t mytutoros-sandbox-runner:local .
-#   docker run --rm -p 8900:8900 mytutoros-sandbox-runner:local
+#   docker run --rm -p 127.0.0.1:8900:8900 \
+#       -e MYTUTOROS_SANDBOX_RUNNER_TOKEN="$(openssl rand -hex 32)" \
+#       mytutoros-sandbox-runner:local
+# The port publish is loopback-only on purpose, and the token is required:
+# /exec runs shell commands, so the runner refuses to start without
+# MYTUTOROS_SANDBOX_RUNNER_TOKEN, and the main app must present the same
+# value as `Authorization: Bearer <token>`. Never publish 8900 on all
+# interfaces (`-p 8900:8900`) — that exposes unauthenticated-looking code
+# execution to the LAN even though the token gate exists.
 #
 # Why no app code beyond server.py: the runner ships ONLY the stdlib HTTP server
 # plus a set of common CLI tools. It must not depend on the MyTutorOS package or

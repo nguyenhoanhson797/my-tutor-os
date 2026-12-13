@@ -15,8 +15,12 @@ Design constraints:
 
 Wire contract (must match ``RunnerSidecarBackend``):
 
-  ``GET  /health`` -> 200, any body, means alive.
-  ``POST /exec``   -> request/response JSON described by the dataclasses in
+  ``GET  /health`` -> 200, any body, means alive (unauthenticated: it
+                      executes nothing, and container healthchecks use it).
+  ``POST /exec``   -> requires ``Authorization: Bearer <token>`` matching
+                      ``MYTUTOROS_SANDBOX_RUNNER_TOKEN`` (401 otherwise,
+                      before ``execute()`` runs); request/response JSON
+                      described by the dataclasses in
                       :mod:`mytutoros.services.sandbox.spec`. Request::
 
       {
@@ -57,6 +61,7 @@ Mounts note:
 
 from __future__ import annotations
 
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -72,6 +77,16 @@ except ImportError:  # pragma: no cover - non-POSIX platforms (e.g. Windows)
 
 # Port to listen on inside the container; overridable for local testing.
 DEFAULT_PORT = 8900
+
+# Authentication (audit F-82a4c2f89c/F-5ed0da5d55): /exec runs shell
+# commands, so it requires the per-deployment shared secret from
+# RUNNER_TOKEN_ENV, presented as ``Authorization: Bearer <token>``. These
+# literals mirror spec.RUNNER_TOKEN_ENV / spec.RUNNER_AUTH_HEADER — this
+# file ships standalone in the runner image and cannot import the package;
+# the test suite pins the equality. The server refuses to start without a
+# token, and is_authorized fails closed when none is configured.
+RUNNER_TOKEN_ENV = "MYTUTOROS_SANDBOX_RUNNER_TOKEN"
+RUNNER_AUTH_HEADER = "Authorization"
 
 # Hard cap on the request body we are willing to read, to avoid a hostile or
 # buggy caller exhausting memory before we even parse the command.
@@ -92,6 +107,50 @@ _RLIMIT_NOFILE = 4096
 # always ships in a Linux container, but guard so the module stays importable
 # (e.g. for syntax checks / unit tests) on any platform.
 _POSIX = os.name == "posix"
+
+
+def configured_runner_token(environ: Any = None) -> str:
+    """The configured shared secret, stripped; ``""`` when unset."""
+    source = os.environ if environ is None else environ
+    return str(source.get(RUNNER_TOKEN_ENV) or "").strip()
+
+
+def _bearer_token(headers: Any) -> str:
+    """Extract the Bearer credential from *headers* (mapping or HTTPMessage)."""
+    value = None
+    get = getattr(headers, "get", None)
+    if callable(get):
+        value = get(RUNNER_AUTH_HEADER)
+    if value is None and hasattr(headers, "items"):
+        for key, item in headers.items():
+            if str(key).lower() == RUNNER_AUTH_HEADER.lower():
+                value = item
+                break
+    if not isinstance(value, str):
+        return ""
+    scheme, _, credential = value.partition(" ")
+    if scheme.lower() != "bearer":
+        return ""
+    return credential.strip()
+
+
+def is_authorized(headers: Any, environ: Any = None) -> bool:
+    """True only when *headers* present the configured token.
+
+    Constant-time comparison, and fail closed: with no token configured
+    nobody is authorized (an absent credential must never "match" an
+    absent secret).
+    """
+    expected = configured_runner_token(environ)
+    if not expected:
+        return False
+    provided = _bearer_token(headers)
+    if not provided:
+        return False
+    return hmac.compare_digest(
+        provided.encode("utf-8", "surrogatepass"),
+        expected.encode("utf-8", "surrogatepass"),
+    )
 
 
 def _truncate_head_tail(text: str, max_chars: int) -> str:
@@ -326,6 +385,18 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path.rstrip("/") != "/exec":
             self._send_json(404, _error_result("not found"))
             return
+        # Authenticate before reading the body or calling execute(): an
+        # unauthenticated caller must not get a shell command run, nor any
+        # parsing work spent on its payload (audit F-82a4c2f89c).
+        if not is_authorized(self.headers):
+            self._send_json(
+                401,
+                _error_result(
+                    "unauthorized: missing or invalid runner token "
+                    f"(Authorization: Bearer <{RUNNER_TOKEN_ENV}>)"
+                ),
+            )
+            return
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
@@ -355,6 +426,13 @@ class _Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     """Start the threaded HTTP server, binding 0.0.0.0:$RUNNER_PORT."""
+    if not configured_runner_token():
+        raise SystemExit(
+            f"Refusing to start the sandbox runner without {RUNNER_TOKEN_ENV}: "
+            "/exec executes shell commands and must require the per-deployment "
+            "shared secret (generate one, e.g. `openssl rand -hex 32`, and set "
+            "the same value on the app and the runner)."
+        )
     try:
         port = int(os.environ.get("RUNNER_PORT", "") or DEFAULT_PORT)
     except ValueError:

@@ -4,7 +4,9 @@ Sandbox configuration and backend selection.
 The active backend is chosen from environment so it tracks the deployment
 shape without per-user config:
 
-* ``MYTUTOROS_SANDBOX_RUNNER_URL`` set ⇒ runner sidecar (Docker deployment);
+* ``MYTUTOROS_SANDBOX_RUNNER_URL`` set ⇒ runner sidecar (Docker deployment),
+  authenticated with ``MYTUTOROS_SANDBOX_RUNNER_TOKEN`` (must match the
+  runner container's value — the runner refuses to start without one);
 * else on Linux with a functional ``bwrap`` ⇒ bwrap (bare-metal);
 * else, only when ``MYTUTOROS_SANDBOX_ALLOW_SUBPROCESS=1`` ⇒ restricted
   subprocess (admin-opt-in local dev — APPLICATION isolation only);
@@ -27,7 +29,7 @@ from mytutoros.services.sandbox.backends import (
     RunnerSidecarBackend,
     SandboxBackend,
 )
-from mytutoros.services.sandbox.spec import ResourceLimits
+from mytutoros.services.sandbox.spec import RUNNER_TOKEN_ENV, ResourceLimits
 
 RUNNER_URL_ENV = "MYTUTOROS_SANDBOX_RUNNER_URL"
 ALLOW_SUBPROCESS_ENV = "MYTUTOROS_SANDBOX_ALLOW_SUBPROCESS"
@@ -41,6 +43,10 @@ MAX_PER_MINUTE_ENV = "MYTUTOROS_SANDBOX_MAX_PER_MINUTE"
 @dataclass(frozen=True)
 class SandboxSettings:
     runner_url: str = ""
+    # Per-deployment shared secret presented to the runner on /exec
+    # (RUNNER_TOKEN_ENV). Must match the runner container's value; the
+    # runner refuses to start without one and rejects mismatches with 401.
+    runner_token: str = ""
     allow_subprocess: bool = False
     default_limits: ResourceLimits = ResourceLimits()
     max_concurrent_per_user: int = 2
@@ -56,6 +62,7 @@ class SandboxSettings:
 
         return cls(
             runner_url=os.environ.get(RUNNER_URL_ENV, "").strip(),
+            runner_token=os.environ.get(RUNNER_TOKEN_ENV, "").strip(),
             allow_subprocess=os.environ.get(ALLOW_SUBPROCESS_ENV, "").strip()
             in {"1", "true", "yes"},
             max_concurrent_per_user=_int(MAX_CONCURRENT_ENV, 2),
@@ -73,7 +80,7 @@ def build_backend(settings: SandboxSettings) -> SandboxBackend | None:
     import sys
 
     if settings.runner_url:
-        return RunnerSidecarBackend(settings.runner_url)
+        return RunnerSidecarBackend(settings.runner_url, token=settings.runner_token)
     if sys.platform.startswith("linux"):
         import shutil
 
@@ -86,6 +93,7 @@ def build_backend(settings: SandboxSettings) -> SandboxBackend | None:
 
 __all__ = [
     "ALLOW_SUBPROCESS_ENV",
+    "RUNNER_TOKEN_ENV",
     "RUNNER_URL_ENV",
     "SandboxSettings",
     "build_backend",
