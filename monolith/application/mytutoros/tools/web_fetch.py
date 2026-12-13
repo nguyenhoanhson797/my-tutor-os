@@ -145,7 +145,11 @@ async def fetch_url_as_markdown(
                             return FetchOutcome(ok=False, error="Too many HTTP redirects.")
                         current_url = urljoin(current_url, location)
                         continue
-                    final_url = str(response.url) or current_url
+                    # The pinned transport rewrites the request URL to the
+                    # dialled address, so ``response.url`` would name the IP,
+                    # not the site (QA B1 on PR #424). The hand-tracked
+                    # current_url is the citable final URL and extraction base.
+                    final_url = current_url
                     if response.status_code >= 400:
                         return FetchOutcome(
                             ok=False,
@@ -231,7 +235,16 @@ def _is_disallowed_host(host: str) -> bool:
 
 
 def _is_disallowed_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    return (
+    # Aligned with the platform network guard's public-only policy (QA B2
+    # on PR #424): the ``ipaddress`` flags alone miss the CGNAT shared
+    # space 100.64.0.0/10 (a cloud metadata range), benchmarking
+    # 198.18.0.0/15, and IPv4-mapped forms. ``network_guard.is_blocked``
+    # is the shared helper with the explicit range tables; the flags keep
+    # the remaining classes (e.g. documentation ranges) this surface also
+    # refuses. Union of both, so neither policy can drift weaker here.
+    from mytutoros.platform.agent import network_guard
+
+    return network_guard.is_blocked(ip) or (
         ip.is_private
         or ip.is_loopback
         or ip.is_link_local

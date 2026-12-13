@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 from pathlib import Path
 import re
 import socket
@@ -16,6 +17,7 @@ from mytutoros.tools.web_fetch import (
     _default_client_factory,
     _extract_readable,
     _is_disallowed_host,
+    _is_disallowed_ip,
     fetch_url_as_markdown,
 )
 
@@ -452,12 +454,139 @@ async def test_default_fetch_refuses_rebound_private_answer_at_connect(monkeypat
 
 
 @pytest.mark.asyncio
+async def test_default_fetch_refuses_rebound_cgnat_answer_at_connect(monkeypatch) -> None:
+    """Public on validation, CGNAT on connect: refused before dialling.
+
+    QA B2 on PR #424: 100.100.100.200 (CGNAT, a cloud metadata range) was
+    dialled with ok=True because ``ipaddress`` flags alone miss 100.64.0.0/10.
+    """
+    _scripted_dns(monkeypatch, ("93.184.216.34",), ("100.100.100.200",))
+    sent = _record_connections(monkeypatch)
+
+    outcome = await fetch_url_as_markdown("http://rebind.example/page", timeout_s=5)
+
+    assert outcome.ok is False
+    assert "blocked" in outcome.error.lower()
+    assert sent == []
+
+
+@pytest.mark.asyncio
 async def test_default_fetch_dials_judged_address_with_host_preserved(monkeypatch) -> None:
-    """A public answer is dialled by IP with Host/SNI still naming the host."""
+    """A public answer is dialled by IP with Host/SNI still naming the host.
+
+    QA B1 on PR #424: the pinned transport rewrites the request URL to the
+    dialled IP, so the outcome URL must come from the hand-tracked URL —
+    the citable address stays the original hostname URL.
+    """
     _scripted_dns(monkeypatch, ("93.184.216.34",))
     sent = _record_connections(monkeypatch)
 
     outcome = await fetch_url_as_markdown("https://example.com/p", timeout_s=5)
 
     assert outcome.ok is True
+    assert outcome.url == "https://example.com/p"
     assert sent == [("93.184.216.34", "example.com", "example.com")]
+
+
+def _scripted_connections(monkeypatch, *specs) -> list[tuple[str, str, str]]:
+    """Record dialled requests; answer each with the next scripted
+    ``(status, headers)`` response, then repeat the last."""
+    sent: list[tuple[str, str, str]] = []
+    queue = list(specs)
+
+    async def _handle(self, request):
+        sent.append(
+            (
+                request.url.host,
+                request.headers.get("host", ""),
+                request.extensions.get("sni_hostname", ""),
+            )
+        )
+        status, headers = queue.pop(0) if len(queue) > 1 else queue[0]
+        return httpx.Response(
+            status,
+            content=b"<html><title>T</title><body><p>ok</p></body></html>",
+            headers=headers,
+            request=request,
+        )
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", _handle)
+    return sent
+
+
+@pytest.mark.asyncio
+async def test_default_fetch_redirect_to_public_keeps_final_hostname_url(monkeypatch) -> None:
+    """302 to a public host, then 200: outcome URL is the final hostname URL,
+    never the dialled IP of either hop (QA B1, redirect case)."""
+    _scripted_dns(monkeypatch, ("93.184.216.34",))
+    sent = _scripted_connections(
+        monkeypatch,
+        (302, {"location": "https://cdn.example/q"}),
+        (200, {"content-type": "text/html; charset=utf-8"}),
+    )
+
+    outcome = await fetch_url_as_markdown("https://example.com/p", timeout_s=5)
+
+    assert outcome.ok is True
+    assert outcome.url == "https://cdn.example/q"
+    assert sent == [
+        ("93.184.216.34", "example.com", "example.com"),
+        ("93.184.216.34", "cdn.example", "cdn.example"),
+    ]
+
+
+# QA B2 on PR #424: the address predicate must cover every non-public range
+# class of the public-only contract, aligned with network_guard.
+@pytest.mark.parametrize(
+    "address",
+    [
+        # private (RFC1918 + ULA)
+        "10.0.0.1",
+        "172.16.5.4",
+        "192.168.1.1",
+        "fd00:ec2::254",
+        # loopback
+        "127.0.0.1",
+        "::1",
+        # link-local (incl. cloud metadata)
+        "169.254.169.254",
+        "fe80::1",
+        # CGNAT shared address space 100.64.0.0/10 (incl. metadata range)
+        "100.64.0.1",
+        "100.100.100.200",
+        "100.127.255.255",
+        # multicast
+        "224.0.0.1",
+        "ff02::1",
+        # reserved / special
+        "240.0.0.1",
+        "192.0.0.1",
+        "2001:db8::1",
+        "198.18.0.1",
+        # unspecified
+        "0.0.0.0",
+        "::",
+        # IPv4-mapped forms of the above
+        "::ffff:127.0.0.1",
+        "::ffff:100.100.100.200",
+    ],
+)
+def test_is_disallowed_ip_blocks_every_non_public_range_class(address: str) -> None:
+    assert _is_disallowed_ip(ipaddress.ip_address(address)) is True, address
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "8.8.8.8",
+        "93.184.216.34",
+        "100.63.255.255",  # just below CGNAT 100.64.0.0/10
+        "100.128.0.1",  # just above it
+        "172.32.0.1",  # just above 172.16.0.0/12
+        "198.20.0.1",  # just above benchmarking 198.18.0.0/15
+        "2606:2800:220:1:248:1893:25c8:1946",
+        "2001:4860:4860::8888",
+    ],
+)
+def test_is_disallowed_ip_allows_public_addresses(address: str) -> None:
+    assert _is_disallowed_ip(ipaddress.ip_address(address)) is False, address
