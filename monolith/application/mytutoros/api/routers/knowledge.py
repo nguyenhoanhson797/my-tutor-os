@@ -40,7 +40,7 @@ from mytutoros.api.routers.auth import require_admin
 
 # ── Extracted seams (god-module split) ───────────────────────────────
 # Upload helpers live in knowledge_upload; PocketBase sync in
-# knowledge_sync; task-progress logging in utils.progress_log. Re-exported
+# knowledge_sync; task-progress logging in api.utils.progress_log. Re-exported
 # here so `from mytutoros.api.routers.knowledge import ...` keeps working.
 from mytutoros.api.routers.knowledge_sync import _upload_file_to_pb  # noqa: F401
 from mytutoros.api.routers.knowledge_upload import (  # noqa: F401
@@ -54,6 +54,8 @@ from mytutoros.api.routers.knowledge_upload import (  # noqa: F401
     _validate_upload_batch,
 )
 from mytutoros.api.utils.progress_broadcaster import ProgressBroadcaster
+from mytutoros.api.utils.progress_log import server_task_trace as _server_task_trace  # noqa: F401
+from mytutoros.api.utils.progress_log import task_log as _task_log  # noqa: F401
 from mytutoros.api.utils.task_id_manager import TaskIDManager
 from mytutoros.api.utils.task_log_stream import capture_task_logs, get_task_stream_manager
 from mytutoros.knowledge.add_documents import (
@@ -124,8 +126,6 @@ from mytutoros.utils.error_utils import format_exception_message
 from mytutoros.utils.file_types import FileTypeRouter
 from mytutoros.utils.idempotency import get_store as _get_idempotency_store  # noqa: F401
 from mytutoros.utils.magic_bytes import check_extension as _check_extension  # noqa: F401
-from mytutoros.utils.progress_log import server_task_trace as _server_task_trace  # noqa: F401
-from mytutoros.utils.progress_log import task_log as _task_log  # noqa: F401
 
 # Initialize logger with config
 config = load_config_with_main("main.yaml", PROJECT_ROOT)
