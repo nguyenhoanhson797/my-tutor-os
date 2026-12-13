@@ -38,8 +38,10 @@ def main() -> None:
     from mytutoros.services.config import (
         HTTP_KEEP_ALIVE_TIMEOUT,
         get_ws_max_size,
+        load_auth_settings,
         load_system_settings,
     )
+    from mytutoros.services.config.runtime_settings import bind_auth_refusal, resolve_bind_host
     from mytutoros.services.setup import get_backend_port
 
     set_mode(RunMode.SERVER)
@@ -77,9 +79,22 @@ def main() -> None:
             "Development reload and backend_workers > 1 are mutually exclusive. "
             "Set backend_workers=1 or disable MYTUTOROS_DEV_RELOAD."
         )
+    # Fail closed (audit F-717de074a6): default to a loopback bind, and
+    # refuse a non-loopback bind while auth is disabled — every request
+    # would otherwise resolve to the synthetic local admin. Deployments
+    # that terminate authentication at a trusted proxy can acknowledge
+    # with MYTUTOROS_ALLOW_UNAUTHENTICATED_NONLOOPBACK_BIND=1.
+    bind_host = resolve_bind_host()
+    refusal = bind_auth_refusal(
+        bind_host,
+        auth_enabled=bool(load_auth_settings().get("enabled")),
+        environ=os.environ,
+    )
+    if refusal is not None:
+        raise SystemExit(refusal)
     uvicorn.run(
         "mytutoros.api.main:app",
-        host="0.0.0.0",
+        host=bind_host,
         port=backend_port,
         reload=dev_reload,
         workers=backend_workers,

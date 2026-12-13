@@ -124,7 +124,16 @@ async def lifespan(app: FastAPI):
     # then resolves to a synthetic admin (services/auth.local_admin_user), so
     # a LAN-exposed bind would hand the whole workspace to anyone who can
     # reach the port. Local single-user dev (127.0.0.1) stays friction-free.
+    # Fail closed (audit F-717de074a6) when the bind host is positively
+    # declared non-loopback via env; run_server resolves and gates the host
+    # it actually binds, and the remaining uvicorn-CLI launch points keep
+    # the warning until they wire the same gate.
     from mytutoros.services.auth import AUTH_ENABLED
+    from mytutoros.services.config.runtime_settings import declared_bind_auth_refusal
+
+    refusal = declared_bind_auth_refusal(auth_enabled=AUTH_ENABLED)
+    if refusal is not None:
+        raise RuntimeError(refusal)
 
     if not AUTH_ENABLED:
         bind_host = (os.environ.get("MYTUTOROS_BIND_HOST") or os.environ.get("HOST") or "").strip()
