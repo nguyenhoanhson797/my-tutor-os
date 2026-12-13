@@ -274,7 +274,7 @@ async def get_statistics():
 @router.post("/notebooks")
 async def create_notebook(
     request: CreateNotebookRequest,
-    idempotency_key: str = Header(default=None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     """
     Create new notebook
@@ -285,6 +285,12 @@ async def create_notebook(
     Returns:
         Created notebook information
     """
+    # Direct callers bypass FastAPI's header extraction, so the Header(...)
+    # default object itself can arrive here. Only a string is a usable key;
+    # anything else (incl. that default) means no key was supplied, and must
+    # never reach the idempotency store's SQLite binding.
+    if not isinstance(idempotency_key, str):
+        idempotency_key = None
     if idempotency_key:
         _seen = _get_idempotency_store().check("notebook_create", idempotency_key)
         if _seen is not None:
