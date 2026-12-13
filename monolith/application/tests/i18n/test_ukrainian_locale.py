@@ -63,7 +63,14 @@ def test_judge_speaks_every_language_it_advertises() -> None:
 def test_web_locale_has_core_copy_and_english_fallback() -> None:
     """Missing Ukrainian keys resolve through i18next's English bundle."""
     uk = json.loads((WEB / "locales/uk/app.json").read_text(encoding="utf-8"))
-    assert {"language.ukrainian", "Start", "Model output language"} <= set(uk)
+    assert {"language.ukrainian", "Start"} <= set(uk)
+    # "Model output language" is settings copy: it lives in settings.json,
+    # which init.ts merges into the same app namespace as app.json, so the
+    # merged catalog carries it even though app.json alone does not.
+    uk_settings = json.loads((WEB / "locales/uk/settings.json").read_text(encoding="utf-8"))
+    en_settings = json.loads((WEB / "locales/en/settings.json").read_text(encoding="utf-8"))
+    assert "Model output language" in uk_settings
+    assert "Model output language" in en_settings
     init = (WEB / "i18n/init.ts").read_text(encoding="utf-8")
     assert 'fallbackLng: "en"' in init
 
@@ -94,6 +101,8 @@ def test_frontend_language_list_is_the_single_source() -> None:
     """Pickers must map over APP_LANGUAGES rather than inline a literal."""
     languages = (WEB / "i18n/languages.ts").read_text(encoding="utf-8")
     assert '{ code: "uk", labelKey: "language.ukrainian" }' in languages
-    overview = (WEB / "components/settings/SettingsOverview.tsx").read_text(encoding="utf-8")
-    assert "APP_LANGUAGES.map" in overview
-    assert '["en", "zh"]' not in overview
+    general = (WEB / "features/settings/sections/GeneralSettingsPage.tsx").read_text(
+        encoding="utf-8"
+    )
+    assert "APP_LANGUAGES.map" in general
+    assert '["en", "zh"]' not in general
