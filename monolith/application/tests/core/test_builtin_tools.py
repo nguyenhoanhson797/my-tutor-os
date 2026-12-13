@@ -569,14 +569,26 @@ def test_exec_tool_uses_windows_shell_syntax(monkeypatch: pytest.MonkeyPatch) ->
         ExecTool._command_for_platform("cpp", has_stdin=True)
         == "$stdinText = Get-Content -Raw stdin.txt; g++ -std=c++17 -O2 main.cpp -o prog.exe; if ($LASTEXITCODE -eq 0) { $stdinText | & .\\prog.exe }"
     )
+    # _powershell_path quotes only when the spelling needs it (whitespace
+    # or a single quote): a plain absolute path stays bare, a spaced one
+    # is single-quoted.
     command = ExecTool._command_for_platform(
         "python",
         has_stdin=True,
         call_dir="C:/MyTutorOS/runtime/exec_calls/python_1",
     )
     assert command == (
-        "Get-Content 'C:\\MyTutorOS\\runtime\\exec_calls\\python_1\\stdin.txt' | "
-        "python 'C:\\MyTutorOS\\runtime\\exec_calls\\python_1\\main.py'"
+        "Get-Content C:\\MyTutorOS\\runtime\\exec_calls\\python_1\\stdin.txt | "
+        "python C:\\MyTutorOS\\runtime\\exec_calls\\python_1\\main.py"
+    )
+    spaced = ExecTool._command_for_platform(
+        "python",
+        has_stdin=True,
+        call_dir="C:/My TutorOS/exec calls/python_1",
+    )
+    assert spaced == (
+        "Get-Content 'C:\\My TutorOS\\exec calls\\python_1\\stdin.txt' | "
+        "python 'C:\\My TutorOS\\exec calls\\python_1\\main.py'"
     )
 
 
