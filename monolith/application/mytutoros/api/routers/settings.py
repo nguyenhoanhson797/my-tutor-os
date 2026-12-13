@@ -1995,11 +1995,20 @@ def _bind_stored_endpoint(caller_url: str, stored_url: str | None) -> str:
     the caller's own key and keeps the test-any-endpoint flow; a stored key must first be
     saved against a new endpoint (which rebinds it) before it may be tested there. An absent
     caller URL falls back to the stored endpoint; a profile with no stored endpoint has
-    nothing to bind to and keeps the caller's URL.
+    nothing safe to bind to, so a caller-chosen URL is refused outright (audit #45
+    residual) — only the no-URL provider-default flow remains.
     """
     stored = (stored_url or "").strip()
     caller = (caller_url or "").strip()
     if not stored:
+        if caller:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "Saved credentials have no saved endpoint to send to. "
+                    "Save the endpoint first, or enter the key again."
+                ),
+            )
         return caller
     if not caller:
         return stored
