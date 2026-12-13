@@ -24,11 +24,12 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
-# Optional ops-set allowlist of filesystem roots a linked folder must live
-# under, as an ``os.pathsep``-separated list. Unset (the default) means no
-# restriction, which is correct for the local/self-hosted single-trust-domain
-# deployments this feature targets. Shared multi-user servers should set it so a
-# non-admin cannot point a KB at another user's data or system paths.
+# Ops-set allowlist of filesystem roots a linked folder must live under, as
+# an ``os.pathsep``-separated list. Non-admin callers may only link folders
+# inside these roots; when unset they may not link at all (fail closed) —
+# only admin callers pass with ``allow_unlisted=True``. The auth-disabled
+# local/self-hosted single-user deployment counts as admin at the route
+# layer, so linking keeps working there without configuration.
 LINK_ROOTS_ENV = "MYTUTOROS_LINKED_FOLDER_ROOTS"
 
 from mytutoros.services.rag.factory import (
@@ -89,13 +90,18 @@ def allowed_link_roots() -> list[Path]:
     return roots
 
 
-def assert_path_allowed(folder_path: str) -> Path:
-    """Resolve ``folder_path`` and enforce the optional root allowlist.
+def assert_path_allowed(folder_path: str, *, allow_unlisted: bool = False) -> Path:
+    """Resolve ``folder_path`` and enforce the linking root allowlist.
 
     Returns the resolved absolute path. Raises ``ValueError`` if the folder is
     missing/not a directory, or escapes the configured allowlist (symlinks are
-    resolved first so they can't tunnel out). With no allowlist set, any
-    existing directory is permitted — the self-hosted default.
+    resolved first so they can't tunnel out).
+
+    ``allow_unlisted`` marks a privileged (admin / auth-disabled local)
+    caller: they may link any existing directory. Everyone else must stay
+    inside the configured roots, and with no roots configured they are
+    rejected outright — fail closed rather than permitting any directory
+    on the server (audit #79).
     """
     folder = Path(folder_path).expanduser()
     if not folder.exists():
@@ -104,8 +110,16 @@ def assert_path_allowed(folder_path: str) -> Path:
         raise ValueError(f"Not a directory: {folder}")
     resolved = folder.resolve()
 
+    if allow_unlisted:
+        return resolved
     roots = allowed_link_roots()
-    if roots and not any(_is_within(resolved, root) for root in roots):
+    if not roots:
+        raise ValueError(
+            "Folder linking is not configured for non-admin users: set "
+            "MYTUTOROS_LINKED_FOLDER_ROOTS to the locations that may be linked, "
+            "or link this folder as an admin."
+        )
+    if not any(_is_within(resolved, root) for root in roots):
         raise ValueError("This folder is outside the locations allowed for linking.")
     return resolved
 
@@ -117,12 +131,16 @@ def _is_within(path: Path, root: Path) -> bool:
         return False
 
 
-def probe_linked_folder(folder_path: str, provider: str) -> ProbeResult:
+def probe_linked_folder(
+    folder_path: str, provider: str, *, allow_unlisted: bool = False
+) -> ProbeResult:
     """Inspect ``folder_path`` for a ready ``provider`` index.
 
     Always returns a :class:`ProbeResult` (never raises): ``error`` set means
     the folder cannot be linked; ``warnings`` are non-fatal cautions the user
-    confirms. The caller is responsible for any path-jail / access checks.
+    confirms. The linking allowlist is enforced here (fail closed for
+    non-privileged callers; see :func:`assert_path_allowed`) so a probe can
+    never disclose index details for a folder the caller may not link.
     """
     provider = normalize_provider_name(provider)
     folder = Path(folder_path).expanduser()
@@ -138,18 +156,17 @@ def probe_linked_folder(folder_path: str, provider: str) -> ProbeResult:
         result.error = f"Engine '{provider}' does not support linking an existing folder."
         return result
 
-    if not folder.exists():
-        result.error = f"Folder does not exist: {folder}"
-        return result
-    if not folder.is_dir():
-        result.error = f"Not a directory: {folder}"
+    try:
+        resolved = assert_path_allowed(str(folder), allow_unlisted=allow_unlisted)
+    except ValueError as exc:
+        result.error = str(exc)
         return result
 
-    result.external_path = str(folder.resolve())
+    result.external_path = str(resolved)
 
     from mytutoros.services.rag.index_probe import inspect_kb_versions
 
-    versions = inspect_kb_versions(folder, provider)
+    versions = inspect_kb_versions(resolved, provider)
     ready = [v for v in versions if v.get("ready")]
     if not ready:
         failure = next(
@@ -168,7 +185,7 @@ def probe_linked_folder(folder_path: str, provider: str) -> ProbeResult:
     _check_embedding(provider, latest, result)
     doc_count = latest.get("doc_count")
     result.doc_count = (
-        int(doc_count) if isinstance(doc_count, int) else _best_effort_doc_count(folder)
+        int(doc_count) if isinstance(doc_count, int) else _best_effort_doc_count(resolved)
     )
     result.ok = result.error is None
     return result

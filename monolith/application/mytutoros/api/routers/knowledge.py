@@ -1829,6 +1829,19 @@ async def set_default_kb(kb_name: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _link_allow_unlisted() -> bool:
+    """Whether the caller may link a folder outside the configured roots.
+
+    Admins — and the auth-disabled local owner, who has no current-user
+    record — may; anyone else must stay inside
+    ``MYTUTOROS_LINKED_FOLDER_ROOTS`` and is rejected when no roots are
+    configured (fail closed instead of the old any-directory default;
+    audit #25/#31/#79).
+    """
+    user = get_current_user_or_none()
+    return user is None or bool(getattr(user, "is_admin", False))
+
+
 class ConnectObsidianRequest(BaseModel):
     name: str
     vault_path: str
@@ -1847,7 +1860,7 @@ async def connect_obsidian_vault(payload: ConnectObsidianRequest):
     if not name or not vault_path:
         raise HTTPException(status_code=400, detail="Both name and vault_path are required.")
     try:
-        folder = assert_path_allowed(vault_path)
+        folder = assert_path_allowed(vault_path, allow_unlisted=_link_allow_unlisted())
         manager = get_kb_manager()
         entry = manager.register_obsidian_vault(name, str(folder))
         return {"status": "connected", "name": name, "vault_path": entry["vault_path"]}
@@ -1919,10 +1932,12 @@ async def probe_linked_folder_route(payload: ProbeFolderRequest):
     if not folder_path:
         raise HTTPException(status_code=400, detail="folder_path is required.")
     try:
-        folder = assert_path_allowed(folder_path)
+        folder = assert_path_allowed(folder_path, allow_unlisted=_link_allow_unlisted())
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    result = probe_linked_folder(str(folder), payload.rag_provider)
+    result = probe_linked_folder(
+        str(folder), payload.rag_provider, allow_unlisted=_link_allow_unlisted()
+    )
     return result.to_dict()
 
 
@@ -1940,11 +1955,13 @@ async def connect_linked_folder_route(payload: ConnectFolderRequest):
     if not name or not folder_path:
         raise HTTPException(status_code=400, detail="Both name and folder_path are required.")
     try:
-        folder = assert_path_allowed(folder_path)
+        folder = assert_path_allowed(folder_path, allow_unlisted=_link_allow_unlisted())
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    result = probe_linked_folder(str(folder), payload.rag_provider)
+    result = probe_linked_folder(
+        str(folder), payload.rag_provider, allow_unlisted=_link_allow_unlisted()
+    )
     if not result.ok:
         raise HTTPException(status_code=400, detail=result.error or "Folder is not linkable.")
 
@@ -4416,7 +4433,10 @@ async def link_folder(kb_name: str, request: LinkFolderRequest):
     try:
         manager, resolved_name, _ = _writable_kb(kb_name)
         _assert_not_connected_kb(resolved_name, _load_kb_entry_or_404(manager, resolved_name))
-        folder_info = manager.link_folder(resolved_name, request.folder_path)
+        folder = assert_path_allowed(request.folder_path, allow_unlisted=_link_allow_unlisted())
+        folder_info = manager.link_folder(
+            resolved_name, str(folder), allow_unlisted=_link_allow_unlisted()
+        )
         logger.info(f"Linked folder '{request.folder_path}' to KB '{kb_name}'")
         return LinkedFolderInfo(**folder_info)
     except HTTPException:
@@ -4492,6 +4512,14 @@ async def sync_folder(kb_name: str, folder_id: str, background_tasks: Background
             raise HTTPException(status_code=404, detail=f"Linked folder '{folder_id}' not found")
 
         folder_path = folder_info["path"]
+
+        # Sync re-reads the stored path: enforce the linking allowlist
+        # again so folders linked before this check existed (or outside a
+        # since-configured jail) cannot ingest into the KB (audit #25/#79).
+        try:
+            assert_path_allowed(folder_path, allow_unlisted=_link_allow_unlisted())
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
         # Check for changes (new or modified files)
         changes = manager.detect_folder_changes(kb_name, folder_id)

@@ -49,6 +49,10 @@ class _FolderManager:
             "file_count": 2,
             "last_sync": None,
         }
+        # Routes validate the stored/linked path really exists (allowlist
+        # enforcement), so the fake folder must be a real directory.
+        (base_dir / "notes").mkdir(parents=True, exist_ok=True)
+        self.link_calls: list[tuple[str, str, dict]] = []
         self.update_calls: list[tuple[str, str, list[str]]] = []
         self.mtime_calls: list[dict[str, str] | None] = []
         self.detect_result = {
@@ -70,7 +74,8 @@ class _FolderManager:
     def get_linked_folders(self, _kb_name: str) -> list[dict]:
         return [self.folder]
 
-    def link_folder(self, _kb_name: str, _folder_path: str) -> dict:
+    def link_folder(self, kb_name: str, folder_path: str, **kwargs) -> dict:
+        self.link_calls.append((kb_name, folder_path, kwargs))
         return self.folder
 
     def unlink_folder(self, _kb_name: str, _folder_id: str) -> bool:
@@ -212,6 +217,74 @@ def test_link_folder_rejects_connected_kb(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert response.status_code == 409
 
 
+def test_link_folder_rejects_unlisted_path_for_non_admin(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Audit #25/#79: with no allowlist roots configured, a non-admin must
+    # not link an arbitrary server folder into their KB.
+    manager = _FolderManager(tmp_path)
+    _patch_manager(monkeypatch, manager)
+    monkeypatch.setattr(
+        knowledge_router_module,
+        "get_current_user_or_none",
+        lambda: SimpleNamespace(is_admin=False),
+    )
+    monkeypatch.delenv("MYTUTOROS_LINKED_FOLDER_ROOTS", raising=False)
+
+    with TestClient(_build_app()) as client:
+        response = client.post(
+            "/api/knowledge-bases/kb/link-folder",
+            json={"folder_path": str(tmp_path / "notes")},
+        )
+
+    assert response.status_code == 400
+    assert manager.link_calls == []
+
+
+def test_link_folder_allows_admin_unlisted_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    manager = _FolderManager(tmp_path)
+    _patch_manager(monkeypatch, manager)
+    monkeypatch.setattr(
+        knowledge_router_module,
+        "get_current_user_or_none",
+        lambda: SimpleNamespace(is_admin=True),
+    )
+    monkeypatch.delenv("MYTUTOROS_LINKED_FOLDER_ROOTS", raising=False)
+
+    with TestClient(_build_app()) as client:
+        response = client.post(
+            "/api/knowledge-bases/kb/link-folder",
+            json={"folder_path": str(tmp_path / "notes")},
+        )
+
+    assert response.status_code == 200
+    assert len(manager.link_calls) == 1
+    assert manager.link_calls[0][2].get("allow_unlisted") is True
+
+
+def test_sync_folder_rejects_unlisted_path_for_non_admin(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A folder linked before enforcement existed must not stay syncable by
+    # a non-admin when no allowlist roots are configured.
+    manager = _FolderManager(tmp_path)
+    _patch_manager(monkeypatch, manager)
+    monkeypatch.setattr(
+        knowledge_router_module,
+        "get_current_user_or_none",
+        lambda: SimpleNamespace(is_admin=False),
+    )
+    monkeypatch.delenv("MYTUTOROS_LINKED_FOLDER_ROOTS", raising=False)
+
+    with TestClient(_build_app()) as client:
+        response = client.post("/api/knowledge-bases/kb/sync-folder/folder-1")
+
+    assert response.status_code == 400
+    assert manager.update_calls == []
+
+
 def test_unlink_folder_rejects_connected_kb(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -232,7 +305,7 @@ def test_completed_folder_task_records_source_paths(
     _patch_manager(monkeypatch, manager)
     source_root = tmp_path / "notes"
     source_path = source_root / "nested" / "note.md"
-    source_path.parent.mkdir(parents=True)
+    source_path.parent.mkdir(parents=True, exist_ok=True)
     source_path.write_text("note", encoding="utf-8")
     staged_path = tmp_path / "kb" / "raw" / "nested" / "note.md"
 
@@ -279,7 +352,7 @@ def test_empty_completed_folder_task_advances_sync_state(
     manager = _FolderManager(tmp_path)
     _patch_manager(monkeypatch, manager)
     source_path = tmp_path / "notes" / "note.md"
-    source_path.parent.mkdir(parents=True)
+    source_path.parent.mkdir(parents=True, exist_ok=True)
     source_path.write_text("note", encoding="utf-8")
 
     class _EmptyAdder:

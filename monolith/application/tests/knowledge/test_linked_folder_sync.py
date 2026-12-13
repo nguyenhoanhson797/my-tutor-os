@@ -31,7 +31,8 @@ def _manager_with_linked_folder(tmp_path: Path) -> tuple[KnowledgeBaseManager, P
     doc = source / "note.md"
     doc.write_text("hello", encoding="utf-8")
 
-    folder_info = manager.link_folder("kb", str(source))
+    # Direct service-level setup plays the local owner (admin) caller.
+    folder_info = manager.link_folder("kb", str(source), allow_unlisted=True)
     assert folder_info["last_sync"] is None
     return manager, kb_dir / "metadata.json", folder_info["id"], doc
 
