@@ -40,7 +40,26 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         nodejs \
         fonts-wqy-zenhei \
+        ffmpeg \
+        dvisvgm \
+        texlive-latex-base \
+        texlive-latex-recommended \
+        texlive-latex-extra \
+        texlive-fonts-recommended \
+        pkg-config \
+        libpango1.0-dev \
+        libcairo2-dev \
     && rm -rf /var/lib/apt/lists/*
+
+# ffmpeg + LaTeX + dvisvgm + pango/cairo dev libs: the Manim toolchain
+# (see the pip manim note below). ffmpeg is manim's muxer, LaTeX+dvisvgm
+# compile Tex/MathTex scenes, and pycairo (a manim dependency with no
+# suitable wheel here) builds from source against the pango/cairo dev
+# packages. texlive-latex-extra is included because manim's default Tex
+# template uses the standalone class, which Debian ships only there
+# (verified: without it MathTex fails with "File `standalone.cls' not
+# found"). That makes this image large; a generated scene reaching for an
+# even more exotic .sty still fails its render closed instead.
 
 # nodejs (the runtime, deliberately not npm): CLI apps installed from npm ship
 # console scripts whose shebang is `#!/usr/bin/env node`, so the interpreter has
@@ -80,7 +99,16 @@ RUN pip install --no-cache-dir \
         reportlab \
         lxml \
         defusedxml \
-        Pillow
+        Pillow \
+        manim
+
+# manim (community edition): the math animator's renderer invokes
+# `python -m manim` inside this sandbox with a 4096MB/300s request
+# (agents/math_animator/renderer.py after the #387 reroute — generated
+# code must never run on the host). Without the package here every Docker
+# venue render fails closed. It is the largest addition to this image;
+# drop the pip line (and the ffmpeg/TeX apt packages) if a deployment
+# never enables math animation.
 
 # Optional, NOT installed by default: LibreOffice (`soffice`) for format
 # conversion (.doc→.docx, →PDF) and Excel formula recalculation. It is large
