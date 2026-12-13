@@ -42,8 +42,10 @@ async def probe_weknora(
 
     # WeKnora is administrator-configured and often lives on the deployment's
     # private network, so loopback/LAN remain valid. Link-local, metadata and
-    # malformed targets are still forbidden, and the client repeats this check
-    # at every retrieval request to narrow DNS-rebinding exposure.
+    # malformed targets are still forbidden. This check is only a fail-fast
+    # pre-check: the default client connects through the pinned transport,
+    # which judges the address it actually dials, so a DNS answer flipping
+    # after this lookup cannot redirect the probe to a blocked range.
     from mytutoros.services.mcp.network import validate_mcp_url_async
 
     safe, error = await validate_mcp_url_async(base_url)
