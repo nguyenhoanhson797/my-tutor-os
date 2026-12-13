@@ -144,15 +144,18 @@ def test_list_files_respects_limit_offset(library_app: LibraryAppFactory) -> Non
 
 def test_search_files_returns_matches(library_app: LibraryAppFactory) -> None:
     client, _ = library_app()
+    # Fixture bytes must carry the real magic signature: the upload route
+    # rejects extension/content mismatches with 400, so text placeholders
+    # for .pdf/.jpg never reach the store and search sees an empty library.
     client.post(
         "/files/library/",
         data={"filename": "quarterly_report.pdf", "mime_type": ""},
-        files={"file": ("quarterly_report.pdf", b"Q3 report", "")},
+        files={"file": ("quarterly_report.pdf", b"%PDF-1.4\nQ3 report", "")},
     )
     client.post(
         "/files/library/",
         data={"filename": "photo.jpg", "mime_type": ""},
-        files={"file": ("photo.jpg", b"photo bytes", "")},
+        files={"file": ("photo.jpg", b"\xff\xd8\xff\xe0photo bytes", "")},
     )
     results = client.get("/files/library/search?q=report").json()
     assert len(results) == 1
