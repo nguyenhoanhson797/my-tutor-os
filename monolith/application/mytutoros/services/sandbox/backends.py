@@ -24,10 +24,13 @@ from pathlib import Path
 import shutil
 import signal
 import sys
+from typing import Any
 
 import httpx
 
 from mytutoros.services.sandbox.spec import (
+    RUNNER_AUTH_HEADER,
+    RUNNER_TOKEN_ENV,
     ExecRequest,
     ExecResult,
     IsolationLevel,
@@ -76,8 +79,9 @@ class RunnerSidecarBackend(SandboxBackend):
 
     level = IsolationLevel.SYSTEM
 
-    def __init__(self, base_url: str, *, connect_timeout_s: float = 5.0) -> None:
+    def __init__(self, base_url: str, *, token: str = "", connect_timeout_s: float = 5.0) -> None:
         self._base_url = base_url.rstrip("/")
+        self._token = token.strip()
         self._connect_timeout_s = connect_timeout_s
 
     async def exec(self, request: ExecRequest) -> ExecResult:
@@ -111,11 +115,27 @@ class RunnerSidecarBackend(SandboxBackend):
             request.limits.timeout_s + 15,
             connect=self._connect_timeout_s,
         )
+        # The runner requires the per-deployment shared secret (audit
+        # F-82a4c2f89c); the header is sent only when a token is configured,
+        # so tokenless constructions keep their previous wire shape and the
+        # authoritative refusal (401) happens at the runner.
+        post_kwargs: dict[str, Any] = {}
+        if self._token:
+            post_kwargs["headers"] = {RUNNER_AUTH_HEADER: f"Bearer {self._token}"}
         try:
             async with httpx.AsyncClient(timeout=http_timeout) as client:
-                resp = await client.post(f"{self._base_url}/exec", json=payload)
+                resp = await client.post(f"{self._base_url}/exec", json=payload, **post_kwargs)
                 resp.raise_for_status()
                 data = resp.json()
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 401:
+                return ExecResult(
+                    error=(
+                        "runner rejected the request (401): "
+                        f"{RUNNER_TOKEN_ENV} on the app does not match the runner's token"
+                    )
+                )
+            return ExecResult(error=f"runner unavailable: HTTPStatusError: {exc}")
         except httpx.HTTPError as exc:
             return ExecResult(error=f"runner unavailable: {type(exc).__name__}: {exc}")
         return ExecResult(

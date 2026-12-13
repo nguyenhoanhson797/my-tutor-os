@@ -105,6 +105,11 @@ services:
       # this unset: the app degrades to bwrap (Linux, if installed) or, only when
       # MYTUTOROS_SANDBOX_ALLOW_SUBPROCESS=1, a restricted subprocess.
       - MYTUTOROS_SANDBOX_RUNNER_URL=http://sandbox-runner:8900
+      # Shared secret for the runner's /exec (audit F-82a4c2f89c). Set a
+      # per-deployment value in .env (`openssl rand -hex 32`); the identical
+      # value is passed to sandbox-runner below. The runner refuses to
+      # start without it and rejects mismatched app tokens with 401.
+      - MYTUTOROS_SANDBOX_RUNNER_TOKEN=${MYTUTOROS_SANDBOX_RUNNER_TOKEN:-}
       - MYTUTOROS_WORKSPACE_ROOT=/workspace
       - MYTUTOROS_WORKSPACE_ALLOWED_ROOTS=/workspace
 
@@ -176,6 +181,10 @@ services:
 
     environment:
       - MYTUTOROS_RUNNER_ALLOWED_WORKDIRS=/workspace/outputs
+      # Required: the runner refuses to start without its /exec token and
+      # verifies `Authorization: Bearer <token>` before executing anything.
+      # Same per-deployment value the main app service receives above.
+      - MYTUTOROS_SANDBOX_RUNNER_TOKEN=${MYTUTOROS_SANDBOX_RUNNER_TOKEN:-}
 
     # No `ports:` — intentionally not published to the host.
 
