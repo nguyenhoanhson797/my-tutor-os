@@ -1,6 +1,8 @@
 name: CI
 
 # Runs on every pull request, on v* tag pushes (release images) and on manual dispatch.
+# (Phase-2 required-context probe for Backend core tests: this line exists
+# only to prove the context reports as required; PR is closed unmerged.)
 on:
   pull_request:
     types: [opened, synchronize, reopened]
