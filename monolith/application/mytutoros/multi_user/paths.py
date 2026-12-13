@@ -155,13 +155,11 @@ def get_account_path_service() -> PathService:
 
     user = get_current_user_or_none()
     if user is None:
-        from .context import auth_enabled
-
-        if auth_enabled():
-            raise LookupError(
-                "No current user context installed: request auth or an explicit "
-                "user_context must establish identity before workspace resolution"
-            )
+        # Deployment bootstrap resolution (e.g. the model catalog path read
+        # at import time) legitimately runs before any identity exists, so
+        # the default instance stands here. Authority decisions never ride
+        # on this resolver: they go through get_current_user /
+        # _resolve_owner above, which fail closed without a context.
         return PathService.get_instance()
     if user.scope.kind == "user":
         ensure_scope_workspace(user.scope)

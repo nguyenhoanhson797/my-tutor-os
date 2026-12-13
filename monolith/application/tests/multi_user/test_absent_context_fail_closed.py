@@ -89,8 +89,12 @@ def test_owner_resolution_fails_closed_without_context_when_auth_enabled(
         current_owner_id()
     with pytest.raises(LookupError):
         get_owner_path_service()
-    with pytest.raises(LookupError):
-        get_account_path_service()
+    # Workspace resolution doubles as deployment bootstrap (import-time
+    # settings paths), so it keeps returning the default instance; only
+    # authority-bearing resolution (identity/owner above) fails closed.
+    from mytutoros.services.path_service import PathService
+
+    assert get_account_path_service() is PathService.get_instance()
 
 
 def test_owner_resolution_keeps_deployment_identity_when_auth_disabled(
