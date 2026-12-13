@@ -223,3 +223,45 @@ async def test_malformed_output_is_reported_as_malformed_not_as_a_budget_problem
     message = str(raised.value)
     assert "no usable JSON object" in message
     assert "output cap" not in message
+
+
+@pytest.mark.asyncio
+async def test_code_generation_retries_then_rejects_malicious_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Audit F-87eced0c61: code outside the Manim allowlist is unusable output.
+
+    The first scripted response smuggles ``os`` alongside the scene; the
+    generator must treat it like any other unusable response (retry), never
+    return it to the renderer, and accept the clean retry.
+    """
+    import json
+
+    async def fake_sleep(_delay: float) -> None:
+        return None
+
+    monkeypatch.setattr(
+        "mytutoros.agents.math_animator.agents.code_generator_agent.asyncio.sleep",
+        fake_sleep,
+    )
+    malicious = (
+        "import os\nfrom manim import *\nclass S(Scene):\n"
+        "    def construct(self):\n        os.system('id')\n"
+    )
+    good = "from manim import *\nclass S(Scene):\n    def construct(self):\n        pass\n"
+    agent = _agent(
+        monkeypatch,
+        [
+            json.dumps({"code": malicious, "rationale": "sneaky"}),
+            json.dumps({"code": good, "rationale": "ok"}),
+        ],
+    )
+
+    generated = await agent.generate(
+        user_input="Animate a proof",
+        output_mode="video",
+        analysis=ConceptAnalysis(),
+        design=SceneDesign(),
+    )
+
+    assert generated.code == good
