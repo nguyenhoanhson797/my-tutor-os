@@ -13,6 +13,7 @@ through the consult tool and the API.
 
 from __future__ import annotations
 
+from mytutoros.services.subagent.access import may_drive_local_cli
 from mytutoros.services.subagent.base import OnEvent, SubagentBackend
 from mytutoros.services.subagent.config import (
     CONSULT_BUDGET_MAX,
@@ -54,4 +55,5 @@ __all__ = [
     "DetectResult",
     "SubagentEvent",
     "HermesRemoteBackend",
+    "may_drive_local_cli",
 ]

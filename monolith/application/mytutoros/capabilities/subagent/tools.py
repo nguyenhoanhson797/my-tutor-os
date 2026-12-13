@@ -40,25 +40,6 @@ SUBAGENT_TOOL_NAMES: tuple[str, ...] = ("consult_subagent",)
 _TRACE_KIND = "subagent_event"
 
 
-def _may_drive_local_cli() -> bool:
-    """Whether this caller may drive a host CLI through consult_subagent.
-
-    Mirrors the subagents router's ``_is_admin_caller`` (#386) and the
-    handoff sink gate (slice 1a): with AUTH disabled the turn belongs to
-    the synthetic local admin (single-user desktop owner flow); with AUTH
-    enabled only a real admin current user qualifies — no user context
-    fails closed rather than falling back to the local-admin default.
-    """
-    from mytutoros.services.auth import AUTH_ENABLED
-
-    if not AUTH_ENABLED:
-        return True
-    from mytutoros.multi_user.context import get_current_user_or_none
-
-    user = get_current_user_or_none()
-    return bool(user is not None and user.is_admin)
-
-
 class ConsultSubagentTool(BaseTool):
     """Put one question to the connected subagent and stream its native run."""
 
@@ -120,7 +101,7 @@ class ConsultSubagentTool(BaseTool):
                 success=False,
             )
 
-        from mytutoros.services.subagent import get_backend
+        from mytutoros.services.subagent import get_backend, may_drive_local_cli
 
         backend: SubagentBackend | None
         if spec.get("kind") == "partner_group":
@@ -143,7 +124,7 @@ class ConsultSubagentTool(BaseTool):
         # tool must do the same before a stored connection's cwd/config can
         # drive a local CLI for a learner. Remote/partner kinds keep their
         # existing gates. Refusal happens before the budget is spent.
-        if getattr(backend, "local_cli", True) and not _may_drive_local_cli():
+        if getattr(backend, "local_cli", True) and not may_drive_local_cli():
             return ToolResult(
                 content="Admin access required to consult a local agent CLI.",
                 success=False,
