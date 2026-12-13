@@ -1877,8 +1877,9 @@ async def partner_chat_ws(ws: WebSocket, partner_id: str):
     * ``{"type": "ready"}`` — the runtime is ready to accept a web turn;
     * ``{"type": "done"}`` / ``{"type": "error"}`` / ``{"type": "proactive"}``.
     """
-    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth
+    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth, ws_revalidate
     from mytutoros.multi_user.context import get_current_user_or_none, reset_current_user
+    from mytutoros.multi_user.device_credentials import HEARTBEAT_TIMEOUT_SECONDS
     from mytutoros.services.partners.interaction import personal_actor_id
 
     user_token = await ws_require_auth(ws)
@@ -1963,8 +1964,16 @@ async def partner_chat_ws(ws: WebSocket, partner_id: str):
     async def _handle_user_messages():
         while not disconnected.is_set():
             try:
-                raw = await ws.receive_text()
+                raw = await asyncio.wait_for(ws.receive_text(), timeout=HEARTBEAT_TIMEOUT_SECONDS)
+            except asyncio.TimeoutError:
+                if not await ws_revalidate(ws):
+                    disconnected.set()
+                    break
+                continue
             except WebSocketDisconnect:
+                disconnected.set()
+                break
+            if not await ws_revalidate(ws):
                 disconnected.set()
                 break
             try:

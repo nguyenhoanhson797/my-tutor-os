@@ -261,7 +261,7 @@ async def websocket_quiz_judge(websocket: WebSocket):
         {"type": "done"}
         {"type": "error", "content": "..."}
     """
-    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth
+    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth, ws_revalidate
     from mytutoros.multi_user.context import reset_current_user
 
     user_token = await ws_require_auth(websocket)
@@ -287,6 +287,14 @@ async def websocket_quiz_judge(websocket: WebSocket):
             await websocket.close()
         except Exception:
             pass
+        if user_token is not None:
+            try:
+                reset_current_user(user_token)
+            except Exception:
+                pass
+        return
+
+    if not await ws_revalidate(websocket):
         if user_token is not None:
             try:
                 reset_current_user(user_token)

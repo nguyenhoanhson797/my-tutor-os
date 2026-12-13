@@ -362,8 +362,9 @@ async def partner_group_ws(ws: WebSocket, group_id: str):
     to peer Partners. ``invoke_other`` remains a proposal until this socket (or
     the REST endpoint) receives an explicit approve action.
     """
-    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth
+    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth, ws_revalidate
     from mytutoros.multi_user.context import reset_current_user
+    from mytutoros.multi_user.device_credentials import HEARTBEAT_TIMEOUT_SECONDS
 
     user_token = await ws_require_auth(ws)
     if user_token is ws_auth_failed:
@@ -414,8 +415,14 @@ async def partner_group_ws(ws: WebSocket, group_id: str):
     try:
         while True:
             try:
-                raw = await ws.receive_text()
+                raw = await asyncio.wait_for(ws.receive_text(), timeout=HEARTBEAT_TIMEOUT_SECONDS)
+            except asyncio.TimeoutError:
+                if not await ws_revalidate(ws):
+                    break
+                continue
             except WebSocketDisconnect:
+                break
+            if not await ws_revalidate(ws):
                 break
             try:
                 data = json.loads(raw)

@@ -793,9 +793,10 @@ async def get_topic_ask_hint(path_id: str, session_id: str = ""):
 async def mastery_topic_websocket(ws: WebSocket) -> None:
     """Subscribe to one living topic with durable revision replay."""
 
-    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth
+    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth, ws_revalidate
     from mytutoros.learning.event_hub import mastery_topic_event_hub
     from mytutoros.multi_user.context import reset_current_user
+    from mytutoros.multi_user.device_credentials import HEARTBEAT_TIMEOUT_SECONDS
 
     user_token = await ws_require_auth(ws)
     if user_token is ws_auth_failed:
@@ -850,8 +851,16 @@ async def mastery_topic_websocket(ws: WebSocket) -> None:
     try:
         while True:
             try:
-                message = await ws.receive_json()
+                message = await asyncio.wait_for(
+                    ws.receive_json(), timeout=HEARTBEAT_TIMEOUT_SECONDS
+                )
+            except asyncio.TimeoutError:
+                if not await ws_revalidate(ws):
+                    break
+                continue
             except WebSocketDisconnect:
+                break
+            if not await ws_revalidate(ws):
                 break
             message_type = str(message.get("type") or "").strip()
             if message_type != "subscribe":
