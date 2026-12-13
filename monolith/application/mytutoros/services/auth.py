@@ -405,9 +405,13 @@ def authenticate_pb(username: str, password: str) -> tuple[TokenPayload, str] | 
     <username>@mytutoros.local to match the email used at registration.
     """
     try:
-        from mytutoros.services.pocketbase_client import get_pb_client
+        from mytutoros.services.pocketbase_client import new_pb_client
 
-        pb = get_pb_client()
+        # Throwaway client, never the shared superuser singleton: password
+        # auth saves the *user* token into the client's auth_store, which
+        # would residently downgrade the singleton and deny all application
+        # PocketBase traffic under the superuser-only collection rules.
+        pb = new_pb_client()
         result = pb.collection("users").auth_with_password(username, password)
         token: str = result.token
         record = result.record
@@ -435,6 +439,9 @@ def register_pb(username: str, email: str, password: str) -> dict | None:
     try:
         from mytutoros.services.pocketbase_client import get_pb_client
 
+        # Deliberately the shared admin client: record creation does not
+        # write to auth_store (unlike password auth), so the superuser token
+        # on the singleton is unaffected.
         pb = get_pb_client()
         record = pb.collection("users").create(
             {

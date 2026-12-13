@@ -57,8 +57,11 @@ def get_pb_client():
     """
     Return an admin-authenticated PocketBase SDK client (cached singleton).
 
-    Raises RuntimeError if integrations.pocketbase_url is not set.
-    Raises on authentication failure.
+    Raises RuntimeError if integrations.pocketbase_url is not set, if the
+    admin credentials are missing, or on authentication failure. Collection
+    rules are superuser-only (null), so an unauthenticated client would be
+    denied all PocketBase data access — missing admin credentials are a
+    configuration error, not a degraded mode.
     """
     global _client, _client_initialised, _client_key
 
@@ -70,6 +73,14 @@ def get_pb_client():
     if not pocketbase_url:
         raise RuntimeError(
             "PocketBase is not configured. Set integrations.pocketbase_url to enable it."
+        )
+    if not (admin_email and admin_password):
+        raise RuntimeError(
+            "PocketBase admin credentials are required when pocketbase_url is set. "
+            "Set integrations.pocketbase_admin_email and "
+            "integrations.pocketbase_admin_password: collection rules are "
+            "superuser-only, so an unauthenticated client would be denied all "
+            "PocketBase data access."
         )
 
     cache_key = f"{pocketbase_url}|{admin_email}"
@@ -85,27 +96,47 @@ def get_pb_client():
 
     pb = PocketBase(pocketbase_url)
 
-    if admin_email and admin_password:
-        try:
-            pb.admins.auth_with_password(admin_email, admin_password)
-            logger.info(f"PocketBase admin authenticated at {pocketbase_url}")
-        except Exception as exc:
-            logger.error(
-                f"PocketBase admin authentication failed: {exc}. "
-                "Check integrations.pocketbase_admin_email and integrations.pocketbase_admin_password."
-            )
-            raise
-    else:
-        logger.warning(
-            "PocketBase admin email/password not set in integrations.json. "
-            "The backend will connect to PocketBase without admin privileges. "
-            "Collection management (scripts/pb_setup.py) will not work."
+    try:
+        pb.admins.auth_with_password(admin_email, admin_password)
+        logger.info(f"PocketBase admin authenticated at {pocketbase_url}")
+    except Exception as exc:
+        logger.error(
+            f"PocketBase admin authentication failed: {exc}. "
+            "Check integrations.pocketbase_admin_email and integrations.pocketbase_admin_password."
         )
+        raise
 
     _client = pb
     _client_initialised = True
     _client_key = cache_key
     return _client
+
+
+def new_pb_client():
+    """Return a fresh, unauthenticated PocketBase client (throwaway).
+
+    For operations that authenticate as a *user*: password auth saves the
+    user token into the client's ``auth_store`` (SDK 0.17.3), so those calls
+    must never run on the shared superuser singleton from
+    :func:`get_pb_client` — the singleton would residently downgrade to
+    that user token and all application traffic would then be denied by
+    the superuser-only collection rules.
+
+    Raises RuntimeError if integrations.pocketbase_url is not set or the
+    SDK is not installed.
+    """
+    pocketbase_url = _pocketbase_settings()["url"]
+    if not pocketbase_url:
+        raise RuntimeError(
+            "PocketBase is not configured. Set integrations.pocketbase_url to enable it."
+        )
+    try:
+        from pocketbase import PocketBase  # type: ignore[import]
+    except ImportError as exc:
+        raise RuntimeError(
+            "The 'pocketbase' package is not installed. Run: pip install pocketbase"
+        ) from exc
+    return PocketBase(pocketbase_url)
 
 
 def validate_pb_token(token: str) -> dict[str, Any] | None:
