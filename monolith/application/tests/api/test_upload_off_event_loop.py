@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 from mytutoros.api.routers import knowledge as knowledge_router
+from mytutoros.api.routers import knowledge_upload
 from mytutoros.knowledge.add_documents import DocumentAdder
 
 
@@ -40,7 +41,11 @@ def test_saving_uploads_runs_on_a_worker_thread(monkeypatch, tmp_path: Path) -> 
         recorded["thread"] = threading.get_ident()
         return (["a.pdf"], [str(target_dir / "a.pdf")])
 
-    monkeypatch.setattr(knowledge_router, "_save_uploaded_files", _fake_save)
+    # Patch the defining module: _save_uploaded_files_off_loop resolves
+    # _save_uploaded_files in knowledge_upload's globals, so rebinding the
+    # re-exported name in the knowledge namespace (pre-split seam) has no
+    # effect and the real function runs (returning ([], []) for no files).
+    monkeypatch.setattr(knowledge_upload, "_save_uploaded_files", _fake_save)
 
     uploaded, paths = asyncio.run(
         knowledge_router._save_uploaded_files_off_loop([], tmp_path, rel_paths=None)
@@ -63,7 +68,9 @@ async def test_event_loop_keeps_serving_while_an_upload_is_written(
         release.wait(timeout=5)
         return ([], [])
 
-    monkeypatch.setattr(knowledge_router, "_save_uploaded_files", _blocking_save)
+    # Same defining-module seam as above; patching the knowledge re-export
+    # made this test pass vacuously (real save returned instantly).
+    monkeypatch.setattr(knowledge_upload, "_save_uploaded_files", _blocking_save)
 
     ticks = 0
 
