@@ -1975,7 +1975,8 @@ def _endpoint_key(url: str):
     except ValueError:
         return ("invalid", (url or "").strip().lower())
     if port is None:
-        port = 443 if parsed.scheme.lower() == "https" else 80 if parsed.scheme.lower() == "http" else None
+        scheme = parsed.scheme.lower()
+        port = 443 if scheme == "https" else 80 if scheme == "http" else None
     return (
         parsed.scheme.lower(),
         (parsed.hostname or "").lower(),
