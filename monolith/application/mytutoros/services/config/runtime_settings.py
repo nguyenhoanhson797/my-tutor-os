@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+import ipaddress
 import json
 import os
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from mytutoros.services.file_io import atomic_write_json as _atomic_write_json
 from mytutoros.services.path_service import get_path_service
@@ -107,6 +108,95 @@ DEFAULT_AUTH_SETTINGS: dict[str, Any] = {
     "cookie_secure": False,
     "private_login_hosts": [],
 }
+
+# Bind/auth gate (audit F-717de074a6). With auth disabled every request
+# resolves to a synthetic local admin, so serving on a non-loopback bind
+# hands the workspace to unauthenticated remote callers. The server launch
+# defaults to loopback and refuses a non-loopback bind while auth is
+# disabled, unless the deployment explicitly acknowledges the risk with
+# UNAUTHENTICATED_BIND_ACK_ENV (intended only behind a trusted proxy that
+# terminates authentication). The desktop app is unaffected: its launcher
+# binds 127.0.0.1 directly and never goes through run_server.
+BIND_HOST_ENV = "MYTUTOROS_BIND_HOST"
+BIND_HOST_FALLBACK_ENV = "HOST"
+DEFAULT_BIND_HOST = "127.0.0.1"
+UNAUTHENTICATED_BIND_ACK_ENV = "MYTUTOROS_ALLOW_UNAUTHENTICATED_NONLOOPBACK_BIND"
+_BIND_ACK_TRUTHY = frozenset({"1", "true", "yes", "on"})
+
+
+def is_loopback_bind(host: str) -> bool:
+    """True only for a bind that cannot be reached from another machine.
+
+    Anything unrecognised (wildcard, a routable address, a hostname, the
+    empty unspecified host) is non-loopback: fail closed.
+    """
+    text = str(host or "").strip().lower()
+    if text == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(text).is_loopback
+    except ValueError:
+        return False
+
+
+def _bind_env_value(environ: Mapping[str, Any] | None, name: str) -> str:
+    source: Mapping[str, Any] = os.environ if environ is None else environ
+    return str(source.get(name) or "").strip()
+
+
+def resolve_bind_host(environ: Mapping[str, Any] | None = None) -> str:
+    """The bind host for this launch: env-declared, else loopback."""
+    declared = _bind_env_value(environ, BIND_HOST_ENV) or _bind_env_value(
+        environ, BIND_HOST_FALLBACK_ENV
+    )
+    return declared or DEFAULT_BIND_HOST
+
+
+def unauthenticated_bind_acknowledged(environ: Mapping[str, Any] | None = None) -> bool:
+    """True when the deployment explicitly acknowledged an unauthenticated
+    non-loopback bind via UNAUTHENTICATED_BIND_ACK_ENV."""
+    return _bind_env_value(environ, UNAUTHENTICATED_BIND_ACK_ENV).lower() in _BIND_ACK_TRUTHY
+
+
+def _bind_refusal_message(host: str) -> str:
+    return (
+        f"Refusing to start: AUTH_ENABLED=false with non-loopback bind host "
+        f"{host!r} would act as the synthetic local admin for unauthenticated "
+        f"remote callers. Bind to 127.0.0.1, enable auth "
+        f"(auth.json enabled=true), or — only behind a trusted proxy that "
+        f"terminates authentication — set {UNAUTHENTICATED_BIND_ACK_ENV}=1 "
+        f"to acknowledge the risk."
+    )
+
+
+def bind_auth_refusal(
+    host: str, *, auth_enabled: bool, environ: Mapping[str, Any] | None = None
+) -> str | None:
+    """Refusal message when serving on ``host`` with auth disabled would
+    expose the synthetic-admin path to non-loopback callers, else None."""
+    if auth_enabled or is_loopback_bind(host):
+        return None
+    if unauthenticated_bind_acknowledged(environ):
+        return None
+    return _bind_refusal_message(host)
+
+
+def declared_bind_auth_refusal(
+    environ: Mapping[str, Any] | None = None, *, auth_enabled: bool
+) -> str | None:
+    """Lifespan variant: refuse only on a positively declared non-loopback
+    bind. The lifespan cannot see the real bind of launch points that pass
+    ``--host`` on the uvicorn CLI (Docker entrypoint, ``mytutoros start``);
+    those keep the loud-warning path until their launch points wire the
+    same gate. ``run_server`` owns the authoritative check for its path
+    because it resolves the host it actually binds."""
+    declared = _bind_env_value(environ, BIND_HOST_ENV) or _bind_env_value(
+        environ, BIND_HOST_FALLBACK_ENV
+    )
+    if not declared:
+        return None
+    return bind_auth_refusal(declared, auth_enabled=auth_enabled, environ=environ)
+
 
 DEFAULT_INTEGRATIONS_SETTINGS: dict[str, Any] = {
     "version": 2,
