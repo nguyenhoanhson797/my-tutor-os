@@ -51,6 +51,27 @@ def _handoff_client(
         )
         bearer = "pb-bearer-token-that-must-not-persist"
     else:
+        # Builtin tokens are revalidated against the user store per request
+        # (audit F-864d3c0381), so alice must be a real stored account.
+        from mytutoros.multi_user import identity
+
+        monkeypatch.setattr(identity, "USERS_FILE", tmp_path / "users.json")
+        monkeypatch.setattr(identity, "migrate_legacy_multi_user_tree", lambda: None)
+        monkeypatch.setattr(auth_service, "AUTH_USERNAME", "")
+        monkeypatch.setattr(auth_service, "AUTH_PASSWORD_HASH", "")
+        identity._write_users(
+            {
+                "alice": {
+                    "id": "u-alice",
+                    "hash": auth_service.hash_password("password1234"),
+                    "role": "user",
+                    "created_at": "2026-12-13T00:00:00+00:00",
+                    "disabled": False,
+                    "avatar": "",
+                    "preset": "standard",
+                }
+            }
+        )
         bearer = auth_service.create_token("alice", "user", "u-alice")
 
     app = FastAPI()

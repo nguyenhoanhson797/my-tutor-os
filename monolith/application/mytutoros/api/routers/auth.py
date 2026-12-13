@@ -82,6 +82,7 @@ from mytutoros.services.auth import (
     is_first_user,
     list_users,
     register_pb,
+    reload_stored_identity,
     set_avatar,
     set_learner_profile,
     set_role,
@@ -1130,10 +1131,21 @@ async def complete_session_handoff(
             if not token or decode_token(token) is None:
                 raise HandoffRejected("Invalid handoff ticket")
         elif mode == "builtin":
-            token = create_token(
+            # Reload the account at completion time (audit X-418a90691e):
+            # the ticket snapshot freezes role/identity at create time, so a
+            # demotion, disable, or deletion between create and complete
+            # must win over the claims carried in the ticket.
+            stored = reload_stored_identity(
                 str(claims.get("username") or ""),
-                str(claims.get("role") or "user"),
                 str(claims.get("user_id") or ""),
+            )
+            if stored is None:
+                raise HandoffRejected("Invalid handoff ticket")
+            stored_username, stored_role, stored_user_id = stored
+            token = create_token(
+                stored_username,
+                stored_role,
+                stored_user_id,
                 device_credential_id=str(claims.get("device_credential_id") or ""),
                 device_session_nonce=str(claims.get("device_session_nonce") or ""),
             )

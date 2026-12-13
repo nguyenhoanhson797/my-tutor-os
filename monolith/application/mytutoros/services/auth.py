@@ -283,6 +283,41 @@ def create_token(
     return jwt.encode(payload, AUTH_SECRET, algorithm=_ALGORITHM)
 
 
+def reload_stored_identity(
+    username: str,
+    user_id: str,
+    users: dict[str, dict] | None = None,
+) -> tuple[str, str, str] | None:
+    """Resolve a token subject against the current user store.
+
+    Returns (username, role, user_id) as stored *now*, or None when the
+    account no longer exists or is disabled (audit F-864d3c0381): a signed
+    token proves only that it was minted for an account that existed at
+    mint time, so authorization must not trust its role claim after a
+    demotion, disable, or deletion. A token carrying a user_id is matched
+    strictly by id — a recreated account reusing the username must not
+    inherit the deleted account's tokens.
+    """
+    if users is None:
+        users = _load_users()
+    record: Any = None
+    record_username = username
+    if user_id:
+        for name, candidate in users.items():
+            if isinstance(candidate, dict) and str(candidate.get("id") or "") == user_id:
+                record_username, record = name, candidate
+                break
+    else:
+        record = users.get(username)
+    if not isinstance(record, dict) or record.get("disabled"):
+        return None
+    return (
+        record_username,
+        str(record.get("role") or "user"),
+        str(record.get("id") or user_id),
+    )
+
+
 def decode_token(token: str) -> TokenPayload | None:
     """
     Validate a token and return a TokenPayload, or None if invalid.
@@ -319,10 +354,11 @@ def decode_token(token: str) -> TokenPayload | None:
         username = payload.get("sub")
         if not username:
             return None
+        users = _load_users()
         user_id = str(payload.get("uid") or "")
         if not user_id:
-            record = _load_users().get(str(username)) or {}
-            user_id = str(record.get("id") or "")
+            record = users.get(str(username)) or {}
+            user_id = str(record.get("id") or "") if isinstance(record, dict) else ""
         device_credential_id = str(payload.get("dcid") or "")
         device_session_nonce = str(payload.get("dcs") or "")
         if device_credential_id:
@@ -334,10 +370,17 @@ def decode_token(token: str) -> TokenPayload | None:
                 device_session_nonce,
             ):
                 return None
+        # Revalidate against the current store: reject deleted/disabled
+        # subjects and authorize with the stored role, never the token's
+        # role claim (audit F-acb5e9b947/F-864d3c0381).
+        stored = reload_stored_identity(str(username), user_id, users)
+        if stored is None:
+            return None
+        stored_username, stored_role, stored_user_id = stored
         return TokenPayload(
-            username=username,
-            role=payload.get("role", "user"),
-            user_id=user_id,
+            username=stored_username,
+            role=stored_role,
+            user_id=stored_user_id,
             device_credential_id=device_credential_id,
             device_session_nonce=device_session_nonce,
         )
@@ -432,6 +475,9 @@ def authenticate(username: str, password: str) -> TokenPayload | None:
 
     record = users.get(username)
     if not record:
+        return None
+
+    if isinstance(record, dict) and record.get("disabled"):
         return None
 
     hashed = record.get("hash", "") if isinstance(record, dict) else record
