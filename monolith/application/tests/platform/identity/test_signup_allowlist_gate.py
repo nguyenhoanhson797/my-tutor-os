@@ -143,11 +143,22 @@ def test_a_first_google_sign_in_walks_the_same_gate():
     assert row.consumed_user_id == user.id
 
     # An existing account is only linked, never created: the gate does not answer it.
+    # Linking by email match requires step-up proof (K9): the account's own
+    # authenticated id, as the router resolves it from mt_session. The fake
+    # session never flushes ids, so the fixture assigns one explicitly.
     existing = User(email="linked@example.test", password_hash="x", display_name="Linked")
+    existing.id = uuid4()
     existing.email_verified = True
     linking = FakeSession(existing_user=existing)
-    user, _tenant = google.sign_in_user(linking, {"sub": "s", "email": "linked@example.test"})
+    user, _tenant = google.sign_in_user(
+        linking, {"sub": "s", "email": "linked@example.test"}, authenticated_user_id=existing.id
+    )
     assert user is existing
+    # Without step-up proof the same email match is refused, never linked.
+    with pytest.raises(PlatformError) as refused:
+        google.sign_in_user(linking, {"sub": "s2", "email": "linked@example.test"})
+    assert refused.value.code == "account_link_required"
+    assert len([row for row in linking.added if isinstance(row, ExternalIdentity)]) == 1
 
 
 def test_the_mode_is_validated_at_startup(tmp_path):

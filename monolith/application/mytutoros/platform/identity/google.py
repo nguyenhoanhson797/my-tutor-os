@@ -167,7 +167,7 @@ def _link(session, user, subject, email):
     session.flush()
 
 
-def sign_in_user(session, claims, settings=None):
+def sign_in_user(session, claims, settings=None, *, authenticated_user_id=None):
     subject = str(claims["sub"])
     email = str(claims.get("email", "")).strip().casefold()
     if "@" not in email or len(email) > 320:
@@ -186,6 +186,18 @@ def sign_in_user(session, claims, settings=None):
                 raise PlatformError(
                     "account_link_required",
                     "Verify your existing account before linking Google",
+                    status_code=409,
+                )
+            if authenticated_user_id is None or authenticated_user_id != user.id:
+                # Binding a new Google subject to an existing account by
+                # email match needs step-up proof: an authenticated session
+                # for that same account (the router resolves it from
+                # mt_session). A provider-verified email alone never links —
+                # whoever holds a Google account for the address would
+                # otherwise take the local account with it.
+                raise PlatformError(
+                    "account_link_required",
+                    "Sign in to your existing account before linking Google",
                     status_code=409,
                 )
             _link(session, user, subject, email)

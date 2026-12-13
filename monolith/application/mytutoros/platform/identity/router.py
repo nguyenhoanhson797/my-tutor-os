@@ -403,7 +403,19 @@ def google_callback(
         raise PlatformError(
             "google_email_unverified", "Google account email is not verified", status_code=403
         )
-    user, tenant = google.sign_in_user(session, claims, settings)
+    # Email-match linking to an existing account requires step-up proof: the
+    # authenticated session this callback arrived with, when it belongs to
+    # that same account. An invalid or anonymous cookie resolves to nobody.
+    authenticated_user_id = None
+    session_token = request.cookies.get("mt_session")
+    if session_token:
+        try:
+            authenticated_user_id = load_session(session, session_token).user_id
+        except PlatformError:
+            authenticated_user_id = None
+    user, tenant = google.sign_in_user(
+        session, claims, settings, authenticated_user_id=authenticated_user_id
+    )
     response = RedirectResponse(settings.public_base_url.rstrip("/") + "/", status_code=302)
     old = request.cookies.get("mt_session")
     if old:

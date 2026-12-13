@@ -219,12 +219,49 @@ def test_google_sign_in_links_verified_password_account(pg_factory, tmp_path, fa
             ).status_code
             == 200
         )
+        # K9: an unauthenticated callback must not bind by email match alone.
+        # (A fresh client succeeding here was the previously asserted
+        # behaviour — that assertion encoded the #62 exploit path.)
         state, nonce = _start(google_client)
-        done = _callback(google_client, state, fake_google, nonce=nonce, email=email)
+        denied = _callback(google_client, state, fake_google, nonce=nonce, email=email)
+        assert denied.status_code == 409
+        assert denied.json()["code"] == "account_link_required"
+        assert google_client.get("/api/v1/auth/session").json()["user"] is None
+        # Step-up: the account's own authenticated session links successfully.
+        state, nonce = _start(password_client)
+        done = _callback(password_client, state, fake_google, nonce=nonce, email=email)
         assert done.status_code == 302
-        linked = google_client.get("/api/v1/auth/session").json()["user"]
+        linked = password_client.get("/api/v1/auth/session").json()["user"]
         assert linked["id"] == user_id
         assert linked["email"] == email
+
+
+def test_google_link_refused_when_signed_in_as_another_user(pg_factory, tmp_path, fake_google):
+    email = f"{uuid.uuid4().hex}@example.test"
+    other_email = f"{uuid.uuid4().hex}@example.test"
+    mail = RecordingMail()
+    app = _app(pg_factory, tmp_path, mail=mail)
+    with TestClient(app) as password_client, TestClient(app) as other_client:
+        _signup(password_client, email)
+        csrf = password_client.get("/api/v1/auth/session").json()["csrf_token"]
+        headers = {"Origin": "http://localhost:3000", "X-CSRF-Token": csrf}
+        assert (
+            password_client.post("/api/v1/auth/verification/request", headers=headers).status_code
+            == 202
+        )
+        token = mail.tokens[(email, "verification")]
+        assert (
+            password_client.post(
+                "/api/v1/auth/verification/confirm", json={"token": token}, headers=headers
+            ).status_code
+            == 200
+        )
+        _signup(other_client, other_email)
+        state, nonce = _start(other_client)
+        denied = _callback(other_client, state, fake_google, nonce=nonce, email=email)
+        assert denied.status_code == 409
+        assert denied.json()["code"] == "account_link_required"
+        assert other_client.get("/api/v1/auth/session").json()["user"]["email"] == other_email
 
 
 def test_returning_google_identity_signs_into_the_same_account(pg_factory, tmp_path, fake_google):
