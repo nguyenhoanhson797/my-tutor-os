@@ -12,6 +12,7 @@ from mytutoros.services.llm import StreamOutcome
 from mytutoros.services.llm.reasoning_params import RETRY_REASONING_EFFORT
 
 from ..models import ConceptAnalysis, GeneratedCode, SceneDesign
+from ..renderer import validate_manim_code
 from ..utils import (
     build_repair_error_message,
     describe_unusable_output,
@@ -202,6 +203,10 @@ class CodeGeneratorAgent(BaseAgent):
                 generated = GeneratedCode.model_validate(extract_json_object(raw_response))
                 if not generated.code.strip():
                     raise ValueError("structured response has an empty code field")
+                # Audit F-87eced0c61: code outside the Manim allowlist is
+                # unusable output — retry like any other bad generation and
+                # never hand it to the renderer.
+                validate_manim_code(generated.code)
                 return generated
             except (json.JSONDecodeError, ValueError) as exc:
                 last_error = exc

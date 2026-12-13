@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import os
 from pathlib import Path
@@ -27,6 +28,131 @@ QUALITY_FLAG_MAP = {
     "medium": "-qm",
     "high": "-qh",
 }
+
+# Generated-code allowlist (security audit F-d887c45006 / F-87eced0c61).
+# LLM-authored code is written to scene.py and executed by a Manim subprocess,
+# so anything outside this list must never reach the renderer: only
+# manim/numpy/math imports, no dunder access, no dynamic-import/eval/file
+# builtins, no decorators or global mutation, plain-name scene bases, and no
+# executable statements at module level (imports, simple constant assignments,
+# helper functions and Scene classes only). The generator applies the same
+# validator so a rejected script is just another unusable generation (retry),
+# and the renderer re-checks before writing or spawning — defense in depth.
+_ALLOWED_IMPORT_ROOTS = frozenset({"manim", "numpy", "math"})
+_FORBIDDEN_NAMES = frozenset(
+    {
+        "eval",
+        "exec",
+        "open",
+        "compile",
+        "__import__",
+        "input",
+        "breakpoint",
+        "globals",
+        "locals",
+        "vars",
+        "getattr",
+        "setattr",
+        "delattr",
+        "help",
+        "exit",
+        "quit",
+    }
+)
+_ALLOWED_TOP_LEVEL = (
+    ast.Import,
+    ast.ImportFrom,
+    ast.ClassDef,
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+)
+# The Manim child inherits only what it needs to find its own tools
+# (interpreter libraries, ffmpeg/latex via PATH, a temp dir); deployment
+# secrets in the server environment never cross into generated-code execution.
+_CHILD_ENV_KEEP = (
+    "PATH",
+    "PATHEXT",
+    "SystemRoot",
+    "WINDIR",
+    "COMSPEC",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "HOME",
+    "USERPROFILE",
+    "LANG",
+    "LC_ALL",
+    "TERM",
+)
+
+
+def validate_manim_code(code: str) -> None:
+    """Reject generated code outside the Manim allowlist. Raises ``ValueError``."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as exc:
+        raise ValueError(f"generated code does not parse: {exc}") from exc
+
+    for node in tree.body:
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            if isinstance(node.value.value, str):
+                continue  # module docstring
+        if isinstance(node, ast.Assign):
+            if any(isinstance(part, ast.Call) for part in ast.walk(node.value)):
+                raise ValueError("top-level assignments may not call anything")
+            continue
+        if isinstance(node, ast.AnnAssign):
+            if node.value is not None and any(
+                isinstance(part, ast.Call) for part in ast.walk(node.value)
+            ):
+                raise ValueError("top-level assignments may not call anything")
+            continue
+        if not isinstance(node, _ALLOWED_TOP_LEVEL):
+            raise ValueError(
+                f"top-level {type(node).__name__} statements are not allowed "
+                "in generated Manim code"
+            )
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] not in _ALLOWED_IMPORT_ROOTS:
+                    raise ValueError(f"import of {alias.name!r} is not allowed in generated code")
+        elif isinstance(node, ast.ImportFrom):
+            if node.level or not node.module:
+                raise ValueError("relative imports are not allowed in generated code")
+            if node.module.split(".")[0] not in _ALLOWED_IMPORT_ROOTS:
+                raise ValueError(f"import from {node.module!r} is not allowed in generated code")
+        elif isinstance(node, ast.Name):
+            if node.id in _FORBIDDEN_NAMES:
+                raise ValueError(f"use of {node.id!r} is not allowed in generated code")
+        elif isinstance(node, ast.Attribute):
+            if node.attr.startswith("__") and node.attr.endswith("__"):
+                raise ValueError(f"dunder access {node.attr!r} is not allowed in generated code")
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            raise ValueError("global/nonlocal statements are not allowed in generated code")
+        elif isinstance(node, ast.ClassDef):
+            if node.decorator_list:
+                raise ValueError("decorators are not allowed in generated code")
+            if node.keywords:
+                raise ValueError("class keywords are not allowed in generated code")
+            for base in node.bases:
+                if not isinstance(base, (ast.Name, ast.Attribute)):
+                    raise ValueError("scene class bases must be plain names")
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.decorator_list:
+                raise ValueError("decorators are not allowed in generated code")
+
+
+def _child_env() -> dict[str, str]:
+    return {key: os.environ[key] for key in _CHILD_ENV_KEEP if key in os.environ}
+
+
+def _no_window_kwargs() -> dict:
+    if os.name != "nt":
+        return {}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return {"creationflags": flags} if flags else {}
 
 
 class ManimRenderError(RuntimeError):
@@ -59,6 +185,10 @@ class ManimRenderService:
             path.mkdir(parents=True, exist_ok=True)
 
     async def render(self, *, code: str, output_mode: str, quality: str) -> RenderResult:
+        try:
+            validate_manim_code(code)
+        except ValueError as exc:
+            raise ManimRenderError(f"Generated code rejected: {exc}") from exc
         await self._emit_progress(f"Preparing {output_mode} render workspace (quality={quality}).")
         source_name = "scene.py" if output_mode == "video" else "scene_image.py"
         source_path = self.source_dir / source_name
@@ -107,6 +237,10 @@ class ManimRenderService:
         artifacts: list[RenderedArtifact] = []
         for idx, match in enumerate(matches, start=1):
             block_code = match.group(2).strip()
+            try:
+                validate_manim_code(block_code)
+            except ValueError as exc:
+                raise ManimRenderError(f"Generated code rejected: {exc}") from exc
             block_path = self.source_dir / f"image_block_{idx:02d}.py"
             block_path.write_text(block_code, encoding="utf-8")
             scene_name = self._extract_scene_name(block_code)
@@ -172,7 +306,9 @@ class ManimRenderService:
             command,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            env=_child_env(),
             start_new_session=os.name != "nt",
+            **_no_window_kwargs(),
         )
 
         _SENTINEL = None
@@ -285,4 +421,5 @@ __all__ = [
     "ManimRenderError",
     "ManimRenderService",
     "YON_IMAGE_PATTERN",
+    "validate_manim_code",
 ]
