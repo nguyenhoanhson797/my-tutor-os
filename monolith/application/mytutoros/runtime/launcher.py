@@ -1561,6 +1561,21 @@ def start(
     runtime_env = export_runtime_settings_to_env(overwrite=True)
     auth_enabled = bool(load_auth_settings()["enabled"])
 
+    # Fail-closed bind gate (audit F-717de074a6 successor, same helpers as
+    # run_server): resolve the backend bind host instead of the former
+    # hardcoded wildcard, and refuse to boot on a non-loopback bind while
+    # auth stays disabled (every request would resolve to the synthetic
+    # local admin) unless explicitly acknowledged. Loopback is the default,
+    # so the sibling frontend proxy (which forwards over 127.0.0.1) keeps
+    # working unchanged; LAN exposure requires MYTUTOROS_BIND_HOST plus
+    # auth enabled or the acknowledgement env.
+    from mytutoros.services.config.runtime_settings import bind_auth_refusal, resolve_bind_host
+
+    bind_host = resolve_bind_host()
+    refusal = bind_auth_refusal(bind_host, auth_enabled=auth_enabled, environ=os.environ)
+    if refusal is not None:
+        raise SystemExit(refusal)
+
     backend_port = settings.backend_port
     frontend_port = settings.frontend_port
     backend_url = f"http://127.0.0.1:{backend_port}"
@@ -1683,7 +1698,7 @@ def start(
         "uvicorn",
         "mytutoros.api.main:app",
         "--host",
-        "0.0.0.0",
+        bind_host,
         "--port",
         str(backend_port),
         "--log-level",

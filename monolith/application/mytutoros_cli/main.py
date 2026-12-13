@@ -162,12 +162,17 @@ def stop(
 
 @app.command()
 def serve(
-    host: str = typer.Option("0.0.0.0", help="Bind address."),
+    host: str | None = typer.Option(
+        None,
+        "--host",
+        help="Bind address (default: MYTUTOROS_BIND_HOST/HOST env, else loopback).",
+    ),
     port: int | None = typer.Option(None, help="Port number."),
     reload: bool = typer.Option(False, help="Enable auto-reload for development."),
 ) -> None:
     """Start the MyTutorOS API server."""
     import asyncio
+    import os
     import sys
 
     from mytutoros.modules.catalog import require_module
@@ -197,19 +202,35 @@ def serve(
     from mytutoros.services.config import (
         HTTP_KEEP_ALIVE_TIMEOUT,
         get_ws_max_size,
+        load_auth_settings,
         load_system_settings,
     )
+    from mytutoros.services.config.runtime_settings import bind_auth_refusal, resolve_bind_host
 
     backend_workers = max(1, int(load_system_settings().get("backend_workers") or 1))
     if reload and backend_workers > 1:
         console.print("[bold red]Error:[/] --reload cannot be used when backend_workers > 1.")
         raise typer.Exit(code=2)
 
+    # Fail-closed bind gate (audit F-717de074a6 successor, same helpers as
+    # run_server): default to loopback, and refuse a non-loopback bind
+    # while auth stays disabled (synthetic-admin path) unless explicitly
+    # acknowledged via MYTUTOROS_ALLOW_UNAUTHENTICATED_NONLOOPBACK_BIND.
+    bind_host = host or resolve_bind_host()
+    refusal = bind_auth_refusal(
+        bind_host,
+        auth_enabled=bool(load_auth_settings().get("enabled")),
+        environ=os.environ,
+    )
+    if refusal is not None:
+        console.print(f"[bold red]Error:[/] {refusal}")
+        raise typer.Exit(code=2)
+
     # ws_max_size tracks the configured chat-attachment total so base64
     # uploads fit in one WS frame (uvicorn defaults to 16MB).
     uvicorn.run(
         "mytutoros.api.main:app",
-        host=host,
+        host=bind_host,
         port=port,
         reload=reload,
         workers=backend_workers,

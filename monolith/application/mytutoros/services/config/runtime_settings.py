@@ -186,10 +186,12 @@ def declared_bind_auth_refusal(
 ) -> str | None:
     """Lifespan variant: refuse only on a positively declared non-loopback
     bind. The lifespan cannot see the real bind of launch points that pass
-    ``--host`` on the uvicorn CLI (Docker entrypoint, ``mytutoros start``);
-    those keep the loud-warning path until their launch points wire the
-    same gate. ``run_server`` owns the authoritative check for its path
-    because it resolves the host it actually binds."""
+    ``--host`` on the uvicorn CLI, so those own the authoritative check for
+    their paths (``run_server``, ``mytutoros start`` and ``mytutoros serve``
+    resolve the host they bind and gate it before spawning; the Docker
+    entrypoints run the same check pre-flight and declare
+    ``MYTUTOROS_BIND_HOST`` for this layer). A launch point that does
+    neither keeps the loud-warning path below."""
     declared = _bind_env_value(environ, BIND_HOST_ENV) or _bind_env_value(
         environ, BIND_HOST_FALLBACK_ENV
     )
