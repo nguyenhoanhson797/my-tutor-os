@@ -143,8 +143,12 @@ services:
       sandbox-runner:
         condition: service_healthy
 
+    # Dual-homed: the bridge above for redis/pocketbase/host ports, plus
+    # the runner-only internal network for the token-authenticated /exec
+    # path. The app is the runner network's only other member.
     networks:
       - mytutoros-network
+      - sandbox-runner-network
 
   # ============================================
   # Sandbox Runner Sidecar
@@ -155,8 +159,10 @@ services:
   #     mount the docker socket or run untrusted code in its own process;
   #   * a sandbox escape here lands in a stripped, unprivileged container with
   #     no app secrets, not in the main app.
-  # Not exposed to the host: it is reachable only on the internal
-  # mytutoros-network at http://sandbox-runner:8900.
+  # Not exposed to the host, and no egress: it sits only on the internal
+  # sandbox-runner-network (below), whose only other member is the app,
+  # at http://sandbox-runner:8900. Sandboxed code cannot reach the
+  # bridge peers (redis/pocketbase) or the internet (post-#387 exposure 2).
   sandbox-runner:
     build:
       context: .
@@ -223,8 +229,12 @@ services:
       retries: 3
       start_period: 5s
 
+    # ONLY the internal runner network: deliberately not on
+    # mytutoros-network, so sandboxed code has no route to bridge peers
+    # and no NAT egress. The in-container healthcheck above is
+    # unaffected (localhost).
     networks:
-      - mytutoros-network
+      - sandbox-runner-network
 
 # ============================================
 # Networks
@@ -232,3 +242,12 @@ services:
 networks:
   mytutoros-network:
     driver: bridge
+  # Internal = no NAT/gateway: the runner has no external egress and no
+  # inbound except from the app service, the only other member attached
+  # (see the app service above). Residual: as a network peer the runner
+  # can still initiate connections to the app itself; one-way flow
+  # control would need NET_ADMIN firewall rules in the runner, which
+  # the cap_drop: ALL hardening deliberately forbids.
+  sandbox-runner-network:
+    driver: bridge
+    internal: true
