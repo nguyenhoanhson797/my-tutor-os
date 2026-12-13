@@ -113,13 +113,22 @@ chromeless entry by pointer, block headers by Enter/ArrowRight/ArrowLeft and
 pointer, filters/search/detail by pointer and keys. The first pill-1440 shot
 was taken after the ArrowLeft collapse check with the block still collapsed;
 the driver was corrected to re-expand before capture and re-driven against
-the *same* build artifact (no second build). Free-RAM samples immediately
-before the build and each browser stage: 4.43 GB before the build, 4.39 GB,
-4.18 GB and 4.06 GB before the three browser drives (gate: ≥ 3.0 GB; one
-build). API reads were intercepted with seed JSON against the standalone
-artifact (no backend process), so streamed live-tail grouping against a real
-task is not pictured; the empty SSE stream exercises the pause/refresh path
-only. Not verified here: lesson-bar chromeless entry (same drawer component,
-covered by PR 391's shots), multi-turn session collapse in the browser
-(unit-tested), and live-append into an expanded block (unit-tested through
-the row log in the drawer specs).
+the *same* build artifact. Free-RAM samples immediately before the build and
+each browser stage: 4.43 GB before the build, 4.39 GB, 4.18 GB and 4.06 GB
+before the browser drives (gate: ≥ 3.0 GB).
+
+The first CI run then failed the file-size gate (`model.ts` 752 and
+`AgentActivityDrawer.tsx` 808 lines over the 700 budget), so the grouping
+code was split without behaviour change — `blockOf`/`segmentsOf` into
+`shared/agent-activity/blocks.ts`, the tree rendering into
+`ActivityTreeView.tsx` — and, as the stated reason for a repeat build, the
+artifact was rebuilt once (4.45 GB free before it; 4.20 GB before the final
+browser drive) and every shot here was retaken from that final artifact with
+all driver checks passing again. API reads were intercepted with seed JSON
+against the standalone artifact (no backend process), so streamed live-tail
+grouping against a real task is not pictured; the empty SSE stream
+exercises the pause/refresh path only. Not verified here: lesson-bar
+chromeless entry (same drawer component, covered by PR 391's shots),
+multi-turn session collapse in the browser (unit-tested), and live-append
+into an expanded block (unit-tested through the row log in the drawer
+specs).

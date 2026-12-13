@@ -31,7 +31,10 @@ import type {
   ActivitySession,
   ActivityToolCall,
 } from "./adapter";
+import { segmentsOf } from "./blocks";
 import { formatClock, isoOrRaw, prettyValue, spanDurationMs } from "./format";
+
+export { blockOf } from "./blocks";
 
 export { formatClock, formatClockMs, formatTotal, spanDurationMs, prettyValue } from "./format";
 
@@ -591,69 +594,9 @@ function turnTitle(rows: readonly ActivityRow[], locale: string): string {
   return first ? formatClock(first.at, locale) : "";
 }
 
-/**
- * The block a row belongs to, read from the payload scope ids the backend
- * already writes — never a new event type or field of our own (item 298, the
- * smallest reading of the memo's `course > block` levels):
- *
- * - `block_id` / `blockId`: the block-scoped tasks' id (`SCOPE_KEYS` in
- *   `tasks.py`, the sessions API's scope projection, `assist_block`).
- * - `lesson_id` / `lessonId`: every `course_build.lesson` and
- *   `course_build.agent` payload carries it (`course_build.py`), so a build
- *   run's long lesson stream groups by lesson — the block a build writes.
- *
- * A `course_id` / `courseId` on the same payload prefixes the key, so the
- * same block id under two courses never merges. Rows whose payload carries
- * neither id — the run, input, most tool, model, proposal and sub-agent
- * rows of a chat or teach run — return null and stay ungrouped under their
- * turn. Tool arguments are deliberately not read: stored events carry them
- * as a redacted summary string, so an args object only exists in the lab
- * fixture and grouping on it would split a call from its result.
- */
-export function blockOf(row: ActivityRow): { key: string; title: string } | null {
-  const payload = record(row.event.payload) ?? {};
-  const course = str(payload.course_id, 80) || str(payload.courseId, 80);
-  const prefix = course ? `${course}:` : "";
-  const blockId = str(payload.block_id, 120) || str(payload.blockId, 120);
-  if (blockId) {
-    return {
-      key: `${prefix}block:${blockId}`,
-      title: str(payload.block_title, 200) || str(payload.title, 200) || blockId,
-    };
-  }
-  const lessonId = str(payload.lesson_id, 120) || str(payload.lessonId, 120);
-  if (lessonId) {
-    return {
-      key: `${prefix}lesson:${lessonId}`,
-      title: str(payload.title, 200) || str(payload.module_title, 200) || lessonId,
-    };
-  }
-  return null;
-}
-
-/**
- * Buckets one turn's rows into block segments: every block's rows together,
- * the ungrouped remainder as one headerless segment, each segment placed at
- * its first row's position. Interleaved lesson writes therefore cluster by
- * lesson instead of alternating down the tree, while the run's own opening
- * rows stay where they happened.
- */
-export function segmentsOf(rows: readonly ActivityRow[]): BlockSegment[] {
-  const segments: BlockSegment[] = [];
-  const byKey = new Map<string, BlockSegment>();
-  for (const row of rows) {
-    const block = blockOf(row);
-    const key = block?.key ?? null;
-    let segment = key === null ? byKey.get("") : byKey.get(key);
-    if (!segment) {
-      segment = { key, title: block?.title ?? null, rows: [] };
-      segments.push(segment);
-      byKey.set(key ?? "", segment);
-    }
-    segment.rows.push(row);
-  }
-  return segments;
-}
+// The block level (`blockOf` / `segmentsOf`) lives in `./blocks` so this
+// file stays within the size budget; `segmentsOf` is imported for
+// `buildTree` below and `blockOf` re-exported for existing callers.
 
 /**
  * Folds rows into the drawers' groups. The order is the memo's:

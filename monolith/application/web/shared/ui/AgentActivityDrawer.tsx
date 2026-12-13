@@ -14,7 +14,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, ChevronDown, ChevronRight, Pause, Play, X } from "lucide-react";
+import { ArrowDownToLine, Pause, Play, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "./Badge";
@@ -24,7 +24,7 @@ import { IconButton } from "./IconButton";
 import { OverlayPanel } from "./OverlayPanel";
 import { SearchInput } from "./SearchInput";
 import { Skeleton } from "./Skeleton";
-import { cn, focusRing } from "./styles";
+import { cn } from "./styles";
 
 import type {
   ActivityEvent,
@@ -35,6 +35,7 @@ import type {
 } from "@/shared/agent-activity/adapter";
 import { ACTIVITY_INPUT_KINDS } from "@/shared/agent-activity/adapter";
 import { ActivityDetail } from "@/shared/agent-activity/ActivityDetail";
+import { ActivityTreeView } from "@/shared/agent-activity/ActivityTreeView";
 import { FilterMenu } from "@/shared/agent-activity/FilterMenu";
 import {
   buildTree,
@@ -47,7 +48,6 @@ import {
   type RowKind,
 } from "@/shared/agent-activity/model";
 import { ActivityRowLog } from "@/shared/agent-activity/rowLog";
-import { RowFor } from "@/shared/agent-activity/rows";
 import { useActivityCatalog } from "@/shared/agent-activity/useActivityCatalog";
 import { nextWindowSize, WINDOW_SIZE, windowRows } from "@/shared/agent-activity/window";
 
@@ -549,72 +549,38 @@ export function AgentActivityDrawer({
     setRetryToken(current => current + 1);
   };
 
-  // Turns under a collapsed session header, and the window's row keys: the
-  // segments render only their windowed rows, grouped in the tree's order.
-  const windowKeySet = new Set(windowed.visible.map(row => row.key));
-  const hiddenTurnKeys = new Set<string>();
-  let inCollapsedSession = false;
-  for (const group of tree.groups) {
-    if (group.level === "session") inCollapsedSession = collapsedGroups.has(group.key);
-    else if (group.level === "turn" && inCollapsedSession) hiddenTurnKeys.add(group.key);
-    else if (group.level === "pruned") inCollapsedSession = false;
-  }
-
-  const renderRows = (segmentRows: readonly ActivityRow[]) =>
-    segmentRows
-      .filter(row => windowKeySet.has(row.key))
-      .map(row => (
-        <RowFor
-          key={row.key}
-          row={row}
-          selected={row.key === selectedKey}
-          locale={locale}
-          expanded={row.kind === "subagent" ? !collapsed.has(row.key) : undefined}
-          onSelect={() => selectRow(row)}
-        />
-      ));
-
-  // A tree group header (memo §3–§4): a real button with a count and a
-  // collapse chevron — keyboard activation is native, focus takes the kit
-  // ring, and ArrowRight/ArrowLeft expand/collapse it like the memo's
-  // group keys. The accessible name carries the title first, then the
-  // collapse action, so several headers never read identically.
-  const renderGroupHeader = (opts: { groupKey: string; title: string; count: number; className?: string }) => {
-    const expanded = !collapsedGroups.has(opts.groupKey);
-    return (
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-label={`${opts.title} · ${expanded ? t("Collapse group") : t("Expand group")}`}
-        onClick={() => toggleGroup(opts.groupKey)}
-        onKeyDown={event => {
-          if (event.key === "ArrowRight" && !expanded) {
-            event.preventDefault();
-            event.stopPropagation();
-            toggleGroup(opts.groupKey);
-          } else if (event.key === "ArrowLeft" && expanded) {
-            event.preventDefault();
-            event.stopPropagation();
-            toggleGroup(opts.groupKey);
-          }
-        }}
-        className={cn(
-          "sticky top-0 z-10 flex w-full items-center gap-1.5 rounded-control bg-card text-left text-foreground hover:bg-muted",
-          focusRing,
-          opts.className,
-        )}
-      >
-        {expanded ? (
-          <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0" />
-        ) : (
-          <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
-        )}
-        <span className="min-w-0 flex-1 truncate">{opts.title}</span>
-        <span className="shrink-0 tabular-nums text-size-micro font-normal text-muted-foreground">
-          {formatTotal(opts.count, locale)}
-        </span>
-      </button>
-    );
+  // The truncated page's "load more": the next server page appends to the
+  // events and the row log, so its blocks join the tree like any other row.
+  const loadMorePage = () => {
+    setLoadingMore(true);
+    const cursor = nextCursor;
+    Promise.resolve()
+      .then(() =>
+        session
+          ? adapter.loadEvents({
+              sessionId: session.id,
+              ...(session.taskId ? { taskId: session.taskId } : {}),
+              cursor,
+              limit: PAGE_SIZE,
+              kinds: kindFilter.length ? kindFilter : undefined,
+              q: debounced || undefined,
+            })
+          : null,
+      )
+      .then(page => {
+        if (!page) return;
+        setEvents(current => [...(current ?? []), ...page.items]);
+        setRowLog(current => {
+          if (!current) return new ActivityRowLog(page.items);
+          for (const item of page.items) current.append(item);
+          return current;
+        });
+        setTotal(page.total);
+        setTruncated(Boolean(page.truncated));
+        setNextCursor(page.next);
+      })
+      .catch(() => setEventsFailed(true))
+      .finally(() => setLoadingMore(false));
   };
 
   return (
@@ -672,109 +638,22 @@ export function AgentActivityDrawer({
               }
             />
           ) : (
-            <div role="tree" aria-label={t("Events")} aria-multiselectable={false}>
-              {tree.groups.map(group =>
-                group.level === "pruned" ? (
-                  <p key={group.key} className="px-2 py-1 text-size-micro text-muted-foreground">
-                    {t("Older events were pruned; the newest are kept.")}
-                  </p>
-                ) : group.level === "session" ? (
-                  // The session header: a conversation's turns are the groups under it.
-                  <div key={group.key}>
-                    {renderGroupHeader({
-                      groupKey: group.key,
-                      title: group.title,
-                      count: group.count,
-                      className: "px-2 pb-1 pt-2 text-size-sm font-strong",
-                    })}
-                  </div>
-                ) : hiddenTurnKeys.has(group.key) ? null : (
-                  <section key={group.key} aria-label={group.title}>
-                    {renderGroupHeader({
-                      groupKey: group.key,
-                      title: group.title,
-                      count: group.count,
-                      className: "px-2 py-1 text-size-micro font-strong",
-                    })}
-                    {!collapsedGroups.has(group.key) ? (
-                      <div className="border-l border-border pl-1">
-                        {(group.segments ?? [{ key: null, title: null, rows: group.rows }]).map(segment =>
-                          segment.key === null ? (
-                            // The ungrouped remainder: its rows stay under the turn, no header.
-                            <div key={`${group.key}>ungrouped`}>{renderRows(segment.rows)}</div>
-                          ) : (
-                            <div key={segment.key}>
-                              {renderGroupHeader({
-                                groupKey: `${group.key}>${segment.key}`,
-                                title: segment.title ?? segment.key,
-                                count: segment.rows.length,
-                                className: "px-2 py-1 text-size-micro font-strong text-muted-foreground",
-                              })}
-                              {!collapsedGroups.has(`${group.key}>${segment.key}`) ? (
-                                <div className="border-l border-border pl-1">{renderRows(segment.rows)}</div>
-                              ) : null}
-                            </div>
-                          ),
-                        )}
-                      </div>
-                    ) : null}
-                  </section>
-                ),
-              )}
-              {windowed.hidden > 0 ? (
-                <div ref={sentinelRef} className="px-2 py-2 text-center">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setWindowLimit(current => nextWindowSize(current, visibleRows.length))}
-                  >
-                    {t("Load more")}
-                  </Button>
-                </div>
-              ) : null}
-              {truncated ? (
-                <div className="px-2 py-2 text-center">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    loading={loadingMore}
-                    onClick={() => {
-                      setLoadingMore(true);
-                      const cursor = nextCursor;
-                      Promise.resolve()
-                        .then(() =>
-                          session
-                            ? adapter.loadEvents({
-                                sessionId: session.id,
-                                ...(session.taskId ? { taskId: session.taskId } : {}),
-                                cursor,
-                                limit: PAGE_SIZE,
-                                kinds: kindFilter.length ? kindFilter : undefined,
-                                q: debounced || undefined,
-                              })
-                            : null,
-                        )
-                        .then(page => {
-                          if (!page) return;
-                          setEvents(current => [...(current ?? []), ...page.items]);
-                          setRowLog(current => {
-                            if (!current) return new ActivityRowLog(page.items);
-                            for (const item of page.items) current.append(item);
-                            return current;
-                          });
-                          setTotal(page.total);
-                          setTruncated(Boolean(page.truncated));
-                          setNextCursor(page.next);
-                        })
-                        .catch(() => setEventsFailed(true))
-                        .finally(() => setLoadingMore(false));
-                    }}
-                  >
-                    {t("Load more")}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
+            <ActivityTreeView
+              tree={tree}
+              locale={locale}
+              collapsedGroups={collapsedGroups}
+              collapsedSubagents={collapsed}
+              selectedKey={selectedKey}
+              windowedVisible={windowed.visible}
+              windowHidden={windowed.hidden}
+              sentinelRef={sentinelRef}
+              truncated={truncated}
+              loadingMore={loadingMore}
+              onToggleGroup={toggleGroup}
+              onSelect={selectRow}
+              onLoadMoreWindow={() => setWindowLimit(current => nextWindowSize(current, visibleRows.length))}
+              onLoadMorePage={loadMorePage}
+            />
           )}
           {newCount > 0 ? (
             <div className="sticky bottom-2 mt-2 flex justify-center">
