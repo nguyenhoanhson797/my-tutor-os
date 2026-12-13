@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 import re
 import socket
 
+import httpx
 import pytest
 
 from mytutoros.tools.web_fetch import (
     DEFAULT_MAX_CHARS,
     FetchOutcome,
+    _default_client_factory,
     _extract_readable,
     _is_disallowed_host,
     fetch_url_as_markdown,
@@ -376,3 +379,85 @@ async def test_fetch_propagates_http_error_as_outcome_not_exception() -> None:
     )
     assert outcome.ok is False
     assert "404" in outcome.error
+
+
+# ---------------------------------------------------------------------------
+# Connect-time pinning (audit F-061d065827): the bool host validator resolves
+# and discards its answers, so the default client must connect through the
+# pinned transport, which judges the address it actually dials. The
+# validator remains as a fail-fast pre-check only.
+# ---------------------------------------------------------------------------
+
+
+def test_default_client_connects_through_the_pinned_transport() -> None:
+    client = _default_client_factory(timeout=5, user_agent="test")
+    try:
+        assert type(client._transport).__name__ == "PinnedTransport"
+    finally:
+        asyncio.run(client.aclose())
+
+
+def _scripted_dns(monkeypatch, *answers: tuple[str, ...]) -> list[str]:
+    """One scripted getaddrinfo answer per lookup, then the last; records hosts."""
+    lookups: list[str] = []
+    queue = list(answers)
+
+    def _fake(host, port=None, *_args, **_kwargs):
+        lookups.append(host)
+        answer = queue.pop(0) if len(queue) > 1 else queue[0]
+        return _dns_rows(*answer)
+
+    monkeypatch.setattr(socket, "getaddrinfo", _fake)
+    return lookups
+
+
+def _record_connections(monkeypatch) -> list[tuple[str, str, str]]:
+    """Record every request the innermost transport is asked to dial."""
+    sent: list[tuple[str, str, str]] = []
+
+    async def _handle(self, request):
+        sent.append(
+            (
+                request.url.host,
+                request.headers.get("host", ""),
+                request.extensions.get("sni_hostname", ""),
+            )
+        )
+        return httpx.Response(
+            200,
+            content=b"<html><title>T</title><body><p>ok</p></body></html>",
+            headers={"content-type": "text/html; charset=utf-8"},
+            request=request,
+        )
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", _handle)
+    return sent
+
+
+@pytest.mark.asyncio
+async def test_default_fetch_refuses_rebound_private_answer_at_connect(monkeypatch) -> None:
+    """Public on validation, link-local on connect: refused before dialling.
+
+    Through the real default client — no injected factory — so the transport
+    itself is on trial. The inner transport must never see the request.
+    """
+    _scripted_dns(monkeypatch, ("93.184.216.34",), ("169.254.169.254",))
+    sent = _record_connections(monkeypatch)
+
+    outcome = await fetch_url_as_markdown("http://rebind.example/page", timeout_s=5)
+
+    assert outcome.ok is False
+    assert "blocked" in outcome.error.lower()
+    assert sent == []
+
+
+@pytest.mark.asyncio
+async def test_default_fetch_dials_judged_address_with_host_preserved(monkeypatch) -> None:
+    """A public answer is dialled by IP with Host/SNI still naming the host."""
+    _scripted_dns(monkeypatch, ("93.184.216.34",))
+    sent = _record_connections(monkeypatch)
+
+    outcome = await fetch_url_as_markdown("https://example.com/p", timeout_s=5)
+
+    assert outcome.ok is True
+    assert sent == [("93.184.216.34", "example.com", "example.com")]

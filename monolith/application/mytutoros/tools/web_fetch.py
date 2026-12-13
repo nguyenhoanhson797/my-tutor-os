@@ -15,6 +15,11 @@ arguments, not a human):
   address are rejected up front. The strict-host check happens both
   pre-flight (against the parsed URL) and post-redirect (against the
   final resolved URL) so a redirect to ``127.0.0.1`` can't slip past.
+  That check is a fail-fast pre-check only: the default client connects
+  through :py:func:`pinned_transport`, which resolves once at connect
+  time, judges every answer with the same address policy, and dials the
+  judged address — so a DNS answer that turns private between validation
+  and connect (rebinding, audit F-061d065827) is refused, never dialled.
 * Response size is hard-capped at ``MAX_RESPONSE_BYTES``; we stop reading
   once the body grows past this even before the server finishes.
 * Extracted text is truncated to ``max_chars`` (default 50 000 chars,
@@ -86,8 +91,10 @@ async def fetch_url_as_markdown(
     ``httpx.AsyncClient``-compatible context manager. ``host_validator``
     is a ``(host: str) -> bool`` that returns ``True`` iff the host
     should be **rejected** as private/loopback — defaults to
-    :py:func:`_is_disallowed_host`. Both default to real production
-    behaviour; tests inject stubs to bypass DNS or network I/O.
+    :py:func:`_is_disallowed_host`. It is a fail-fast pre-check per hop;
+    the default client additionally pins the connect-time resolution
+    (see :py:func:`_default_client_factory`). Both default to real
+    production behaviour; tests inject stubs to bypass DNS or network I/O.
     """
     url_clean = (url or "").strip().strip("`\"'")
     parsed = urlparse(url_clean)
@@ -168,10 +175,21 @@ async def fetch_url_as_markdown(
 
 
 def _default_client_factory(*, timeout: float, user_agent: str) -> httpx.AsyncClient:
+    # Audit F-061d065827: the host validator resolves and discards its
+    # answers, so a client that then connects by hostname resolves a second
+    # time with no revalidation. The pinned transport removes that second
+    # lookup: it resolves once per request, requires every answer to pass
+    # this surface's address policy, and dials the judged address with the
+    # original host kept in Host/SNI. The validator stays as a fail-fast
+    # pre-check (it also refuses ``.local``/``localhost`` spellings the
+    # address policy cannot see).
+    from mytutoros.services.llm.pinned_transport import pinned_transport
+
     return httpx.AsyncClient(
         timeout=timeout,
         headers={"User-Agent": user_agent},
         max_redirects=5,
+        transport=pinned_transport(httpx.AsyncClient, blocked=_is_disallowed_ip),
     )
 
 
@@ -179,9 +197,11 @@ def _is_disallowed_host(host: str) -> bool:
     """Block hosts that resolve to private / loopback / link-local IPs.
 
     Handles both raw IP literals (``127.0.0.1`` / ``[::1]``) and DNS
-    names. Every resolved address must be public because the HTTP client later
-    connects by hostname and may select any answer. DNS failures and malformed
-    answer rows are treated as disallowed so validation fails closed.
+    names. Every resolved address must be public. This is a fail-fast
+    pre-check only: its answers are discarded, and the connect itself is
+    pinned by :py:func:`_default_client_factory`. DNS failures and
+    malformed answer rows are treated as disallowed so validation fails
+    closed.
     """
 
     candidate = host.strip("[]")
