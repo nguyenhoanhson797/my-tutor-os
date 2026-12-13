@@ -38,7 +38,62 @@ QUALITY_FLAG_MAP = {
 # helper functions and Scene classes only). The generator applies the same
 # validator so a rejected script is just another unusable generation (retry),
 # and the renderer re-checks before writing or spawning — defense in depth.
+# QA re-review payloads (2026-12-13-pr387) closed the indirect forms: dunder-
+# shaped names (`__builtins__['ev'+'al']`, `__builtins__.eval`), runtime
+# format-string traversal (`.format`/`.format_map` field access is invisible
+# to the AST), and deep module surface (dotted imports, dangerous
+# ImportFrom aliases, deep attribute chains through imported packages).
 _ALLOWED_IMPORT_ROOTS = frozenset({"manim", "numpy", "math"})
+_FORBIDDEN_IMPORT_ALIASES = frozenset(
+    {
+        "builtins",
+        "code",
+        "codeop",
+        "ctypes",
+        "ftplib",
+        "glob",
+        "http",
+        "importlib",
+        "io",
+        "marshal",
+        "multiprocessing",
+        "nt",
+        "os",
+        "pathlib",
+        "pickle",
+        "pkgutil",
+        "platform",
+        "posix",
+        "pty",
+        "requests",
+        "runpy",
+        "shutil",
+        "signal",
+        "smtplib",
+        "socket",
+        "ssl",
+        "subprocess",
+        "sys",
+        "telnetlib",
+        "tempfile",
+        "threading",
+        "urllib",
+        "webbrowser",
+        "zipimport",
+    }
+)
+_FORBIDDEN_ATTRIBUTES = frozenset({"format", "format_map"})
+_MAX_ATTRIBUTE_DEPTH = 2
+
+
+def _is_dunder_shaped(name: str) -> bool:
+    return name.startswith("__") and name.endswith("__")
+
+
+def _alias_is_forbidden(name: str) -> bool:
+    return _is_dunder_shaped(name) or name in _FORBIDDEN_NAMES or name in _FORBIDDEN_IMPORT_ALIASES
+
+
 _FORBIDDEN_NAMES = frozenset(
     {
         "eval",
@@ -116,19 +171,46 @@ def validate_manim_code(code: str) -> None:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.split(".")[0] not in _ALLOWED_IMPORT_ROOTS:
+                # Exactly the allowed roots: no dotted/submodule imports.
+                if alias.name not in _ALLOWED_IMPORT_ROOTS:
                     raise ValueError(f"import of {alias.name!r} is not allowed in generated code")
+                if alias.asname and _alias_is_forbidden(alias.asname):
+                    raise ValueError(
+                        f"import alias {alias.asname!r} is not allowed in generated code"
+                    )
         elif isinstance(node, ast.ImportFrom):
             if node.level or not node.module:
                 raise ValueError("relative imports are not allowed in generated code")
-            if node.module.split(".")[0] not in _ALLOWED_IMPORT_ROOTS:
+            if node.module not in _ALLOWED_IMPORT_ROOTS:
                 raise ValueError(f"import from {node.module!r} is not allowed in generated code")
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                if _alias_is_forbidden(alias.name):
+                    raise ValueError(
+                        f"imported name {alias.name!r} is not allowed in generated code"
+                    )
+                if alias.asname and _alias_is_forbidden(alias.asname):
+                    raise ValueError(
+                        f"import alias {alias.asname!r} is not allowed in generated code"
+                    )
         elif isinstance(node, ast.Name):
+            if _is_dunder_shaped(node.id):
+                raise ValueError(f"use of {node.id!r} is not allowed in generated code")
             if node.id in _FORBIDDEN_NAMES:
                 raise ValueError(f"use of {node.id!r} is not allowed in generated code")
         elif isinstance(node, ast.Attribute):
-            if node.attr.startswith("__") and node.attr.endswith("__"):
+            if _is_dunder_shaped(node.attr):
                 raise ValueError(f"dunder access {node.attr!r} is not allowed in generated code")
+            if node.attr in _FORBIDDEN_ATTRIBUTES:
+                raise ValueError(f"attribute {node.attr!r} is not allowed in generated code")
+            depth = 0
+            cursor: ast.AST = node
+            while isinstance(cursor, ast.Attribute):
+                depth += 1
+                cursor = cursor.value
+            if depth > _MAX_ATTRIBUTE_DEPTH:
+                raise ValueError("attribute chains deeper than 2 are not allowed in generated code")
         elif isinstance(node, (ast.Global, ast.Nonlocal)):
             raise ValueError("global/nonlocal statements are not allowed in generated code")
         elif isinstance(node, ast.ClassDef):

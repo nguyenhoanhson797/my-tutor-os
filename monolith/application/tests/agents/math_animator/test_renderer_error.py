@@ -93,6 +93,20 @@ def test_valid_manim_code_passes_the_allowlist() -> None:
         "import urllib.request\nurllib.request.urlopen('http://169.254.169.254/')\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        pass\n",
         # getattr escape inside a method
         "from manim import *\nclass S(Scene):\n    def construct(self):\n        getattr(self, '__class__')\n",
+        # QA BLOCK payloads (report 2026-12-13-pr387): __builtins__ subscript
+        "from manim import *\nclass S(Scene):\n    def construct(self):\n        __builtins__['ev' + 'al']('1+1')\n",
+        # QA BLOCK payloads: __builtins__.eval attribute form
+        "from manim import *\nclass S(Scene):\n    def construct(self):\n        __builtins__.eval('1+1')\n",
+        # QA BLOCK payloads: str.format dunder traversal
+        "from manim import *\nclass S(Scene):\n    def construct(self):\n        '{0.__class__.__base__.__subclasses__()}'.format('')\n",
+        # QA BLOCK payloads: str.format_map dunder traversal
+        "from manim import *\nclass S(Scene):\n    def construct(self):\n        '{a.__class__}'.format_map({'a': ''})\n",
+        # QA BLOCK payloads: deep manim submodule attribute chain
+        "import manim\nfrom manim import *\nclass S(Scene):\n    def construct(self):\n        manim.utils.tex_file_writing.generate_tex_file\n",
+        # QA BLOCK payloads: dangerous ImportFrom alias name
+        "from manim import os\nclass S(Scene):\n    def construct(self):\n        pass\n",
+        # QA BLOCK payloads: format field access on a plain attribute
+        "from manim import *\nclass S(Scene):\n    def construct(self):\n        '{0.real}'.format(1)\n",
     ],
 )
 def test_malicious_generated_code_is_rejected(payload: str) -> None:
