@@ -126,6 +126,122 @@ async def test_an_agent_run_is_written_as_rounds_and_tool_rows(monkeypatch) -> N
     assert "answering the user directly" in seen_config["prompt"]
 
 
+def _install_subagent_backend(monkeypatch, *, local_cli: bool) -> list[str]:
+    """A fake connected-agent backend recording every consult."""
+
+    calls: list[str] = []
+
+    class Backend:
+        async def consult(self, question, *, on_event, config, **_):
+            calls.append(question)
+            await on_event(SubagentEvent("text", "ok", meta={"merge_id": "t:1"}))
+            return ConsultResult(final_text="ok", session_id="s-1")
+
+    Backend.local_cli = local_cli
+
+    import mytutoros.multi_user.knowledge_access as access
+    import mytutoros.services.subagent as subagent
+    from mytutoros.services.subagent.config import BackendConfig
+    import mytutoros.services.subagent.sessions as sessions
+
+    monkeypatch.setattr(
+        access,
+        "resolve_kb_metadata",
+        lambda ref: {"type": "subagent", "agent_kind": "claude_code", "name": ref, "cwd": "/repo"},
+    )
+    monkeypatch.setattr(subagent, "get_backend", lambda kind: Backend())
+    monkeypatch.setattr(
+        subagent,
+        "load_subagent_settings",
+        lambda: SimpleNamespace(backend=lambda kind: BackendConfig()),
+    )
+    monkeypatch.setattr(sessions, "get_session", lambda key: None)
+    monkeypatch.setattr(sessions, "remember_session", lambda key, sid, **_: None)
+    return calls
+
+
+def _handoff_user(role: str, root):
+    from mytutoros.multi_user.models import CurrentUser
+    from mytutoros.multi_user.paths import scope_for_user
+
+    return CurrentUser(
+        id=f"u-{role}",
+        username=role,
+        role=role,
+        scope=scope_for_user(f"u-{role}", is_admin=role == "admin"),
+    )
+
+
+@pytest.mark.asyncio
+async def test_non_admin_cannot_hand_off_to_a_local_cli(monkeypatch, tmp_path) -> None:
+    """Audit X-2a1473af1a: the sink itself refuses — a stored connection or
+    settings must not let a learner drive a host CLI through handoff."""
+    from mytutoros.multi_user.paths import user_context
+    import mytutoros.services.auth as auth_mod
+
+    calls = _install_subagent_backend(monkeypatch, local_cli=True)
+    monkeypatch.setattr(auth_mod, "AUTH_ENABLED", True)
+
+    with user_context(_handoff_user("user", tmp_path)):
+        with pytest.raises(handoff.HandoffError, match="Admin access required"):
+            await handoff.HandoffCapability().run(_context("subagent:Claude Code"), StreamBus())
+
+    assert calls == []
+
+
+@pytest.mark.asyncio
+async def test_admin_can_hand_off_to_a_local_cli(monkeypatch, tmp_path) -> None:
+    from mytutoros.multi_user.paths import user_context
+    import mytutoros.services.auth as auth_mod
+
+    calls = _install_subagent_backend(monkeypatch, local_cli=True)
+    monkeypatch.setattr(auth_mod, "AUTH_ENABLED", True)
+
+    bus = StreamBus()
+    with user_context(_handoff_user("admin", tmp_path)):
+        await _drain(
+            bus, lambda: handoff.HandoffCapability().run(_context("subagent:Claude Code"), bus)
+        )
+
+    assert calls == ["Why does BM25 saturate?"]
+
+
+@pytest.mark.asyncio
+async def test_non_admin_can_hand_off_to_a_remote_backend(monkeypatch, tmp_path) -> None:
+    """Remote kinds keep the knowledge-module gate; only host CLIs are admin-only."""
+    from mytutoros.multi_user.paths import user_context
+    import mytutoros.services.auth as auth_mod
+
+    calls = _install_subagent_backend(monkeypatch, local_cli=False)
+    monkeypatch.setattr(auth_mod, "AUTH_ENABLED", True)
+
+    bus = StreamBus()
+    with user_context(_handoff_user("user", tmp_path)):
+        await _drain(
+            bus, lambda: handoff.HandoffCapability().run(_context("subagent:Claude Code"), bus)
+        )
+
+    assert calls == ["Why does BM25 saturate?"]
+
+
+@pytest.mark.asyncio
+async def test_auth_disabled_local_owner_can_hand_off(monkeypatch, tmp_path) -> None:
+    """AUTH off mirrors require_admin: the single-user desktop owner flow."""
+    from mytutoros.multi_user.paths import user_context
+    import mytutoros.services.auth as auth_mod
+
+    calls = _install_subagent_backend(monkeypatch, local_cli=True)
+    monkeypatch.setattr(auth_mod, "AUTH_ENABLED", False)
+
+    bus = StreamBus()
+    with user_context(_handoff_user("user", tmp_path)):
+        await _drain(
+            bus, lambda: handoff.HandoffCapability().run(_context("subagent:Claude Code"), bus)
+        )
+
+    assert calls == ["Why does BM25 saturate?"]
+
+
 @pytest.mark.asyncio
 async def test_a_partner_reply_is_forwarded_as_its_own_work(monkeypatch) -> None:
     """The partner already speaks this protocol: its events pass through,
