@@ -35,6 +35,19 @@ class WeKnoraClient:
         self._transport = transport
 
     def _open(self) -> httpx.AsyncClient:
+        transport = self._transport
+        if transport is None:
+            # The server URL is caller-configured: pin the connect to the one
+            # resolution this client judges, under the same posture the
+            # LightRAG client uses (metadata/link-local blocked, a self-hosted
+            # LAN server allowed). A DNS answer that flips after the
+            # fail-fast check in _request_json therefore cannot redirect the
+            # probe or a retrieval to a blocked range; Host and TLS server
+            # name stay the configured host.
+            from mytutoros.services.llm.pinned_transport import pinned_transport
+            from mytutoros.services.mcp.network import is_disallowed_address
+
+            transport = pinned_transport(httpx.AsyncClient, blocked=is_disallowed_address)
         return httpx.AsyncClient(
             base_url=self._config.base_url,
             headers={
@@ -42,12 +55,14 @@ class WeKnoraClient:
                 "X-API-Key": self._config.api_key,
             },
             timeout=self._timeout,
-            transport=self._transport,
+            transport=transport,
+            follow_redirects=False,
         )
 
     async def _request_json(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
-        # Re-resolve on every request. Checking only when the connection is
-        # saved would leave retrieval vulnerable to DNS rebinding later.
+        # Fail-fast pre-check on every request (checking only when the
+        # connection is saved would miss later changes); enforcement is the
+        # pinned connect in _open, which judges the address it dials.
         from mytutoros.services.mcp.network import validate_mcp_url_async
 
         ok, error = await validate_mcp_url_async(self._config.base_url)

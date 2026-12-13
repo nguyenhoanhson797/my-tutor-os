@@ -174,6 +174,97 @@ def test_probe_rejects_cloud_metadata_targets() -> None:
     assert "Unsafe WeKnora server URL" in (probe.error or "")
 
 
+def test_probe_with_default_client_refuses_cloud_metadata_without_dialing() -> None:
+    # No client_factory: the default (pinned) client path must refuse a metadata
+    # literal rather than fetch it. An address literal is judged, never dialed.
+    probe = asyncio.run(probe_weknora("http://169.254.169.254", "secret", "kb-1"))
+    assert probe.ok is False
+    assert probe.reachable is False
+    assert "Unsafe WeKnora server URL" in (probe.error or "")
+
+
+def test_default_client_connects_through_the_pinned_transport() -> None:
+    # No injected transport: the caller-configured URL must be address-checked at connect.
+    config = config_from_entry(
+        {"server_url": "http://weknora.example.test", "api_key": "k", "knowledge_base_id": "kb-1"}
+    )
+    http_client = WeKnoraClient(config)._open()
+    try:
+        assert type(http_client._transport).__name__ == "PinnedTransport"
+    finally:
+        asyncio.run(http_client.aclose())
+
+
+class _Dns:
+    """Scripted resolver: one answer per lookup, then the last; counts lookups."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.lookups = []
+
+    def __call__(self, host, port):
+        self.lookups.append((host, port))
+        answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        return [(2, 1, 6, "", (address, port)) for address in answer]
+
+
+class _Connections:
+    """Fake inner transport recording where each request was really sent."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def handle_async_request(self, request):
+        self.sent.append(
+            (request.url.host, request.headers["host"], request.extensions.get("sni_hostname"))
+        )
+        return httpx.Response(
+            200,
+            json={"success": True, "data": [{"id": "kb-1", "name": "Research"}]},
+            request=request,
+        )
+
+    async def aclose(self):
+        pass
+
+
+def test_pinned_connect_judges_the_address_it_dials(monkeypatch) -> None:
+    # Through WeKnoraClient: a LAN answer (legitimate for a self-hosted WeKnora)
+    # is dialed with Host/SNI preserved; a rebound metadata answer is refused
+    # at connect and never dialed. The URL pre-check is stubbed to pass (the
+    # .test host does not resolve); connect-time judging is what is on trial.
+    from mytutoros.services.llm.pinned_transport import pinned_transport
+    from mytutoros.services.mcp.network import is_disallowed_address
+
+    async def _allowed(_url, **_kwargs):
+        return True, ""
+
+    monkeypatch.setattr("mytutoros.services.mcp.network.validate_mcp_url_async", _allowed)
+
+    dns = _Dns(["192.168.1.20"], ["169.254.169.254"])
+    connections = _Connections()
+    transport = pinned_transport(
+        httpx.AsyncClient, resolver=dns, inner=connections, blocked=is_disallowed_address
+    )
+    config = config_from_entry(
+        {
+            "server_url": "http://weknora.example.test",
+            "api_key": "secret",
+            "knowledge_base_id": "kb-1",
+        }
+    )
+    client = WeKnoraClient(config, transport=transport)
+
+    result = asyncio.run(client.list_knowledge_bases())
+    assert result == [{"id": "kb-1", "name": "Research"}]
+    assert connections.sent == [("192.168.1.20", "weknora.example.test", "weknora.example.test")]
+
+    with pytest.raises(httpx.ConnectError):
+        asyncio.run(client.list_knowledge_bases())
+    assert connections.sent == [("192.168.1.20", "weknora.example.test", "weknora.example.test")]
+    assert dns.lookups == [("weknora.example.test", 80), ("weknora.example.test", 80)]
+
+
 def _kb_base(tmp_path: Path, entry: dict) -> str:
     (tmp_path / "kb_config.json").write_text(
         json.dumps({"knowledge_bases": {"remote": entry}}), encoding="utf-8"
