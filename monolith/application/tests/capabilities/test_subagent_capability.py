@@ -259,6 +259,93 @@ async def test_consult_budget_is_authoritative(monkeypatch) -> None:
     assert len(backend.calls) == 1  # backend never invoked the second time
 
 
+def _auth_user(role: str):
+    from mytutoros.multi_user.models import CurrentUser
+    from mytutoros.multi_user.paths import scope_for_user
+
+    return CurrentUser(
+        id=f"u-{role}",
+        username=role,
+        role=role,
+        scope=scope_for_user(f"u-{role}", is_admin=role == "admin"),
+    )
+
+
+@pytest.mark.asyncio
+async def test_non_admin_consult_to_local_cli_is_refused_before_backend(monkeypatch) -> None:
+    """Audit X-2a1473af1a sibling sink: consult_subagent gates host CLIs too."""
+    from mytutoros.multi_user.paths import user_context
+    import mytutoros.services.auth as auth_mod
+
+    backend = _FakeBackend()
+    backend.local_cli = True
+    monkeypatch.setattr("mytutoros.services.subagent.get_backend", lambda kind: backend)
+    monkeypatch.setattr(auth_mod, "AUTH_ENABLED", True)
+    state: dict = {"count": 0, "session_id": None, "name": "myagent"}
+
+    with user_context(_auth_user("user")):
+        res = await ConsultSubagentTool().execute(question="Q1", _subagent=_spec(state))
+
+    assert res.success is False
+    assert "Admin access required" in res.content
+    assert backend.calls == []
+    assert state["count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_admin_consult_to_local_cli_runs(monkeypatch) -> None:
+    from mytutoros.multi_user.paths import user_context
+    import mytutoros.services.auth as auth_mod
+
+    backend = _FakeBackend()
+    backend.local_cli = True
+    monkeypatch.setattr("mytutoros.services.subagent.get_backend", lambda kind: backend)
+    monkeypatch.setattr(auth_mod, "AUTH_ENABLED", True)
+    state: dict = {"count": 0, "session_id": None, "name": "myagent"}
+
+    with user_context(_auth_user("admin")):
+        res = await ConsultSubagentTool().execute(question="Q1", _subagent=_spec(state))
+
+    assert res.success is True
+    assert backend.calls == [("Q1", None)]
+
+
+@pytest.mark.asyncio
+async def test_non_admin_consult_to_remote_backend_runs(monkeypatch) -> None:
+    from mytutoros.multi_user.paths import user_context
+    import mytutoros.services.auth as auth_mod
+
+    backend = _FakeBackend()
+    backend.local_cli = False
+    monkeypatch.setattr("mytutoros.services.subagent.get_backend", lambda kind: backend)
+    monkeypatch.setattr(auth_mod, "AUTH_ENABLED", True)
+    state: dict = {"count": 0, "session_id": None, "name": "myagent"}
+
+    with user_context(_auth_user("user")):
+        res = await ConsultSubagentTool().execute(question="Q1", _subagent=_spec(state))
+
+    assert res.success is True
+    assert backend.calls == [("Q1", None)]
+
+
+@pytest.mark.asyncio
+async def test_auth_disabled_consult_to_local_cli_runs(monkeypatch) -> None:
+    from mytutoros.multi_user.paths import user_context
+    import mytutoros.services.auth as auth_mod
+
+    backend = _FakeBackend()
+    backend.local_cli = True
+    monkeypatch.setattr("mytutoros.services.subagent.get_backend", lambda kind: backend)
+    monkeypatch.setattr(auth_mod, "AUTH_ENABLED", False)
+    state: dict = {"count": 0, "session_id": None, "name": "myagent"}
+
+    with user_context(_auth_user("user")):
+        res = await ConsultSubagentTool().execute(question="Q1", _subagent=_spec(state))
+
+    assert res.success is True
+    assert backend.calls == [("Q1", None)]
+
+
 @pytest.mark.asyncio
 async def test_consult_without_spec_is_graceful() -> None:
     res = await ConsultSubagentTool().execute(question="hi")
