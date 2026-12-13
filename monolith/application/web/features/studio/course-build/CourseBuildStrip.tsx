@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import { platformFetch } from "@/shared/api/platform";
-import { BuildingCoursePanel, BUILD_STATUS_LABEL, BUILD_STATUS_TONE } from "@/shared/course-build/BuildingCoursePanel";
-import { buildProgressPercent } from "@/shared/course-build/buildEvents";
+import { useOptionalAgentActivity } from "@/shared/agent-activity/AgentActivityProvider";
+import { buildProgressPercent, isBuildTerminal, type CourseBuildState } from "@/shared/course-build/buildEvents";
 import { useCourseBuild } from "@/shared/course-build/useCourseBuild";
-import { Button, ProgressBar, StatusChip } from "@/shared/ui";
+import { Button } from "@/shared/ui";
 
 interface LatestBuild {
   build: { id: string; state?: string } | null;
@@ -22,16 +21,52 @@ export interface CourseBuildStripProps {
   onLessonCommitted?: () => void;
 }
 
+export type CourseBuildPillKind = "queued" | "running" | "failed" | "done" | "cancelled";
+
+export interface CourseBuildPillState {
+  kind: CourseBuildPillKind;
+  /** `buildProgressPercent` over the folded `course_build.*` events: done lessons over the plan. */
+  percent: number;
+  failedCount: number;
+}
+
 /**
- * The course builder's build status: one line (status, progress, a details toggle) that expands
- * into the full "Building your course" panel. It follows the course's latest build and renders
- * nothing when the course has never been built.
+ * The pill's state from the build fold (memo §7). A terminal build with failed lessons reads as
+ * the danger failed pill even when its event status is `done` (a partial build): the failures
+ * are the headline, and the drawer tree still shows every lesson beside them.
+ */
+export function courseBuildPillState(state: CourseBuildState): CourseBuildPillState {
+  const percent = buildProgressPercent(state);
+  if ((isBuildTerminal(state.status) && state.failedCount > 0) || state.status === "failed") {
+    return { kind: "failed", percent, failedCount: state.failedCount };
+  }
+  if (state.status === "done") return { kind: "done", percent, failedCount: state.failedCount };
+  if (state.status === "cancelled") return { kind: "cancelled", percent, failedCount: state.failedCount };
+  if (state.status === "running") return { kind: "running", percent, failedCount: state.failedCount };
+  return { kind: "queued", percent, failedCount: state.failedCount };
+}
+
+const PILL_CLASS =
+  "relative h-7 min-h-11 shrink-0 overflow-hidden rounded-chip px-2.5 text-xs sm:min-h-7";
+
+/**
+ * The course builder's build status (item 79 follow-up, item 262): a small percent pill in place
+ * of the old progress bar and its in-place expansion. The pill follows the course's latest build
+ * and renders nothing when the course has never been built.
+ *
+ * One source for the percent and the drawer: this reads the same `course_build.*` task events
+ * the activity drawer loads (`GET /agent/tasks/{id}/events`, folded by `reduceCourseBuild`
+ * through `useCourseBuild`), so `buildProgressPercent` here and the drawer's lesson rows cannot
+ * disagree. A cold pill (no events yet) reads Queued. Clicking the pill opens the drawer
+ * pre-filtered to this build run (`scope: "task"`, mode/preset `build`); there is no detailed
+ * expansion in the builder any more. Cancel and retry stay on the chat proposal card's panel,
+ * which still mounts `BuildingCoursePanel`.
  */
 export function CourseBuildStrip({ courseId, onLessonCommitted }: CourseBuildStripProps) {
   const { t } = useTranslation();
+  const activity = useOptionalAgentActivity();
   const [taskId, setTaskId] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
-  const [open, setOpen] = useState(false);
   // How many lessons the log showed committed at the last read. The first read
   // reconciles the draft once; after that only a new commit is a reason to pull.
   const seenDone = useRef<number | null>(null);
@@ -54,9 +89,9 @@ export function CourseBuildStrip({ courseId, onLessonCommitted }: CourseBuildStr
     };
   }, [courseId]);
 
+  // A retry started elsewhere (the chat panel) is a new task: follow it, with no expansion to open.
   const onTaskChange = useCallback((next: string) => {
     setTaskId(next);
-    setOpen(true);
   }, []);
 
   const controller = useCourseBuild(courseId, taskId, onTaskChange);
@@ -75,44 +110,60 @@ export function CourseBuildStrip({ courseId, onLessonCommitted }: CourseBuildStr
 
   if (!checked || !taskId) return null;
 
-  const percent = buildProgressPercent(state);
+  const pill = courseBuildPillState(state);
+  const percentText = t("{{percent}}%", { percent: pill.percent });
+  const failedText = pill.failedCount > 0 ? t("{{count}} failed", { count: pill.failedCount }) : t("Failed");
+  const stateText =
+    pill.kind === "queued"
+      ? t("Queued")
+      : pill.kind === "running"
+        ? t("Building")
+        : pill.kind === "done"
+          ? t("Built")
+          : pill.kind === "cancelled"
+            ? t("Cancelled")
+            : failedText;
+  const variant =
+    pill.kind === "running" || pill.kind === "done"
+      ? "soft"
+      : pill.kind === "failed"
+        ? "danger-soft"
+        : "secondary";
+  const toneClass =
+    pill.kind === "done"
+      ? "border-transparent bg-success-surface text-success-foreground shadow-none hover:bg-success-surface"
+      : pill.kind === "failed"
+        ? "border-transparent bg-[color:var(--color-danger-soft)] text-[color:var(--color-danger)] shadow-none hover:bg-[color:var(--color-danger-soft)]"
+        : pill.kind === "queued" || pill.kind === "cancelled"
+          ? "border-transparent bg-muted text-muted-foreground shadow-none hover:bg-muted"
+          : undefined;
+  const drawerOpenForBuild =
+    activity?.request?.scope === "task" && activity.request.id === taskId;
 
   return (
-    <section aria-label={t("Course build")} className="flex shrink-0 flex-col gap-1 border-b border-border bg-card px-3 py-1">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <StatusChip tone={BUILD_STATUS_TONE[state.status]}>{t(BUILD_STATUS_LABEL[state.status])}</StatusChip>
-        <span className="min-w-0 text-xs text-muted-foreground">
-          {state.lessonCount > 0
-            ? state.failedCount > 0
-              ? t("{{built}} of {{total}} lessons built, {{failed}} failed", {
-                  built: state.doneCount,
-                  total: state.lessonCount,
-                  failed: state.failedCount,
-                })
-              : t("{{finished}} of {{total}} lessons finished", {
-                  finished: state.doneCount,
-                  total: state.lessonCount,
-                })
-            : t("Planning the lessons")}
-        </span>
-        <div className="min-w-32 flex-1">
-          <ProgressBar value={percent} label={t("Lessons built")} size="sm" />
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-expanded={open}
-          onClick={() => setOpen(value => !value)}
-          icon={open ? <ChevronUp aria-hidden className="size-4" /> : <ChevronDown aria-hidden className="size-4" />}
-        >
-          {open ? t("Hide details") : t("Show details")}
-        </Button>
-      </div>
-      {open ? (
-        <div className="max-h-[60vh] overflow-y-auto">
-          <BuildingCoursePanel controller={controller} variant="builder" />
-        </div>
-      ) : null}
+    <section aria-label={t("Course build")} className="flex shrink-0 items-center border-b border-border bg-card px-3 py-1">
+      <Button
+        variant={variant}
+        size="sm"
+        className={toneClass ? `${PILL_CLASS} ${toneClass}` : PILL_CLASS}
+        disabled={!activity}
+        aria-haspopup="dialog"
+        aria-expanded={drawerOpenForBuild}
+        aria-label={`${t("Open build activity")}: ${stateText}, ${percentText}`}
+        onClick={() => activity?.openActivity({ scope: "task", id: taskId, mode: "build", preset: "build" })}
+      >
+        {pill.kind === "running" ? (
+          <>
+            <span className="max-sm:hidden">{stateText}</span>
+            <span className="tabular-nums">{percentText}</span>
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5">
+              <span className="block h-full bg-brand" style={{ width: `${pill.percent}%` }} />
+            </span>
+          </>
+        ) : (
+          stateText
+        )}
+      </Button>
     </section>
   );
 }

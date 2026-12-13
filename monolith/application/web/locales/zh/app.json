@@ -6981,6 +6981,8 @@
   "{{count}} failed_other": "{{count}} 个课时失败",
   "{{count}} failed_few": "{{count}} 个课时失败",
   "{{count}} failed_many": "{{count}} 个课时失败",
+  "Built": "已创建",
+  "Open build activity": "打开构建活动",
   "I agree to the": "I agree to the",
   "I understand what my account data is used for.": "I understand what my account data is used for.",
   "I am 16 years old or older.": "I am 16 years old or older.",

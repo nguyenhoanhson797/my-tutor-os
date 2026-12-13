@@ -6985,6 +6985,8 @@
   "{{count}} failed_other": "{{count}} leçons en échec",
   "{{count}} failed_few": "{{count}} leçons en échec",
   "{{count}} failed_many": "{{count}} leçons en échec",
+  "Built": "Créé",
+  "Open build activity": "Ouvrir l'activité de construction",
   "I agree to the": "I agree to the",
   "I understand what my account data is used for.": "I understand what my account data is used for.",
   "I am 16 years old or older.": "I am 16 years old or older.",

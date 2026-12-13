@@ -6981,6 +6981,8 @@
   "{{count}} failed_other": "{{count}} Lektionen fehlgeschlagen",
   "{{count}} failed_few": "{{count}} Lektionen fehlgeschlagen",
   "{{count}} failed_many": "{{count}} Lektionen fehlgeschlagen",
+  "Built": "Erstellt",
+  "Open build activity": "Build-Aktivität öffnen",
   "I agree to the": "I agree to the",
   "I understand what my account data is used for.": "I understand what my account data is used for.",
   "I am 16 years old or older.": "I am 16 years old or older.",

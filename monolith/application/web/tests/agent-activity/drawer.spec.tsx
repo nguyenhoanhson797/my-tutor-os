@@ -76,6 +76,31 @@ describe("the drawer shell", () => {
     expect(screen.getAllByText("review_rejected").length).toBeGreaterThan(0);
   });
 
+  it("opens a build task pre-filtered: its own task id reaches loadEvents and the failed lesson shows", async () => {
+    // The builder pill's opener (item 262): scope task, mode/preset build. The
+    // drawer passes the task through so the adapter reads that run directly,
+    // and the run's failed lesson is visible in the same run's tree.
+    const adapter = createFixtureAdapter(rowKindOf, { eventCount: 400 });
+    const loadEvents = vi.spyOn(adapter, "loadEvents");
+    render(
+      <AgentActivityDrawer
+        adapter={adapter}
+        scope="task"
+        id="task-build-1"
+        mode="build"
+        preset="build"
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByRole("tree", { name: "Events" });
+    await waitFor(() =>
+      expect(loadEvents).toHaveBeenCalledWith(
+        expect.objectContaining({ sessionId: "task-build-1", taskId: "task-build-1" }),
+      ),
+    );
+    await waitFor(() => expect(screen.getAllByText("review_rejected").length).toBeGreaterThan(0));
+  });
+
   it("shows a teach session's model.call row", async () => {
     mount({ sessionId: "conv-lesson-21nov", mode: "teach" });
     await screen.findByRole("tree", { name: "Events" });
