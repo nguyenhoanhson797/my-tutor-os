@@ -125,9 +125,10 @@ async def lifespan(app: FastAPI):
     # a LAN-exposed bind would hand the whole workspace to anyone who can
     # reach the port. Local single-user dev (127.0.0.1) stays friction-free.
     # Fail closed (audit F-717de074a6) when the bind host is positively
-    # declared non-loopback via env; run_server resolves and gates the host
-    # it actually binds, and the remaining uvicorn-CLI launch points keep
-    # the warning until they wire the same gate.
+    # declared non-loopback via env. The Python launch points (run_server,
+    # mytutoros start, mytutoros serve) resolve and gate the host they
+    # actually bind; the Docker entrypoints declare MYTUTOROS_BIND_HOST so
+    # this lifespan check is the second layer behind their pre-flight.
     from mytutoros.services.auth import AUTH_ENABLED
     from mytutoros.services.config.runtime_settings import declared_bind_auth_refusal
 

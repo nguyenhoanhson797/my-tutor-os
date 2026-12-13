@@ -285,6 +285,17 @@ set -e
 BACKEND_PORT=${BACKEND_PORT:-8001}
 BACKEND_HOST=${BACKEND_HOST:-0.0.0.0}
 BACKEND_WORKERS=${BACKEND_WORKERS:-1}
+export MYTUTOROS_BIND_HOST=${BACKEND_HOST}
+
+# Fail-closed bind gate (audit F-717de074a6): with auth disabled every
+# request resolves to the synthetic local admin, so refuse to exec uvicorn
+# on a non-loopback bind unless auth is enabled or the deployment
+# explicitly acknowledges with
+# MYTUTOROS_ALLOW_UNAUTHENTICATED_NONLOOPBACK_BIND=1 (trusted proxy that
+# terminates authentication). Same shared helper as run_server; set -e
+# stops the script here when it refuses. MYTUTOROS_BIND_HOST above also
+# arms the lifespan layer as a second line of defence.
+python -c "from mytutoros.services.config.runtime_settings import bind_auth_refusal; from mytutoros.services.config import load_auth_settings; import os,sys; r=bind_auth_refusal(os.environ.get('BACKEND_HOST','0.0.0.0'),auth_enabled=bool(load_auth_settings().get('enabled')),environ=os.environ); sys.stderr.write(r+'\n') if r else None; sys.exit(1 if r else 0)"
 
 echo "[Backend]  🚀 Starting FastAPI backend on ${BACKEND_HOST}:${BACKEND_PORT}..."
 
@@ -294,7 +305,9 @@ echo "[Backend]  🚀 Starting FastAPI backend on ${BACKEND_HOST}:${BACKEND_PORT
 #
 # BACKEND_HOST defaults to 0.0.0.0 (LAN-reachable, matches bridge-mode
 # port publishing). Set BACKEND_HOST=127.0.0.1 when running with
-# network_mode: host to keep the backend on loopback only.
+# network_mode: host to keep the backend on loopback only. A non-loopback
+# bind with auth disabled is refused by the pre-flight gate above unless
+# MYTUTOROS_ALLOW_UNAUTHENTICATED_NONLOOPBACK_BIND=1 acknowledges it.
 #
 # --ws-max-size: chat attachments travel base64 inside one WS message; derive
 # the frame cap from the configured attachment policy (system.json) so uploads
@@ -599,7 +612,7 @@ stdout_logfile=/dev/fd/1
 stdout_logfile_maxbytes=0
 stderr_logfile=/dev/fd/2
 stderr_logfile_maxbytes=0
-environment=PYTHONPATH="/app",PYTHONUNBUFFERED="1"
+environment=PYTHONPATH="/app",PYTHONUNBUFFERED="1",MYTUTOROS_BIND_HOST="0.0.0.0"
 
 [program:frontend]
 command=/bin/bash -c "cd /app/web && node scripts/dev.mjs -H 0.0.0.0 -p ${FRONTEND_PORT:-3782}"
