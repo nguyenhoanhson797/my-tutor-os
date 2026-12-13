@@ -149,6 +149,7 @@ def test_hermes_command_builds_quiet_resumable_run() -> None:
     )
     assert resumed[resumed.index("--resume") + 1] == "hermes-session-1"
     assert resumed[-1] == "again"
+    assert "--yolo" not in resumed  # auto_approve defaults off (audit #14-16)
 
 
 @pytest.mark.asyncio
@@ -1605,7 +1606,9 @@ def test_kimi_command_build_session_yolo_and_thinking() -> None:
         "hi",
         session_id="u-1",
         fresh_session=True,
-        config=BackendConfig(system_prompt="sp", model="kimi-k2", thinking=False),
+        config=BackendConfig(
+            system_prompt="sp", model="kimi-k2", thinking=False, auto_approve=True
+        ),
     )
     assert cmd[:4] == ["kimi", "--print", "--output-format", "stream-json"]
     assert cmd[cmd.index("--session") + 1] == "u-1"
@@ -1695,7 +1698,7 @@ async def test_kimi_echoed_user_lines_are_dropped() -> None:
 # ---- opencode family: bus event mapping + prompt body -------------------------
 
 
-async def _drive_opencode(events, *, auto_approve=True):
+async def _drive_opencode(events, *, auto_approve=False):
     from mytutoros.services.subagent.opencode_family import OpencodeBackend
 
     backend = OpencodeBackend()

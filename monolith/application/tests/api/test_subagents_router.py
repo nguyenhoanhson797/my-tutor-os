@@ -528,6 +528,26 @@ def test_default_permission_mode_is_least_privilege():
     assert stored.backend("claude_code").permission_mode == "bypassPermissions"
 
 
+def test_default_auto_approve_is_off():
+    """Audit #14-16: the auto-approve default must not answer permission
+    asks affirmatively (hermes/kimi --yolo, opencode-family "once")."""
+    from mytutoros.services.subagent.config import (
+        BackendConfig,
+        SubagentSettings,
+        default_backend_config,
+        settings_from_dict,
+    )
+
+    assert BackendConfig().auto_approve is False
+    for kind in ("hermes", "kimi", "opencode", "hermes_remote"):
+        assert default_backend_config(kind).auto_approve is False, kind
+        assert SubagentSettings().backend(kind).auto_approve is False, kind
+        assert settings_from_dict({}).backend(kind).auto_approve is False, kind
+    # An explicitly stored opt-in still round-trips.
+    stored = settings_from_dict({"backends": {"kimi": {"auto_approve": True}}})
+    assert stored.backend("kimi").auto_approve is True
+
+
 def test_antigravity_default_config_does_not_skip_permissions():
     from mytutoros.services.subagent.config import BackendConfig
     from mytutoros.services.subagent.registry import get_backend
