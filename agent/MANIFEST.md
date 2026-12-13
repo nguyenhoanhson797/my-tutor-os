@@ -25,7 +25,7 @@ Scope rule: a tracked path under `monolith/application` whose name contains one 
 15. Legacy capability agents and subagent backends (not the platform agent) (179)
 16. Docs (12)
 
-Touch points: 9 non-agent backend modules import the platform agent (section 17).
+Touch points: 10 non-agent backend modules import the platform agent (section 17).
 
 ## 1. This folder: entry point for the exam
 
@@ -609,6 +609,7 @@ These are not agent code, but they call into it. Listed so the seams are visible
 | `monolith/application/mytutoros/platform/operations/workspace.py` | Lifecycle access to SDK-derived subject roots, never caller-supplied paths. |
 | `monolith/application/mytutoros/platform/worker.py` | PostgreSQL-authoritative product worker, with optional private AI host. |
 | `monolith/application/mytutoros/services/llm/pinned_transport.py` | An HTTP transport that connects only to an address it has itself checked. |
+| `monolith/application/mytutoros/tools/web_fetch.py` | HTTP fetch + readable-content extraction for the chat ``web_fetch`` tool. |
 | `monolith/application/scripts/check_architecture.py` | AST-enforced dependency boundaries, including imports inside functions. |
 
 ## Not in this manifest, on purpose
