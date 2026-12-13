@@ -14,7 +14,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, Pause, Play, X } from "lucide-react";
+import { ArrowDownToLine, ChevronDown, ChevronRight, Pause, Play, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "./Badge";
@@ -24,7 +24,7 @@ import { IconButton } from "./IconButton";
 import { OverlayPanel } from "./OverlayPanel";
 import { SearchInput } from "./SearchInput";
 import { Skeleton } from "./Skeleton";
-import { cn } from "./styles";
+import { cn, focusRing } from "./styles";
 
 import type {
   ActivityEvent,
@@ -143,6 +143,9 @@ export function AgentActivityDrawer({
   const [windowLimit, setWindowLimit] = useState(WINDOW_SIZE);
   const [detailOpen, setDetailOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  // Collapsed tree groups (memo §3: every level carries a collapse chevron):
+  // session, turn and block segment keys, all expanded by default.
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => new Set());
 
   const treeRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -275,26 +278,57 @@ export function AgentActivityDrawer({
     [filteredRows, locale, session, total, truncated],
   );
 
-  // Rows to draw: a collapsed sub-agent group hides every event whose own
-  // `spanId` is that span (its own start/finish included, except the group row
-  // itself), and a nested delegation inside it hides with its parent.
+  // Rows to draw, in visual (group) order: a collapsed session hides its
+  // turns, a collapsed turn hides its segments, a collapsed block hides its
+  // rows, and a collapsed sub-agent group hides every event whose own
+  // `spanId` is that span (its own start/finish included, except the group
+  // row itself), with a nested delegation hiding with its parent. The group
+  // headers themselves always stay, so a collapsed tree is still navigable.
   const visibleRows = useMemo(() => {
-    if (collapsed.size === 0) return tree.rows;
     const hiddenSpans = new Set<string>();
     for (const row of tree.rows) {
       if (row.kind !== "subagent" || row.event.type !== "agent.started" || !collapsed.has(row.key)) continue;
       if (row.event.spanId) hiddenSpans.add(row.event.spanId);
     }
-    return tree.rows.filter(row => {
-      // The group row that carries the collapse control always stays.
+    const rowVisible = (row: ActivityRow) => {
+      // The sub-agent group row that carries the collapse control always stays.
       if (row.kind === "subagent" && row.event.type === "agent.started" && collapsed.has(row.key)) return true;
       if (hiddenSpans.has(row.event.spanId)) return false;
       // A nested span whose parent span is hidden hides too.
       return !(row.event.parentSpanId && hiddenSpans.has(row.event.parentSpanId));
-    });
-  }, [collapsed, tree.rows]);
+    };
+    const visible: ActivityRow[] = [];
+    let sessionCollapsed = false;
+    for (const group of tree.groups) {
+      if (group.level === "session") {
+        sessionCollapsed = collapsedGroups.has(group.key);
+        continue;
+      }
+      if (group.level !== "turn") {
+        sessionCollapsed = false;
+        continue;
+      }
+      if (sessionCollapsed || collapsedGroups.has(group.key)) continue;
+      for (const segment of group.segments ?? [{ key: null, title: null, rows: group.rows }]) {
+        if (segment.key !== null && collapsedGroups.has(`${group.key}>${segment.key}`)) continue;
+        for (const row of segment.rows) {
+          if (rowVisible(row)) visible.push(row);
+        }
+      }
+    }
+    return visible;
+  }, [collapsed, collapsedGroups, tree]);
 
-  const windowed = useMemo(() => windowRows(visibleRows, windowLimit), [visibleRows, windowLimit]);
+  // The window slices the rows in their stored order (not segment order), so
+  // the first window still reaches every block's opening rows; segments then
+  // render their windowed members. Collapsed groups leave the window entirely.
+  const windowed = useMemo(() => {
+    const visibleKeys = new Set(visibleRows.map(row => row.key));
+    return windowRows(
+      tree.rows.filter(row => visibleKeys.has(row.key)),
+      windowLimit,
+    );
+  }, [tree.rows, visibleRows, windowLimit]);
 
   const selected = useMemo(
     () => visibleRows.find(row => row.key === selectedKey) ?? null,
@@ -334,6 +368,15 @@ export function AgentActivityDrawer({
 
   const toggleCollapsed = (key: string) => {
     setCollapsed(current => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleGroup = (key: string) => {
+    setCollapsedGroups(current => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -506,6 +549,74 @@ export function AgentActivityDrawer({
     setRetryToken(current => current + 1);
   };
 
+  // Turns under a collapsed session header, and the window's row keys: the
+  // segments render only their windowed rows, grouped in the tree's order.
+  const windowKeySet = new Set(windowed.visible.map(row => row.key));
+  const hiddenTurnKeys = new Set<string>();
+  let inCollapsedSession = false;
+  for (const group of tree.groups) {
+    if (group.level === "session") inCollapsedSession = collapsedGroups.has(group.key);
+    else if (group.level === "turn" && inCollapsedSession) hiddenTurnKeys.add(group.key);
+    else if (group.level === "pruned") inCollapsedSession = false;
+  }
+
+  const renderRows = (segmentRows: readonly ActivityRow[]) =>
+    segmentRows
+      .filter(row => windowKeySet.has(row.key))
+      .map(row => (
+        <RowFor
+          key={row.key}
+          row={row}
+          selected={row.key === selectedKey}
+          locale={locale}
+          expanded={row.kind === "subagent" ? !collapsed.has(row.key) : undefined}
+          onSelect={() => selectRow(row)}
+        />
+      ));
+
+  // A tree group header (memo §3–§4): a real button with a count and a
+  // collapse chevron — keyboard activation is native, focus takes the kit
+  // ring, and ArrowRight/ArrowLeft expand/collapse it like the memo's
+  // group keys. The accessible name carries the title first, then the
+  // collapse action, so several headers never read identically.
+  const renderGroupHeader = (opts: { groupKey: string; title: string; count: number; className?: string }) => {
+    const expanded = !collapsedGroups.has(opts.groupKey);
+    return (
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-label={`${opts.title} · ${expanded ? t("Collapse group") : t("Expand group")}`}
+        onClick={() => toggleGroup(opts.groupKey)}
+        onKeyDown={event => {
+          if (event.key === "ArrowRight" && !expanded) {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleGroup(opts.groupKey);
+          } else if (event.key === "ArrowLeft" && expanded) {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleGroup(opts.groupKey);
+          }
+        }}
+        className={cn(
+          "sticky top-0 z-10 flex w-full items-center gap-1.5 rounded-control bg-card text-left text-foreground hover:bg-muted",
+          focusRing,
+          opts.className,
+        )}
+      >
+        {expanded ? (
+          <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0" />
+        ) : (
+          <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
+        )}
+        <span className="min-w-0 flex-1 truncate">{opts.title}</span>
+        <span className="shrink-0 tabular-nums text-size-micro font-normal text-muted-foreground">
+          {formatTotal(opts.count, locale)}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <OverlayPanel
       open
@@ -551,7 +662,7 @@ export function AgentActivityDrawer({
               <Skeleton className="h-control" />
               <Skeleton className="h-control" />
             </div>
-          ) : visibleRows.length === 0 ? (
+          ) : tree.rows.length === 0 ? (
             <EmptyState
               compact
               title={
@@ -569,37 +680,44 @@ export function AgentActivityDrawer({
                   </p>
                 ) : group.level === "session" ? (
                   // The session header: a conversation's turns are the groups under it.
-                  <div
-                    key={group.key}
-                    className="flex items-center gap-1.5 px-2 pb-1 pt-2 text-size-sm font-strong text-foreground"
-                  >
-                    <span className="truncate">{group.title}</span>
-                    <span className="ml-auto shrink-0 tabular-nums text-size-micro font-normal text-muted-foreground">
-                      {formatTotal(group.count, locale)}
-                    </span>
+                  <div key={group.key}>
+                    {renderGroupHeader({
+                      groupKey: group.key,
+                      title: group.title,
+                      count: group.count,
+                      className: "px-2 pb-1 pt-2 text-size-sm font-strong",
+                    })}
                   </div>
-                ) : (
+                ) : hiddenTurnKeys.has(group.key) ? null : (
                   <section key={group.key} aria-label={group.title}>
-                    <div className="flex items-center gap-1.5 px-2 py-1 text-size-micro font-strong text-foreground">
-                      <span className="truncate">{group.title}</span>
-                      <span className="ml-auto shrink-0 tabular-nums font-normal text-muted-foreground">
-                        {formatTotal(group.count, locale)}
-                      </span>
-                    </div>
-                    <div className="border-l border-border pl-1">
-                      {windowed.visible
-                        .filter(row => row.event.taskId === group.rows[0]?.event.taskId)
-                        .map(row => (
-                          <RowFor
-                            key={row.key}
-                            row={row}
-                            selected={row.key === selectedKey}
-                            locale={locale}
-                            expanded={row.kind === "subagent" ? !collapsed.has(row.key) : undefined}
-                            onSelect={() => selectRow(row)}
-                          />
-                        ))}
-                    </div>
+                    {renderGroupHeader({
+                      groupKey: group.key,
+                      title: group.title,
+                      count: group.count,
+                      className: "px-2 py-1 text-size-micro font-strong",
+                    })}
+                    {!collapsedGroups.has(group.key) ? (
+                      <div className="border-l border-border pl-1">
+                        {(group.segments ?? [{ key: null, title: null, rows: group.rows }]).map(segment =>
+                          segment.key === null ? (
+                            // The ungrouped remainder: its rows stay under the turn, no header.
+                            <div key={`${group.key}>ungrouped`}>{renderRows(segment.rows)}</div>
+                          ) : (
+                            <div key={segment.key}>
+                              {renderGroupHeader({
+                                groupKey: `${group.key}>${segment.key}`,
+                                title: segment.title ?? segment.key,
+                                count: segment.rows.length,
+                                className: "px-2 py-1 text-size-micro font-strong text-muted-foreground",
+                              })}
+                              {!collapsedGroups.has(`${group.key}>${segment.key}`) ? (
+                                <div className="border-l border-border pl-1">{renderRows(segment.rows)}</div>
+                              ) : null}
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    ) : null}
                   </section>
                 ),
               )}

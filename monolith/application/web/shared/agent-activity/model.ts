@@ -130,6 +130,20 @@ export interface ActivityRow {
   detail: RowDetail;
 }
 
+/**
+ * One block segment inside a turn (memo §3, the last grouping level):
+ * `course > block`. A segment is the rows carrying one block key, bucketed
+ * together in first-appearance order; the segment with `key === null` is the
+ * ungrouped remainder — the rows whose stored payload names no block or
+ * lesson — kept in the turn without a header of its own.
+ */
+export interface BlockSegment {
+  /** `block:<id>` / `lesson:<id>`, prefixed by the payload's course id when it carries one; null for the remainder. */
+  key: string | null;
+  title: string | null;
+  rows: ActivityRow[];
+}
+
 /** A group in the tree: a run, a turn, or a feature's own header. */
 export interface RowGroup {
   key: string;
@@ -138,6 +152,8 @@ export interface RowGroup {
   title: string;
   count: number;
   rows: ActivityRow[];
+  /** Turn groups only: the block segments inside the turn, remainder first-appearance included. */
+  segments?: BlockSegment[];
 }
 
 export interface ActivityTree {
@@ -576,11 +592,79 @@ function turnTitle(rows: readonly ActivityRow[], locale: string): string {
 }
 
 /**
+ * The block a row belongs to, read from the payload scope ids the backend
+ * already writes — never a new event type or field of our own (item 298, the
+ * smallest reading of the memo's `course > block` levels):
+ *
+ * - `block_id` / `blockId`: the block-scoped tasks' id (`SCOPE_KEYS` in
+ *   `tasks.py`, the sessions API's scope projection, `assist_block`).
+ * - `lesson_id` / `lessonId`: every `course_build.lesson` and
+ *   `course_build.agent` payload carries it (`course_build.py`), so a build
+ *   run's long lesson stream groups by lesson — the block a build writes.
+ *
+ * A `course_id` / `courseId` on the same payload prefixes the key, so the
+ * same block id under two courses never merges. Rows whose payload carries
+ * neither id — the run, input, most tool, model, proposal and sub-agent
+ * rows of a chat or teach run — return null and stay ungrouped under their
+ * turn. Tool arguments are deliberately not read: stored events carry them
+ * as a redacted summary string, so an args object only exists in the lab
+ * fixture and grouping on it would split a call from its result.
+ */
+export function blockOf(row: ActivityRow): { key: string; title: string } | null {
+  const payload = record(row.event.payload) ?? {};
+  const course = str(payload.course_id, 80) || str(payload.courseId, 80);
+  const prefix = course ? `${course}:` : "";
+  const blockId = str(payload.block_id, 120) || str(payload.blockId, 120);
+  if (blockId) {
+    return {
+      key: `${prefix}block:${blockId}`,
+      title: str(payload.block_title, 200) || str(payload.title, 200) || blockId,
+    };
+  }
+  const lessonId = str(payload.lesson_id, 120) || str(payload.lessonId, 120);
+  if (lessonId) {
+    return {
+      key: `${prefix}lesson:${lessonId}`,
+      title: str(payload.title, 200) || str(payload.module_title, 200) || lessonId,
+    };
+  }
+  return null;
+}
+
+/**
+ * Buckets one turn's rows into block segments: every block's rows together,
+ * the ungrouped remainder as one headerless segment, each segment placed at
+ * its first row's position. Interleaved lesson writes therefore cluster by
+ * lesson instead of alternating down the tree, while the run's own opening
+ * rows stay where they happened.
+ */
+export function segmentsOf(rows: readonly ActivityRow[]): BlockSegment[] {
+  const segments: BlockSegment[] = [];
+  const byKey = new Map<string, BlockSegment>();
+  for (const row of rows) {
+    const block = blockOf(row);
+    const key = block?.key ?? null;
+    let segment = key === null ? byKey.get("") : byKey.get(key);
+    if (!segment) {
+      segment = { key, title: block?.title ?? null, rows: [] };
+      segments.push(segment);
+      byKey.set(key ?? "", segment);
+    }
+    segment.rows.push(row);
+  }
+  return segments;
+}
+
+/**
  * Folds rows into the drawers' groups. The order is the memo's:
- * **mode > session > turn**; course and block levels are group rows inside a
- * turn, and a single-turn session collapses its turn level so a one-turn chat
- * does not add a click. A `pruned` session shows one banner group at the top
- * (the memo's §3 states), never a failure.
+ * **mode > session > turn > course > block** — with the single-valued levels
+ * collapsed to nothing, as the memo already does for a one-turn session: a
+ * drawer view loads one session, so its mode is the header badge and its
+ * (one) course adds no click; course ids still prefix block keys when a
+ * payload carries one. The block level lives inside each turn as segments
+ * (see `segmentsOf`) and is absent when no row names a block or lesson.
+ * A `pruned` session shows one banner group at the top (the memo's §3
+ * states), never a failure.
  *
  * `locale` is only used for the turn label's clock; pass `"en"` from a pure test.
  */
@@ -621,6 +705,7 @@ export function buildTree(input: TreeInput, locale = "en"): ActivityTree {
       title: formatSessionTitle(session),
       count: turns[0].rows.length,
       rows: turns[0].rows,
+      segments: segmentsOf(turns[0].rows),
     });
   } else {
     groups.push({
@@ -637,6 +722,7 @@ export function buildTree(input: TreeInput, locale = "en"): ActivityTree {
         title: turn.title,
         count: turn.rows.length,
         rows: turn.rows,
+        segments: segmentsOf(turn.rows),
       });
     }
   }
