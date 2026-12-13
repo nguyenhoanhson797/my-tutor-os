@@ -23,6 +23,7 @@ import {
 import { Dropdown, type MenuProps } from "@/shared/ui/antd";
 import { SegmentedControl } from "@/shared/ui/controls";
 import { SHORTCUTS } from "@/shared/ui/shortcuts";
+import { ChromelessActivityButton } from "@/shared/agent-activity/ChromelessActivityButton";
 
 import { useLessonLayout } from "./LessonLayoutContext";
 import { useLesson } from "./useLessonSession";
@@ -249,6 +250,12 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
               </Tooltip>
             </div>
           )}
+
+          {/* The chromeless activity entry (item 273): this bar replaces the
+              product top bar, so the drawer entry lives here. The player has
+              no task id in context, so it opens the top bar's session-scoped
+              view rather than inventing a task filter. */}
+          <ChromelessActivityButton request={{ scope: "session", id: "" }} />
 
           <div className="hidden lg:inline-flex">
             <Tooltip

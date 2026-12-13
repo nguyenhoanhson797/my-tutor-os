@@ -49,6 +49,7 @@ export function TutorTranscript({
   settings,
   contextTrigger,
   mapToggle,
+  activityEntry,
 }: {
   onSwitchMode: (mode: Mode, blockId?: string) => void;
   settings: LessonSettingsModel;
@@ -56,6 +57,8 @@ export function TutorTranscript({
   contextTrigger?: ReactNode;
   /** The lesson-map toggle, shown in the header from 1024. */
   mapToggle?: ReactNode;
+  /** The chromeless activity drawer entry (item 273), shown beside the view switch. */
+  activityEntry?: ReactNode;
 }) {
   const { t } = useTranslation();
   const session = useLesson();
@@ -76,6 +79,7 @@ export function TutorTranscript({
       onSwitchMode={onSwitchMode}
       contextTrigger={contextTrigger}
       mapToggle={mapToggle}
+      activityEntry={activityEntry}
     />
   );
 }
@@ -86,12 +90,14 @@ function TutorThread({
   onSwitchMode,
   contextTrigger,
   mapToggle,
+  activityEntry,
 }: {
   session: LessonSession;
   settings: LessonSettingsModel;
   onSwitchMode: (mode: Mode, blockId?: string) => void;
   contextTrigger?: ReactNode;
   mapToggle?: ReactNode;
+  activityEntry?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { enrollmentId, lessonId, data, release, blocks, flatLessons, chat, agentAvailable } = session;
@@ -311,6 +317,7 @@ function TutorThread({
             </div>
             <div className={styles.headerPrimary}>
               {mapToggle}
+              {activityEntry}
               <SegmentedControl<Mode>
                 label={t("Lesson view")}
                 value="tutor"

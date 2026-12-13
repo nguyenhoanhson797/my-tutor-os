@@ -12,6 +12,7 @@ import {
 import { StudioShell } from "@/features/product-shell/StudioShell";
 import { useUiContext } from "@/features/platform/ui-context";
 import { useOptionalPlatformSession } from "@/features/platform/identity/SessionProvider";
+import { CourseActivityEntry } from "./course-build/CourseActivityEntry";
 import { DraftStatusBanner } from "./DraftStatusBanner";
 import { BuilderBarControls } from "./layout/BuilderBarControls";
 import { BuilderLayoutProvider, useBuilderLayout } from "./layout/BuilderLayout";
@@ -188,7 +189,15 @@ function StudioDraftShell({
             </span>
           ) : null
         }
-        barControls={building ? <BuilderBarControls /> : null}
+        barControls={
+          <>
+            {/* The chromeless activity entry (item 273): the studio bar is the
+                only bar on a course page, so the drawer entry lives here on
+                every tab, not only where the build pill renders. */}
+            <CourseActivityEntry courseId={courseId} />
+            {building ? <BuilderBarControls /> : null}
+          </>
+        }
         overflowItems={builderMenu}
         onOverflowAction={onOverflowAction}
         globalHeaderHidden

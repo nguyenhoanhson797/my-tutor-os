@@ -24,6 +24,17 @@ vi.mock("@/shared/api/platform", async () => {
   return { ...actual, platformFetch: vi.fn() };
 });
 
+const openActivity273 = vi.hoisted(() => vi.fn());
+
+vi.mock("@/shared/agent-activity/AgentActivityProvider", () => ({
+  useOptionalAgentActivity: () => ({
+    openActivity: openActivity273,
+    closeActivity: vi.fn(),
+    request: null,
+    adapter: undefined,
+  }),
+}));
+
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
@@ -68,6 +79,16 @@ describe("which view opens", () => {
 
     expect(await screen.findByRole("log")).toBeInTheDocument();
     expect(lessonIsOpen()).not.toBeInTheDocument();
+  });
+
+  it("carries the chromeless activity entry on the guided face, opening the session-scoped drawer (item 273)", async () => {
+    openActivity273.mockClear();
+    mount({}, "tutor");
+
+    const entry = await screen.findByRole("button", { name: "Open agent activity" });
+    expect(entry).toHaveAttribute("aria-haspopup", "dialog");
+    fireEvent.click(entry);
+    expect(openActivity273).toHaveBeenCalledWith({ scope: "session", id: "" });
   });
 
   it("opens the tutor when the saved choice is the tutor", async () => {
