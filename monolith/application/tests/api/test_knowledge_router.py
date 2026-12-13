@@ -498,6 +498,104 @@ def test_list_ima_does_not_complete_half_a_supplied_pair(monkeypatch, ima_accoun
     assert "required" in response.json()["detail"]
 
 
+def _ima_as_non_admin(monkeypatch) -> None:
+    monkeypatch.setattr(
+        knowledge_router_module,
+        "get_current_user_or_none",
+        lambda: SimpleNamespace(is_admin=False),
+    )
+
+
+def test_list_ima_saved_pair_requires_admin(monkeypatch, ima_account) -> None:
+    # Audit IMA follow-up (QA ruling on #428): the saved deployment pair
+    # may only be used by admins; a non-admin enumerating libraries must
+    # supply their own credentials.
+    ima_account.save_ima({"client_id": "account-client", "api_key": "account-key"})
+    _ima_as_non_admin(monkeypatch)
+    captured: dict = {}
+    stub = _ImaListStub()
+
+    def build_client(config):
+        captured["config"] = config
+        return stub
+
+    monkeypatch.setattr(knowledge_router_module, "ImaClient", build_client, raising=False)
+    with TestClient(_build_app()) as client:
+        denied = client.post("/api/knowledge-bases/list-ima", json={})
+        assert denied.status_code == 403
+        assert "config" not in captured
+        allowed = client.post(
+            "/api/knowledge-bases/list-ima",
+            json={"client_id": " mine ", "api_key": " my-key "},
+        )
+
+    assert allowed.status_code == 200
+    assert captured["config"].client_id == "mine"
+    assert captured["config"].api_key == "my-key"
+
+
+def test_list_ima_saved_pair_allowed_for_admin(monkeypatch, ima_account) -> None:
+    ima_account.save_ima({"client_id": "account-client", "api_key": "account-key"})
+    monkeypatch.setattr(
+        knowledge_router_module,
+        "get_current_user_or_none",
+        lambda: SimpleNamespace(is_admin=True),
+    )
+    stub = _ImaListStub()
+    monkeypatch.setattr(knowledge_router_module, "ImaClient", lambda _cfg: stub, raising=False)
+
+    with TestClient(_build_app()) as client:
+        response = client.post("/api/knowledge-bases/list-ima", json={})
+
+    assert response.status_code == 200
+    assert stub.call is not None
+
+
+def test_probe_ima_saved_pair_requires_admin(monkeypatch) -> None:
+    _ima_as_non_admin(monkeypatch)
+    calls: list[tuple[str, str, str]] = []
+
+    async def fake_probe(client_id: str, api_key: str, kb_id: str):
+        calls.append((client_id, api_key, kb_id))
+        return SimpleNamespace(ok=True, to_dict=lambda: {"ok": True})
+
+    monkeypatch.setattr(
+        "mytutoros.services.rag.pipelines.ima.probe.probe_knowledge_base", fake_probe
+    )
+    with TestClient(_build_app()) as client:
+        denied = client.post("/api/knowledge-bases/probe-ima", json={"knowledge_base_id": "kb-1"})
+        assert denied.status_code == 403
+        assert calls == []
+        allowed = client.post(
+            "/api/knowledge-bases/probe-ima",
+            json={"knowledge_base_id": "kb-1", "client_id": "mine", "api_key": "my-key"},
+        )
+
+    assert allowed.status_code == 200
+    assert calls == [("mine", "my-key", "kb-1")]
+
+
+def test_connect_ima_saved_pair_requires_admin(monkeypatch) -> None:
+    _ima_as_non_admin(monkeypatch)
+    calls: list[tuple[str, str, str]] = []
+
+    async def fake_probe(client_id: str, api_key: str, kb_id: str):
+        calls.append((client_id, api_key, kb_id))
+        return SimpleNamespace(ok=True, description="", to_dict=lambda: {"ok": True})
+
+    monkeypatch.setattr(
+        "mytutoros.services.rag.pipelines.ima.probe.probe_knowledge_base", fake_probe
+    )
+    with TestClient(_build_app()) as client:
+        response = client.post(
+            "/api/knowledge-bases/connect-ima",
+            json={"name": "kb", "knowledge_base_id": "kb-1"},
+        )
+
+    assert response.status_code == 403
+    assert calls == []
+
+
 def test_ima_config_reports_state_without_echoing_the_key(ima_account) -> None:
     with TestClient(_build_app()) as client:
         assert client.get("/api/knowledge-bases/rag-pipelines/ima/config").json() == {
