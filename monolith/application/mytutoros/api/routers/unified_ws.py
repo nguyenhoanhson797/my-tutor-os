@@ -43,9 +43,10 @@ def _clean_answers(value: Any) -> list[dict[str, Any]] | None:
 
 @router.websocket("/ws")
 async def unified_websocket(ws: WebSocket) -> None:
-    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth
+    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth, ws_revalidate
     from mytutoros.app.container import get_application_container
     from mytutoros.multi_user.context import reset_current_user
+    from mytutoros.multi_user.device_credentials import HEARTBEAT_TIMEOUT_SECONDS
 
     user_token = await ws_require_auth(ws)
     if user_token is ws_auth_failed:
@@ -179,7 +180,16 @@ async def unified_websocket(ws: WebSocket) -> None:
 
     try:
         while not closed:
-            raw = await ws.receive_text()
+            try:
+                raw = await asyncio.wait_for(ws.receive_text(), timeout=HEARTBEAT_TIMEOUT_SECONDS)
+            except asyncio.TimeoutError:
+                # Idle bound: an open socket may not outlive a revoked
+                # device credential or a disabled account (audit #22).
+                if not await ws_revalidate(ws):
+                    break
+                continue
+            if not await ws_revalidate(ws):
+                break
             try:
                 decoded = json.loads(raw)
             except json.JSONDecodeError:

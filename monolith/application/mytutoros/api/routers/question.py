@@ -72,7 +72,7 @@ async def websocket_mimic_generate(websocket: WebSocket):
         "max_questions": 5  // optional
     }
     """
-    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth
+    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth, ws_revalidate
     from mytutoros.multi_user.context import reset_current_user
 
     user_token = await ws_require_auth(websocket)
@@ -87,6 +87,8 @@ async def websocket_mimic_generate(websocket: WebSocket):
     try:
         # 1. Wait for config
         data = await websocket.receive_json()
+        if not await ws_revalidate(websocket):
+            return
         mode = data.get("mode", "parsed")  # "upload" or "parsed"
         kb_name = data.get("kb_name", "ai_textbook")
         max_questions = data.get("max_questions")
@@ -364,7 +366,7 @@ async def websocket_mimic_generate(websocket: WebSocket):
 @ws_router.websocket("/generate")
 async def websocket_question_generate(websocket: WebSocket):
     from mytutoros.agents.question import AgentCoordinator
-    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth
+    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth, ws_revalidate
     from mytutoros.multi_user.context import reset_current_user
     from mytutoros.services.llm.config import get_llm_config
 
@@ -380,6 +382,8 @@ async def websocket_question_generate(websocket: WebSocket):
     try:
         # 1. Wait for config
         data = await websocket.receive_json()
+        if not await ws_revalidate(websocket):
+            return
         requirement = data.get("requirement")
         kb_name = data.get("kb_name", "ai_textbook")
         count = data.get("count", 1)

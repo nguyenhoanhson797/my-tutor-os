@@ -593,6 +593,14 @@ async def ws_require_auth(ws: WebSocket) -> _CtxToken | _WsAuthFailed:
         if not payload:
             await ws.close(code=4001)
             return ws_auth_failed
+    # Stash the upgrade-time identity so ws_revalidate can re-check it
+    # against the current store/device state for the socket's whole life
+    # (audit X-9526bab595); decoding once at upgrade is not enough.
+    try:
+        ws.state.auth_payload = payload
+        ws.state.auth_revalidated_at = time.monotonic()
+    except Exception:  # fake sockets in tests may lack a mutable state
+        pass
     user_token = _install_current_user(payload)
     try:
         _install_request_workspace(ws)
@@ -601,6 +609,61 @@ async def ws_require_auth(ws: WebSocket) -> _CtxToken | _WsAuthFailed:
         await ws.close(code=4004)
         return ws_auth_failed
     return user_token
+
+
+def _ws_payload_still_valid(payload: TokenPayload) -> bool:
+    """Whether the identity bound at WS upgrade is still authorized now.
+
+    Device credentials are rechecked against the device store (revoked,
+    expired, limit-exhausted, stale heartbeat — audit X-9526bab595);
+    builtin-mode subjects are reloaded so disable/delete/demotion takes
+    effect on an already-open socket, mirroring per-request HTTP
+    revalidation. PocketBase subjects keep their connect-time validation
+    (PB tokens are never device credentials and carry no local record).
+    """
+    if payload.device_credential_id:
+        from mytutoros.multi_user.device_credentials import validate_device_token
+
+        if not validate_device_token(
+            payload.user_id, payload.device_credential_id, payload.device_session_nonce
+        ):
+            return False
+    elif POCKETBASE_ENABLED:
+        return True
+    stored = reload_stored_identity(payload.username, payload.user_id)
+    if stored is None:
+        return False
+    return stored[1] == payload.role
+
+
+async def ws_revalidate(ws: WebSocket, *, min_interval_seconds: float = 0.0) -> bool:
+    """Re-check the stashed WS identity; close (4401) and return False if stale.
+
+    Consumers call this before handling each command and, on idle
+    timeouts, periodically. ``min_interval_seconds`` lets polling-only
+    loops bound revalidation frequency instead of checking every cycle.
+    Sockets without a stashed payload (auth disabled, or auth faked in
+    tests) are always valid.
+    """
+    state = getattr(ws, "state", None)
+    payload = getattr(state, "auth_payload", None)
+    if payload is None:
+        return True
+    now = time.monotonic()
+    last = float(getattr(state, "auth_revalidated_at", 0.0) or 0.0)
+    if min_interval_seconds > 0 and now - last < min_interval_seconds:
+        return True
+    if _ws_payload_still_valid(payload):
+        try:
+            ws.state.auth_revalidated_at = now
+        except Exception:
+            pass
+        return True
+    try:
+        await ws.close(code=4401)
+    except Exception:
+        pass
+    return False
 
 
 async def require_admin(

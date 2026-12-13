@@ -4108,8 +4108,9 @@ def _progress_age_seconds(timestamp: object) -> float | None:
 @ws_router.websocket("/knowledge-bases/{kb_name}/progress")
 async def websocket_progress(websocket: WebSocket, kb_name: str):
     """WebSocket endpoint for real-time progress updates"""
-    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth
+    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth, ws_revalidate
     from mytutoros.multi_user.context import reset_current_user
+    from mytutoros.multi_user.device_credentials import HEARTBEAT_TIMEOUT_SECONDS
 
     user_token = await ws_require_auth(websocket)
     if user_token is ws_auth_failed:
@@ -4300,6 +4301,10 @@ async def websocket_progress(websocket: WebSocket, kb_name: str):
         last_timestamp = initial_progress.get("timestamp") if initial_progress else None
 
         while True:
+            # Polling loop: revalidate at most once per heartbeat window so
+            # a revoked/disabled session stops receiving progress (audit #22).
+            if not await ws_revalidate(websocket, min_interval_seconds=HEARTBEAT_TIMEOUT_SECONDS):
+                break
             try:
                 try:
                     await asyncio.wait_for(websocket.receive_text(), timeout=1.0)

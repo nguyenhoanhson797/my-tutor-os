@@ -1554,9 +1554,10 @@ async def book_websocket(ws: WebSocket) -> None:
     the background keeps streaming long after the action has replied. The socket
     only ever closes streams it created itself.
     """
-    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth
+    from mytutoros.api.routers.auth import ws_auth_failed, ws_require_auth, ws_revalidate
     from mytutoros.book.event_hub import get_book_bus
     from mytutoros.multi_user.context import reset_current_user
+    from mytutoros.multi_user.device_credentials import HEARTBEAT_TIMEOUT_SECONDS
 
     user_token = await ws_require_auth(ws)
     if user_token is ws_auth_failed:
@@ -1583,12 +1584,19 @@ async def book_websocket(ws: WebSocket) -> None:
     try:
         while not closed:
             try:
-                data = await ws.receive_json()
+                data = await asyncio.wait_for(ws.receive_json(), timeout=HEARTBEAT_TIMEOUT_SECONDS)
+            except asyncio.TimeoutError:
+                if not await ws_revalidate(ws):
+                    break
+                continue
             except WebSocketDisconnect:
                 break
             except Exception as exc:
                 await send({"type": "error", "content": f"Bad message: {exc}"})
                 continue
+
+            if not await ws_revalidate(ws):
+                break
 
             msg_type = str(data.get("type") or "").strip()
             if not msg_type:
