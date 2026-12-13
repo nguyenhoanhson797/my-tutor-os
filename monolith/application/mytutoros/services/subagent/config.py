@@ -69,10 +69,13 @@ class BackendConfig:
     # Codex: --ephemeral — don't persist the session under ~/.codex/sessions.
     ephemeral: bool = False
     # Kimi / Hermes / opencode / MiMo: answer the CLI's permission asks
-    # affirmatively so a headless run never stalls (kimi/hermes --yolo; the
-    # opencode family's permission.asked replies). Same trust model as CC's
-    # bypassPermissions.
-    auto_approve: bool = True
+    # affirmatively (kimi/hermes --yolo; the opencode family's
+    # permission.asked replies). Off by default — audit #14-16: a
+    # bypass-class default handed any non-admin user affirmative answers
+    # to host CLI permission asks on a shared host. True remains an
+    # explicit per-backend opt-in persisted through the admin-gated
+    # settings PUT.
+    auto_approve: bool = False
     # Kimi: stream the model's thinking (--thinking / --no-thinking). The
     # opencode family always streams reasoning over its event bus.
     thinking: bool = True

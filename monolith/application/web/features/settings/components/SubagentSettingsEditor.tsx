@@ -566,7 +566,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 })}
                 control={
                   <Toggle
-                    checked={config.auto_approve !== false}
+                    checked={config.auto_approve === true}
                     disabled={busy}
                     label={tr({ zh: "自动批准", en: "Auto-approve" })}
                     onChange={(v) => void save({ auto_approve: v })}

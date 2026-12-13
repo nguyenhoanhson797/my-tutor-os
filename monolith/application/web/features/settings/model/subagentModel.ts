@@ -36,7 +36,7 @@ export const DEFAULTS: Required<
   approval: "never",
   network_access: false,
   ephemeral: false,
-  auto_approve: true,
+  auto_approve: false,
   thinking: true,
   forward_images: false,
 };

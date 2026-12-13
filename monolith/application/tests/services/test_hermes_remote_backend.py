@@ -94,7 +94,7 @@ class _HermesTransport:
 def _backend(
     transport: httpx.AsyncBaseTransport | _HermesTransport,
     *,
-    auto_approve: bool = True,
+    auto_approve: bool = False,
 ) -> HermesRemoteBackend:
     actual = (
         httpx.MockTransport(transport) if isinstance(transport, _HermesTransport) else transport
