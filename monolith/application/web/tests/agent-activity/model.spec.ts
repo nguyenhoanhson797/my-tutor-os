@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createFixtureAdapter } from "@/shared/agent-activity/fixture";
-import { buildTree, depthOf, rowsFor, rowKindOf, type ActivityRow } from "@/shared/agent-activity/model";
+import { blockOf, buildTree, depthOf, rowsFor, rowKindOf, type ActivityRow } from "@/shared/agent-activity/model";
 import type { ActivityEvent } from "@/shared/agent-activity/adapter";
 
 const adapter = () => createFixtureAdapter(rowKindOf, { eventCount: 60 });
@@ -170,6 +170,71 @@ describe("the tree", () => {
 
   it("an empty session has no groups", () => {
     expect(buildTree({ session: null, rows: [], total: 0 }).groups).toEqual([]);
+  });
+});
+
+describe("block segments (item 298)", () => {
+  const session = {
+    id: "task-build-1",
+    mode: "build" as const,
+    title: "Course build",
+    startedAt: new Date(Date.UTC(2026, 10, 21, 7, 2, 11)).toISOString(),
+    status: "failed" as const,
+  };
+
+  it("reads the block from stored payload scope ids only", () => {
+    const row = (seq: number, payload: Record<string, unknown>) =>
+      rowsFor([event({ seq, type: "status", payload })])[0];
+    // block_id wins over lesson_id; the title prefers the block's own title.
+    expect(blockOf(row(1, { block_id: "b-1", block_title: "Intro", lesson_id: "l-9" }))).toEqual({
+      key: "block:b-1",
+      title: "Intro",
+    });
+    // A build lesson event groups by its lesson, titled by the payload title.
+    expect(blockOf(row(2, { lesson_id: "l-1", title: "Practice" }))).toEqual({
+      key: "lesson:l-1",
+      title: "Practice",
+    });
+    // CamelCase spellings read the same, and a payload course prefixes the key.
+    expect(blockOf(row(3, { blockId: "b-2", courseId: "c-1" }))?.key).toBe("c-1:block:b-2");
+    expect(blockOf(row(4, { course_id: "c-1", lesson_id: "l-1" }))?.key).toBe("c-1:lesson:l-1");
+    // No payload scope id: the row stays ungrouped, whatever its kind.
+    expect(blockOf(row(5, { text: "thinking out loud" }))).toBeNull();
+    expect(
+      blockOf(rowsFor([event({ seq: 6, type: "tool_call", tool: { name: "write_plan_block", args: { block: "b1" } }, payload: { args: "retry" } })])[0]),
+    ).toBeNull();
+  });
+
+  it("buckets a turn into first-appearance segments with an ungrouped remainder", () => {
+    const rows = rowsFor([
+      event({ seq: 1, type: "run.started" }),
+      event({ seq: 2, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-1", title: "Practice", state: "writing" } }),
+      event({ seq: 3, type: "thinking" }),
+      event({ seq: 4, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-2", title: "Review", state: "writing" } }),
+      event({ seq: 5, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-1", title: "Practice", state: "done" } }),
+      event({ seq: 6, type: "run.finished" }),
+    ]);
+    const tree = buildTree({ session, rows, total: rows.length });
+    expect(tree.groups.map(group => group.level)).toEqual(["turn"]);
+    const [turn] = tree.groups;
+    // The turn's own row list and count are untouched by segmentation.
+    expect(turn.rows).toHaveLength(6);
+    expect(turn.count).toBe(6);
+    expect(turn.segments?.map(segment => [segment.key, segment.title, segment.rows.length])).toEqual([
+      [null, null, 3],
+      ["lesson:l-1", "Practice", 2],
+      ["lesson:l-2", "Review", 1],
+    ]);
+    // Interleaved writes cluster: both Practice rows sit in its one segment.
+    expect(turn.segments?.[1].rows.map(row => row.event.seq)).toEqual([2, 5]);
+  });
+
+  it("a run with no block ids is one ungrouped segment, exactly as before", () => {
+    const rows = rowsFor([event({ seq: 1, type: "run.started" }), event({ seq: 2, type: "thinking" })]);
+    const tree = buildTree({ session, rows, total: 2 });
+    expect(tree.groups[0].segments).toHaveLength(1);
+    expect(tree.groups[0].segments?.[0].key).toBeNull();
+    expect(tree.groups[0].segments?.[0].rows).toHaveLength(2);
   });
 });
 

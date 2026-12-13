@@ -31,7 +31,10 @@ import type {
   ActivitySession,
   ActivityToolCall,
 } from "./adapter";
+import { segmentsOf } from "./blocks";
 import { formatClock, isoOrRaw, prettyValue, spanDurationMs } from "./format";
+
+export { blockOf } from "./blocks";
 
 export { formatClock, formatClockMs, formatTotal, spanDurationMs, prettyValue } from "./format";
 
@@ -130,6 +133,20 @@ export interface ActivityRow {
   detail: RowDetail;
 }
 
+/**
+ * One block segment inside a turn (memo §3, the last grouping level):
+ * `course > block`. A segment is the rows carrying one block key, bucketed
+ * together in first-appearance order; the segment with `key === null` is the
+ * ungrouped remainder — the rows whose stored payload names no block or
+ * lesson — kept in the turn without a header of its own.
+ */
+export interface BlockSegment {
+  /** `block:<id>` / `lesson:<id>`, prefixed by the payload's course id when it carries one; null for the remainder. */
+  key: string | null;
+  title: string | null;
+  rows: ActivityRow[];
+}
+
 /** A group in the tree: a run, a turn, or a feature's own header. */
 export interface RowGroup {
   key: string;
@@ -138,6 +155,8 @@ export interface RowGroup {
   title: string;
   count: number;
   rows: ActivityRow[];
+  /** Turn groups only: the block segments inside the turn, remainder first-appearance included. */
+  segments?: BlockSegment[];
 }
 
 export interface ActivityTree {
@@ -575,12 +594,20 @@ function turnTitle(rows: readonly ActivityRow[], locale: string): string {
   return first ? formatClock(first.at, locale) : "";
 }
 
+// The block level (`blockOf` / `segmentsOf`) lives in `./blocks` so this
+// file stays within the size budget; `segmentsOf` is imported for
+// `buildTree` below and `blockOf` re-exported for existing callers.
+
 /**
  * Folds rows into the drawers' groups. The order is the memo's:
- * **mode > session > turn**; course and block levels are group rows inside a
- * turn, and a single-turn session collapses its turn level so a one-turn chat
- * does not add a click. A `pruned` session shows one banner group at the top
- * (the memo's §3 states), never a failure.
+ * **mode > session > turn > course > block** — with the single-valued levels
+ * collapsed to nothing, as the memo already does for a one-turn session: a
+ * drawer view loads one session, so its mode is the header badge and its
+ * (one) course adds no click; course ids still prefix block keys when a
+ * payload carries one. The block level lives inside each turn as segments
+ * (see `segmentsOf`) and is absent when no row names a block or lesson.
+ * A `pruned` session shows one banner group at the top (the memo's §3
+ * states), never a failure.
  *
  * `locale` is only used for the turn label's clock; pass `"en"` from a pure test.
  */
@@ -621,6 +648,7 @@ export function buildTree(input: TreeInput, locale = "en"): ActivityTree {
       title: formatSessionTitle(session),
       count: turns[0].rows.length,
       rows: turns[0].rows,
+      segments: segmentsOf(turns[0].rows),
     });
   } else {
     groups.push({
@@ -637,6 +665,7 @@ export function buildTree(input: TreeInput, locale = "en"): ActivityTree {
         title: turn.title,
         count: turn.rows.length,
         rows: turn.rows,
+        segments: segmentsOf(turn.rows),
       });
     }
   }

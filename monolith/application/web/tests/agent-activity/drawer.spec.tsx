@@ -143,6 +143,68 @@ describe("the drawer shell", () => {
     expect(within(tree).getByRole("treeitem", { name: /planner · 8 events/ })).toBeTruthy();
   });
 
+  it("groups a build run into lesson blocks that collapse and expand by pointer and keyboard", async () => {
+    mount({ sessionId: "task-build-1", mode: "build" });
+    const tree = await screen.findByRole("tree", { name: "Events" });
+    // The build fixture's lesson rows carry lesson ids and titles: one block
+    // per lesson, each a real button with its count and expanded state.
+    const practice = await within(tree).findByRole("button", { name: /Practice · Collapse group/ });
+    const review = within(tree).getByRole("button", { name: /Review · Collapse group/ });
+    expect(practice.getAttribute("aria-expanded")).toBe("true");
+    expect(review.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getAllByText("review_rejected").length).toBeGreaterThan(0);
+
+    // Pointer: collapsing Review hides its rows but keeps its header; the
+    // Practice block beside it is untouched.
+    await userEvent.click(review);
+    await waitFor(() => expect(review.getAttribute("aria-expanded")).toBe("false"));
+    expect(screen.queryAllByText("review_rejected")).toHaveLength(0);
+    expect(screen.getAllByText("Practice").length).toBeGreaterThan(0);
+
+    // Keyboard: focus the Practice header and collapse it with Enter, then
+    // expand Review again with ArrowRight (the memo's group keys).
+    act(() => practice.focus());
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(practice.getAttribute("aria-expanded")).toBe("false"));
+    await userEvent.keyboard("{ArrowRight}");
+    // Focus stayed on the Practice header, so ArrowRight re-expanded it; the
+    // Review header expands by its own key when focused.
+    await waitFor(() => expect(practice.getAttribute("aria-expanded")).toBe("true"));
+    act(() => review.focus());
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(review.getAttribute("aria-expanded")).toBe("true"));
+    await waitFor(() => expect(screen.getAllByText("review_rejected").length).toBeGreaterThan(0));
+  });
+
+  it("collapses a whole turn from its header, leaving the session readable", async () => {
+    mount({ sessionId: "task-build-1", mode: "build" });
+    const tree = await screen.findByRole("tree", { name: "Events" });
+    const turn = await within(tree).findByRole("button", { name: /Course build · Week 2 practice · Collapse group/ });
+    expect(turn.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(turn);
+    await waitFor(() => expect(turn.getAttribute("aria-expanded")).toBe("false"));
+    // The block headers hide with the turn; expanding brings them back.
+    expect(within(tree).queryByRole("button", { name: /Practice · Collapse group/ })).toBeNull();
+    await userEvent.click(turn);
+    await waitFor(() =>
+      expect(within(tree).getByRole("button", { name: /Practice · Collapse group/ })).toBeTruthy(),
+    );
+  });
+
+  it("search narrows rows inside blocks, dropping the blocks it empties", async () => {
+    mount({ sessionId: "task-build-1", mode: "build" });
+    const tree = await screen.findByRole("tree", { name: "Events" });
+    await within(tree).findByRole("button", { name: /Review · Collapse group/ });
+    const search = screen.getByRole("searchbox", { name: "Search" });
+    await userEvent.type(search, "review_rejected");
+    await waitFor(() => {
+      expect(screen.getAllByText("review_rejected").length).toBeGreaterThan(0);
+      // Practice has no matching row, so its block header goes with its rows.
+      expect(within(tree).queryByRole("button", { name: /Practice · Collapse group/ })).toBeNull();
+      expect(within(tree).getByRole("button", { name: /Review · Collapse group/ })).toBeTruthy();
+    });
+  });
+
   it("opens the detail pane for a row and shows its full arguments", async () => {
     mount();
     const tree = await screen.findByRole("tree", { name: "Events" });

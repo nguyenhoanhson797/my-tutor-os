@@ -273,7 +273,11 @@ export function olderChatEvents(): ActivityEvent[] {
 /**
  * The generated long log for the perf spec and the lab's 5,000-event session.
  * Cycles through every row kind and every input kind so a filter always has
- * something to keep, and opens a delegation every 40 events.
+ * something to keep, and opens a delegation every 40 events. Ordinary rows
+ * also carry a rotating payload `block_id` (three blocks by thirds of the
+ * run), so the lab's long session shows both block segments and the
+ * ungrouped span-boundary rows between them; the perf spec reads only row
+ * kinds, depths and counts, which the extra payload field does not change.
  */
 export function generatedEvents(count: number, seed = 79): ActivityEvent[] {
   const random = seeded(seed);
@@ -341,7 +345,17 @@ export function generatedEvents(count: number, seed = 79): ActivityEvent[] {
 
   rows.unshift({ taskId: task, seq: 0, at: iso(T0, 0), type: "run.started", spanId: master, actor: "tutor", payload: { mode: "chat", task_type: "home_chat", model: "claude-sonnet", engine: "deepagents" } });
   rows.push({ taskId: task, seq: count + 1, at: iso(T0, (count + 1) * 37), type: "run.finished", spanId: master, actor: "tutor", payload: { status: "ok", duration_ms: (count + 1) * 37 } });
-  return rows;
+  // The block thirds (see the doc comment): span boundaries keep no block id,
+  // so the delegation's own rows stay in the ungrouped remainder.
+  const third = Math.max(1, Math.floor(count / 3));
+  return rows.map(row => {
+    if (row.type.startsWith("agent.") || row.type.startsWith("run.")) return row;
+    const block = Math.min(3, 1 + Math.floor((row.seq - 1) / third));
+    return {
+      ...row,
+      payload: { ...(row.payload ?? {}), block_id: `seed-block-${block}`, block_title: `Seed block ${block}` },
+    };
+  });
 }
 
 /** Base64url that works in the browser and in Node, so the lab and the specs share one cursor shape. */
