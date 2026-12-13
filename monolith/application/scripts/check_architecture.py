@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""AST-enforced dependency boundaries, including imports inside functions."""
+"""AST-enforced dependency boundaries, including imports inside functions.
+
+Green means: the layer graph is acyclic and no edge points upward into a
+layer its importer must not depend on (core holds values/protocols only;
+application does not depend on API adapters; domain/runtime does not depend
+on API adapters or the application facade). Adapter -> domain_runtime edges
+are permitted by the current rules (adapters orchestrate domain services),
+as is adapter -> application composition.
+"""
 
 from __future__ import annotations
 
@@ -94,6 +102,27 @@ def _layer(package_root: str) -> str:
     return "domain_runtime"
 
 
+# Explicit application-layer composition roots, classified by dotted path
+# only: the eval-suite entrypoints wire the shipped app facade to the eval
+# harness. Everything else under platform.agent.evals stays domain_runtime
+# and remains barred from the facade and from API adapters — this is not a
+# package-wide reclassification, and not an allowlist entry that hides edges
+# (edges from these modules are still checked as application edges).
+_APPLICATION_LAYER_MODULES = frozenset(
+    {
+        "mytutoros.platform.agent.evals.suite.cli",
+        "mytutoros.platform.agent.evals.suite.__main__",
+    }
+)
+
+
+def _source_root(importer: str) -> str:
+    if importer in _APPLICATION_LAYER_MODULES:
+        return "app"
+    parts = importer.split(".")
+    return parts[1] if len(parts) > 1 else ""
+
+
 def _strongly_connected_components(graph: dict[str, set[str]]) -> list[list[str]]:
     index = 0
     indices: dict[str, int] = {}
@@ -147,7 +176,7 @@ def architecture_violations(project_root: Path) -> list[str]:
         violations.append(f"{location}:{edge.line}: {reason}: {edge.imported}")
 
     for edge in edges:
-        source = edge.importer_root
+        source = _source_root(edge.importer)
         target = edge.imported_root
         if source == "core" and target in {"app", "api", "runtime", "services"}:
             reject(edge, "core may contain values/protocols only")
@@ -165,7 +194,7 @@ def architecture_violations(project_root: Path) -> list[str]:
         "adapter": set(),
     }
     for edge in edges:
-        source_layer = _layer(edge.importer_root)
+        source_layer = _layer(_source_root(edge.importer))
         target_layer = _layer(edge.imported_root)
         if source_layer != target_layer:
             graph[source_layer].add(target_layer)
