@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import ast
-import asyncio
 import os
 from pathlib import Path
 import re
-import subprocess
-import sys
-import threading
-from typing import Awaitable, Callable
+from typing import Any, Awaitable, Callable
 
 from mytutoros.services.path_service import get_path_service
+from mytutoros.services.sandbox.spec import (
+    ExecRequest,
+    IsolationLevel,
+    Mount,
+    ResourceLimits,
+)
 
 from .models import RenderedArtifact, RenderResult
 from .utils import build_repair_error_message, slugify_filename, trim_error_message
@@ -427,15 +429,38 @@ def validate_manim_code(code: str) -> None:
                 raise ValueError("decorators are not allowed in generated code")
 
 
-def _child_env() -> dict[str, str]:
-    return {key: os.environ[key] for key in _CHILD_ENV_KEEP if key in os.environ}
+def _sandbox_env() -> dict[str, str]:
+    """Environment for the sandboxed Manim child.
+
+    Starts from the keep-list (PATH/toolchain locators, locale) and then
+    makes it sandbox-shaped: HOME is the sandbox tmpfs, host temp/profile
+    paths never cross (meaningless or harmful inside the sandbox), PATH
+    gains the standard POSIX dirs so ``python`` resolves in the runner
+    image, and bytecode writing is off so read-only mounts stay clean.
+    Deployment secrets are absent by construction — only listed keys pass.
+    """
+    env = {
+        key: os.environ[key]
+        for key in _CHILD_ENV_KEEP
+        if key in os.environ and key not in {"HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR"}
+    }
+    parts = [part for part in env.get("PATH", "").split(os.pathsep) if part]
+    for standard in ("/usr/local/bin", "/usr/local/sbin", "/usr/bin", "/bin"):
+        if standard not in parts:
+            parts.append(standard)
+    env["PATH"] = os.pathsep.join(parts)
+    env["HOME"] = "/tmp"
+    env.setdefault("LANG", "C.UTF-8")
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
 
 
-def _no_window_kwargs() -> dict:
-    if os.name != "nt":
-        return {}
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    return {"creationflags": flags} if flags else {}
+_RENDER_TIMEOUT_S = 300
+_RENDER_MEMORY_MB = 4096
+_RENDER_CPU_S = 300
+_RENDER_MAX_OUTPUT_CHARS = 64_000
+_SANDBOX_USER_ID = "math_animator"
 
 
 class ManimRenderError(RuntimeError):
@@ -450,9 +475,13 @@ class ManimRenderService:
         *,
         output_dir: str | Path | None = None,
         workspace_root: str | Path | None = None,
+        sandbox_service: Any | None = None,
+        sandbox_user_id: str = _SANDBOX_USER_ID,
     ) -> None:
         self.turn_id = turn_id
         self.progress_callback = progress_callback
+        self._sandbox_service_override = sandbox_service
+        self.sandbox_user_id = sandbox_user_id
         self.workspace_root = Path(workspace_root).resolve() if workspace_root else None
         self.path_service = None if output_dir else get_path_service()
         self.base_dir = (
@@ -550,6 +579,13 @@ class ManimRenderService:
             )
         return artifacts
 
+    def _resolve_sandbox_service(self) -> Any:
+        if self._sandbox_service_override is not None:
+            return self._sandbox_service_override
+        from mytutoros.services.sandbox.service import get_sandbox_service
+
+        return get_sandbox_service()
+
     async def _run_manim(
         self,
         *,
@@ -559,8 +595,12 @@ class ManimRenderService:
         save_last_frame: bool,
     ) -> None:
         quality_flag = QUALITY_FLAG_MAP.get(quality, "-qm")
-        command = [
-            sys.executable,
+        # Fixed program, argument vector only: generated-code-derived values
+        # (paths, scene name) travel as argv entries, never through a shell.
+        # ``python`` resolves inside the sandbox (runner image / bwrap venv
+        # PATH), not to a host interpreter path that cannot exist there.
+        argv = [
+            "python",
             "-m",
             "manim",
             quality_flag,
@@ -572,67 +612,79 @@ class ManimRenderService:
             "none",
         ]
         if save_last_frame:
-            command.append("-s")
+            argv.append("-s")
         else:
-            command.extend(["--format", "mp4"])
+            argv.extend(["--format", "mp4"])
 
         await self._emit_progress(
-            f"Started Manim process for `{scene_name}` with command: {' '.join(command)}",
+            f"Started Manim process for `{scene_name}` with command: {' '.join(argv)}",
             raw=True,
         )
 
-        # Use subprocess.Popen instead of asyncio.create_subprocess_exec
-        # for Windows compatibility (SelectorEventLoop doesn't support
-        # asyncio subprocesses). Reader threads + asyncio.Queue preserve
-        # real-time streaming output.
-        process = subprocess.Popen(
-            command,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=_child_env(),
-            start_new_session=os.name != "nt",
-            **_no_window_kwargs(),
+        # Generated code executes ONLY inside the sandbox service at SYSTEM
+        # isolation (audit F-d887c45006 reroute). There is deliberately no
+        # host-process fallback: an unavailable, misconfigured, or
+        # lesser-isolation sandbox fails the render closed. The validator
+        # above stays in front as defense in depth, and the request confines
+        # the filesystem (source read-only, media writable), scrubs the
+        # environment, and bounds time/CPU/memory/output via service limits.
+        service = self._resolve_sandbox_service()
+        level = await service.isolation_level()
+        if level is not IsolationLevel.SYSTEM:
+            raise ManimRenderError(
+                "Manim rendering requires SYSTEM sandbox isolation "
+                f"(got {getattr(level, 'value', level)}); refusing to execute "
+                "generated code outside the sandbox."
+            )
+        request = ExecRequest.of_argv(
+            argv,
+            workdir=str(self.media_dir),
+            mounts=(
+                Mount(
+                    host_path=str(self.source_dir),
+                    sandbox_path=str(self.source_dir),
+                    read_only=True,
+                ),
+                Mount(
+                    host_path=str(self.media_dir),
+                    sandbox_path=str(self.media_dir),
+                    read_only=False,
+                ),
+            ),
+            env=_sandbox_env(),
+            limits=ResourceLimits(
+                timeout_s=_RENDER_TIMEOUT_S,
+                memory_mb=_RENDER_MEMORY_MB,
+                cpu_seconds=_RENDER_CPU_S,
+                max_output_chars=_RENDER_MAX_OUTPUT_CHARS,
+            ),
         )
-
-        _SENTINEL = None
-        queue: asyncio.Queue[tuple[str, str] | None] = asyncio.Queue()
-        loop = asyncio.get_running_loop()
-
-        def _reader(stream, prefix: str) -> None:
-            assert stream is not None
-            for raw_line in stream:
-                line = raw_line.decode(errors="ignore").strip()
-                if line:
-                    loop.call_soon_threadsafe(queue.put_nowait, (prefix, line))
-            loop.call_soon_threadsafe(queue.put_nowait, _SENTINEL)
-
-        threading.Thread(target=_reader, args=(process.stdout, "stdout"), daemon=True).start()
-        threading.Thread(target=_reader, args=(process.stderr, "stderr"), daemon=True).start()
-
-        stdout_lines: list[str] = []
-        stderr_lines: list[str] = []
-        streams_open = 2
         try:
-            async with asyncio.timeout(300):
-                while streams_open > 0:
-                    item = await queue.get()
-                    if item is _SENTINEL:
-                        streams_open -= 1
-                        continue
-                    prefix, line = item
-                    lines = stdout_lines if prefix == "stdout" else stderr_lines
-                    lines.append(line[:4000])
-                    if len(lines) > 2000:
-                        del lines[:1000]
-                    await self._emit_progress(f"[{prefix}] {line[:4000]}", raw=True)
-                return_code = await asyncio.to_thread(process.wait)
-        except BaseException:
-            from mytutoros.runtime.process import kill_process_tree
+            result = await service.run(request, user_id=self.sandbox_user_id)
+        except Exception as exc:
+            raise ManimRenderError(
+                f"Manim sandbox execution failed: {type(exc).__name__}: {exc}"
+            ) from exc
 
-            await asyncio.to_thread(kill_process_tree, process.pid)
-            await asyncio.to_thread(process.wait)
-            raise
+        stdout_lines = [line[:4000] for line in result.stdout.splitlines() if line.strip()]
+        stderr_lines = [line[:4000] for line in result.stderr.splitlines() if line.strip()]
+        for prefix, lines in (("stdout", stdout_lines), ("stderr", stderr_lines)):
+            for line in lines:
+                await self._emit_progress(f"[{prefix}] {line}", raw=True)
+        return_code = result.exit_code
         await self._emit_progress(f"Manim process finished with exit code {return_code}.", raw=True)
+        if result.error:
+            raise ManimRenderError(f"Manim sandbox execution failed: {result.error}")
+        if result.timed_out:
+            detail = trim_error_message(
+                "\n".join(
+                    part for part in ["\n".join(stdout_lines), "\n".join(stderr_lines)] if part
+                )
+            )
+            raise ManimRenderError(
+                f"Manim render timed out after {_RENDER_TIMEOUT_S}s."
+                + (f"\n{detail}" if detail else "")
+            )
         if return_code != 0:
             detail = trim_error_message(
                 "\n".join(

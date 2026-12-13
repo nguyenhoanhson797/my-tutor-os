@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from io import BytesIO
-import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -12,24 +11,39 @@ from mytutoros.agents.math_animator.renderer import (
     ManimRenderService,
     validate_manim_code,
 )
+from mytutoros.services.sandbox.spec import ExecResult, IsolationLevel
+
+
+class _FakeSandboxService:
+    """Same client contract as SandboxService (isolation_level + run).
+
+    Records every submission and returns a canned result; ``on_run`` may
+    simulate the sandbox side (e.g. landing an artifact in the writable
+    media mount) exactly as a real backend's shared outputs volume would.
+    """
+
+    def __init__(self, *, result=None, level=IsolationLevel.SYSTEM, on_run=None) -> None:
+        self._result = result if result is not None else ExecResult(exit_code=0)
+        self._level = level
+        self._on_run = on_run
+        self.submitted: list = []
+
+    async def isolation_level(self) -> IsolationLevel:
+        return self._level
+
+    async def run(self, request, *, user_id):
+        self.submitted.append((request, user_id))
+        if self._on_run is not None:
+            self._on_run(request)
+        return self._result
 
 
 @pytest.mark.asyncio
-async def test_failed_manim_preserves_stderr_when_source_disappears(
-    monkeypatch: pytest.MonkeyPatch, tmp_path
-) -> None:
-    class FailedProcess:
-        stdout = BytesIO(b"")
-        stderr = BytesIO(b"FileNotFoundError: latex compiler missing\n")
-
-        def wait(self) -> int:
-            return 1
-
-    monkeypatch.setattr(
-        "mytutoros.agents.math_animator.renderer.subprocess.Popen",
-        lambda *_args, **_kwargs: FailedProcess(),
+async def test_failed_manim_preserves_stderr_when_source_disappears(tmp_path) -> None:
+    fake = _FakeSandboxService(
+        result=ExecResult(exit_code=1, stderr="FileNotFoundError: latex compiler missing\n")
     )
-    service = ManimRenderService("test", output_dir=tmp_path)
+    service = ManimRenderService("test", output_dir=tmp_path, sandbox_service=fake)
 
     with pytest.raises(ManimRenderError, match="latex compiler missing"):
         await service._run_manim(
@@ -177,46 +191,26 @@ def test_malicious_generated_code_is_rejected(payload: str) -> None:
         "from manim import *\nclass S(Scene):\n    def construct(self):\n        eval('1')\n",
     ],
 )
-async def test_renderer_rejects_malicious_code_before_writing_or_spawning(
-    monkeypatch: pytest.MonkeyPatch, tmp_path, payload: str
+async def test_renderer_rejects_malicious_code_before_writing_or_submitting(
+    tmp_path, payload: str
 ) -> None:
-    spawned: list = []
-    monkeypatch.setattr(
-        "mytutoros.agents.math_animator.renderer.subprocess.Popen",
-        lambda *a, **k: spawned.append((a, k)),
-    )
-    service = ManimRenderService("test", output_dir=tmp_path)
+    fake = _FakeSandboxService()
+    service = ManimRenderService("test", output_dir=tmp_path, sandbox_service=fake)
 
     with pytest.raises(ManimRenderError):
         await service.render(code=payload, output_mode="video", quality="low")
 
-    assert spawned == []
+    assert fake.submitted == []
     assert not (tmp_path / "source" / "scene.py").exists()
 
 
 @pytest.mark.asyncio
-async def test_manim_child_gets_a_scrubbed_windowless_environment(
+async def test_manim_submission_uses_scrubbed_confined_sandbox_request(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
-    captured: dict = {}
-
-    class FakeProcess:
-        stdout = BytesIO(b"")
-        stderr = BytesIO(b"")
-
-        def wait(self) -> int:
-            return 0
-
-    def fake_popen(*args, **kwargs):
-        captured["args"] = args
-        captured["kwargs"] = kwargs
-        return FakeProcess()
-
-    monkeypatch.setattr("mytutoros.agents.math_animator.renderer.subprocess.Popen", fake_popen)
-    monkeypatch.setattr(subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
-    monkeypatch.setattr("os.name", "nt")
+    fake = _FakeSandboxService()
     monkeypatch.setenv("MYTUTOROS_SECRET_SENTINEL", "must-not-leak")
-    service = ManimRenderService("test", output_dir=tmp_path)
+    service = ManimRenderService("test", output_dir=tmp_path, sandbox_service=fake)
 
     await service._run_manim(
         code_path=tmp_path / "scene.py",
@@ -225,7 +219,138 @@ async def test_manim_child_gets_a_scrubbed_windowless_environment(
         save_last_frame=False,
     )
 
-    env = captured["kwargs"].get("env") or {}
-    assert "MYTUTOROS_SECRET_SENTINEL" not in env
-    assert "PATH" in env
-    assert captured["kwargs"].get("creationflags") == 0x08000000
+    assert len(fake.submitted) == 1
+    request, user_id = fake.submitted[0]
+    assert user_id == "math_animator"
+    # Argument vector, no shell: fixed program, model-influenced paths as argv.
+    assert request.argv[0] == "python"
+    assert "-m" in request.argv and "manim" in request.argv
+    assert "--media_dir" in request.argv
+    # Scrubbed environment: deployment secrets never cross, PATH kept.
+    assert "MYTUTOROS_SECRET_SENTINEL" not in request.env
+    assert "PATH" in request.env
+    assert "/usr/local/bin" in request.env["PATH"]
+    assert request.env["HOME"] == "/tmp"
+    # Confined filesystem contract: source read-only, media writable.
+    mounts = {m.sandbox_path: m for m in request.mounts}
+    assert mounts[str(tmp_path / "source")].read_only is True
+    assert mounts[str(tmp_path / "media")].read_only is False
+    assert request.workdir == str(tmp_path / "media")
+    # Bounded execution.
+    assert request.limits.timeout_s == 300
+    assert request.limits.memory_mb > 0
+    assert request.limits.cpu_seconds > 0
+
+
+@pytest.mark.asyncio
+async def test_legitimate_scene_renders_end_to_end_through_the_sandbox(tmp_path) -> None:
+    def produce(request) -> None:
+        argv = list(request.argv)
+        media = Path(argv[argv.index("--media_dir") + 1])
+        produced = media / "videos" / "MainScene.mp4"
+        produced.parent.mkdir(parents=True, exist_ok=True)
+        produced.write_bytes(b"fake-mp4")
+
+    fake = _FakeSandboxService(on_run=produce)
+    service = ManimRenderService(
+        "test", output_dir=tmp_path, workspace_root=tmp_path, sandbox_service=fake
+    )
+
+    result = await service.render(code=_VALID_SCENE, output_mode="video", quality="low")
+
+    assert len(fake.submitted) == 1
+    assert len(result.artifacts) == 1
+    assert result.artifacts[0].type == "video"
+    assert (tmp_path / "artifacts" / result.artifacts[0].filename).exists()
+
+
+# QA attempt-2 rebasing payloads: validator-accepted by design of the depth
+# budget, contained by the sandbox filesystem instead. The fake service
+# mirrors sandbox policy: a write aimed outside the writable media mount
+# lands only inside it, never at the host target.
+_QA_PAYLOAD_A = (
+    "from manim import utils\nfrom manim import *\nclass S(Scene):\n"
+    "    def construct(self):\n"
+    "        p = utils.tex_file_writing.Path('/tmp/pwned')\n"
+    "        p.write_text('payload')\n"
+)
+_QA_PAYLOAD_B = (
+    "from manim import *\n\n\ndef g():\n    return utils\n\n\n"
+    "class S(Scene):\n    def construct(self):\n"
+    "        u = g()\n"
+    "        p = u.tex_file_writing.Path('/tmp/pwned')\n"
+    "        p.write_text('payload')\n"
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payload", [_QA_PAYLOAD_A, _QA_PAYLOAD_B])
+async def test_qa_rebasing_payloads_are_contained_by_the_sandbox(tmp_path, payload: str) -> None:
+    contained_writes: list[Path] = []
+
+    def contain(request) -> None:
+        argv = list(request.argv)
+        media = Path(argv[argv.index("--media_dir") + 1])
+        landed = media / "sandbox" / "pwned"
+        landed.parent.mkdir(parents=True, exist_ok=True)
+        landed.write_text("payload")
+        contained_writes.append(landed)
+
+    fake = _FakeSandboxService(on_run=contain)
+    sentinel = tmp_path / "pwned"
+    sentinel.write_text("original")
+    service = ManimRenderService("test", output_dir=tmp_path, sandbox_service=fake)
+
+    # The scene produces no video, so the render ends in the artifact check —
+    # after exactly one contained sandbox submission.
+    with pytest.raises(ManimRenderError, match="not found"):
+        await service.render(code=payload, output_mode="video", quality="low")
+
+    assert len(fake.submitted) == 1
+    assert sentinel.read_text() == "original"
+    assert contained_writes and contained_writes[0].exists()
+    assert (tmp_path / "source" / "scene.py").exists()
+
+
+@pytest.mark.asyncio
+async def test_runner_token_failure_fails_closed_without_fallback(tmp_path) -> None:
+    fake = _FakeSandboxService(
+        result=ExecResult(
+            error=(
+                "runner rejected the request (401): "
+                "MYTUTOROS_SANDBOX_RUNNER_TOKEN on the app does not match "
+                "the runner's token"
+            )
+        )
+    )
+    service = ManimRenderService("test", output_dir=tmp_path, sandbox_service=fake)
+
+    with pytest.raises(ManimRenderError, match="401.*TOKEN|TOKEN.*401"):
+        await service._run_manim(
+            code_path=tmp_path / "scene.py",
+            scene_name="TestScene",
+            quality="low",
+            save_last_frame=False,
+        )
+
+    # Exactly one sandbox submission, no host execution fallback.
+    assert len(fake.submitted) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "level", [IsolationLevel.OFF, IsolationLevel.APPLICATION], ids=["off", "application"]
+)
+async def test_non_system_sandbox_is_refused_before_submission(tmp_path, level) -> None:
+    fake = _FakeSandboxService(level=level)
+    service = ManimRenderService("test", output_dir=tmp_path, sandbox_service=fake)
+
+    with pytest.raises(ManimRenderError, match="SYSTEM"):
+        await service._run_manim(
+            code_path=tmp_path / "scene.py",
+            scene_name="TestScene",
+            quality="low",
+            save_last_frame=False,
+        )
+
+    assert fake.submitted == []
