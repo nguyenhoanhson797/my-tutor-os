@@ -3044,7 +3044,7 @@ async def upload_files(
     kb_name: str,
     background_tasks: BackgroundTasks,
     files: list[UploadFile] = File(...),
-    idempotency_key: str = Header(default=None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     rag_provider: str = Form(None),
     rel_paths: list[str] = Form(None),
     dest_subdir: str = Form(None),
@@ -3061,6 +3061,12 @@ async def upload_files(
     is how a caller adding one subtree at a time re-attaches it where it
     belongs instead of piling every batch at the root (#866).
     """
+    # Direct callers bypass FastAPI's header extraction, so the Header(...)
+    # default object itself can arrive here. Only a string is a usable key;
+    # anything else (incl. that default) means no key was supplied, and must
+    # never reach the idempotency store's SQLite binding.
+    if not isinstance(idempotency_key, str):
+        idempotency_key = None
     # Idempotency: a replayed Idempotency-Key within 24h short-circuits.
     if idempotency_key:
         _seen = _get_idempotency_store().check("kb_upload", idempotency_key)
