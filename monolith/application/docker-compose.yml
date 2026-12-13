@@ -202,7 +202,10 @@ services:
       - /tmp
       - /home/runner
     pids_limit: 256
-    mem_limit: 1g
+    # Aligned with the largest request the app sends here: the Manim
+    # renderer asks for memory_mb=4096 (agents/math_animator/renderer.py),
+    # so the cgroup cap must cover it or every render fails closed.
+    mem_limit: 4g
     # cgroup-enforced RSS cap is the authoritative memory backstop; the
     # per-command RLIMIT_AS in server.py is a cheaper secondary guard.
 
