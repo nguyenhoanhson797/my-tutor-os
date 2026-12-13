@@ -485,11 +485,22 @@ class NapcatChannel(BaseChannel):
         if not ref:
             return None
         if ref.startswith(("http://", "https://")):
+            # Fail-fast pre-check only: enforcement is the pinned connect in
+            # _fetch_remote_image, which judges the address it actually dials.
+            # The bytes are downloaded here and handed to the NapCat sidecar
+            # as base64; the sidecar never resolves or fetches the URL itself,
+            # so a rebinding answer cannot redirect it to a blocked range.
             ok, err = validate_url_target(ref)
             if not ok:
                 logger.warning("napcat: rejected remote image '{}': {}", ref, err)
                 return None
-            return {"type": "image", "data": {"file": ref}}
+            data = await self._fetch_remote_image(ref)
+            if data is None:
+                return None
+            return {
+                "type": "image",
+                "data": {"file": "base64://" + base64.b64encode(data).decode()},
+            }
         # Local path → base64 so it works even when NapCat runs on a
         # different host/container than MyTutorOS.
         path = Path(os.path.expanduser(ref)).resolve()
@@ -498,6 +509,47 @@ class NapcatChannel(BaseChannel):
             return None
         data = await asyncio.to_thread(path.read_bytes)
         return {"type": "image", "data": {"file": "base64://" + base64.b64encode(data).decode()}}
+
+    async def _fetch_remote_image(self, url: str) -> bytes | None:
+        """Download a remote image in-process through the pinned resolver session.
+
+        ``self._http`` (set in ``start``) connects only via ``PinnedResolver``:
+        the address dialed is the address judged non-private at connect time.
+        Redirects are refused rather than followed to an unchecked target,
+        and the body is capped at ``max_image_bytes`` like inbound downloads.
+        """
+        session = self._http
+        owned = session is None
+        if owned:
+            session = aiohttp.ClientSession(
+                timeout=_DOWNLOAD_TIMEOUT,
+                connector=aiohttp.TCPConnector(resolver=PinnedResolver()),
+            )
+        try:
+            async with session.get(url, allow_redirects=False) as resp:
+                if 300 <= resp.status < 400:
+                    logger.warning("napcat: remote image redirect rejected url={}", url)
+                    return None
+                if resp.status >= 400:
+                    logger.warning("napcat: remote image status={} url={}", resp.status, url)
+                    return None
+                buf = bytearray()
+                async for chunk in resp.content.iter_chunked(64 * 1024):
+                    buf.extend(chunk)
+                    if len(buf) > self.config.max_image_bytes:
+                        logger.warning(
+                            "napcat: remote image exceeds max_image_bytes={} url={}",
+                            self.config.max_image_bytes,
+                            url,
+                        )
+                        return None
+                return bytes(buf)
+        except Exception as e:
+            logger.warning("napcat: remote image download error url={} err={}", url, e)
+            return None
+        finally:
+            if owned:
+                await session.close()
 
     async def _call_action(
         self,
