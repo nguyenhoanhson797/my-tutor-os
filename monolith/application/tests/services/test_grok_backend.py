@@ -65,7 +65,9 @@ def test_missing_grok_permissions_default_to_dont_ask(raw):
     settings = settings_from_dict(raw)
     assert settings.backend("grok").permission_mode == "dontAsk"
     assert SubagentSettings().backend("grok").permission_mode == "dontAsk"
-    assert settings.backend("claude_code").permission_mode == "bypassPermissions"
+    # Item 253 ROOT 1 (security audit F-869cf5ec34): the shared default is now
+    # least-privilege too; bypass remains an explicit admin opt-in via settings.
+    assert settings.backend("claude_code").permission_mode == "dontAsk"
 
 
 def test_explicit_grok_permissions_survive_settings_roundtrip():

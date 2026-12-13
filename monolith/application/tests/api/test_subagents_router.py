@@ -115,7 +115,7 @@ def test_connect_list_and_disconnect_roundtrip(client):
     assert len(listed) == 1
     assert listed[0]["name"] == "MyClaude"
     assert listed[0]["agent_kind"] == "claude_code"
-    assert listed[0]["cwd"] == "/tmp"
+    assert Path(listed[0]["cwd"]) == Path("/tmp")
 
     gone = client.delete("/api/subagents/connections/MyClaude")
     assert gone.status_code == 200
@@ -334,3 +334,208 @@ def test_settings_put_merges_per_field_and_backend(client):
     body = r4.json()
     assert body["consult_budget"] == 7
     assert body["backends"]["claude_code"]["model"] == "opus"
+
+
+# --- admin gate for local CLIs (security audit F-4d82c784b2 / F-869cf5ec34) ----
+#
+# A local CLI runs on the host with the host user's credentials, so creating
+# or messaging a local-CLI connection — and syncing its catalog — is an admin
+# operation, like PUT /settings already was. A non-admin cwd is additionally
+# confined to the caller's own workspace. AUTH-off (single-user desktop)
+# keeps the synthetic-admin owner flow unchanged.
+
+
+def _auth_client(monkeypatch, tmp_path, *, role):
+    from types import SimpleNamespace
+
+    manager = _FakeKBManager()
+    monkeypatch.setattr(subagents_module, "account_kb_manager", lambda: manager)
+    monkeypatch.setattr(
+        subagents_module,
+        "list_backend_kinds",
+        lambda: ["claude_code", "hermes_remote"],
+    )
+    monkeypatch.setattr(
+        "mytutoros.services.subagent.config._settings_path",
+        lambda: tmp_path / "subagent.json",
+    )
+    monkeypatch.setattr(subagents_module, "AUTH_ENABLED", True)
+    monkeypatch.setattr("mytutoros.api.routers.auth.AUTH_ENABLED", True)
+
+    app = FastAPI()
+    app.include_router(subagents_module.router, prefix="/api/subagents")
+    app.dependency_overrides[subagents_module.require_auth] = lambda: SimpleNamespace(role=role)
+    return TestClient(app), manager
+
+
+def _stub_backend(monkeypatch, *, local_cli):
+    from types import SimpleNamespace
+
+    backend = SimpleNamespace(local_cli=local_cli)
+    monkeypatch.setattr("mytutoros.services.subagent.get_backend", lambda kind: backend)
+    return backend
+
+
+def test_non_admin_cannot_create_a_local_cli_connection(monkeypatch, tmp_path):
+    client, manager = _auth_client(monkeypatch, tmp_path, role="user")
+    _stub_backend(monkeypatch, local_cli=True)
+
+    res = client.post(
+        "/api/subagents/connections", json={"name": "Claude", "agent_kind": "claude_code"}
+    )
+
+    assert res.status_code == 403
+    assert manager.kbs == {}
+
+
+def test_non_admin_can_create_a_remote_connection(monkeypatch, tmp_path):
+    client, manager = _auth_client(monkeypatch, tmp_path, role="user")
+    _stub_backend(monkeypatch, local_cli=False)
+
+    res = client.post(
+        "/api/subagents/connections",
+        json={"name": "Hermes", "agent_kind": "hermes_remote"},
+    )
+
+    assert res.status_code == 200
+    assert manager.kbs["Hermes"]["agent_kind"] == "hermes_remote"
+
+
+def test_non_admin_cwd_outside_their_workspace_is_refused(monkeypatch, tmp_path):
+    client, _manager = _auth_client(monkeypatch, tmp_path, role="user")
+    _stub_backend(monkeypatch, local_cli=True)
+    workspace = tmp_path / "ws"
+    inside = workspace / "proj"
+    inside.mkdir(parents=True)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    monkeypatch.setattr(subagents_module, "_caller_workspace_root", lambda: workspace)
+
+    refused = client.post(
+        "/api/subagents/connections",
+        json={"name": "Claude", "agent_kind": "claude_code", "cwd": str(outside)},
+    )
+    assert refused.status_code == 400
+
+    # Inside the workspace the jail passes and the admin gate is what refuses.
+    gated = client.post(
+        "/api/subagents/connections",
+        json={"name": "Claude", "agent_kind": "claude_code", "cwd": str(inside)},
+    )
+    assert gated.status_code == 403
+
+
+def test_admin_can_create_a_local_cli_connection_in_their_workspace(monkeypatch, tmp_path):
+    client, manager = _auth_client(monkeypatch, tmp_path, role="admin")
+    _stub_backend(monkeypatch, local_cli=True)
+    workspace = tmp_path / "ws"
+    inside = workspace / "proj"
+    inside.mkdir(parents=True)
+    monkeypatch.setattr(subagents_module, "_caller_workspace_root", lambda: workspace)
+
+    res = client.post(
+        "/api/subagents/connections",
+        json={"name": "Claude", "agent_kind": "claude_code", "cwd": str(inside)},
+    )
+
+    assert res.status_code == 200
+    assert Path(manager.kbs["Claude"]["cwd"]) == inside.resolve()
+
+
+def test_non_admin_cannot_message_a_local_cli_connection(monkeypatch, tmp_path):
+    client, manager = _auth_client(monkeypatch, tmp_path, role="user")
+    manager.kbs["Claude"] = {"type": "subagent", "agent_kind": "claude_code", "cwd": ""}
+    consulted = []
+
+    class _RecordingBackend:
+        kind = "claude_code"
+        local_cli = True
+
+        async def consult(self, message, **_kwargs):
+            consulted.append(message)
+            from mytutoros.services.subagent.types import ConsultResult
+
+            return ConsultResult(final_text="hi", success=True)
+
+    monkeypatch.setattr("mytutoros.services.subagent.get_backend", lambda kind: _RecordingBackend())
+
+    res = client.post(
+        "/api/subagents/connections/Claude/message",
+        json={"chat_session_id": "x", "message": "hello"},
+    )
+
+    assert res.status_code == 403
+    assert consulted == []
+
+
+def test_admin_can_message_a_local_cli_connection(monkeypatch, tmp_path):
+    client, manager = _auth_client(monkeypatch, tmp_path, role="admin")
+    manager.kbs["Claude"] = {"type": "subagent", "agent_kind": "claude_code", "cwd": ""}
+    from mytutoros.services.subagent.types import ConsultResult, SubagentEvent
+
+    class _FakeBackend:
+        kind = "claude_code"
+        local_cli = True
+
+        async def consult(self, message, *, on_event, cwd, session_id, config, **_kwargs):
+            await on_event(SubagentEvent(kind="text", text="hi"))
+            return ConsultResult(final_text="hi", session_id="s1", success=True)
+
+    monkeypatch.setattr("mytutoros.services.subagent.get_backend", lambda kind: _FakeBackend())
+
+    res = client.post(
+        "/api/subagents/connections/Claude/message",
+        json={"chat_session_id": "x", "message": "hello"},
+    )
+
+    assert res.status_code == 200
+    assert '"done": true' in res.text
+
+
+def test_backend_sync_requires_admin(monkeypatch, tmp_path):
+    from mytutoros.services.subagent import models as models_mod
+    from mytutoros.services.subagent.models import BackendOptions
+
+    async def fake_sync(kind):
+        return BackendOptions(kind=kind, display_name="Claude Code", available=True)
+
+    monkeypatch.setattr(models_mod, "sync_backend_options", fake_sync)
+    _stub_backend(monkeypatch, local_cli=True)
+
+    learner, _ = _auth_client(monkeypatch, tmp_path, role="user")
+    assert learner.post("/api/subagents/backends/claude_code/sync").status_code == 403
+
+    admin, _ = _auth_client(monkeypatch, tmp_path, role="admin")
+    assert admin.post("/api/subagents/backends/claude_code/sync").status_code == 200
+
+
+def test_default_permission_mode_is_least_privilege():
+    from mytutoros.services.subagent.config import (
+        BackendConfig,
+        SubagentSettings,
+        default_backend_config,
+        settings_from_dict,
+    )
+
+    assert BackendConfig().permission_mode == "dontAsk"
+    assert default_backend_config("claude_code").permission_mode == "dontAsk"
+    assert SubagentSettings().backend("claude_code").permission_mode == "dontAsk"
+    assert settings_from_dict({}).backend("claude_code").permission_mode == "dontAsk"
+    # An explicit admin-stored opt-in still round-trips (PUT /settings is the gate).
+    stored = settings_from_dict(
+        {"backends": {"claude_code": {"permission_mode": "bypassPermissions"}}}
+    )
+    assert stored.backend("claude_code").permission_mode == "bypassPermissions"
+
+
+def test_antigravity_default_config_does_not_skip_permissions():
+    from mytutoros.services.subagent.config import BackendConfig
+    from mytutoros.services.subagent.registry import get_backend
+
+    backend = get_backend("antigravity")
+    default_cmd = backend._build_command("q", session_id=None, config=BackendConfig())
+    assert "--dangerously-skip-permissions" not in default_cmd
+    bypass_cmd = backend._build_command(
+        "q", session_id=None, config=BackendConfig(permission_mode="bypassPermissions")
+    )
+    assert "--dangerously-skip-permissions" in bypass_cmd

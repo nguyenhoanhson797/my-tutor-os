@@ -10,10 +10,13 @@ endpoint and credential source are configured.
   authoritatively inside the consult tool; the chat loop's own round budget is
   only a safety ceiling.
 * per-backend ``permission_mode`` / ``sandbox`` / ``approval`` — how the local
-  agent runs non-interactively. The defaults are chosen to never stall waiting
-  for an approval prompt (a headless agent that blocks on approval would hang
-  the turn forever, since we wait unconditionally). A cautious user can dial
-  these back; ``extra_args`` is an escape hatch for anything not modelled here.
+  agent runs non-interactively. The permission default is least-privilege
+  (``dontAsk``): unapproved tools are refused rather than prompted for, so a
+  headless run cannot stall on an approval prompt (which would otherwise hang
+  the turn forever) and cannot silently gain bypass-class powers. Bypass-class
+  modes are an explicit host-owner opt-in persisted through the admin-gated
+  settings endpoint. ``extra_args`` is an escape hatch for anything not
+  modelled here.
 """
 
 from __future__ import annotations
@@ -47,11 +50,15 @@ class BackendConfig:
     # programmatically (be concise, self-contained, don't ask follow-ups).
     # CC: --append-system-prompt. Empty = none.
     system_prompt: str = ""
-    # Claude Code / Grok CLI: --permission-mode. Grok defaults to "dontAsk"
-    # through default_backend_config. Claude's "bypassPermissions" never stalls and
-    # lets the agent act autonomously on the user's own machine (the explicit
-    # trust model of "connect my local CLI"). Codex ignores this field.
-    permission_mode: str = "bypassPermissions"
+    # Claude Code / Grok CLI: --permission-mode. The default is least-privilege
+    # ("dontAsk": tools the CLI would otherwise prompt for are refused instead
+    # of run) — security audit F-869cf5ec34: a bypass-class default handed any
+    # non-admin user unrestricted host access through the connected CLI on a
+    # shared host. "bypassPermissions"/"acceptEdits" remain available as an
+    # explicit host-owner opt-in: they can only be persisted through the
+    # admin-gated settings PUT, and the subagents router refuses non-admin
+    # callers for local-CLI connections outright. Codex ignores this field.
+    permission_mode: str = "dontAsk"
     # Codex: --sandbox / approval_policy. "workspace-write" + "never" runs
     # autonomously within the working dir without blocking on approvals.
     sandbox: str = "workspace-write"
