@@ -125,3 +125,70 @@ class TestToolLayerExports:
 
         with pytest.raises(ValueError, match="non-empty"):
             asyncio.run(rag_search(query="", kb_name="any"))
+
+    def _install_rag_fakes(self, monkeypatch: pytest.MonkeyPatch, base_dir, name="mine"):
+        import asyncio
+        from types import SimpleNamespace
+
+        from mytutoros.tools import rag_tool
+
+        constructed: list[dict] = []
+
+        class FakeRAGService:
+            def __init__(self, kb_base_dir=None, provider=None):
+                constructed.append({"kb_base_dir": kb_base_dir, "provider": provider})
+
+            async def search(self, **kwargs):
+                constructed.append({"search": kwargs})
+                return {"answer": "ok", "sources": []}
+
+        resource = SimpleNamespace(base_dir=base_dir, name=name)
+        monkeypatch.setattr(
+            "mytutoros.multi_user.knowledge_access.resolve_for_rag",
+            lambda _ref: resource,
+        )
+        monkeypatch.setattr(rag_tool, "RAGService", FakeRAGService)
+        return asyncio, rag_tool.rag_search, constructed
+
+    def test_rag_search_rejects_supplied_kb_base_dir_mismatch(
+        self, tmp_path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        allowed = tmp_path / "allowed"
+        other = tmp_path / "other-tenant"
+        asyncio, rag_search, constructed = self._install_rag_fakes(monkeypatch, allowed)
+
+        with pytest.raises(ValueError, match="not accessible"):
+            asyncio.run(
+                rag_search(query="q", kb_name="mine", kb_base_dir=str(other))
+            )
+        assert constructed == []
+
+    def test_rag_search_rejects_supplied_kb_base_dir_when_unresolvable(
+        self, tmp_path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        asyncio, rag_search, constructed = self._install_rag_fakes(
+            monkeypatch, tmp_path / "allowed"
+        )
+        monkeypatch.setattr(
+            "mytutoros.multi_user.knowledge_access.resolve_for_rag",
+            lambda _ref: None,
+        )
+
+        with pytest.raises(ValueError, match="not accessible"):
+            asyncio.run(
+                rag_search(query="q", kb_name="mine", kb_base_dir=str(tmp_path / "x"))
+            )
+        assert constructed == []
+
+    def test_rag_search_accepts_kb_base_dir_matching_resolved(
+        self, tmp_path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        allowed = tmp_path / "allowed"
+        asyncio, rag_search, constructed = self._install_rag_fakes(monkeypatch, allowed)
+
+        result = asyncio.run(
+            rag_search(query="q", kb_name="mine", kb_base_dir=str(allowed))
+        )
+
+        assert result["answer"] == "ok"
+        assert constructed[0]["kb_base_dir"] == str(allowed)
