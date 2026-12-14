@@ -17,6 +17,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 # ``docx_converter`` imports python-docx lazily, so this stays import-cheap.
+from mytutoros.api.utils.http_headers import user_file_headers
 from mytutoros.api.utils.tasks import spawn_task
 from mytutoros.co_writer.docx_converter import (
     DocxConversionError,
@@ -975,7 +976,7 @@ async def read_note_asset(doc_id: str, name: str):
     path = storage.doc_root(doc_id) / "assets" / name
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Attachment not found")
-    return FileResponse(path, headers={"X-Content-Type-Options": "nosniff"})
+    return FileResponse(path, headers=user_file_headers())
 
 
 class ClipRequest(BaseModel):

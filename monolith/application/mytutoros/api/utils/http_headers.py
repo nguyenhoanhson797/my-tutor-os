@@ -24,4 +24,24 @@ def content_disposition(filename: str, *, disposition: str = "inline") -> str:
     return f"{disposition}; filename=\"{ascii_fallback}\"; filename*=UTF-8''{encoded}"
 
 
-__all__ = ["content_disposition"]
+# User-supplied bytes must never execute in the application origin, whether
+# they are previewed inline or downloaded (audit #54): ``sandbox`` drops the
+# origin's privileges on direct navigation and ``default-src 'none'`` denies
+# subresource loads from the response itself, while ``nosniff`` stops MIME
+# sniffing from upgrading a text upload into HTML. Neither header stops a
+# legitimate preview fetch by the app's own JS.
+USER_FILE_CONTENT_SECURITY_POLICY = "sandbox; default-src 'none'"
+
+
+def user_file_headers(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Headers for a response that streams a user-supplied file."""
+    headers = {
+        "Content-Security-Policy": USER_FILE_CONTENT_SECURITY_POLICY,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if extra:
+        headers.update(extra)
+    return headers
+
+
+__all__ = ["content_disposition", "user_file_headers", "USER_FILE_CONTENT_SECURITY_POLICY"]

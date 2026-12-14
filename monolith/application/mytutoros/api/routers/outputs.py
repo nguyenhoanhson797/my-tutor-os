@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 
 from mytutoros.api.routers.auth import require_auth
+from mytutoros.api.utils.http_headers import user_file_headers
 from mytutoros.multi_user.context import get_current_user_or_none
 from mytutoros.multi_user.partner_access import visible_partners
 from mytutoros.multi_user.paths import get_current_path_service, get_path_service_for_scope
@@ -93,5 +94,13 @@ async def read_output(
         if path is None:
             raise
     if path.suffix.lower() == ".html" and "video_lesson" in path.parts:
-        return FileResponse(path, headers={"Content-Security-Policy": _SANDBOXED_PAGE_CSP})
-    return FileResponse(path)
+        return FileResponse(
+            path,
+            headers={
+                "Content-Security-Policy": _SANDBOXED_PAGE_CSP,
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    # Every other artifact is user/model-generated too: an SVG/XML/HTML output
+    # opened directly must not execute (or sniff into HTML) in the app origin.
+    return FileResponse(path, headers=user_file_headers())

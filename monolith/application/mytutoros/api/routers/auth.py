@@ -28,6 +28,7 @@ from fastapi import (
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from mytutoros.api.utils.http_headers import user_file_headers
 from mytutoros.services.config import load_auth_settings
 from mytutoros.services.config.origins import frontend_cors_allowlist
 
@@ -1557,12 +1558,13 @@ async def get_avatar_image(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Avatar not found")
 
     media_type = _AVATAR_MEDIA_TYPES.get(target.suffix.lstrip("."), "application/octet-stream")
-    headers = {
-        # Private user content; the marker version in the URL handles busting.
-        "Cache-Control": "private, max-age=86400",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": "inline",
-    }
+    headers = user_file_headers(
+        {
+            # Private user content; the marker version in the URL handles busting.
+            "Cache-Control": "private, max-age=86400",
+            "Content-Disposition": "inline",
+        }
+    )
     return FileResponse(path=str(target), media_type=media_type, headers=headers)
 
 

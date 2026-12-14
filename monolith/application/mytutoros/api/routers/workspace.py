@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from mytutoros.api.routers.auth import require_auth
+from mytutoros.api.utils.http_headers import user_file_headers
 from mytutoros.multi_user.partner_access import visible_partners
 from mytutoros.multi_user.paths import user_context
 from mytutoros.services.auth import TokenPayload
@@ -151,6 +152,7 @@ async def download_workspace_export(operation_id: str) -> FileResponse:
             export_path(operation_id),
             media_type="application/zip",
             filename=f"mytutoros-data-{operation_id[:8]}.zip",
+            headers=user_file_headers(),
         )
     except WorkspaceError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

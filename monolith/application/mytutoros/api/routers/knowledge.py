@@ -53,6 +53,7 @@ from mytutoros.api.routers.knowledge_upload import (  # noqa: F401
     _save_zip_archive,
     _validate_upload_batch,
 )
+from mytutoros.api.utils.http_headers import user_file_headers
 from mytutoros.api.utils.progress_broadcaster import ProgressBroadcaster
 from mytutoros.api.utils.progress_log import server_task_trace as _server_task_trace  # noqa: F401
 from mytutoros.api.utils.progress_log import task_log as _task_log  # noqa: F401
@@ -2898,7 +2899,9 @@ async def serve_kb_raw_file_text_preview(kb_name: str, filename: str):
     except OSError as exc:
         raise HTTPException(status_code=404, detail="File not found") from exc
 
-    return PlainTextResponse(text, media_type="text/plain; charset=utf-8")
+    return PlainTextResponse(
+        text, media_type="text/plain; charset=utf-8", headers=user_file_headers()
+    )
 
 
 @router.get("/knowledge-bases/{kb_name}/files/{filename:path}")
@@ -2915,6 +2918,7 @@ async def serve_kb_raw_file(kb_name: str, filename: str):
         media_type=media_type or "application/octet-stream",
         filename=target.name,
         content_disposition_type="inline",
+        headers=user_file_headers(),
     )
 
 
