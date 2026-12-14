@@ -226,6 +226,12 @@ class PlatformSettings:
             os.environ.get("MYTUTOROS_DESKTOP_LOCAL_AUTH", "").strip().lower() in {"1", "true"}
         )
     )
+    # Per-install secret the desktop shell presents when asking its loopback
+    # API for the local-owner session. Required whenever desktop_local_auth
+    # is on: loopback alone would let any local process take the session.
+    desktop_local_secret: str | None = field(
+        default_factory=lambda: os.environ.get("MYTUTOROS_DESKTOP_LOCAL_SECRET") or None
+    )
     signing_key: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_SIGNING_KEY"))
     public_base_url: str = field(
         default_factory=lambda: os.environ.get("PLATFORM_PUBLIC_BASE_URL", DEFAULT_PUBLIC_BASE_URL)
@@ -327,6 +333,11 @@ class PlatformSettings:
             ):
                 raise ValueError(
                     "MYTUTOROS_DESKTOP_LOCAL_AUTH requires loopback-only frontend origins"
+                )
+            if not self.desktop_local_secret:
+                raise ValueError(
+                    "MYTUTOROS_DESKTOP_LOCAL_SECRET is required when "
+                    "MYTUTOROS_DESKTOP_LOCAL_AUTH is on"
                 )
         if self.mail_relay_token and not self.mail_relay_url:
             raise ValueError(

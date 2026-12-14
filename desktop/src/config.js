@@ -108,6 +108,11 @@ function platformEnv(
     // A fresh install opens as the machine's local owner, with no sign-in wall. The API refuses
     // this outside PLATFORM_PROFILE=local and loopback-only frontend origins, both set below.
     MYTUTOROS_DESKTOP_LOCAL_AUTH: "1",
+    // The per-install secret the shell presents for the local-owner session.
+    // Absent (older store), the API refuses the flag at startup (fail closed).
+    ...(secrets.desktopLocalSecret
+      ? { MYTUTOROS_DESKTOP_LOCAL_SECRET: secrets.desktopLocalSecret }
+      : {}),
     PLATFORM_DATABASE_URL: databaseUrl(secrets.postgresPassword, postgresPort),
     PLATFORM_FRONTEND_ORIGINS: `${WEB_URL},http://localhost:${PORTS.web}`,
     PLATFORM_INSECURE_LOOPBACK_COOKIES: "true",

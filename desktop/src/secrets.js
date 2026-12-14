@@ -26,6 +26,10 @@ function generate() {
     agentKeyEncryptionKey: crypto.randomBytes(32).toString("base64url"),
     // Seals the Google OAuth state cookie. Per install, never shipped.
     signingKey: crypto.randomBytes(32).toString("base64url"),
+    // Presents this install to its own loopback API for the local-owner
+    // session (K8 binding). Per install, never shipped; at-rest protection
+    // is the store's existing mode (see module docstring).
+    desktopLocalSecret: crypto.randomBytes(32).toString("base64url"),
   };
 }
 
@@ -41,6 +45,12 @@ function validate(value) {
 
 function hasSigningKey(secrets) {
   return typeof secrets.signingKey === "string" && secrets.signingKey.length >= 32;
+}
+
+function hasDesktopLocalSecret(secrets) {
+  return (
+    typeof secrets.desktopLocalSecret === "string" && secrets.desktopLocalSecret.length >= 32
+  );
 }
 
 async function canEncrypt(box) {
@@ -70,9 +80,14 @@ async function ensureSecrets(home, box) {
     return { secrets, encrypted };
   }
   const stored = await readSecrets(home, box);
-  if (hasSigningKey(stored.secrets)) return stored;
-  // A store written before Google sign-in existed keeps its password and key and gains one.
-  const secrets = { ...stored.secrets, signingKey: crypto.randomBytes(32).toString("base64url") };
+  if (hasSigningKey(stored.secrets) && hasDesktopLocalSecret(stored.secrets)) return stored;
+  // A store written before a later secret existed keeps its password and key
+  // and gains the missing ones (signingKey, then desktopLocalSecret).
+  const secrets = { ...stored.secrets };
+  if (!hasSigningKey(secrets)) secrets.signingKey = crypto.randomBytes(32).toString("base64url");
+  if (!hasDesktopLocalSecret(secrets)) {
+    secrets.desktopLocalSecret = crypto.randomBytes(32).toString("base64url");
+  }
   await writeSecrets(home, box, secrets, stored.encrypted);
   return { secrets, encrypted: stored.encrypted };
 }

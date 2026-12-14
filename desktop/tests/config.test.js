@@ -9,6 +9,7 @@ const SECRETS = {
   postgresPassword: "a".repeat(48),
   agentKeyEncryptionKey: "b".repeat(43),
   signingKey: "c".repeat(43),
+  desktopLocalSecret: "d".repeat(43),
 };
 
 test("desktop ports never collide with the developer stack or the legacy desktop", () => {
@@ -52,6 +53,11 @@ test("platform environment points only into the desktop home and never at the de
   );
   assert.equal(env.PLATFORM_AGENT_KEY_ENCRYPTION_KEY, SECRETS.agentKeyEncryptionKey);
   assert.equal(env.PLATFORM_SIGNING_KEY, SECRETS.signingKey, "the OAuth state key comes from the store");
+  assert.equal(
+    env.MYTUTOROS_DESKTOP_LOCAL_SECRET,
+    SECRETS.desktopLocalSecret,
+    "the per-install desktop secret reaches the API env",
+  );
   assert.equal(env.PLATFORM_GOOGLE_CLIENT_ID, undefined, "no client id means no Google button");
   assert.equal(env.PLATFORM_SMTP_PORT, String(config.PORTS.mailSmtp));
   assert.equal(env.PLATFORM_ASSET_STORAGE, "local", "uploads use the local store, not an object store");
