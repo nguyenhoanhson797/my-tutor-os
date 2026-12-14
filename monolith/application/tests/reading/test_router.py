@@ -502,6 +502,36 @@ def test_epub_pairing_rejects_the_same_language(client: TestClient) -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_revision_handlers_enforce_the_assigned_material_check(
+    client: TestClient, monkeypatch
+) -> None:
+    """Audit #27: revisions must not leak material an assignment no longer opens."""
+    material_id = _upload(client)["material_id"]
+    checked: list[str] = []
+
+    def refuse(checked_id: str, **_kwargs) -> None:
+        checked.append(checked_id)
+        raise PermissionError(f"{checked_id} is not assigned to this learner")
+
+    monkeypatch.setattr(reading, "assert_learning_material", refuse)
+
+    listing = client.get(f"/api/reading/materials/{material_id}/revisions")
+    unit = client.get(f"/api/reading/materials/{material_id}/revisions/1/units/0")
+
+    assert listing.status_code == 403
+    assert unit.status_code == 403
+    assert checked == [material_id, material_id]
+
+
+def test_revision_listing_is_available_without_a_learner_policy(client: TestClient) -> None:
+    material_id = _upload(client)["material_id"]
+
+    response = client.get(f"/api/reading/materials/{material_id}/revisions")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 def test_unit_text_is_addressed_by_locator(client: TestClient) -> None:
     material = _upload(client)
 
