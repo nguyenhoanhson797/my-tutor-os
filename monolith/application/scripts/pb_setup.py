@@ -9,7 +9,8 @@ Run this once after starting PocketBase for the first time:
 Requires integrations.pocketbase_url, integrations.pocketbase_admin_email, and
 integrations.pocketbase_admin_password in data/user/settings/integrations.json.
 
-Safe to re-run — existing collections receive missing fields and indexes.
+Safe to re-run — existing collections receive missing fields and indexes,
+and their API rules are locked down to superuser-only (null).
 """
 
 from __future__ import annotations
@@ -80,10 +81,22 @@ def _sync_existing_collection(pb, schema: dict) -> None:
     ]
     current_indexes = list(getattr(record, "indexes", []) or [])
 
+    # Reconcile API rules as well: collections created by older versions of
+    # this script carry empty-string (public) rules and must be locked down to
+    # superuser-only (null) on re-run, not just newly created ones.
+    rules_payload = {
+        field: schema.get(field)
+        for field in ("listRule", "viewRule", "createRule", "updateRule", "deleteRule")
+        if getattr(record, field, "") != schema.get(field)
+    }
+
     # Add fields first: duplicate cleanup below writes the new failure columns
     # before the partial unique index can be installed.
     if len(merged_fields) != len(current_fields):
-        pb.collections.update(record.id, {"schema": merged_fields, "indexes": current_indexes})
+        pb.collections.update(
+            record.id, {"schema": merged_fields, "indexes": current_indexes, **rules_payload}
+        )
+        rules_payload = {}
 
     if schema["name"] == "turns":
         active = {"queued", "running", "waiting_input"}
@@ -118,8 +131,10 @@ def _sync_existing_collection(pb, schema: dict) -> None:
     merged_indexes = current_indexes + [
         index for index in desired_indexes if index not in current_indexes
     ]
-    if merged_indexes != current_indexes:
-        pb.collections.update(record.id, {"schema": merged_fields, "indexes": merged_indexes})
+    if merged_indexes != current_indexes or rules_payload:
+        pb.collections.update(
+            record.id, {"schema": merged_fields, "indexes": merged_indexes, **rules_payload}
+        )
 
 
 def _create_if_missing(pb, name: str, schema: dict, existing: set[str]):
@@ -147,13 +162,17 @@ def main():
     existing = _existing_collections(pb)
     print(f"Found {len(existing)} existing collection(s): {sorted(existing) or '(none)'}\n")
 
-    # Access control is enforced in the application layer, not by PocketBase
-    # collection rules: the backend connects with a single admin-authenticated
-    # client (see services/pocketbase_client.py), which bypasses collection
-    # RBAC entirely, so the rules below stay empty by design. Per-user session
-    # isolation is implemented in PocketBaseSessionStore by stamping every
-    # session row with ``user_id`` and filtering every query by the current
-    # user. Do NOT rely on these listRule/viewRule strings for isolation.
+    # Collection rules are null (superuser-only): an empty-string rule would
+    # make the collection publicly readable/writable by anyone who can reach
+    # the PocketBase port, bypassing application authentication entirely. The
+    # backend connects with a single admin-authenticated (superuser) client
+    # (see services/pocketbase_client.py); superusers bypass collection rules,
+    # so the application is unaffected. Per-user session isolation remains an
+    # application-layer duty (PocketBaseSessionStore stamps ``user_id`` and
+    # filters every query by the current user); the null rules are defence in
+    # depth against direct unauthenticated REST access, not a substitute for
+    # that filtering. Re-running this script locks pre-existing collections
+    # down too (see _sync_existing_collection).
     collections = [
         # ----------------------------------------------------------------
         # sessions  (``user_id`` populated + filtered by PocketBaseSessionStore)
@@ -173,11 +192,11 @@ def main():
                 {"name": "session_created_at", "type": "number", "required": False},
                 {"name": "session_updated_at", "type": "number", "required": False},
             ],
-            "listRule": "",
-            "viewRule": "",
-            "createRule": "",
-            "updateRule": "",
-            "deleteRule": "",
+            "listRule": None,
+            "viewRule": None,
+            "createRule": None,
+            "updateRule": None,
+            "deleteRule": None,
         },
         # ----------------------------------------------------------------
         # messages
@@ -195,11 +214,11 @@ def main():
                 {"name": "metadata_json", "type": "json", "required": False},
                 {"name": "msg_created_at", "type": "number", "required": False},
             ],
-            "listRule": "",
-            "viewRule": "",
-            "createRule": "",
-            "updateRule": "",
-            "deleteRule": "",
+            "listRule": None,
+            "viewRule": None,
+            "createRule": None,
+            "updateRule": None,
+            "deleteRule": None,
         },
         # ----------------------------------------------------------------
         # turns
@@ -229,11 +248,11 @@ def main():
                 "WHERE status IN ('queued', 'running', 'waiting_input')",
                 "CREATE UNIQUE INDEX idx_turns_assistant_message ON turns (assistant_message_id)",
             ],
-            "listRule": "",
-            "viewRule": "",
-            "createRule": "",
-            "updateRule": "",
-            "deleteRule": "",
+            "listRule": None,
+            "viewRule": None,
+            "createRule": None,
+            "updateRule": None,
+            "deleteRule": None,
         },
         # ----------------------------------------------------------------
         # turn_events
@@ -255,11 +274,11 @@ def main():
             "indexes": [
                 "CREATE UNIQUE INDEX idx_turn_events_turn_seq ON turn_events (turn_id, seq)"
             ],
-            "listRule": "",
-            "viewRule": "",
-            "createRule": "",
-            "updateRule": "",
-            "deleteRule": "",
+            "listRule": None,
+            "viewRule": None,
+            "createRule": None,
+            "updateRule": None,
+            "deleteRule": None,
         },
         # ----------------------------------------------------------------
         # knowledge_bases
@@ -282,11 +301,11 @@ def main():
                     "options": {"maxSelect": 99, "maxSize": 52428800},
                 },
             ],
-            "listRule": "",
-            "viewRule": "",
-            "createRule": "",
-            "updateRule": "",
-            "deleteRule": "",
+            "listRule": None,
+            "viewRule": None,
+            "createRule": None,
+            "updateRule": None,
+            "deleteRule": None,
         },
     ]
 
