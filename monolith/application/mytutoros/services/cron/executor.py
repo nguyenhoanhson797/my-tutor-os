@@ -145,7 +145,10 @@ def _live_owner_is_admin(owner) -> bool:
     if found is None:
         return False
     _username, record = found
-    return str(record.get("role") or "") == "admin"
+    # A disabled account cannot authenticate at all (services/auth.py
+    # revocation standard), so disable fails closed here too — stronger
+    # than demotion (QA PR #442 B1).
+    return not record.get("disabled") and str(record.get("role") or "") == "admin"
 
 
 async def _execute_chat_job(job: CronJob) -> tuple[str, str | None]:

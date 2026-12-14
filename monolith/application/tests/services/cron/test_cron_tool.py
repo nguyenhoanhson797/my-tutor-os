@@ -289,6 +289,14 @@ class TestLiveAdminDerivation:
         owner = CronOwner(kind="chat", user_id="root2", is_admin=False)
         assert executor._live_owner_is_admin(owner) is True
 
+    def test_live_disabled_admin_is_never_admin(self, monkeypatch):
+        from mytutoros.services.cron import executor
+        from mytutoros.services.cron.service import CronOwner
+
+        self._patch_user(monkeypatch, {"role": "admin", "disabled": True})
+        owner = CronOwner(kind="chat", user_id="root2", is_admin=True)
+        assert executor._live_owner_is_admin(owner) is False
+
     def test_unknown_user_is_never_admin(self, monkeypatch):
         from mytutoros.services.cron import executor
         from mytutoros.services.cron.service import CronOwner
