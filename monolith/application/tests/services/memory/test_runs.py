@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +13,15 @@ from mytutoros.services.memory.consolidator.runs import (
     RunManager,
     push_undo_checkpoint,
 )
+
+
+def _scope_user(user_id: str):
+    from mytutoros.multi_user.context import reset_current_user, set_current_user
+    from mytutoros.multi_user.models import CurrentUser, UserScope
+
+    scope = UserScope(kind="user", user_id=user_id, root=Path("/tmp") / user_id)
+    token = set_current_user(CurrentUser(id=user_id, username=user_id, role="user", scope=scope))
+    return lambda: reset_current_user(token)
 
 
 @pytest.fixture()
@@ -169,3 +179,66 @@ async def test_undo_last_restores_previous_document(manager: RunManager, tmp_pat
     assert event is not None
     assert path.read_text(encoding="utf-8") == "before"
     assert event.payload["stage"] == "undo_applied"
+
+
+@pytest.mark.asyncio
+async def test_runs_are_scoped_to_the_starting_owner(manager: RunManager, tmp_path) -> None:
+    path = tmp_path / "chat.md"
+    path.write_text("before", encoding="utf-8")
+
+    async def runner(on_event):
+        previous = path.read_text(encoding="utf-8")
+        path.write_text("after", encoding="utf-8")
+        push_undo_checkpoint(
+            layer="L2",
+            key="chat",
+            path=path,
+            existed=True,
+            previous_content=previous,
+            action="test_write",
+            turn=1,
+            label="update",
+        )
+        await on_event({"stage": "done"})
+
+    reset_alice = _scope_user("alice")
+    try:
+        run = await manager.start(layer="L2", key="chat", mode="update", runner=runner)
+        if run._task is not None:
+            await run._task
+        assert run.owner_id == "alice"
+        assert manager.get(run.id) is run
+        assert [item.id for item in manager.list_for()] == [run.id]
+    finally:
+        reset_alice()
+
+    reset_bob = _scope_user("bob")
+    try:
+        assert manager.get(run.id) is None
+        assert manager.list_for() == []
+        assert manager.active_for("L2", "chat") is None
+
+        # A different owner may run the same document concurrently in the
+        # registry without replacing or hiding either owner's history.
+        async def bob_runner(on_event):
+            await on_event({"stage": "bob"})
+
+        bob_run = await manager.start(layer="L2", key="chat", mode="audit", runner=bob_runner)
+        if bob_run._task is not None:
+            await bob_run._task
+        assert bob_run.owner_id == "bob"
+        assert [item.id for item in manager.list_for()] == [bob_run.id]
+        assert await manager.cancel(run.id) is False
+        with pytest.raises(KeyError):
+            await manager.undo_last(run.id)
+    finally:
+        reset_bob()
+
+    assert path.read_text(encoding="utf-8") == "after"
+    reset_alice = _scope_user("alice")
+    try:
+        event = await manager.undo_last(run.id)
+        assert event is not None
+        assert path.read_text(encoding="utf-8") == "before"
+    finally:
+        reset_alice()

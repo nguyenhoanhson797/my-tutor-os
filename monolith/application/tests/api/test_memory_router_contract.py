@@ -569,3 +569,63 @@ def test_run_start_and_completion_contract(
     undo = client.post(f"/api/memory/runs/{run_id}/undo")
     assert undo.status_code == 409
     assert undo.json()["detail"] == "nothing to undo"
+
+
+def _scope_user(user_id: str):
+    from types import SimpleNamespace
+
+    from mytutoros.multi_user.context import reset_current_user, set_current_user
+    from mytutoros.multi_user.models import CurrentUser, UserScope
+
+    scope = UserScope(kind="user", user_id=user_id, root=Path("/tmp") / user_id)
+    token = set_current_user(CurrentUser(id=user_id, username=user_id, role="user", scope=scope))
+    return SimpleNamespace(reset=lambda: reset_current_user(token))
+
+
+def test_run_operations_are_owner_scoped(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_runner(on_event) -> None:
+        await on_event({"stage": "progress"})
+
+    monkeypatch.setattr(memory_router_mod, "_runner_for", lambda req: fake_runner)
+
+    alice = _scope_user("alice")
+    try:
+        started = client.post(
+            "/api/memory/runs/start",
+            json={"layer": "L2", "key": "chat", "mode": "update", "language": "en"},
+        )
+        assert started.status_code == 200
+        run_id = started.json()["id"]
+        assert "owner_id" not in started.json()
+        assert client.get(f"/api/memory/runs/{run_id}").status_code == 200
+        assert client.get(f"/api/memory/runs/{run_id}/events").status_code == 200
+        assert [row["id"] for row in client.get("/api/memory/runs").json()["runs"]] == [run_id]
+    finally:
+        alice.reset()
+
+    bob = _scope_user("bob")
+    try:
+        assert client.get(f"/api/memory/runs/{run_id}").status_code == 404
+        assert client.get(f"/api/memory/runs/{run_id}/events").status_code == 404
+        assert client.get("/api/memory/runs").json() == {"runs": []}
+        assert client.post(f"/api/memory/runs/{run_id}/undo").status_code == 404
+        cancel = client.post(f"/api/memory/runs/{run_id}/cancel")
+        assert cancel.status_code == 409
+        assert cancel.json()["detail"] == "not active"
+
+        bob_started = client.post(
+            "/api/memory/runs/start",
+            json={"layer": "L2", "key": "chat", "mode": "audit", "language": "en"},
+        )
+        assert bob_started.status_code == 200
+        assert bob_started.json()["id"] != run_id
+    finally:
+        bob.reset()
+
+    alice = _scope_user("alice")
+    try:
+        assert client.get(f"/api/memory/runs/{run_id}").status_code == 200
+    finally:
+        alice.reset()
