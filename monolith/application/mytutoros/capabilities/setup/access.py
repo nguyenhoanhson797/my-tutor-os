@@ -43,29 +43,43 @@ class AccessDecision:
     reason: str = ""
 
 
+def _auth_enabled() -> bool:
+    try:
+        from mytutoros.multi_user.context import auth_enabled
+
+        return auth_enabled()
+    except Exception:  # noqa: BLE001 - unreadable mode: fail closed
+        return True
+
+
 def _is_partner_turn() -> bool:
     try:
         from mytutoros.core.identities import is_partner_user_id
         from mytutoros.multi_user.context import get_current_user
 
         return bool(is_partner_user_id(get_current_user().id))
-    except Exception:  # noqa: BLE001 - no multi-user layer configured
-        return False
+    except Exception:  # noqa: BLE001 - unresolvable identity
+        # Partner detection must never grant by failing. Only the AUTH-off
+        # single-user mode — whose sole identity is the synthetic admin, so
+        # never a partner — may treat an unresolved turn as a person's.
+        return _auth_enabled()
 
 
 def _is_admin() -> bool:
     """Whether the caller may change deployment-wide settings.
 
-    A missing multi-user layer means a single-user install, whose only user *is*
-    the administrator — so ImportError grants. Any other failure is narrowed to
-    a refusal: if identity cannot be resolved, granting administrator rights is
+    The only grant without a resolved administrator identity is the AUTH-off
+    single-user mode, whose sole identity is the synthetic local
+    administrator. An unimportable identity layer or an unresolvable
+    identity is a refusal: granting administrator rights on a broken read is
     the wrong way to be wrong, and the caller still keeps their personal
-    preferences either way.
+    preferences either way (partner turns are refused outright before this
+    is even consulted).
     """
     try:
         from mytutoros.multi_user.context import get_current_user
     except ImportError:
-        return True
+        return not _auth_enabled()
     try:
         return bool(get_current_user().is_admin)
     except Exception:  # noqa: BLE001 - unresolvable identity: refuse, do not grant
