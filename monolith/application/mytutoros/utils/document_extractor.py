@@ -114,6 +114,14 @@ _EPUB_MAX_MEMBERS = 4096
 _EPUB_MAX_MEMBER_BYTES = 20 * 1024 * 1024
 _EPUB_MAX_TOTAL_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
 _EPUB_MAX_COMPRESSION_RATIO = 200.0
+
+#: OOXML (docx/xlsx/pptx) carries the same decompression risk as EPUB: every
+#: Office parser inflates members while parsing, so the archive is bounded with
+#: the EPUB-style limits before the first parser touches it (audit #51).
+_OOXML_MAX_MEMBERS = 4096
+_OOXML_MAX_MEMBER_BYTES = 20 * 1024 * 1024
+_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
+_OOXML_MAX_COMPRESSION_RATIO = 200.0
 _EPUB_BLOCK_TAGS: frozenset[str] = frozenset(
     {
         "p",
@@ -449,6 +457,7 @@ def _extract_docx(data: bytes, filename: str) -> str:
     python-docx / raw-OOXML paths remain as fallbacks for documents the safe
     XML parser refuses.
     """
+    validate_ooxml_bytes(data, filename)
     try:
         rich = extract_docx_rich(data)
     except Exception as exc:
@@ -502,6 +511,7 @@ def _extract_docx(data: bytes, filename: str) -> str:
 
 
 def _extract_xlsx(data: bytes, filename: str) -> str:
+    validate_ooxml_bytes(data, filename)
     global load_workbook
     if load_workbook is _NOT_LOADED:
         try:
@@ -541,6 +551,7 @@ def _extract_xlsx(data: bytes, filename: str) -> str:
 
 def _extract_pptx(data: bytes, filename: str) -> str:
     """Slide text with image markers, then the legacy text-only paths."""
+    validate_ooxml_bytes(data, filename)
     try:
         rich = extract_pptx_rich(data)
     except Exception as exc:
@@ -1079,6 +1090,54 @@ def _open_ooxml(data: bytes, filename: str) -> zipfile.ZipFile:
         ) from exc
 
 
+def _validate_ooxml_archive(zf: zipfile.ZipFile, filename: str) -> None:
+    """Reject oversized or suspicious Office ZIPs before reading any member."""
+    members = [info for info in zf.infolist() if not info.is_dir()]
+    if len(members) > _OOXML_MAX_MEMBERS:
+        raise DocumentTooLargeError(
+            f"{filename}: Office archive has too many archive members ({len(members)})",
+            filename=filename,
+        )
+
+    total = 0
+    for info in members:
+        if info.file_size > _OOXML_MAX_MEMBER_BYTES:
+            raise DocumentTooLargeError(
+                f"{filename}: Office member {info.filename} is too large",
+                filename=filename,
+            )
+        total += info.file_size
+        if total > _OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES:
+            raise DocumentTooLargeError(
+                f"{filename}: Office uncompressed contents are too large",
+                filename=filename,
+            )
+        if (
+            info.compress_size
+            and info.file_size / info.compress_size > _OOXML_MAX_COMPRESSION_RATIO
+        ):
+            raise DocumentTooLargeError(
+                f"{filename}: Office member {info.filename} has a suspicious compression ratio",
+                filename=filename,
+            )
+
+
+def validate_ooxml_bytes(data: bytes, filename: str) -> None:
+    """Open the package once and check all bounds before any parser reads it.
+
+    Every docx/xlsx/pptx extractor starts here: the rich and primary parsers
+    (python-docx, openpyxl, python-pptx) decompress members themselves, so the
+    check has to happen before they are handed the bytes (audit #51). The
+    reading ingest's rich-parser path and the chat attachment image harvest call
+    this too, so no surface hands OOXML bytes to an Office parser unbounded.
+    """
+    archive = _open_ooxml(data, filename)
+    try:
+        _validate_ooxml_archive(archive, filename)
+    finally:
+        archive.close()
+
+
 def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1] if "}" in tag else tag
 
@@ -1277,6 +1336,10 @@ def _embedded_images_for_document(filename: str, data: bytes) -> tuple[EmbeddedI
     """
     ext = _ext(filename)
     try:
+        if ext in {".docx", ".pptx"}:
+            # The text pass validated these bytes already; re-checking keeps the
+            # image harvest safe even when it runs on its own.
+            validate_ooxml_bytes(data, filename)
         if ext == ".docx":
             return extract_docx_rich(data).collection.images
         if ext == ".pptx":
