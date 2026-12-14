@@ -129,6 +129,51 @@ def test_adopting_the_bootstrap_username_keeps_admin_role(env_admin):
     assert record["role"] == "admin"
 
 
+def test_deleting_the_configured_bootstrap_admin_is_refused(env_admin):
+    """Audit #33: deletion must not pretend to stick while auth.json resurrects it."""
+    from mytutoros.multi_user.identity import (
+        BootstrapAdminDeleteError,
+        delete_user,
+        load_users,
+        save_user,
+    )
+
+    save_user(env_admin, "$2b$12$adopted", role="admin")
+
+    with pytest.raises(BootstrapAdminDeleteError) as error:
+        delete_user(env_admin)
+
+    assert env_admin in str(error.value)
+    assert "auth.json" in str(error.value)
+    # The refusal left the stored record in place and still an admin.
+    assert load_users()[env_admin]["role"] == "admin"
+
+
+def test_deleting_an_ordinary_adopted_user_still_works(env_admin):
+    from mytutoros.multi_user.identity import delete_user, load_users, save_user
+
+    save_user("student1", "$2b$12$placeholder", role="user")
+
+    assert delete_user("student1") is True
+    assert "student1" not in load_users()
+
+
+def test_delete_admin_user_maps_bootstrap_refusal_to_409(env_admin):
+    from mytutoros.api.routers import auth as auth_router
+    from mytutoros.multi_user.identity import load_users, save_user
+    from mytutoros.services.auth import TokenPayload
+
+    save_user(env_admin, "$2b$12$adopted", role="admin")
+    deputy = TokenPayload(username="deputy", role="admin", user_id="u_deputy")
+
+    status_code, detail = auth_router._delete_admin_user(env_admin, deputy)
+
+    assert status_code == 409
+    assert env_admin in detail
+    assert "auth.json" in detail
+    assert env_admin in load_users()
+
+
 def test_env_admin_appears_exactly_once_in_the_admin_user_list(env_admin, bootstrap_hash):
     from mytutoros.multi_user.identity import list_user_info, save_user
 
