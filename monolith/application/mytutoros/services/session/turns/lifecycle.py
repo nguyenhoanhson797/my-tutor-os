@@ -14,7 +14,12 @@ from typing import TYPE_CHECKING, Any
 
 from mytutoros.core.stream import StreamEvent, StreamEventType
 from mytutoros.services.session.protocol import SessionStoreProtocol
-from mytutoros.services.session.scope import store_belongs_to_caller, store_scope
+from mytutoros.services.session.scope import (
+    store_belongs_to_caller,
+    store_scope,
+    turn_row_may_act,
+    user_may_act_on_principal,
+)
 
 from .._turn_runtime_shared import (
     _coerce_bool,
@@ -317,8 +322,12 @@ class TurnLifecycle:
             turn = await self.store.get_turn(turn_id)
             if turn is None or turn.get("status") != "running":
                 return False
+            if not turn_row_may_act(turn):
+                return False
             await self.store.update_turn_status(turn_id, "cancelled", "Turn cancelled")
             return True
+        if not user_may_act_on_principal(execution.principal_id):
+            return False
         execution.task.cancel()
         # Wait for the task to finish so its finally block (including save)
         # completes before the caller proceeds.
@@ -345,6 +354,9 @@ class TurnLifecycle:
             return False
         inbox = self._inboxes.get(turn_id)
         if inbox is None:
+            return False
+        execution = self._executions.get(turn_id)
+        if not user_may_act_on_principal(execution.principal_id if execution else ""):
             return False
         if withdraw:
             inbox.withdraw(withdraw)
@@ -379,6 +391,9 @@ class TurnLifecycle:
         queue = self._reply_queues.get(turn_id)
         if queue is None:
             return False
+        execution = self._executions.get(turn_id)
+        if not user_may_act_on_principal(execution.principal_id if execution else ""):
+            return False
         payload: dict[str, Any] = {"text": text or "", "answers": answers}
         await queue.put(payload)
         return True
@@ -389,6 +404,26 @@ class TurnLifecycle:
         after_seq: int = 0,
     ) -> AsyncIterator[dict[str, Any]]:
         if not store_belongs_to_caller(self.store):
+            return
+        # Per-turn ownership (audit #80) before any backlog or live event is
+        # yielded: a row with a recorded principal must match the caller, a
+        # scoped-missing row falls back to the live execution's principal,
+        # and a known execution principal must match either way. Rows
+        # without a principal key (PocketBase) keep the store-level gate.
+        execution = self._executions.get(turn_id)
+        turn = await self.store.get_turn(turn_id)
+        if isinstance(turn, dict) and "principal_id" in turn:
+            if not user_may_act_on_principal(str(turn.get("principal_id") or "")):
+                return
+        elif turn is None:
+            principal = execution.principal_id if execution is not None else ""
+            if not user_may_act_on_principal(principal):
+                return
+        if (
+            execution is not None
+            and execution.principal_id
+            and not user_may_act_on_principal(execution.principal_id)
+        ):
             return
         backlog = await self.store.get_turn_events(turn_id, after_seq=after_seq)
         last_seq = after_seq

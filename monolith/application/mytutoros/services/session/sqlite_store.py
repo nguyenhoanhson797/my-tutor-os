@@ -172,6 +172,7 @@ class TurnRecord:
     finished_at: float | None
     last_seq: int = 0
     owner_id: str = ""
+    principal_id: str = ""
     fencing_token: int = 0
     state_version: int = 1
     failure_code: str = ""
@@ -191,6 +192,7 @@ class TurnRecord:
             "finished_at": self.finished_at,
             "last_seq": self.last_seq,
             "owner_id": self.owner_id,
+            "principal_id": self.principal_id,
             "fencing_token": self.fencing_token,
             "state_version": self.state_version,
             "failure_code": self.failure_code,
@@ -299,6 +301,40 @@ class SQLiteSessionStore:
             return ""
         user = get_current_user_or_none()
         return str(user.id) if user is not None else ""
+
+    @staticmethod
+    def _new_turn_principal(principal_id: str | None) -> str:
+        """Resolve the owning principal recorded on a new turn (audit #80).
+
+        An explicit value (including ``""`` for a legacy-shaped row) wins;
+        ``None`` records the installed request identity, or ``""`` when no
+        identity is installed. Entry points fail closed on an empty
+        principal with auth on, so an unreadable start never widens access.
+        """
+        if principal_id is not None:
+            return principal_id
+        from mytutoros.multi_user.context import get_current_user_or_none
+
+        user = get_current_user_or_none()
+        return str(user.id or "") if user is not None else ""
+
+    @staticmethod
+    def _turn_read_owner() -> str:
+        """Principal scope for turn reads, or ``""`` for an unscoped read.
+
+        Request callers are scoped to their own principal so they cannot
+        load a stranger's row or event stream. AUTH-off reads and
+        no-context internal callers (recovery sweeps, lease upkeep) stay
+        unscoped: those are trusted process-internal paths, and every
+        user-facing entry point separately fails closed on an unreadable
+        identity (audit #80).
+        """
+        from mytutoros.multi_user.context import auth_enabled, get_current_user_or_none
+
+        if not auth_enabled():
+            return ""
+        user = get_current_user_or_none()
+        return str(user.id or "") if user is not None else ""
 
     def _read_owner(self) -> str:
         try:
@@ -416,6 +452,7 @@ class SQLiteSessionStore:
                     updated_at REAL NOT NULL,
                     finished_at REAL,
                     owner_id TEXT DEFAULT '',
+                    principal_id TEXT DEFAULT '',
                     fencing_token INTEGER NOT NULL DEFAULT 0,
                     state_version INTEGER NOT NULL DEFAULT 1,
                     failure_code TEXT DEFAULT '',
@@ -672,6 +709,7 @@ class SQLiteSessionStore:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(turns)").fetchall()}
         additions = {
             "owner_id": "TEXT DEFAULT ''",
+            "principal_id": "TEXT DEFAULT ''",
             "fencing_token": "INTEGER NOT NULL DEFAULT 0",
             "state_version": "INTEGER NOT NULL DEFAULT 1",
             "failure_code": "TEXT DEFAULT ''",
@@ -1529,6 +1567,7 @@ class SQLiteSessionStore:
             finished_at=row["finished_at"],
             last_seq=row["last_seq"] if "last_seq" in row.keys() else 0,
             owner_id=row["owner_id"] if "owner_id" in row.keys() else "",
+            principal_id=row["principal_id"] if "principal_id" in row.keys() else "",
             fencing_token=(int(row["fencing_token"] or 0) if "fencing_token" in row.keys() else 0),
             state_version=(int(row["state_version"] or 1) if "state_version" in row.keys() else 1),
             failure_code=(row["failure_code"] or "" if "failure_code" in row.keys() else ""),
@@ -1546,6 +1585,7 @@ class SQLiteSessionStore:
         owner_id: str = "",
         fencing_token: int = 0,
         submission_id: str | None = None,
+        principal_id: str = "",
     ) -> dict[str, Any]:
         now = time.time()
         resolved_turn_id = turn_id or f"turn_{int(now * 1000)}_{uuid.uuid4().hex[:10]}"
@@ -1606,8 +1646,8 @@ class SQLiteSessionStore:
                     INSERT INTO turns (
                         id, session_id, capability, status, error,
                         created_at, updated_at, finished_at, owner_id,
-                        fencing_token, state_version, failure_code, retryable
-                    ) VALUES (?, ?, ?, 'running', '', ?, ?, NULL, ?, ?, 1, '', 0)
+                        principal_id, fencing_token, state_version, failure_code, retryable
+                    ) VALUES (?, ?, ?, 'running', '', ?, ?, NULL, ?, ?, ?, 1, '', 0)
                     """,
                     (
                         resolved_turn_id,
@@ -1616,6 +1656,7 @@ class SQLiteSessionStore:
                         now,
                         now,
                         owner_id or "",
+                        principal_id or "",
                         max(0, int(fencing_token)),
                     ),
                 )
@@ -1641,6 +1682,7 @@ class SQLiteSessionStore:
             "finished_at": None,
             "last_seq": 0,
             "owner_id": owner_id or "",
+            "principal_id": principal_id or "",
             "fencing_token": max(0, int(fencing_token)),
             "state_version": 1,
             "failure_code": "",
@@ -1656,6 +1698,7 @@ class SQLiteSessionStore:
         owner_id: str = "",
         fencing_token: int = 0,
         submission_id: str | None = None,
+        principal_id: str | None = None,
     ) -> dict[str, Any]:
         return await self._run(
             self._begin_turn_sync,
@@ -1665,14 +1708,22 @@ class SQLiteSessionStore:
             owner_id,
             fencing_token,
             submission_id,
+            self._new_turn_principal(principal_id),
         )
 
     async def create_turn(
-        self, session_id: str, capability: str = "", *, submission_id: str | None = None
+        self,
+        session_id: str,
+        capability: str = "",
+        *,
+        submission_id: str | None = None,
+        principal_id: str | None = None,
     ) -> dict[str, Any]:
-        return await self.begin_turn(session_id, capability, submission_id=submission_id)
+        return await self.begin_turn(
+            session_id, capability, submission_id=submission_id, principal_id=principal_id
+        )
 
-    def _get_turn_sync(self, turn_id: str) -> dict[str, Any] | None:
+    def _get_turn_sync(self, turn_id: str, scope_owner: str = "") -> dict[str, Any] | None:
         with self._connect() as conn:
             row = conn.execute(
                 """
@@ -1680,16 +1731,16 @@ class SQLiteSessionStore:
                     t.*,
                     COALESCE((SELECT MAX(seq) FROM turn_events te WHERE te.turn_id = t.id), 0) AS last_seq
                 FROM turns t
-                WHERE t.id = ?
+                WHERE t.id = ? AND (? = '' OR t.principal_id = ?)
                 """,
-                (turn_id,),
+                (turn_id, scope_owner, scope_owner),
             ).fetchone()
         if row is None:
             return None
         return self._serialize_turn(row)
 
     async def get_turn(self, turn_id: str) -> dict[str, Any] | None:
-        return await self._run(self._get_turn_sync, turn_id)
+        return await self._run(self._get_turn_sync, turn_id, self._turn_read_owner())
 
     def _get_active_turn_sync(self, session_id: str) -> dict[str, Any] | None:
         with self._connect() as conn:
@@ -1967,18 +2018,25 @@ class SQLiteSessionStore:
     ) -> list[dict[str, Any]]:
         return await self.append_events(turn_id, events)
 
-    def _get_turn_events_sync(self, turn_id: str, after_seq: int = 0) -> list[dict[str, Any]]:
+    def _get_turn_events_sync(
+        self, turn_id: str, after_seq: int = 0, scope_owner: str = ""
+    ) -> list[dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT turn_id, seq, type, source, stage, content, metadata_json, timestamp
-                FROM turn_events
-                WHERE turn_id = ? AND seq > ?
-                ORDER BY seq ASC
+                SELECT te.turn_id, te.seq, te.type, te.source, te.stage,
+                       te.content, te.metadata_json, te.timestamp
+                FROM turn_events te
+                JOIN turns t ON t.id = te.turn_id
+                WHERE te.turn_id = ? AND te.seq > ? AND (? = '' OR t.principal_id = ?)
+                ORDER BY te.seq ASC
                 """,
-                (turn_id, max(0, int(after_seq))),
+                (turn_id, max(0, int(after_seq)), scope_owner, scope_owner),
             ).fetchall()
-            turn = conn.execute("SELECT session_id FROM turns WHERE id = ?", (turn_id,)).fetchone()
+            turn = conn.execute(
+                "SELECT session_id FROM turns WHERE id = ? AND (? = '' OR principal_id = ?)",
+                (turn_id, scope_owner, scope_owner),
+            ).fetchone()
         session_id = turn["session_id"] if turn else ""
         return [
             {
@@ -1996,7 +2054,9 @@ class SQLiteSessionStore:
         ]
 
     async def get_turn_events(self, turn_id: str, after_seq: int = 0) -> list[dict[str, Any]]:
-        return await self._run(self._get_turn_events_sync, turn_id, after_seq)
+        return await self._run(
+            self._get_turn_events_sync, turn_id, after_seq, self._turn_read_owner()
+        )
 
     async def get_events(self, turn_id: str, after_seq: int = 0) -> list[dict[str, Any]]:
         return await self.get_turn_events(turn_id, after_seq)

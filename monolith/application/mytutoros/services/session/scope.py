@@ -26,6 +26,51 @@ def current_owner_id() -> str:
     return str(get_current_user().id or "local-admin")
 
 
+def current_principal_id() -> str:
+    """The authenticated account asking right now, or ``""`` when unreadable.
+
+    Unlike :func:`current_owner_id`, this never substitutes the local
+    administrator: a missing identity stays empty so fail-closed checks can
+    refuse instead of silently acting as admin (audit #80).
+    """
+    from mytutoros.multi_user.context import get_current_user_or_none
+
+    user = get_current_user_or_none()
+    return str(user.id or "") if user is not None else ""
+
+
+def user_may_act_on_principal(principal_id: str) -> bool:
+    """Whether the caller may act on a turn recorded for *principal_id*.
+
+    Fail closed, mirroring the K5a/K6 exec gate: with authentication on, a
+    turn with no recorded principal (a legacy row) or an unreadable caller
+    identity is refused. The explicit AUTH-off single-user mode keeps the
+    historical behaviour via the same ``auth_enabled()`` helper.
+    """
+    from mytutoros.multi_user.context import auth_enabled
+
+    if not auth_enabled():
+        return True
+    principal_id = str(principal_id or "")
+    if not principal_id:
+        return False
+    return current_principal_id() == principal_id
+
+
+def turn_row_may_act(turn: Any) -> bool:
+    """Whether the caller may act on a loaded turn row (audit #80).
+
+    Rows from stores without a principal column (PocketBase scopes every
+    row server-side by its captured store scope) carry no ``principal_id``
+    key; those fall back to the store-level gate the caller already passed.
+    SQLite rows always carry the key, so an empty principal is a legacy
+    row and fails closed with auth on.
+    """
+    if not isinstance(turn, dict) or "principal_id" not in turn:
+        return True
+    return user_may_act_on_principal(str(turn.get("principal_id") or ""))
+
+
 def pocketbase_scope(url: str) -> StoreScope:
     from mytutoros.services.workspace.context import current_workspace_id
 
@@ -93,8 +138,11 @@ def store_belongs_to_caller(store: Any) -> bool:
 __all__ = [
     "StoreScope",
     "current_owner_id",
+    "current_principal_id",
     "pocketbase_scope",
     "store_belongs_to_caller",
     "store_owner_id",
     "store_scope",
+    "turn_row_may_act",
+    "user_may_act_on_principal",
 ]

@@ -747,9 +747,17 @@ class TurnRequestPreparer:
                 and callable(getattr(self.store, "reserve_submission", None))
             ):
                 submission_kwargs["submission_id"] = payload["client_submission_id"]
+            # Record the tenant principal that owns this turn at the source
+            # (audit #80), distinct from the worker lease owner above.
+            from mytutoros.services.session.scope import current_principal_id
+
+            principal_id = current_principal_id() or None
             if lease is None:
                 turn = await self.store.create_turn(
-                    session["id"], capability=capability, **submission_kwargs
+                    session["id"],
+                    capability=capability,
+                    principal_id=principal_id,
+                    **submission_kwargs,
                 )
             else:
                 turn = await self.store.begin_turn(
@@ -758,6 +766,7 @@ class TurnRequestPreparer:
                     turn_id=lease.turn_id,
                     owner_id=lease.owner_id,
                     fencing_token=lease.fencing_token,
+                    principal_id=principal_id,
                     **submission_kwargs,
                 )
         except Exception:
@@ -787,6 +796,7 @@ class TurnRequestPreparer:
             session_id=session["id"],
             capability=capability,
             payload=dict(payload),
+            principal_id=str(turn.get("principal_id") or principal_id or ""),
             lease=lease,
         )
         # Publish an ownership marker before trying to recover another path

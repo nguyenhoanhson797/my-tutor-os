@@ -1368,6 +1368,10 @@ class _TurnExecution:
     session_id: str
     capability: str
     payload: dict[str, Any]
+    # Tenant principal that started the turn (audit #80). Distinct from the
+    # worker lease owner; empty means no principal was recorded, which the
+    # lifecycle entry points refuse with auth on.
+    principal_id: str = ""
     task: asyncio.Task[None] | None = None
     # True while the turn is parked inside ``ask_user`` waiting for a learner
     # reply. Such a turn holds its resources (notably a mastery path lease)

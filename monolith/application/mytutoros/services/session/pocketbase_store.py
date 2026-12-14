@@ -1257,6 +1257,7 @@ class PocketBaseSessionStore:
         turn_id: str | None = None,
         owner_id: str = "",
         fencing_token: int = 0,
+        principal_id: str | None = None,
     ) -> dict[str, Any]:
         sid = _validate_id(session_id, "session_id")
         uid = _current_user_id()
@@ -1321,6 +1322,10 @@ class PocketBaseSessionStore:
             "finished_at": None,
             "last_seq": 0,
             "owner_id": owner_id or "",
+            # PocketBase scopes rows by the current user server-side and its
+            # records carry no principal column; the creation dict still
+            # reports who started the turn for the in-memory execution.
+            "principal_id": principal_id or uid,
             "fencing_token": max(0, int(fencing_token)),
             "state_version": 1,
             "failure_code": "",
@@ -1329,8 +1334,10 @@ class PocketBaseSessionStore:
         }
 
     @_captured_store_context
-    async def create_turn(self, session_id: str, capability: str = "") -> dict[str, Any]:
-        return await self.begin_turn(session_id, capability)
+    async def create_turn(
+        self, session_id: str, capability: str = "", *, principal_id: str | None = None
+    ) -> dict[str, Any]:
+        return await self.begin_turn(session_id, capability, principal_id=principal_id)
 
     @_captured_store_context
     async def get_turn(self, turn_id: str) -> dict[str, Any] | None:

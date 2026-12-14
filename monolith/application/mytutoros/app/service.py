@@ -12,7 +12,7 @@ from typing import Any
 
 from mytutoros.runtime.coordination import RuntimeCoordinator
 from mytutoros.services.session.protocol import ActiveTurnConflict, SessionStoreProtocol
-from mytutoros.services.session.scope import store_belongs_to_caller
+from mytutoros.services.session.scope import store_belongs_to_caller, turn_row_may_act
 from mytutoros.services.session.turn_runtime import TurnRuntimeManager
 from mytutoros.services.workspace.activity import workspace_writer
 
@@ -279,7 +279,8 @@ class TurnApplicationService:
         if resolved is None:
             return
         store, _runtime = resolved
-        if await store.get_turn(turn_id) is None:
+        turn = await store.get_turn(turn_id)
+        if turn is None or not turn_row_may_act(turn):
             return
         last_seq = max(0, int(after_seq))
         done = False
@@ -415,7 +416,7 @@ class TurnApplicationService:
             return None
         store, _runtime = resolved
         turn = await store.get_active_turn(session_id)
-        if turn is None:
+        if turn is None or not turn_row_may_act(turn):
             return None
         turn_id = str(turn.get("id") or turn.get("turn_id") or "")
         lease = await self.coordinator.get_lease(turn_id)
@@ -432,11 +433,16 @@ class TurnApplicationService:
             return False
         store, _runtime = resolved
         turn = await store.get_turn(turn_id)
-        if turn is None or turn.get("status") not in {
-            "queued",
-            "running",
-            "waiting_input",
-        }:
+        if (
+            turn is None
+            or not turn_row_may_act(turn)
+            or turn.get("status")
+            not in {
+                "queued",
+                "running",
+                "waiting_input",
+            }
+        ):
             return False
         if await self.coordinator.get_lease(turn_id) is None:
             # Nobody owns it, so a queued cancel would never be read. Stopping
@@ -498,7 +504,8 @@ class TurnApplicationService:
         if resolved is None:
             return False
         store, _runtime = resolved
-        if await store.get_turn(turn_id) is None:
+        turn = await store.get_turn(turn_id)
+        if turn is None or not turn_row_may_act(turn):
             return False
         if await self.coordinator.get_lease(turn_id) is None:
             # Nobody owns the turn: a queued command would never be read. If
@@ -643,8 +650,10 @@ class TurnApplicationService:
         if resolved is None:
             return False
         store, _runtime = resolved
+        turn = await store.get_turn(turn_id)
         if (
-            await store.get_turn(turn_id) is None
+            turn is None
+            or not turn_row_may_act(turn)
             or await self.coordinator.get_lease(turn_id) is None
         ):
             return False
