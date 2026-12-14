@@ -211,7 +211,7 @@ async def authorize_server(name: str, request: Request) -> dict[str, Any]:
         key=oauth.binding_cookie_name(state),
         value=oauth.binding_value(state),
         max_age=int(oauth.FLOW_TIMEOUT_S),
-        path=oauth.CALLBACK_PATH,
+        path=oauth.callback_path_for(redirect_uri),
         httponly=True,
         samesite="lax",
         secure=redirect_uri.startswith("https://"),
@@ -244,24 +244,43 @@ async def oauth_callback(
         return _callback_page(False, t("mcp.oauth_callback_incomplete"))
     secure = _request_origin(request).startswith("https://")
     cookie_name = oauth.binding_cookie_name(state)
+    cookie_path = _binding_path(request)
     bound = oauth.verify_binding(state, request.cookies.get(cookie_name, ""))
     if error:
         if bound:
             oauth.discard_authorization(state)
-        return _callback_page(False, error_description or error, forget=cookie_name, secure=secure)
+        return _callback_page(
+            False,
+            error_description or error,
+            forget=cookie_name,
+            secure=secure,
+            path=cookie_path,
+        )
     if not code:
         return _callback_page(
-            False, t("mcp.oauth_callback_incomplete"), forget=cookie_name, secure=secure
+            False,
+            t("mcp.oauth_callback_incomplete"),
+            forget=cookie_name,
+            secure=secure,
+            path=cookie_path,
         )
     if not bound:
         return _callback_page(
-            False, t("mcp.oauth_callback_unknown"), forget=cookie_name, secure=secure
+            False,
+            t("mcp.oauth_callback_unknown"),
+            forget=cookie_name,
+            secure=secure,
+            path=cookie_path,
         )
     if not oauth.complete_authorization(state, code):
         return _callback_page(
-            False, t("mcp.oauth_callback_unknown"), forget=cookie_name, secure=secure
+            False,
+            t("mcp.oauth_callback_unknown"),
+            forget=cookie_name,
+            secure=secure,
+            path=cookie_path,
         )
-    return _callback_page(True, "", forget=cookie_name, secure=secure)
+    return _callback_page(True, "", forget=cookie_name, secure=secure, path=cookie_path)
 
 
 def _request_origin(request: Request) -> str:
@@ -272,7 +291,28 @@ def _request_origin(request: Request) -> str:
     return f"{proto}://{host}" if host else ""
 
 
-def _callback_page(ok: bool, message: str, *, forget: str = "", secure: bool = False) -> Response:
+def _binding_path(request: Request) -> str:
+    """The Path the binding cookie was set with for this deployment.
+
+    Mirrors ``authorize``: a configured public URL may carry a path prefix, and
+    the effective redirect URI keeps it. When neither config nor origin can
+    produce one (a remote origin with no config, which cannot have started a
+    flow), fall back to the unprefixed callback path.
+    """
+    try:
+        return oauth.callback_path_for(oauth.oauth_redirect_uri(_request_origin(request)))
+    except Exception:
+        return oauth.CALLBACK_PATH
+
+
+def _callback_page(
+    ok: bool,
+    message: str,
+    *,
+    forget: str = "",
+    secure: bool = False,
+    path: str = "",
+) -> Response:
     """A minimal self-closing page. No app shell — this tab is disposable.
 
     *forget* names the flow cookie to clear on this exit (one-time use); the
@@ -296,7 +336,7 @@ def _callback_page(ok: bool, message: str, *, forget: str = "", secure: bool = F
     if forget:
         response.delete_cookie(
             key=forget,
-            path=oauth.CALLBACK_PATH,
+            path=path or oauth.CALLBACK_PATH,
             httponly=True,
             samesite="lax",
             secure=secure,

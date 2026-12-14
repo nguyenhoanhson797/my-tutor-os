@@ -211,6 +211,18 @@ def serve(
     if reload and backend_workers > 1:
         console.print("[bold red]Error:[/] --reload cannot be used when backend_workers > 1.")
         raise typer.Exit(code=2)
+    if backend_workers > 1:
+        # MCP OAuth consent flows live in process memory (services/mcp/oauth.py:
+        # _PENDING and the per-flow cookie MAC key), so authorize and callback
+        # must reach the same worker; a callback served elsewhere fails closed
+        # with a 400. Keep workers=1 or move the flow store to a shared store
+        # before scaling out (M1 successor of audit #74).
+        console.print(
+            "[yellow]Warning:[/] backend_workers>1: MCP OAuth consent flows are "
+            "process-local; authorize and callback must reach the same worker or the "
+            "callback fails closed with HTTP 400. Keep workers=1, or move the MCP "
+            "OAuth flow store to a shared store before scaling out."
+        )
 
     # Fail-closed bind gate (audit F-717de074a6 successor, same helpers as
     # run_server): default to loopback, and refuse a non-loopback bind

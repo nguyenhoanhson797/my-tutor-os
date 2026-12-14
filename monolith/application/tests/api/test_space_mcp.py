@@ -554,3 +554,41 @@ def test_a_provider_error_with_the_binding_ends_the_flow(
     assert bound.status_code == 400
     assert discarded == ["state-e"]
     assert "max-age=0" in bound.headers["set-cookie"].lower()
+
+
+def test_a_prefixed_public_url_scopes_the_cookie_to_the_proxied_callback(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M2: the cookie Path follows the deployment's redirect path, not a constant."""
+    monkeypatch.setenv("MYTUTOROS_PUBLIC_URL", "https://tutor.example/tutor")
+    monkeypatch.setattr(
+        space_mcp.oauth,
+        "begin_authorization",
+        _fake_begin("https://provider.example/authorize?state=state-p"),
+    )
+    monkeypatch.setattr(space_mcp.oauth, "complete_authorization", lambda state, code: True)
+    client.put("/api/space/mcp/servers/notion", json=_oauth_server())
+
+    response = client.post("/api/space/mcp/servers/notion/authorize")
+
+    assert response.status_code == 200, response.text
+    name = space_mcp.oauth.binding_cookie_name("state-p")
+    value = space_mcp.oauth.binding_value("state-p")
+    prefixed = f"/tutor{space_mcp.oauth.CALLBACK_PATH}"
+    header = response.headers["set-cookie"].lower()
+    assert f"path={prefixed}".lower() in header
+    assert client.cookies.get(name) == value
+
+    # The proxy prefix is not mounted in this test app, so send the binding
+    # explicitly; the server must still accept it and clear it at the same
+    # prefixed Path the browser will use.
+    ok = client.get(
+        "/api/space/mcp/oauth/callback",
+        params={"state": "state-p", "code": "code-p"},
+        cookies={name: value},
+    )
+    assert ok.status_code == 200
+    cleared = ok.headers["set-cookie"].lower()
+    assert cleared.startswith(name.lower() + "=")
+    assert f"path={prefixed}".lower() in cleared
+    assert "max-age=0" in cleared

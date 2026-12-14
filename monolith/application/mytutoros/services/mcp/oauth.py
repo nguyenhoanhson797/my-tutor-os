@@ -395,10 +395,11 @@ BINDING_COOKIE_PREFIX = "mtos_oauth_"
 #:
 #: Authorize and callback must reach the same process: both ``_PENDING`` and this
 #: key are in-process state. The hosted deployment runs one api process
-#: (Caddy -> api, uvicorn --workers 1), and the local launcher warns loudly when
-#: ``backend_workers > 1``. Horizontally scaling the api requires moving the flow
-#: store and this key to a shared store first - without that, every callback
-#: served by another process fails closed with a 400.
+#: (Caddy -> api, uvicorn --workers 1), and the local launchers (run_server.py,
+#: runtime/launcher.py, mytutoros_cli) warn loudly when ``backend_workers > 1``.
+#: Horizontally scaling the api requires moving the flow store and this key to a
+#: shared store first - without that, every callback served by another process
+#: fails closed with a 400.
 _BINDING_KEY = secrets.token_bytes(32)
 
 
@@ -425,6 +426,19 @@ def verify_binding(state: str, presented: str) -> bool:
         return hmac.compare_digest(presented, binding_value(state))
     except Exception:  # pragma: no cover - compare_digest accepts str here
         return False
+
+
+def callback_path_for(redirect_uri: str) -> str:
+    """The Path a binding cookie must carry for this deployment's callback.
+
+    A configured public URL may sit behind a path prefix (``https://host/tutor``),
+    in which case the browser requests ``/tutor/api/space/mcp/oauth/callback`` and
+    a cookie scoped to the unprefixed path would never be sent. The effective
+    redirect URI already carries the prefix, so its path is the scope to set and
+    to clear (M2 successor of audit #74).
+    """
+    path = urlsplit(redirect_uri).path
+    return path or CALLBACK_PATH
 
 
 def discard_authorization(state: str) -> bool:
@@ -547,6 +561,7 @@ __all__ = [
     "begin_authorization",
     "binding_cookie_name",
     "binding_value",
+    "callback_path_for",
     "complete_authorization",
     "discard_authorization",
     "state_from",
