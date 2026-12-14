@@ -1665,7 +1665,11 @@ def start(
     common_env["BACKEND_PORT"] = str(backend_port)
     common_env["FRONTEND_PORT"] = str(frontend_port)
     common_env["PORT"] = str(frontend_port)
-    common_env["HOSTNAME"] = "0.0.0.0"
+    # The frontend child (Next standalone) binds ``HOSTNAME``. Follow the same
+    # resolved host as uvicorn above instead of the former hardcoded wildcard:
+    # the bind/auth gate has already refused or acknowledged exposure, so the
+    # web server must never be wider than the API it fronts (audit #66, K15).
+    common_env["HOSTNAME"] = bind_host
     common_env["NEXT_PUBLIC_API_BASE"] = api_base
     common_env["NEXT_PUBLIC_AUTH_ENABLED"] = "true" if auth_enabled else "false"
     # The Next.js middleware (web/proxy.ts) runs in the frontend's Node runtime

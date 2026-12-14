@@ -14,12 +14,20 @@ non-loopback with auth disabled:
 * the Docker dev supervisord backend, which declares its wildcard bind via
   ``MYTUTOROS_BIND_HOST`` so the lifespan gate (#385) applies.
 
+The launcher's *frontend* bind is covered here too (K15, finding #66
+remainder): the frontend child received a hardcoded ``HOSTNAME=0.0.0.0`` even
+after #385 made the backend follow the resolved host, so the web server stayed
+on every interface while the API was loopback-only. The executed tests below
+capture the child environment at the first spawn and pin ``HOSTNAME`` to the
+same resolved host the backend gets. Docker/desktop/dev frontends declare
+their own hosts and are separate exposure families.
+
 Enumerated and excluded, with reasons in the PR body: the platform app
 (``mytutoros.app.platform_agent`` / ``monolith/deploy`` images — no
 AUTH_ENABLED synthetic-admin mode exists there), the desktop launcher
 (loopback by construction, separate factory), the sandbox runner
-(token-gated by #388, no AUTH_ENABLED concept), the local device launcher
-(loopback default), and the frontend binds (separate exposure family).
+(token-gated by #388, no AUTH_ENABLED concept), and the local device launcher
+(loopback default).
 """
 
 from __future__ import annotations
@@ -133,6 +141,106 @@ def test_launcher_backend_cmd_uses_resolved_bind_host() -> None:
     following = source[host_at : host_at + 120]
     assert "bind_host" in following
     assert '"0.0.0.0"' not in following
+
+
+# ---------------------------------------------------------------------------
+# Launcher frontend bind (K15, finding #66 remainder)
+# ---------------------------------------------------------------------------
+
+
+class _SpawnSentinel(RuntimeError):
+    """Raised by the fake spawn so start() stops before waiting on HTTP."""
+
+
+def _captured_child_env(monkeypatch: pytest.MonkeyPatch, home: Path) -> dict[str, str]:
+    """Run launcher.start() up to the first child spawn and return its env."""
+    from mytutoros.runtime import launcher
+    from mytutoros.services import config as services_config
+    from mytutoros.services import setup as services_setup
+
+    captured: dict[str, str] = {}
+    frontend = SimpleNamespace(
+        kind="bundled",
+        command=[sys.executable, "-c", "pass"],
+        cwd=str(home),
+        url="http://localhost:3782",
+        pid=None,
+        port=3782,
+    )
+    monkeypatch.setattr(launcher, "_resolve_frontend", lambda *_a, **_kw: frontend)
+    monkeypatch.setattr(launcher, "_detect_existing_source_frontend", lambda _f: None)
+    monkeypatch.setattr(
+        launcher,
+        "_resolve_port_conflicts",
+        lambda **kw: (kw["backend_port"], kw["frontend_port"]),
+    )
+    monkeypatch.setattr(launcher, "_install_signal_handlers", lambda *_a, **_kw: None)
+    monkeypatch.setattr(services_setup, "init_user_directories", lambda _home: None)
+    monkeypatch.setattr(services_config, "ensure_runtime_settings_files", lambda: None)
+    monkeypatch.setattr(
+        services_config,
+        "load_launch_settings",
+        lambda _home: SimpleNamespace(backend_port=8001, frontend_port=3782, settings_dir=home),
+    )
+    monkeypatch.setattr(services_config, "load_system_settings", lambda: {})
+    monkeypatch.setattr(services_config, "export_runtime_settings_to_env", lambda **_kw: {})
+    monkeypatch.setattr(services_config, "get_ws_max_size", lambda: 16 * 1024 * 1024)
+    monkeypatch.setattr(
+        services_config,
+        "get_runtime_settings_service",
+        lambda: SimpleNamespace(settings_derived_keys=lambda: []),
+    )
+
+    def _spawn(_cmd: list[str], *, cwd: str, env: dict[str, str], name: str) -> Any:
+        captured.update(env)
+        raise _SpawnSentinel
+
+    monkeypatch.setattr(launcher, "_spawn", _spawn)
+
+    with pytest.raises(_SpawnSentinel):
+        launcher.start(home=home, open_browser=False)
+    return captured
+
+
+def test_launcher_frontend_bind_defaults_to_loopback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for name in ("MYTUTOROS_BIND_HOST", "HOST", ACK_ENV):
+        monkeypatch.delenv(name, raising=False)
+    _set_launcher_auth(monkeypatch, False)
+
+    env = _captured_child_env(monkeypatch, tmp_path / "home")
+
+    assert env["HOSTNAME"] == "127.0.0.1", (
+        "the frontend child must follow the backend's resolved loopback bind, "
+        "not the old hardcoded wildcard"
+    )
+
+
+def test_launcher_frontend_bind_follows_acknowledged_wildcard(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _set_launcher_auth(monkeypatch, False)
+    monkeypatch.setenv("MYTUTOROS_BIND_HOST", "0.0.0.0")
+    monkeypatch.setenv(ACK_ENV, "1")
+
+    env = _captured_child_env(monkeypatch, tmp_path / "home")
+
+    assert env["HOSTNAME"] == "0.0.0.0"
+
+
+def test_launcher_frontend_bind_follows_a_specific_non_loopback_host(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _set_launcher_auth(monkeypatch, True)
+    monkeypatch.setenv("MYTUTOROS_BIND_HOST", "192.168.7.10")
+
+    env = _captured_child_env(monkeypatch, tmp_path / "home")
+
+    assert env["HOSTNAME"] == "192.168.7.10", (
+        "the frontend must bind exactly the host the gate approved, "
+        "not a wildcard that widens the surface"
+    )
 
 
 # ---------------------------------------------------------------------------
