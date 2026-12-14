@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -1100,8 +1101,14 @@ def test_parse_exam_paper_to_templates_happy_path(monkeypatch, tmp_path: Path) -
     )
 
     # "parsed" mode reads an already-parsed dir; it never invokes the parse
-    # layer, so only the question extractor needs stubbing.
+    # layer, so only the question extractor needs stubbing. The caller's
+    # per-user paper roots are pointed at tmp_path (parsed-mode confinement).
     monkeypatch.setattr(mimic_source, "extract_questions_from_paper", lambda *a, **k: True)
+    _roots_service = SimpleNamespace(
+        get_question_dir=lambda: tmp_path,
+        get_parse_cache_root=lambda: tmp_path,
+    )
+    monkeypatch.setattr("mytutoros.services.path_service.get_path_service", lambda: _roots_service)
 
     templates, trace = asyncio.run(
         mimic_source.parse_exam_paper_to_templates(

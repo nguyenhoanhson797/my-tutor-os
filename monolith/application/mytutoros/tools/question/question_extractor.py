@@ -27,16 +27,26 @@ from mytutoros.utils.json_parser import parse_json_response
 
 
 def _find_parsed_content_dir(paper_dir: Path) -> Path:
-    """Locate the MinerU output directory that contains parsed markdown artifacts."""
+    """Locate the MinerU output directory that contains parsed markdown artifacts.
+
+    Discovery never leaves the paper dir: a candidate whose resolved path
+    escapes it (e.g. a symlinked subdir pointing elsewhere, audit
+    F-6b44ae47ba) is not selectable as the content dir.
+    """
+    root = paper_dir.resolve()
+
+    def _inside(path: Path) -> bool:
+        return path.resolve().is_relative_to(root)
+
     candidate_dirs: list[Path] = []
 
     for preferred_name in ("auto", "hybrid_auto"):
         preferred_dir = paper_dir / preferred_name
-        if preferred_dir.is_dir():
+        if preferred_dir.is_dir() and _inside(preferred_dir):
             candidate_dirs.append(preferred_dir)
 
     for child in sorted(paper_dir.iterdir()):
-        if child.is_dir() and child not in candidate_dirs:
+        if child.is_dir() and _inside(child) and child not in candidate_dirs:
             candidate_dirs.append(child)
 
     nested_artifact_dirs = {
@@ -45,7 +55,7 @@ def _find_parsed_content_dir(paper_dir: Path) -> Path:
         for artifact in paper_dir.rglob(pattern)
     }
     for artifact_dir in sorted(nested_artifact_dirs):
-        if artifact_dir not in candidate_dirs:
+        if _inside(artifact_dir) and artifact_dir not in candidate_dirs:
             candidate_dirs.append(artifact_dir)
 
     for candidate_dir in candidate_dirs:

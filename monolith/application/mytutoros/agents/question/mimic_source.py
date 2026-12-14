@@ -70,7 +70,11 @@ async def parse_exam_paper_to_templates(
     * ``"upload"``  — ``paper_path`` is a freshly-uploaded PDF; the active
       MinerU backend (local CLI or cloud API) parses it under ``output_dir``.
     * ``"parsed"``  — ``paper_path`` is a previously-parsed working dir
-      (already contains the MinerU output); skip the parse step.
+      (already contains the MinerU output); skip the parse step. The path
+      is client-supplied (WS ``paper_path`` / capability override), so it
+      is resolved and confined under the caller's own per-user paper
+      roots before anything is read or written (audit F-7855d1c6a6 /
+      F-6b44ae47ba).
 
     Returns ``(templates, trace)``. ``trace`` carries paths + counts for
     inclusion in the final ``stream.result`` envelope. ``progress_callback``
@@ -89,6 +93,51 @@ async def parse_exam_paper_to_templates(
     )
 
 
+def _allowed_paper_roots() -> tuple[Path, ...]:
+    """The caller's own per-user roots a parsed paper dir may live under:
+    the question workspace (mimic batches) and the document-parse cache."""
+    from mytutoros.services.path_service import get_path_service
+
+    service = get_path_service()
+    roots: list[Path] = []
+    for root in (service.get_question_dir(), service.get_parse_cache_root()):
+        resolved = Path(root).resolve()
+        if resolved not in roots:
+            roots.append(resolved)
+    return tuple(roots)
+
+
+def _confine_parsed_paper_dir(paper_path: Path) -> Path:
+    """Resolve a client-supplied parsed-mode dir under the caller's roots.
+
+    Absolute paths must already resolve inside a root; relative names are
+    resolved against each root. ``resolve()`` dereferences symlinks and
+    ``..`` segments first, so a symlink or traversal escaping every root
+    is refused — never read from, never written to.
+    """
+    roots = _allowed_paper_roots()
+    candidate = Path(paper_path)
+    if candidate.is_absolute():
+        resolved = candidate.resolve()
+        if any(resolved.is_relative_to(root) and resolved != root for root in roots):
+            return resolved
+    else:
+        for root in roots:
+            resolved = (root / candidate).resolve()
+            if resolved.is_relative_to(root) and resolved != root and resolved.exists():
+                return resolved
+    raise RuntimeError("Parsed paper directory is not under an allowed paper root.")
+
+
+def _confined_question_files(directory: Path) -> list[Path]:
+    """``*_questions.json`` files in *directory* that resolve inside it —
+    a symlink to an outside file is not a readable questions file here."""
+    root = directory.resolve()
+    return [
+        path for path in directory.glob("*_questions.json") if path.resolve().is_relative_to(root)
+    ]
+
+
 def _parse_sync(
     paper_path: Path,
     max_questions: int,
@@ -100,8 +149,10 @@ def _parse_sync(
 
     if paper_mode == "parsed":
         # Caller already has a parsed directory; skip the parse step. Its own
-        # dir doubles as the questions-output dir (legacy behavior).
-        working_dir = paper_path
+        # dir doubles as the questions-output dir (legacy behavior) — which
+        # is exactly why it must be confined first: reading, globbing, and
+        # the *_questions.json write all stay under the caller's roots.
+        working_dir = _confine_parsed_paper_dir(paper_path)
         questions_dir = working_dir
     else:
         # Shared parse layer: cached + engine-pluggable (the active engine is
@@ -112,7 +163,7 @@ def _parse_sync(
         working_dir = doc.workdir or paper_path
         questions_dir = output_base
 
-    json_files = list(questions_dir.glob("*_questions.json"))
+    json_files = _confined_question_files(questions_dir)
     if not json_files:
         ok = extract_questions_from_paper(
             str(working_dir),
@@ -120,7 +171,7 @@ def _parse_sync(
         )
         if not ok:
             raise RuntimeError("Failed to extract questions from parsed exam")
-        json_files = list(questions_dir.glob("*_questions.json"))
+        json_files = _confined_question_files(questions_dir)
     if not json_files:
         raise RuntimeError("Question extraction output not found")
 

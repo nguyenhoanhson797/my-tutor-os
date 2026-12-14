@@ -2,12 +2,39 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from mytutoros.agents.question.mimic_source import (
     _coerce_difficulty,
     _coerce_question_type,
     _parse_sync,
 )
+
+
+def _patch_paper_roots(monkeypatch, *roots: Path) -> None:
+    """Point the caller's per-user paper roots at test-local directories."""
+    first = roots[0]
+    second = roots[1] if len(roots) > 1 else roots[0]
+    service = SimpleNamespace(
+        get_question_dir=lambda: first,
+        get_parse_cache_root=lambda: second,
+    )
+    monkeypatch.setattr("mytutoros.services.path_service.get_path_service", lambda: service)
+
+
+def _write_questions_json(paper: Path) -> None:
+    (paper / "exam_questions.json").write_text(
+        json.dumps(
+            {
+                "questions": [
+                    {"question_text": "Which is correct?", "question_type": "choice"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
 
 
 def test_coerce_question_type_maps_to_canonical_taxonomy() -> None:
@@ -28,7 +55,8 @@ def test_coerce_difficulty_validates_levels() -> None:
     assert _coerce_difficulty(None) == "medium"
 
 
-def test_parse_sync_maps_extracted_type_difficulty_and_answer(tmp_path: Path) -> None:
+def test_parse_sync_maps_extracted_type_difficulty_and_answer(tmp_path: Path, monkeypatch) -> None:
+    _patch_paper_roots(monkeypatch, tmp_path)
     # "parsed" mode with a pre-existing *_questions.json skips MinerU + the LLM
     # extractor entirely, so this is a pure mapping test.
     paper = tmp_path / "exam"
@@ -76,7 +104,8 @@ def test_parse_sync_maps_extracted_type_difficulty_and_answer(tmp_path: Path) ->
     assert trace["template_count"] == "2"
 
 
-def test_parse_sync_respects_max_questions(tmp_path: Path) -> None:
+def test_parse_sync_respects_max_questions(tmp_path: Path, monkeypatch) -> None:
+    _patch_paper_roots(monkeypatch, tmp_path)
     paper = tmp_path / "exam"
     paper.mkdir()
     (paper / "exam_questions.json").write_text(
@@ -143,3 +172,85 @@ def test_parse_sync_upload_mode_uses_parse_service_and_isolates_output(
     assert captured["output_dir"] == str(output_base)
     assert (output_base / "exam_questions.json").exists()
     assert not (cache_dir / "exam_questions.json").exists()
+
+
+# ── Parsed-mode confinement (audit F-7855d1c6a6 / F-6b44ae47ba) ──────────
+# The parsed-mode paper path is client-supplied (WS ``paper_path`` or the
+# capability ``paper_path`` override). The sink resolves it and requires it
+# under the caller's own per-user roots before globbing/reading/writing.
+
+
+def test_parse_sync_parsed_rejects_dir_outside_allowed_roots(tmp_path: Path, monkeypatch) -> None:
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    victim = tmp_path / "victim" / "exam"
+    victim.mkdir(parents=True)
+    _write_questions_json(victim)
+    _patch_paper_roots(monkeypatch, allowed)
+
+    with pytest.raises(RuntimeError, match="allowed paper root"):
+        _parse_sync(victim, 10, "parsed", tmp_path / "out")
+
+
+def test_parse_sync_parsed_rejects_traversal_escape(tmp_path: Path, monkeypatch) -> None:
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    outside = tmp_path / "outside" / "exam"
+    outside.mkdir(parents=True)
+    _write_questions_json(outside)
+    _patch_paper_roots(monkeypatch, allowed)
+
+    sneaky = allowed / ".." / "outside" / "exam"
+    with pytest.raises(RuntimeError, match="allowed paper root"):
+        _parse_sync(sneaky, 10, "parsed", tmp_path / "out")
+
+
+def test_parse_sync_parsed_accepts_relative_name_under_root(tmp_path: Path, monkeypatch) -> None:
+    paper = tmp_path / "exam"
+    paper.mkdir()
+    _write_questions_json(paper)
+    _patch_paper_roots(monkeypatch, tmp_path)
+
+    templates, _trace = _parse_sync(Path("exam"), 10, "parsed", tmp_path / "out")
+
+    assert len(templates) == 1
+
+
+def test_parse_sync_parsed_rejects_symlink_escaping_root(tmp_path: Path, monkeypatch) -> None:
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    outside = tmp_path / "outside" / "exam"
+    outside.mkdir(parents=True)
+    _write_questions_json(outside)
+    link = allowed / "exam-link"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlink creation not permitted on this platform")
+    _patch_paper_roots(monkeypatch, allowed)
+
+    with pytest.raises(RuntimeError, match="allowed paper root"):
+        _parse_sync(link, 10, "parsed", tmp_path / "out")
+
+
+def test_parse_sync_parsed_ignores_questions_json_symlink_escaping_dir(
+    tmp_path: Path, monkeypatch
+) -> None:
+    paper = tmp_path / "exam"
+    paper.mkdir()
+    outside_file = tmp_path / "outside_questions.json"
+    outside_file.write_text(
+        json.dumps({"questions": [{"question_text": "Secret", "question_type": "written"}]}),
+        encoding="utf-8",
+    )
+    try:
+        (paper / "exam_questions.json").symlink_to(outside_file)
+    except OSError:
+        pytest.skip("symlink creation not permitted on this platform")
+    _patch_paper_roots(monkeypatch, tmp_path)
+
+    # The escaping symlink is not a readable questions file; with no other
+    # JSON present the extractor path runs (no markdown -> extraction fails)
+    # instead of returning the outside file's questions.
+    with pytest.raises(RuntimeError):
+        _parse_sync(paper, 10, "parsed", tmp_path / "out")
