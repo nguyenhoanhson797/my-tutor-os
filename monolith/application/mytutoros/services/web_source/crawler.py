@@ -6,7 +6,10 @@ for documentation sites (Docusaurus, MkDocs, GitBook, readthedocs, …)
 where the content is in the server-rendered HTML.
 
 Security: reuses the SSRF host-validation logic from ``web_fetch.py`` so
-a malicious base URL can't be used to scan an internal network.
+a malicious base URL can't be used to scan an internal network. The
+validator is a fail-fast pre-check per hop; the default client connects
+through ``pinned_transport``, which judges the address it actually dials
+(robots.txt fetches share that client via :class:`CrawlAccess`).
 
 Output is a list of :class:`CrawledPage` objects — one per discovered
 page with ``url``, ``title``, ``markdown``, and ``content_hash``.
@@ -38,6 +41,7 @@ from mytutoros.tools.web_fetch import (
     _bounded_read,
     _extract_readable,
     _is_disallowed_host,
+    _is_disallowed_ip,
 )
 
 logger = logging.getLogger(__name__)
@@ -239,7 +243,11 @@ async def _fetch_page(
                     attempt = 0
                     continue
 
-                final_url = str(response.url)
+                # The pinned transport rewrites the request URL to the
+                # dialled address, so ``response.url`` would name the IP,
+                # not the page (the #424 B1 lesson). The hand-tracked
+                # current_url is the citable final URL for this hop.
+                final_url = current_url
                 final_host = (urlparse(final_url).hostname or "").strip()
                 if not final_host or _is_disallowed_host(final_host):
                     logger.warning("Crawl: response from disallowed host %s blocked", final_host)
@@ -344,6 +352,21 @@ async def _process_page(
     return {"page": page, "links": links, "nav": nav, "depth": depth, "final_url": final_url}
 
 
+def _default_client_factory(timeout_s: float) -> httpx.AsyncClient:
+    # Audit F-fb8c1afeba: the host validator resolves and discards its
+    # answers, so a client that then connects by hostname resolves a second
+    # time with no revalidation. The pinned transport removes that second
+    # lookup for page fetches and — through CrawlAccess — robots fetches.
+    from mytutoros.services.llm.pinned_transport import pinned_transport
+
+    return httpx.AsyncClient(
+        timeout=timeout_s,
+        headers={"User-Agent": DEFAULT_USER_AGENT},
+        max_redirects=5,
+        transport=pinned_transport(httpx.AsyncClient, blocked=_is_disallowed_ip),
+    )
+
+
 async def crawl_docs_site(
     base_url: str,
     *,
@@ -399,13 +422,7 @@ async def crawl_docs_site(
     else:
         base_path_prefix = raw_path.rsplit("/", 1)[0] or "/"
 
-    factory = client_factory or (
-        lambda: httpx.AsyncClient(
-            timeout=timeout_s,
-            headers={"User-Agent": DEFAULT_USER_AGENT},
-            max_redirects=5,
-        )
-    )
+    factory = client_factory or (lambda: _default_client_factory(timeout_s))
 
     visited: set[str] = set()
     queue: deque[tuple[str, int]] = deque([(base_url, 0)])
