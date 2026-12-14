@@ -347,6 +347,12 @@ class ContextExplorer:
                     iteration_index=round_idx,
                     registry=self.registry,
                     kwarg_augmenter=augmenter,
+                    # The investigator is only ever offered read_source
+                    # (see _read_source_schemas); enforce that at dispatch
+                    # so a prompt-injected model cannot reach write_file,
+                    # cron, or any other registry tool merely by emitting
+                    # its name (audit #64/#71 chain link 1).
+                    offered_tool_names=("read_source",),
                     tool_call_label=self._t("labels.tool_call", default="Tool call"),
                     trace_id_prefix="explore-context",
                 )
@@ -476,7 +482,14 @@ class ContextExplorer:
     @staticmethod
     def _augmenter(source_index: dict[str, str]) -> Callable[..., dict[str, Any]]:
         def _augment(tool_name: str, args: dict[str, Any], _ctx: UnifiedContext) -> dict[str, Any]:
-            kwargs = dict(args)
+            # Strip every model-supplied underscore-prefixed kwarg
+            # (_workspace_dir/_allowed_dir for the file tools, _cron_owner
+            # for the cron tool, _subagent, ...): those are server-injected
+            # plumbing, never model input. Defense in depth behind the
+            # offered-tool gate at dispatch (audit #64/#71).
+            kwargs = {
+                key: value for key, value in dict(args).items() if not str(key).startswith("_")
+            }
             if tool_name == "read_source":
                 kwargs["source_index"] = source_index
             return kwargs
