@@ -195,6 +195,10 @@ def test_load_plugin_capability_propagates_missing_module():
         type="capability",
         entry="tests.plugins._no_such_module:Cap",
     )
+    # A bare manifest carries no revocation guard/marker and is refused
+    # fail-closed (audit #63); mark it trusted as a discovered manifest
+    # would be, to exercise the resolution-error contract itself.
+    manifest._official_entry_point = True
     with pytest.raises(ModuleNotFoundError):
         load_plugin_capability(manifest)
 

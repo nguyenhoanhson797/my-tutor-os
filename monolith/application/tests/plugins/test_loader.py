@@ -77,6 +77,38 @@ def test_load_plugin_capability_instantiates(monkeypatch):
     assert cap.name == "demo_cap"
 
 
+def test_load_plugin_capability_refuses_revoked_guarded_instance(monkeypatch):
+    """Audit #63: the manifest built from a guarded instance must carry its
+    _plugin_allowed, and load must refuse once the guard reports revoked."""
+    from mytutoros.plugins import loader
+
+    instance = _DemoCapability()
+    instance._plugin_allowed = lambda: False  # type: ignore[attr-defined]
+    monkeypatch.setattr(
+        ep_module,
+        "entry_points",
+        lambda *, group: [_ep("demo_cap", lambda: instance)],
+    )
+
+    manifests = loader.discover_plugins()
+    assert len(manifests) == 1
+    assert manifests[0]._plugin_allowed() is False
+    assert loader.load_plugin_capability(manifests[0]) is None
+
+
+def test_load_plugin_capability_refuses_manifest_without_guard():
+    """Audit #63 fail-closed: no guard and no official/legacy marker -> refuse."""
+    from mytutoros.plugins.loader import PluginManifest, load_plugin_capability
+
+    manifest = PluginManifest(
+        name="unguarded",
+        type="capability",
+        description="",
+        entry="tests.plugins.test_loader:_DemoCapability",
+    )
+    assert load_plugin_capability(manifest) is None
+
+
 def test_load_plugin_capability_skips_tool_entry():
     from mytutoros.plugins.loader import PluginManifest, load_plugin_capability
 

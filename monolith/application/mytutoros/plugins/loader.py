@@ -19,7 +19,7 @@ import logging
 from typing import Any
 
 from mytutoros.core.capability_protocol import TurnCapability
-from mytutoros.plugins.entry_points import load_entry_point_group
+from mytutoros.plugins.entry_points import load_entry_point_group, stamp_trust
 
 logger = logging.getLogger(__name__)
 
@@ -53,11 +53,32 @@ def load_plugin_capability(manifest: PluginManifest) -> TurnCapability | None:
     if manifest.type and manifest.type != "capability":
         return None
 
+    # Audit #63: fail closed. A manifest carrying a revocation guard must
+    # pass it now; a manifest with neither guard nor an official/legacy
+    # marker is an external manifest whose guard was dropped — refuse.
     allowed = getattr(manifest, "_plugin_allowed", None)
-    if allowed is not None and not allowed():
+    if callable(allowed):
+        if not allowed():
+            return None
+    elif not (
+        getattr(manifest, "_official_entry_point", False)
+        or getattr(manifest, "_legacy_unguarded", False)
+    ):
         return None
     obj = _resolve_entry(manifest.entry)
-    return _instantiate_capability(obj)
+    capability = _instantiate_capability(obj)
+    if capability is not None:
+        # Carry the manifest's trust onto the instance so downstream
+        # registries re-check the same guard instead of a raw instance.
+        stamp_trust(manifest, capability)
+    return capability
+
+
+def _stamped(manifest: PluginManifest, *sources: Any) -> PluginManifest:
+    for source in sources:
+        if source is not None:
+            stamp_trust(source, manifest)
+    return manifest
 
 
 def _coerce_manifest(ep_name: str, loaded: Any) -> PluginManifest | None:
@@ -72,32 +93,35 @@ def _coerce_manifest(ep_name: str, loaded: Any) -> PluginManifest | None:
         if isinstance(produced, PluginManifest):
             if not produced.name:
                 produced.name = ep_name
-            return produced
+            return _stamped(produced, loaded)
         if _is_capability_class(produced):
-            return _manifest_from_capability_class(ep_name, produced)
+            return _stamped(_manifest_from_capability_class(ep_name, produced), produced, loaded)
         if isinstance(produced, TurnCapability):
-            return _manifest_from_capability_instance(ep_name, produced)
+            return _stamped(_manifest_from_capability_instance(ep_name, produced), produced, loaded)
         loaded = produced
 
+    # Audit #63: every manifest built here must carry the source object's
+    # revocation guard/markers; building a fresh PluginManifest without
+    # them silently dropped _plugin_allowed from the guarded object.
     if _is_capability_class(loaded):
-        return _manifest_from_capability_class(ep_name, loaded)
+        return _stamped(_manifest_from_capability_class(ep_name, loaded), loaded)
 
     if isinstance(loaded, TurnCapability):
-        return _manifest_from_capability_instance(ep_name, loaded)
+        return _stamped(_manifest_from_capability_instance(ep_name, loaded), loaded)
 
     plugin_manifest = getattr(loaded, "PLUGIN_MANIFEST", None)
     if isinstance(plugin_manifest, PluginManifest):
         if not plugin_manifest.name:
             plugin_manifest.name = ep_name
-        return plugin_manifest
+        return _stamped(plugin_manifest, loaded)
 
     create = getattr(loaded, "create_capability", None)
     if callable(create):
         cap = create()
         if isinstance(cap, TurnCapability):
-            return _manifest_from_capability_instance(ep_name, cap)
+            return _stamped(_manifest_from_capability_instance(ep_name, cap), cap, loaded)
         if _is_capability_class(cap):
-            return _manifest_from_capability_class(ep_name, cap)
+            return _stamped(_manifest_from_capability_class(ep_name, cap), cap, loaded)
 
     logger.warning(
         "Plugin entry point %r did not yield a capability or PluginManifest.",

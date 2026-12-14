@@ -14,7 +14,7 @@ import warnings
 from mytutoros.capabilities.protocol import LoopExtension
 from mytutoros.core.context import UnifiedContext
 from mytutoros.modules.catalog import contribution_enabled, manifests
-from mytutoros.plugins.entry_points import load_entry_point_group
+from mytutoros.plugins.entry_points import factory_allowed, load_entry_point_group, stamp_trust
 from mytutoros.runtime.capability_catalog import EmptyConfig, get_capability_catalog
 
 logger = logging.getLogger(__name__)
@@ -91,14 +91,28 @@ def _coerce_loop_factory(loaded: object) -> tuple[LoopExtension, LoopFactory] | 
     elif callable(obj) and getattr(obj, "owned_tools", None) is None:
         produced = obj()
         if inspect.isclass(produced):
-            factory = produced
+            factory = stamp_trust(obj, produced)
             instance = produced()
         else:
             instance = produced
             factory = obj
     else:
         instance = obj
-        factory = type(obj)
+        # Audit #29: factory=type(obj) discarded the instance's revocation
+        # guard, so a disabled/revoked instance-style plugin kept producing
+        # fresh unguarded instances. Return a factory over the guarded
+        # instance itself, carrying its _plugin_allowed/markers, and refuse
+        # to hand the instance out once the guard reports revoked.
+        allowed = getattr(obj, "_plugin_allowed", None)
+
+        def factory(_obj: Any = obj, _allowed: Any = allowed) -> Any:
+            if callable(_allowed) and not _allowed():
+                raise RuntimeError("Loop extension plugin is disabled, unapproved or revoked.")
+            return _obj
+
+        if callable(allowed):
+            factory._plugin_allowed = allowed  # type: ignore[attr-defined]
+        stamp_trust(obj, factory)
     name = getattr(instance, "name", None)
     tools = getattr(instance, "owned_tools", None)
     if not isinstance(name, str) or not name.strip() or tools is None:
@@ -145,10 +159,10 @@ def _discover_external_loop_capabilities() -> tuple[tuple[str, LoopFactory], ...
 
 
 def discover_external_loop_capabilities():
+    # Fail closed (audit #29): an external factory without a revocation
+    # guard or an official/legacy marker is excluded, never assumed allowed.
     return tuple(
-        item
-        for item in _discover_external_loop_capabilities()
-        if getattr(item[1], "_plugin_allowed", lambda: True)()
+        item for item in _discover_external_loop_capabilities() if factory_allowed(item[1])
     )
 
 
