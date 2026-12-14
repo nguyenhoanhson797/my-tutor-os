@@ -243,12 +243,64 @@ def test_a_needs_auth_failure_is_not_classified_as_broken() -> None:
 # ── the redirect URI ──────────────────────────────────────────────────────
 
 
-def test_the_redirect_uri_follows_the_browsing_origin(monkeypatch: pytest.MonkeyPatch) -> None:
-    """So the common deployment needs no configuration at all."""
+def test_a_loopback_browsing_origin_is_honoured_without_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The desktop app served on a local port keeps working with no config."""
     monkeypatch.delenv("MYTUTOROS_PUBLIC_URL", raising=False)
 
-    assert oauth.oauth_redirect_uri("https://tutor.example.edu") == (
-        f"https://tutor.example.edu{oauth.CALLBACK_PATH}"
+    assert oauth.oauth_redirect_uri("http://127.0.0.1:47010") == (
+        f"http://127.0.0.1:47010{oauth.CALLBACK_PATH}"
+    )
+    assert oauth.oauth_redirect_uri("http://[::1]:47010") == (
+        f"http://[::1]:47010{oauth.CALLBACK_PATH}"
+    )
+
+
+def test_a_remote_browsing_origin_without_a_public_url_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Audit #73: a request header must not pick where the code is delivered."""
+    monkeypatch.delenv("MYTUTOROS_PUBLIC_URL", raising=False)
+
+    with pytest.raises(oauth.OAuthPublicUrlError, match="MYTUTOROS_PUBLIC_URL"):
+        oauth.oauth_redirect_uri("https://evil.example")
+
+
+@pytest.mark.parametrize(
+    "configured",
+    [
+        "tutor.example.edu",
+        "ftp://tutor.example.edu",
+        "https://user:pass@tutor.example.edu",
+        "https://tutor.example.edu/?next=1",
+        "https://tutor.example.edu/#fragment",
+    ],
+)
+def test_a_configured_public_url_must_be_an_absolute_http_origin(
+    monkeypatch: pytest.MonkeyPatch, configured: str
+) -> None:
+    monkeypatch.setenv("MYTUTOROS_PUBLIC_URL", configured)
+
+    with pytest.raises(oauth.OAuthPublicUrlError, match="MYTUTOROS_PUBLIC_URL"):
+        oauth.oauth_redirect_uri("http://127.0.0.1:47010")
+
+
+def test_no_origin_and_no_config_uses_the_fixed_loopback_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("MYTUTOROS_PUBLIC_URL", raising=False)
+
+    assert oauth.oauth_redirect_uri() == (f"{oauth._DEFAULT_PUBLIC_URL}{oauth.CALLBACK_PATH}")
+
+
+def test_a_configured_path_prefix_is_kept_and_normalised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MYTUTOROS_PUBLIC_URL", "https://public.example/tutor/")
+
+    assert oauth.oauth_redirect_uri("https://evil.example") == (
+        f"https://public.example/tutor{oauth.CALLBACK_PATH}"
     )
 
 
@@ -262,8 +314,8 @@ def test_an_operator_who_states_the_public_url_wins(monkeypatch: pytest.MonkeyPa
 
 
 def test_the_client_registration_declares_exactly_one_redirect(monkeypatch) -> None:
-    monkeypatch.delenv("MYTUTOROS_PUBLIC_URL", raising=False)
-    metadata = oauth.client_metadata(oauth.oauth_redirect_uri("https://x.example"))
+    monkeypatch.setenv("MYTUTOROS_PUBLIC_URL", "https://x.example")
+    metadata = oauth.client_metadata(oauth.oauth_redirect_uri("https://evil.example"))
 
     assert [str(uri) for uri in metadata.redirect_uris] == [
         f"https://x.example{oauth.CALLBACK_PATH}"
