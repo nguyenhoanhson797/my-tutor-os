@@ -1734,7 +1734,7 @@ async def test_kimi_echoed_user_lines_are_dropped() -> None:
 # ---- opencode family: bus event mapping + prompt body -------------------------
 
 
-async def _drive_opencode(events, *, auto_approve=False):
+async def _drive_opencode(events, *, auto_approve=False, extra_args=None):
     from mytutoros.services.subagent.opencode_family import OpencodeBackend
 
     backend = OpencodeBackend()
@@ -1744,7 +1744,7 @@ async def _drive_opencode(events, *, auto_approve=False):
     async def emit(kind, text, raw, meta=None):
         emitted.append((kind, text, meta or {}))
 
-    config = BackendConfig(auto_approve=auto_approve)
+    config = BackendConfig(auto_approve=auto_approve, extra_args=list(extra_args or []))
     for ev in events:
         await backend._handle_bus_event(ev, "ses_1", state, emit, None, config)
     return state, emitted
@@ -1868,6 +1868,11 @@ async def test_opencode_permission_asked_is_answered_and_logged() -> None:
 
     _, rejected = await _drive_opencode([ask], auto_approve=False)
     assert "rejected" in rejected[0][1]
+
+    # Audit #81: the tutor no-tools profile (``--tools`` in extra_args)
+    # rejects every ask even when a stored config enabled auto-approve.
+    _, tutor_rejected = await _drive_opencode([ask], auto_approve=True, extra_args=["--tools", ""])
+    assert "rejected" in tutor_rejected[0][1]
 
 
 @pytest.mark.asyncio

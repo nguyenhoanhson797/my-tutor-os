@@ -80,7 +80,9 @@ MAX_TEXT = 2000
 #: ``policy_blocked``, ``provider_guard``, ``not_available`` and
 #: ``sign_in_unknown`` come from ``selectable_for_tutor``; ``unknown_backend``
 #: means the probe no longer reports the saved id; ``disabled`` means the
-#: deployment turned ``PLATFORM_AGENT_BACKENDS_ENABLED`` off after the save.
+#: deployment turned ``PLATFORM_AGENT_BACKENDS_ENABLED`` off after the save;
+#: ``tutor_profile_unsupported`` means the driver cannot verifiably enforce
+#: the pinned no-tools tutor profile (audit #60).
 REFUSED_CODE = "backend_refused"
 #: The backend started and failed (a CLI crash, or no answer text).
 FAILED_CODE = "cli_backend_failed"
@@ -325,6 +327,10 @@ async def run_backend_turn(
     driver = (get_backend or _registry_get_backend)(backend_id)
     if driver is None:
         return _refused("unknown_backend")
+    if not getattr(driver, "honors_tutor_no_tools", True):
+        # Audit #60: never hand the pinned no-tools tutor profile to a
+        # driver that cannot verifiably enforce it — refuse closed.
+        return _refused("tutor_profile_unsupported")
 
     if record is not None:
         record(
@@ -359,6 +365,9 @@ async def run_backend_turn(
         permission_mode=TUTOR_PERMISSION_MODE,
         system_prompt=TUTOR_SYSTEM_PROMPT,
         extra_args=list(TUTOR_EXTRA_ARGS),
+        # Pin explicitly (audit #81): a future dataclass-default change
+        # must not silently turn tutor permission asks into auto-approvals.
+        auto_approve=False,
     )
     working_dir = tempfile.mkdtemp(prefix="mtos-cli-turn-")
     try:
