@@ -29,6 +29,7 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from mytutoros.multi_user.paths import current_owner_id
@@ -185,13 +186,12 @@ async def authorize_server(name: str, request: Request) -> dict[str, Any]:
             detail={"code": "mcp.not_oauth", "message": t("mcp.not_oauth")},
         )
     try:
+        redirect_uri = oauth.oauth_redirect_uri(_request_origin(request))
         url = await oauth.begin_authorization(
             server_url=cfg.url,
             server_name=name,
             owner_id=owner,
-            # The origin the person is actually browsing, so the redirect comes
-            # back somewhere their browser can reach without any configuration.
-            redirect_uri=oauth.oauth_redirect_uri(_request_origin(request)),
+            redirect_uri=redirect_uri,
         )
     except Exception as exc:
         logger.warning("could not start MCP OAuth for %s/%s", owner, name, exc_info=True)
@@ -202,12 +202,30 @@ async def authorize_server(name: str, request: Request) -> dict[str, Any]:
                 "message": describe_connect_failure(exc),
             },
         ) from exc
-    return {"authorize_url": url}
+    # Bind the callback to the browser that started this flow: `state` travels
+    # through the provider and is observable, so it cannot be the only proof
+    # (audit #74). `begin_authorization` refuses a URL that carries no state.
+    state = oauth.state_from(url)
+    response = JSONResponse({"authorize_url": url})
+    response.set_cookie(
+        key=oauth.binding_cookie_name(state),
+        value=oauth.binding_value(state),
+        max_age=int(oauth.FLOW_TIMEOUT_S),
+        path=oauth.CALLBACK_PATH,
+        httponly=True,
+        samesite="lax",
+        secure=redirect_uri.startswith("https://"),
+    )
+    return response
 
 
 @router.get("/oauth/callback")
 async def oauth_callback(
-    code: str = "", state: str = "", error: str = "", error_description: str = ""
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+    error_description: str = "",
 ) -> Response:
     """Where the authorization server sends the browser back.
 
@@ -215,15 +233,35 @@ async def oauth_callback(
     clicked Approve on somebody else's site. It answers with a small page that
     says what happened and closes itself.
 
-    An unknown ``state`` completes nothing — see ``complete_authorization``.
+    Completing a flow needs the per-flow binding cookie minted when it started:
+    ``state`` alone is visible in the provider's URL, so matching on it alone
+    would let one person's redirect complete another's consent (audit #74). A
+    callback that cannot prove the binding consumes nothing and leaves the flow
+    to expire; a verified callback — success or provider error — consumes it and
+    clears this flow's cookie, so a replay completes nothing.
     """
-    if error:
-        return _callback_page(False, error_description or error)
-    if not code or not state:
+    if not state:
         return _callback_page(False, t("mcp.oauth_callback_incomplete"))
+    secure = _request_origin(request).startswith("https://")
+    cookie_name = oauth.binding_cookie_name(state)
+    bound = oauth.verify_binding(state, request.cookies.get(cookie_name, ""))
+    if error:
+        if bound:
+            oauth.discard_authorization(state)
+        return _callback_page(False, error_description or error, forget=cookie_name, secure=secure)
+    if not code:
+        return _callback_page(
+            False, t("mcp.oauth_callback_incomplete"), forget=cookie_name, secure=secure
+        )
+    if not bound:
+        return _callback_page(
+            False, t("mcp.oauth_callback_unknown"), forget=cookie_name, secure=secure
+        )
     if not oauth.complete_authorization(state, code):
-        return _callback_page(False, t("mcp.oauth_callback_unknown"))
-    return _callback_page(True, "")
+        return _callback_page(
+            False, t("mcp.oauth_callback_unknown"), forget=cookie_name, secure=secure
+        )
+    return _callback_page(True, "", forget=cookie_name, secure=secure)
 
 
 def _request_origin(request: Request) -> str:
@@ -234,8 +272,13 @@ def _request_origin(request: Request) -> str:
     return f"{proto}://{host}" if host else ""
 
 
-def _callback_page(ok: bool, message: str) -> Response:
-    """A minimal self-closing page. No app shell — this tab is disposable."""
+def _callback_page(ok: bool, message: str, *, forget: str = "", secure: bool = False) -> Response:
+    """A minimal self-closing page. No app shell — this tab is disposable.
+
+    *forget* names the flow cookie to clear on this exit (one-time use); the
+    deletion repeats the attributes the cookie was set with so browsers remove
+    it rather than keep a stale copy.
+    """
     title = t("mcp.oauth_done") if ok else t("mcp.oauth_failed")
     detail = "" if ok else f"<p class='d'>{html.escape(message)}</p>"
     body = f"""<!doctype html><meta charset="utf-8">
@@ -249,7 +292,16 @@ def _callback_page(ok: bool, message: str) -> Response:
 </style>
 <div class="c"><p>{html.escape(title)}</p>{detail}
 <script>setTimeout(function(){{window.close()}},{1200 if ok else 6000})</script></div>"""
-    return Response(content=body, media_type="text/html", status_code=200 if ok else 400)
+    response = Response(content=body, media_type="text/html", status_code=200 if ok else 400)
+    if forget:
+        response.delete_cookie(
+            key=forget,
+            path=oauth.CALLBACK_PATH,
+            httponly=True,
+            samesite="lax",
+            secure=secure,
+        )
+    return response
 
 
 @router.post("/servers/{name}/test")

@@ -395,3 +395,162 @@ def test_testing_a_draft_writes_nothing(client: TestClient, tmp_path: Path) -> N
     assert response.status_code == 200
     assert not (tmp_path / "data" / "system" / "user-mcp" / "u_ada.json").exists()
     _ = manager_module
+
+
+# ── the OAuth callback binding (audit #74) ────────────────────────────────
+
+
+def _oauth_server() -> dict[str, Any]:
+    return {
+        "config": {"url": "https://mcp.example.com/mcp", "auth": "oauth"},
+        "secrets": {},
+    }
+
+
+def _fake_begin(url: str):
+    async def _begin(**kwargs: Any) -> str:
+        return url
+
+    return _begin
+
+
+def _start_flow(client: TestClient, monkeypatch: pytest.MonkeyPatch, url: str) -> tuple[str, Any]:
+    """Register an oauth server and start one flow; return its cookie name."""
+    monkeypatch.setenv("MYTUTOROS_PUBLIC_URL", "http://127.0.0.1:47010")
+    monkeypatch.setattr(space_mcp.oauth, "begin_authorization", _fake_begin(url))
+    client.put("/api/space/mcp/servers/notion", json=_oauth_server())
+    response = client.post("/api/space/mcp/servers/notion/authorize")
+    assert response.status_code == 200, response.text
+    name = space_mcp.oauth.binding_cookie_name(space_mcp.oauth.state_from(url))
+    return name, response
+
+
+def test_authorize_mints_a_per_flow_binding_cookie(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = "https://provider.example/authorize?client_id=x&state=state-a"
+
+    name, response = _start_flow(client, monkeypatch, url)
+
+    header = response.headers["set-cookie"]
+    lowered = header.lower()
+    assert header.startswith(f"{name}=")
+    assert space_mcp.oauth.binding_value("state-a") in header
+    assert "httponly" in lowered
+    assert "samesite=lax" in lowered
+    assert f"path={space_mcp.oauth.CALLBACK_PATH}".lower() in lowered
+    assert "max-age=600" in lowered
+    assert "secure" not in lowered
+    assert client.cookies.get(name) == space_mcp.oauth.binding_value("state-a")
+
+
+def test_the_binding_cookie_is_secure_behind_https(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MYTUTOROS_PUBLIC_URL", "https://tutor.example")
+    monkeypatch.setattr(
+        space_mcp.oauth,
+        "begin_authorization",
+        _fake_begin("https://provider.example/authorize?state=state-s"),
+    )
+    client.put("/api/space/mcp/servers/notion", json=_oauth_server())
+
+    response = client.post("/api/space/mcp/servers/notion/authorize")
+
+    assert response.status_code == 200, response.text
+    assert "secure" in response.headers["set-cookie"].lower()
+
+
+def test_two_tabs_starting_at_once_keep_separate_bindings(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One fixed cookie name would let the second authorize clobber the first."""
+    monkeypatch.setenv("MYTUTOROS_PUBLIC_URL", "http://127.0.0.1:47010")
+    urls = iter(
+        [
+            "https://provider.example/authorize?state=state-a",
+            "https://provider.example/authorize?state=state-b",
+        ]
+    )
+
+    async def _begin(**kwargs: Any) -> str:
+        return next(urls)
+
+    monkeypatch.setattr(space_mcp.oauth, "begin_authorization", _begin)
+    client.put("/api/space/mcp/servers/notion", json=_oauth_server())
+
+    assert client.post("/api/space/mcp/servers/notion/authorize").status_code == 200
+    assert client.post("/api/space/mcp/servers/notion/authorize").status_code == 200
+
+    name_a = space_mcp.oauth.binding_cookie_name("state-a")
+    name_b = space_mcp.oauth.binding_cookie_name("state-b")
+    assert name_a != name_b
+    assert client.cookies.get(name_a) == space_mcp.oauth.binding_value("state-a")
+    assert client.cookies.get(name_b) == space_mcp.oauth.binding_value("state-b")
+
+
+def test_a_callback_must_present_its_binding_and_only_then_consumes(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    completed: list[tuple[str, str]] = []
+
+    def _complete(state: str, code: str) -> bool:
+        completed.append((state, code))
+        return True
+
+    monkeypatch.setattr(space_mcp.oauth, "complete_authorization", _complete)
+    name, _ = _start_flow(client, monkeypatch, "https://provider.example/authorize?state=state-a")
+    value = client.cookies.get(name)
+    assert value
+
+    client.cookies.delete(name, path=space_mcp.oauth.CALLBACK_PATH)
+    no_cookie = client.get(
+        "/api/space/mcp/oauth/callback", params={"state": "state-a", "code": "code-1"}
+    )
+    assert no_cookie.status_code == 400
+    assert completed == [], "a callback with no binding consumes nothing"
+
+    client.cookies.set(name, "0" * len(value), path=space_mcp.oauth.CALLBACK_PATH)
+    wrong = client.get(
+        "/api/space/mcp/oauth/callback", params={"state": "state-a", "code": "code-1"}
+    )
+    assert wrong.status_code == 400
+    assert completed == [], "a wrong binding consumes nothing"
+
+    client.cookies.set(name, value, path=space_mcp.oauth.CALLBACK_PATH)
+    ok = client.get("/api/space/mcp/oauth/callback", params={"state": "state-a", "code": "code-1"})
+    assert ok.status_code == 200
+    assert completed == [("state-a", "code-1")]
+    cleared = ok.headers["set-cookie"].lower()
+    assert cleared.startswith(f"{name}=")
+    assert "max-age=0" in cleared, "the flow cookie is single use"
+
+
+def test_a_provider_error_with_the_binding_ends_the_flow(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    discarded: list[str] = []
+
+    def _discard(state: str) -> bool:
+        discarded.append(state)
+        return True
+
+    monkeypatch.setattr(space_mcp.oauth, "discard_authorization", _discard)
+    name, _ = _start_flow(client, monkeypatch, "https://provider.example/authorize?state=state-e")
+    value = client.cookies.get(name)
+
+    client.cookies.delete(name, path=space_mcp.oauth.CALLBACK_PATH)
+    unbound = client.get(
+        "/api/space/mcp/oauth/callback",
+        params={"state": "state-e", "error": "access_denied", "error_description": "no"},
+    )
+    assert unbound.status_code == 400
+    assert discarded == [], "an unbound error callback cannot cancel the flow"
+
+    client.cookies.set(name, value, path=space_mcp.oauth.CALLBACK_PATH)
+    bound = client.get(
+        "/api/space/mcp/oauth/callback", params={"state": "state-e", "error": "access_denied"}
+    )
+    assert bound.status_code == 400
+    assert discarded == ["state-e"]
+    assert "max-age=0" in bound.headers["set-cookie"].lower()
