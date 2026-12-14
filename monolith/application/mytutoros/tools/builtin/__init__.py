@@ -1723,7 +1723,7 @@ class GithubTool(_PromptHintsMixin, BaseTool):
     underlying call gracefully reports "gh unavailable" when the CLI
     isn't installed on the server."""
 
-    _ALLOWED_QUERY_TYPES = ("pr", "issue", "run", "repo", "api")
+    _ALLOWED_QUERY_TYPES = ("pr", "issue", "run", "repo")
 
     def get_definition(self) -> ToolDefinition:
         return ToolDefinition(
@@ -1737,16 +1737,15 @@ class GithubTool(_PromptHintsMixin, BaseTool):
                 ToolParameter(
                     name="query_type",
                     type="string",
-                    description=("One of 'pr', 'issue', 'run', 'repo', 'api'."),
-                    enum=list(_ALLOWED_QUERY_TYPES := ("pr", "issue", "run", "repo", "api")),
+                    description=("One of 'pr', 'issue', 'run', 'repo'."),
+                    enum=list(self._ALLOWED_QUERY_TYPES),
                 ),
                 ToolParameter(
                     name="target",
                     type="string",
                     description=(
-                        "owner/repo[#number] or full URL for pr/issue; "
-                        "owner/repo for run/repo; gh-api relative path "
-                        "for api."
+                        "owner/repo[#number] or github.com URL for "
+                        "pr/issue; owner/repo for run/repo."
                     ),
                 ),
             ],

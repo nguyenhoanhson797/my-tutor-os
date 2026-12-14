@@ -142,19 +142,131 @@ async def test_run_argv_uses_list_subcommand() -> None:
 
 
 @pytest.mark.asyncio
-async def test_api_argv_does_not_set_method() -> None:
-    """`gh api` defaults to GET; we never pass --method so the tool
-    can't be coerced into a mutating call by creative ``target``s."""
+async def test_api_query_type_removed() -> None:
+    """Audit #86/#87: the generic ``gh api`` passthrough is gone — it let
+    any caller GET arbitrary endpoints under the server's gh credentials."""
     record: list[list[str]] = []
-    await run_github_query(
+    outcome = await run_github_query(
         query_type="api",
         target="repos/owner/repo/issues",
         gh_available=lambda: True,
         command_runner=_runner(stdout="[]", record=record),
     )
-    assert "--method" not in record[0]
-    assert "-X" not in record[0]
-    assert record[0][0:2] == ["gh", "api"]
+    assert outcome.ok is False
+    assert "Unsupported query_type" in outcome.error
+    assert record == []
+
+
+# ---------------------------------------------------------------------------
+# Target validation (audit #87: argument injection + unrestricted paths)
+# ---------------------------------------------------------------------------
+
+_BAD_TARGETS_PR = [
+    "-X",
+    "--json=title",
+    "-h",
+    "-owner/repo#1",
+    "owner/repo#1 --web",
+    "owner/repo#1\n--json title",
+    "../etc/passwd",
+    "owner",
+    "owner/repo/extra",
+    "owner//repo",
+    "owner/repo#abc",
+    "owner/repo#",
+    "owner/repo#0",
+    "https://evil.example/owner/repo/pull/1",
+    "http://github.com/owner/repo/pull/1",
+    "https://github.com/owner/repo/issues/1",  # wrong kind for pr
+    "https://github.com/owner/repo/pull/1?tab=files",
+    "owner/repo/pull/1",
+    "/owner/repo#1",
+    "owner name/repo#1",
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("target", _BAD_TARGETS_PR)
+async def test_pr_rejects_invalid_targets(target: str) -> None:
+    record: list[list[str]] = []
+    outcome = await run_github_query(
+        query_type="pr",
+        target=target,
+        gh_available=lambda: True,
+        command_runner=_runner(stdout="{}", record=record),
+    )
+    assert outcome.ok is False
+    assert "Invalid target" in outcome.error
+    assert record == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "target",
+    ["-x", "--repo=evil/x", "owner", "a/b/c", "https://github.com/a/b/pull/1", "a//b"],
+)
+async def test_run_and_repo_reject_invalid_targets(target: str) -> None:
+    for q in ("run", "repo"):
+        record: list[list[str]] = []
+        outcome = await run_github_query(
+            query_type=q,
+            target=target,
+            gh_available=lambda: True,
+            command_runner=_runner(stdout="{}", record=record),
+        )
+        assert outcome.ok is False, (q, target)
+        assert record == [], (q, target)
+
+
+@pytest.mark.asyncio
+async def test_pr_url_target_is_normalized() -> None:
+    record: list[list[str]] = []
+    outcome = await run_github_query(
+        query_type="pr",
+        target="https://github.com/My-Org/my_repo.js/pull/42",
+        gh_available=lambda: True,
+        command_runner=_runner(stdout="{}", record=record),
+    )
+    assert outcome.ok is True
+    assert record[0][3] == "My-Org/my_repo.js#42"
+
+
+@pytest.mark.asyncio
+async def test_issue_url_target_is_normalized() -> None:
+    record: list[list[str]] = []
+    await run_github_query(
+        query_type="issue",
+        target="https://github.com/owner/repo/issues/7/",
+        gh_available=lambda: True,
+        command_runner=_runner(stdout="{}", record=record),
+    )
+    assert record[0][3] == "owner/repo#7"
+
+
+@pytest.mark.asyncio
+async def test_repo_url_target_is_normalized() -> None:
+    record: list[list[str]] = []
+    outcome = await run_github_query(
+        query_type="repo",
+        target="https://github.com/owner/repo",
+        gh_available=lambda: True,
+        command_runner=_runner(stdout="{}", record=record),
+    )
+    assert outcome.ok is True
+    assert record[0][3] == "owner/repo"
+
+
+@pytest.mark.asyncio
+async def test_issue_rejects_pr_url() -> None:
+    record: list[list[str]] = []
+    outcome = await run_github_query(
+        query_type="issue",
+        target="https://github.com/owner/repo/pull/1",
+        gh_available=lambda: True,
+        command_runner=_runner(stdout="{}", record=record),
+    )
+    assert outcome.ok is False
+    assert record == []
 
 
 # ---------------------------------------------------------------------------
