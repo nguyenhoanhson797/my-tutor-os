@@ -217,11 +217,13 @@ def serve(
         # must reach the same worker; a callback served elsewhere fails closed
         # with a 400. Keep workers=1 or move the flow store to a shared store
         # before scaling out (M1 successor of audit #74).
-        console.print(
-            "[yellow]Warning:[/] backend_workers>1: MCP OAuth consent flows are "
-            "process-local; authorize and callback must reach the same worker or the "
+        print(
+            "WARNING: backend_workers=%s: MCP OAuth consent flows are process-local. "
+            "Authorize and callback must reach the same worker, otherwise the "
             "callback fails closed with HTTP 400. Keep workers=1, or move the MCP "
-            "OAuth flow store to a shared store before scaling out."
+            "OAuth flow store to a shared store before scaling out." % backend_workers,
+            file=sys.stderr,
+            flush=True,
         )
 
     # Fail-closed bind gate (audit F-717de074a6 successor, same helpers as
