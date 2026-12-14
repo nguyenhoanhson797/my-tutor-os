@@ -58,6 +58,9 @@ from .workspace_preferences import upgrade_workspace_preferences
 
 logger = logging.getLogger(__name__)
 
+#: Key in ``store_meta`` naming the account that owns this database file.
+_STORE_OWNER_KEY = "owner_id"
+
 
 def _json_dumps(value: Any) -> str:
     # default=str: a single non-serializable object inside an event payload
@@ -268,7 +271,7 @@ class QuestionBankQuery:
 class SQLiteSessionStore:
     """Persist unified chat sessions and messages in a SQLite database."""
 
-    def __init__(self, db_path: Path | None = None) -> None:
+    def __init__(self, db_path: Path | None = None, *, claim_owner: bool = True) -> None:
         path_service = get_path_service()
         self.db_path = db_path or path_service.get_chat_history_db()
         ensure_private_directory(self.db_path.parent)
@@ -276,7 +279,56 @@ class SQLiteSessionStore:
         self._lock = asyncio.Lock()
         with _migration_lock(self.db_path):
             self._initialize()
+        # The database belongs to one account. In the supported layout that is
+        # also true of its directory, but a deployment that points several
+        # accounts at one file has no other per-row owner to check: the claim
+        # makes the first account the only one the turn lifecycle will serve
+        # (audit #80). ``claim_owner=False`` is only for explicit-scope callers
+        # that read a database on another account's behalf (partner bank,
+        # platform turns); they must not overwrite the claim.
+        self.captured_owner_id = ""
+        self.refresh_owner(self._request_owner_id() if claim_owner else "")
         ensure_private_file(self.db_path)
+
+    @staticmethod
+    def _request_owner_id() -> str:
+        """The authenticated account asking right now, or ``""`` in AUTH-off mode."""
+        from mytutoros.multi_user.context import auth_enabled, get_current_user_or_none
+
+        if not auth_enabled():
+            return ""
+        user = get_current_user_or_none()
+        return str(user.id) if user is not None else ""
+
+    def _read_owner(self) -> str:
+        try:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT value FROM store_meta WHERE key = ?", (_STORE_OWNER_KEY,)
+                ).fetchone()
+        except sqlite3.Error:
+            return ""
+        return str(row["value"]) if row is not None else ""
+
+    def _claim_owner(self, owner_id: str) -> str:
+        """First claim wins; later callers only read the recorded account."""
+        try:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT OR IGNORE INTO store_meta (key, value) VALUES (?, ?)",
+                    (_STORE_OWNER_KEY, owner_id),
+                )
+                row = conn.execute(
+                    "SELECT value FROM store_meta WHERE key = ?", (_STORE_OWNER_KEY,)
+                ).fetchone()
+        except sqlite3.Error:
+            return ""
+        return str(row["value"]) if row is not None else ""
+
+    def refresh_owner(self, owner_id: str) -> str:
+        """Bind this store to *owner_id* when unclaimed, then read the claim."""
+        self.captured_owner_id = self._claim_owner(owner_id) if owner_id else self._read_owner()
+        return self.captured_owner_id
 
     def _migrate_legacy_db(self, path_service) -> None:
         """Move the legacy ``data/chat_history.db`` into ``data/user/`` once."""
@@ -317,6 +369,14 @@ class SQLiteSessionStore:
                     compressed_summary TEXT DEFAULT '',
                     summary_up_to_msg_id INTEGER DEFAULT 0,
                     preferences_json TEXT DEFAULT '{}'
+                );
+
+                -- One row names the account that owns this database file
+                -- (audit #80). SQLite has no per-row user column; the claim is
+                -- what stops a shared file from serving a foreign turn id.
+                CREATE TABLE IF NOT EXISTS store_meta (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
                 );
 
                 CREATE TABLE IF NOT EXISTS messages (
@@ -4743,7 +4803,15 @@ def get_sqlite_session_store() -> SQLiteSessionStore:
     key = str(db_path)
     if key not in _instances:
         _instances[key] = SQLiteSessionStore(db_path=db_path)
-    return _instances[key]
+    store = _instances[key]
+    if not store.captured_owner_id:
+        # An explicit-scope caller may have created the instance without a
+        # claim; the account now asking owns the path it resolved, so claim it
+        # before the lifecycle gate sees this store (audit #80).
+        owner = store._request_owner_id()
+        if owner:
+            store.refresh_owner(owner)
+    return store
 
 
 def get_sqlite_session_store_for(path_service: Any) -> SQLiteSessionStore:
@@ -4752,11 +4820,15 @@ def get_sqlite_session_store_for(path_service: Any) -> SQLiteSessionStore:
     Partner turns run inside the partner's synthetic scope but record question
     bank entries into the learner-facing bank; the target scope's path service
     resolves its chat-history db, and instances stay cached per resolved path.
+
+    These callers act on another account's database on purpose, so they never
+    claim it as their own: the first human owner of the file keeps the claim
+    the turn lifecycle checks (audit #80).
     """
     db_path = path_service.get_chat_history_db().resolve()
     key = str(db_path)
     if key not in _instances:
-        _instances[key] = SQLiteSessionStore(db_path=db_path)
+        _instances[key] = SQLiteSessionStore(db_path=db_path, claim_owner=False)
     return _instances[key]
 
 

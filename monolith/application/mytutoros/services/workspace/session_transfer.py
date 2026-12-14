@@ -24,8 +24,11 @@ def transfer_sessions(
         return 0
     from mytutoros.services.session.sqlite_store import SQLiteSessionStore
 
-    SQLiteSessionStore(source)
-    SQLiteSessionStore(destination)
+    # Schema preparation only: both files belong to other accounts, so this
+    # transfer must not claim either one (audit #80). The destination owner
+    # claims its own database on first use.
+    SQLiteSessionStore(source, claim_owner=False)
+    SQLiteSessionStore(destination, claim_owner=False)
     conn = sqlite3.connect(source, timeout=30)
     conn.row_factory = sqlite3.Row
     try:

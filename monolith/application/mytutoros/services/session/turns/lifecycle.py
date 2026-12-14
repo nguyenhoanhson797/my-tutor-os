@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from mytutoros.core.stream import StreamEvent, StreamEventType
 from mytutoros.services.session.protocol import SessionStoreProtocol
-from mytutoros.services.session.scope import store_scope
+from mytutoros.services.session.scope import store_belongs_to_caller, store_scope
 
 from .._turn_runtime_shared import (
     _coerce_bool,
@@ -307,6 +307,8 @@ class TurnLifecycle:
                 execution.task.cancel()
 
     async def cancel_turn(self, turn_id: str) -> bool:
+        if not store_belongs_to_caller(self.store):
+            return False
         async with self._lock:
             execution = self._executions.get(turn_id)
         if execution is None or execution.task is None or execution.task.done():
@@ -339,6 +341,8 @@ class TurnLifecycle:
         ``False`` when the turn has no inbox (it already ended); the client
         still holds the message and sends it as the next turn.
         """
+        if not store_belongs_to_caller(self.store):
+            return False
         inbox = self._inboxes.get(turn_id)
         if inbox is None:
             return False
@@ -370,6 +374,8 @@ class TurnLifecycle:
         event-loop tick and substitutes the reply into the matching
         ``role=tool`` message.
         """
+        if not store_belongs_to_caller(self.store):
+            return False
         queue = self._reply_queues.get(turn_id)
         if queue is None:
             return False
@@ -382,6 +388,8 @@ class TurnLifecycle:
         turn_id: str,
         after_seq: int = 0,
     ) -> AsyncIterator[dict[str, Any]]:
+        if not store_belongs_to_caller(self.store):
+            return
         backlog = await self.store.get_turn_events(turn_id, after_seq=after_seq)
         last_seq = after_seq
         # Track whether we ever yielded a terminal event (DONE) — if the live
@@ -620,6 +628,8 @@ class TurnLifecycle:
         session_id: str,
         after_seq: int = 0,
     ) -> AsyncIterator[dict[str, Any]]:
+        if not store_belongs_to_caller(self.store):
+            return
         active_turn = await self.store.get_active_turn(session_id)
         if active_turn is None:
             return

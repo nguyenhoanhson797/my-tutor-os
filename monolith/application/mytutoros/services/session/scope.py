@@ -56,4 +56,45 @@ def store_scope(store: Any) -> StoreScope:
     )
 
 
-__all__ = ["StoreScope", "current_owner_id", "pocketbase_scope", "store_scope"]
+def store_owner_id(store: Any) -> str:
+    """The account a store instance is bound to, or ``""`` when unbound.
+
+    PocketBase stores carry their captured :class:`StoreScope`; the SQLite
+    store records the owning account in the database itself (``store_meta``)
+    and exposes it as ``captured_owner_id``. An empty value means the store is
+    not identity-bound: the explicit AUTH-off single-user mode, or an internal
+    caller that named a scope on purpose (audit #80).
+    """
+    explicit = getattr(store, "store_scope", None)
+    if isinstance(explicit, StoreScope):
+        return str(explicit.owner_id or "")
+    return str(getattr(store, "captured_owner_id", "") or "")
+
+
+def store_belongs_to_caller(store: Any) -> bool:
+    """Whether *store* may act for the request identity asking right now.
+
+    This is the turn-lifecycle ownership gate: a store shared between
+    accounts (or a runtime built on top of one) must not accept a turn id it
+    can merely name. Unbound stores and AUTH-off mode keep the historical
+    behaviour.
+    """
+    owner = store_owner_id(store)
+    if not owner:
+        return True
+    from mytutoros.multi_user.context import auth_enabled, get_current_user_or_none
+
+    if not auth_enabled():
+        return True
+    user = get_current_user_or_none()
+    return user is not None and str(user.id) == owner
+
+
+__all__ = [
+    "StoreScope",
+    "current_owner_id",
+    "pocketbase_scope",
+    "store_belongs_to_caller",
+    "store_owner_id",
+    "store_scope",
+]
