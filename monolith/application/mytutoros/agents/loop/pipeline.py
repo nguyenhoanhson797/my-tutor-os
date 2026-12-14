@@ -758,14 +758,17 @@ class AgenticLoopPipeline:
             if level is IsolationLevel.APPLICATION:
                 if is_partner:
                     return True
-                try:
-                    from mytutoros.multi_user.context import get_current_user
+                from mytutoros.multi_user.context import auth_enabled, get_current_user
 
+                try:
                     return bool(get_current_user().is_admin)
                 except Exception:
-                    # Single-user local runtime: APPLICATION isolation is the
-                    # same explicit opt-in posture TutorBot uses for local dev.
-                    return True
+                    # Audit K6 (#101): only the explicit AUTH-off single-user
+                    # mode may fall through to exec here. With authentication
+                    # on, an absent or unreadable identity is treated as
+                    # non-admin instead of riding the synthetic local admin.
+                    # Shares the K5a auth-mode helper so both gates agree.
+                    return not auth_enabled()
             return False
         except Exception:
             logger.warning("exec policy gate failed; disabling exec", exc_info=True)
