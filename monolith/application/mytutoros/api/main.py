@@ -15,9 +15,8 @@ from mytutoros.services.config import (
     ensure_runtime_settings_files,
     export_runtime_settings_to_env,
     load_auth_settings,
-    load_system_settings,
 )
-from mytutoros.services.config.origins import normalize_origins
+from mytutoros.services.config.origins import frontend_cors_allowlist
 from mytutoros.services.path_service import get_path_service
 
 ensure_runtime_settings_files()
@@ -83,23 +82,8 @@ def _build_cors_settings() -> dict[str, object]:
     user's cookie. Every deployment gets explicit localhost origins plus
     ``CORS_ORIGIN(S)``; add your frontend origin there for remote access.
     """
-    system_settings = load_system_settings()
     auth_settings = load_auth_settings()
-    frontend_port = str(system_settings["frontend_port"])
-    extra_origins = normalize_origins(
-        [system_settings["cors_origin"], system_settings["cors_origins"]]
-    )
-    origins = [
-        f"http://localhost:{frontend_port}",
-        f"http://127.0.0.1:{frontend_port}",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:3200",
-        "http://127.0.0.1:3200",
-    ]
-    for origin in extra_origins:
-        if origin not in origins:
-            origins.append(origin)
+    origins = frontend_cors_allowlist()
 
     mode = "explicit"
     return {

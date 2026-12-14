@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import time
+from urllib.parse import urlparse
 
 from fastapi import (
     APIRouter,
@@ -28,6 +29,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from mytutoros.services.config import load_auth_settings
+from mytutoros.services.config.origins import frontend_cors_allowlist
 
 # SameSite=None lets the cookie work when the browser accesses the frontend via
 # 127.0.0.1 and the backend via localhost (different origins on the same machine).
@@ -548,6 +550,30 @@ class _WsAuthFailed:
 ws_auth_failed: _WsAuthFailed = _WsAuthFailed()
 
 
+def _ws_cookie_origin_allowed(ws: WebSocket) -> bool:
+    """Whether a cookie-authenticated WS upgrade came from an allowed origin.
+
+    Browsers attach the ``dt_token`` cookie ambiently on cross-site
+    WebSocket handshakes (``SameSite=None`` when ``cookie_secure`` is on),
+    so a cookie-only upgrade is CSRF-able unless the origin is checked
+    (audit #55/#56). The allowlist is the same explicit frontend list the
+    HTTP CSRF guard uses; a ``Referer`` fallback is normalized to origin
+    form. One tightening over the HTTP guard: browsers always send
+    ``Origin`` on WS handshakes, so a missing ``Origin``/``Referer`` on the
+    cookie path is refused rather than skipped. Explicit credentials
+    (subprotocol/query token) never reach this check — see the call site.
+    """
+    candidate = (ws.headers.get("origin") or ws.headers.get("referer") or "").strip()
+    parsed = urlparse(candidate)
+    if parsed.scheme and parsed.netloc:
+        origin = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+    else:
+        origin = candidate.rstrip("/")
+    if not origin:
+        return False
+    return origin in {str(item).rstrip("/") for item in frontend_cors_allowlist()}
+
+
 async def ws_require_auth(ws: WebSocket) -> _CtxToken | _WsAuthFailed:
     """Authenticate a WebSocket connection and set the user ContextVar.
 
@@ -584,6 +610,17 @@ async def ws_require_auth(ws: WebSocket) -> _CtxToken | _WsAuthFailed:
                 ws.headers.get("sec-websocket-protocol", "")[len("dt.token.") :] or None
             )
         token = protocol_token or cookie_token or query_token
+        # Cookie credentials are ambient (attached by the browser), while
+        # subprotocol/query tokens are presented explicitly by the client
+        # and a cross-site page cannot know the victim token. Only the
+        # cookie path therefore needs the Origin check (CSWSH, #55/#56).
+        if token and cookie_token and not protocol_token:
+            if not _ws_cookie_origin_allowed(ws):
+                logger.warning(
+                    "WebSocket cookie auth rejected: origin outside the frontend allowlist"
+                )
+                await ws.close(code=4403)
+                return ws_auth_failed
         if query_token and not cookie_token and not protocol_token:
             logger.warning(
                 "Deprecated WebSocket query token used (use cookie or "

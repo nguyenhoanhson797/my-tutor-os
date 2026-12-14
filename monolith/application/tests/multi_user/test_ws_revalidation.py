@@ -151,7 +151,12 @@ def test_unified_ws_closes_after_account_disabled_mid_socket(
     app.state.application_container = SimpleNamespace(turns=_Turns())
     app.include_router(unified_ws.router)
     client = TestClient(app)
-    with client.websocket_connect("/ws", headers={"Cookie": f"dt_token={token}"}) as socket:
+    # Browsers always send Origin on WS handshakes; the cookie-path origin
+    # check (audit #55/#56) requires an allowlisted one (localhost:3000 is a
+    # built-in default). TestClient adds no Origin of its own.
+    with client.websocket_connect(
+        "/ws", headers={"Cookie": f"dt_token={token}", "Origin": "http://localhost:3000"}
+    ) as socket:
         socket.send_json({"type": "ping", "protocol_version": "2.0"})
         assert socket.receive_json() == {"type": "pong", "protocol_version": "2.0"}
 
