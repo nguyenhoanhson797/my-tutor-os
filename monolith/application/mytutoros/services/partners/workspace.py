@@ -67,9 +67,48 @@ adapt to the user's level, and value accuracy over speed.
 """
 
 
+_CREDENTIALS_MARKER = ".kb-credentials-v1"
+
+
 def ensure_partner_workspace(partner_id: str) -> Path:
     """Create the full chat-format workspace tree; returns the scope root."""
-    return ensure_scope_workspace(partner_scope(partner_id))
+    root = ensure_scope_workspace(partner_scope(partner_id))
+    _migrate_legacy_kb_credentials(root)
+    return root
+
+
+def _migrate_legacy_kb_credentials(root: Path) -> None:
+    """Move any plaintext connected-KB credentials out of a partner workspace.
+
+    Rows written before audit #58 carried the owner's ``api_key``/``client_id``
+    inline, so an upgraded install keeps leaking one until it is re-provisioned.
+    The primary sweep runs at startup over every workspace, dormant partners
+    included; this per-workspace pass stays as the first line for a partner
+    created after that sweep. The marker makes it idempotent, and a context
+    with no resolvable owner or an unreadable file leaves it unset so the next
+    replacement-scoped touch retries.
+    """
+    kb_root = root / "knowledge_bases"
+    marker = kb_root / _CREDENTIALS_MARKER
+    if marker.exists():
+        return
+
+    from mytutoros.multi_user.paths import current_owner_id
+    from mytutoros.services.rag.kb_credentials import migrate_config_file
+
+    try:
+        owner = current_owner_id()
+    except Exception:
+        return
+
+    if migrate_config_file(kb_root / "kb_config.json", owner) is None:
+        return
+
+    try:
+        kb_root.mkdir(parents=True, exist_ok=True)
+        marker.write_text("1", encoding="utf-8")
+    except OSError:
+        logger.warning("Could not mark partner KB credential migration", exc_info=True)
 
 
 def strip_frontmatter(text: str) -> str:

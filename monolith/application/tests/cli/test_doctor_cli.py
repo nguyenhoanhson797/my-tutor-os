@@ -82,6 +82,7 @@ async def test_local_diagnostics_pass_without_contacting_provider(tmp_path) -> N
         "llm_endpoint": "pass",
         "storage": "pass",
         "rag": "skip",
+        "kb_credentials": "pass",
         "online": "skip",
     }
 

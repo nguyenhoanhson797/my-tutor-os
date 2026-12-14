@@ -5,6 +5,12 @@ returned ``True`` when the caller identity was absent or its lookup raised.
 Only the explicit AUTH-off single-user mode may grant host subprocess exec
 by omission; with authentication on, an absent identity is non-admin. This
 shares the K5a ``auth_enabled()`` helper so the two gates cannot drift.
+
+Audit #58 follow-up (K20): this file's old contract - a partner turn keeps
+the owner's exec authority at APPLICATION - is deliberately changed. A
+partner turn is a different human from the process identity, so without OS
+isolation it may not run host subprocess exec on a multi-user deployment;
+the explicit single-user AUTH-off mode is the only exception.
 """
 
 from __future__ import annotations
@@ -124,12 +130,25 @@ async def test_application_allows_an_admin(pipeline, chat_turn, as_user, monkeyp
 
 
 @pytest.mark.asyncio
-async def test_application_partner_turn_keeps_owner_authority(
-    pipeline, partner_turn, no_current_user, monkeypatch
+async def test_application_partner_turn_is_denied_when_auth_is_on(
+    pipeline, partner_turn, no_current_user, monkeypatch, caplog
 ) -> None:
-    """A partner turn is the admin owner's extension, per the gate's contract."""
+    """#58 follow-up: no host exec for a partner without OS isolation."""
     _patch_level(monkeypatch, IsolationLevel.APPLICATION)
     _set_auth_enabled(monkeypatch, True)
+
+    assert await pipeline._exec_allowed(partner_turn) is False
+    assert "MYTUTOROS_SANDBOX_RUNNER_URL" in caplog.text
+    assert "MYTUTOROS_SANDBOX_ALLOW_SUBPROCESS" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_application_partner_turn_allowed_only_in_auth_off_mode(
+    pipeline, partner_turn, no_current_user, monkeypatch
+) -> None:
+    """The single-user local install keeps its documented subprocess path."""
+    _patch_level(monkeypatch, IsolationLevel.APPLICATION)
+    _set_auth_enabled(monkeypatch, False)
     assert await pipeline._exec_allowed(partner_turn) is True
 
 

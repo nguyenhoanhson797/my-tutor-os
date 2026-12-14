@@ -19,6 +19,8 @@ def test_lightrag_server_is_a_connected_type() -> None:
 
 
 def test_register_writes_pointer(tmp_path) -> None:
+    from mytutoros.services.rag.provider_binding import load_kb_config_entry
+
     manager = KnowledgeBaseManager(base_dir=str(tmp_path / "kbs"))
 
     entry = manager.register_lightrag_server_kb(
@@ -31,12 +33,17 @@ def test_register_writes_pointer(tmp_path) -> None:
     assert entry["type"] == LIGHTRAG_SERVER_KB_TYPE
     assert entry["rag_provider"] == "lightrag-server"
     assert entry["server_url"] == "http://localhost:9621"  # trailing slash trimmed
-    assert entry["api_key"] == "secret"
+    # The key lives in the owner-private store; the row keeps only a reference.
+    assert "api_key" not in entry
+    assert entry["credentials"]["ref"].startswith("kc_")
     assert entry["search_mode"] == "mix"
     assert entry["status"] == "ready"
     assert entry["needs_reindex"] is False
     # No KB folder is created under base_dir.
     assert not (manager.base_dir / "Remote").exists()
+
+    resolved = load_kb_config_entry(manager.base_dir, "Remote")
+    assert resolved["api_key"] == "secret"
 
 
 def test_register_rejects_missing_url(tmp_path) -> None:

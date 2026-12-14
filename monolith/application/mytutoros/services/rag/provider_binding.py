@@ -17,16 +17,26 @@ from mytutoros.services.rag.factory import DEFAULT_PROVIDER, normalize_provider_
 
 
 def load_kb_config_entry(kb_base_dir: str | Path, kb_name: str) -> dict[str, Any]:
-    """Return the raw ``kb_config.json`` entry for ``kb_name``, if present."""
+    """Return the ``kb_config.json`` entry for ``kb_name`` with credentials resolved.
+
+    The row keeps only an owner-private reference (see
+    :mod:`mytutoros.services.rag.kb_credentials`), so this seam fills the
+    credential fields back in server-side. Retrieval callers already expect a
+    plain ``api_key``/``client_id`` here; no workspace file holds the value.
+    """
     config_path = Path(kb_base_dir) / "kb_config.json"
     if not config_path.exists():
         return {}
     try:
         with open(config_path, encoding="utf-8") as handle:
             entry = json.load(handle).get("knowledge_bases", {}).get(kb_name, {})
-        return entry if isinstance(entry, dict) else {}
     except Exception:
         return {}
+    if not isinstance(entry, dict):
+        return {}
+    from .kb_credentials import resolve_credentials
+
+    return resolve_credentials(kb_name, entry)
 
 
 def load_metadata_provider(kb_base_dir: str | Path, kb_name: str) -> str | None:

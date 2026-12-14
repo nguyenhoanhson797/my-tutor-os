@@ -21,6 +21,10 @@ async def test_startup_data_migrations_run_legacy_then_workspace_upgrade(monkeyp
     container.migrate_all_legacy_chats = migrate_legacy  # type: ignore[method-assign]
     container.migrate_all_workspace_preferences = migrate_workspace  # type: ignore[method-assign]
     monkeypatch.setattr(container, "_local_users", lambda: [])
+    monkeypatch.setattr(
+        "mytutoros.services.rag.kb_credentials.sweep_legacy_credentials",
+        lambda: [{"migrated": 4}],
+    )
 
     reports = await container.run_startup_data_migrations()
 
@@ -30,4 +34,5 @@ async def test_startup_data_migrations_run_legacy_then_workspace_upgrade(monkeyp
         "workspace_preferences": [{"migrated": 3}],
         "book_chats": [],
         "workspace_data": [],
+        "kb_credentials": [{"migrated": 4}],
     }

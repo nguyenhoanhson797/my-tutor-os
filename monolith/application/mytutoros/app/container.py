@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import os
 import socket
 from typing import Any
@@ -27,6 +28,8 @@ from mytutoros.services.session.scope import store_scope
 from mytutoros.services.session.turn_runtime import TurnRuntimeManager
 
 from .service import TurnApplicationService
+
+logger = logging.getLogger(__name__)
 
 
 class StoreProvider:
@@ -369,6 +372,15 @@ class ApplicationContainer:
                 except WorkspaceError as exc:
                     reports.append({"user_id": user.id, "skipped": str(exc)})
         result["workspace_data"] = reports
+        try:
+            from mytutoros.services.rag.kb_credentials import sweep_legacy_credentials
+
+            result["kb_credentials"] = await asyncio.to_thread(sweep_legacy_credentials)
+        except Exception:
+            # A failed sweep must not stop the app; it leaves the rows in place
+            # and the doctor check reports them.
+            logger.exception("Connected-KB credential migration failed")
+            result["kb_credentials"] = [{"error": "migration failed"}]
         return result
 
     async def runtime_report(self) -> dict[str, Any]:
