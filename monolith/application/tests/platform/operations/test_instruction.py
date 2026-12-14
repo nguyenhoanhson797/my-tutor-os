@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 
 from mytutoros.platform.context import ActorContext
 from mytutoros.platform.courses.models import CourseDraft, CourseRelease, ReleaseAnswer
@@ -11,6 +12,7 @@ from mytutoros.platform.identity.service import signup
 from mytutoros.platform.learning.models import Enrollment
 from mytutoros.platform.operations.instruction import classify_instruction, guard_release
 from mytutoros.platform.operations.models import InstructionDisposition
+from mytutoros.platform.search.models import CourseSearchDocument
 
 
 def test_pending_and_takedown_deny_retained_content_exception(pg_factory):
@@ -21,6 +23,7 @@ def test_pending_and_takedown_deny_retained_content_exception(pg_factory):
             ReleaseAnswer,
             Enrollment,
             InstructionDisposition,
+            CourseSearchDocument,
         ]:
             model.__table__.create(session.connection(), checkfirst=True)
         owner, source = signup(
@@ -57,6 +60,14 @@ def test_pending_and_takedown_deny_retained_content_exception(pg_factory):
                     release_id=release.id,
                 ),
                 InstructionDisposition(release_id=release.id, subject_id=owner.id),
+                CourseSearchDocument(
+                    tenant_id=source.id,
+                    course_id=draft.id,
+                    release_id=release.id,
+                    lesson_id=uuid4(),
+                    block_id=uuid4(),
+                    body="suppressed passage",
+                ),
             ]
         )
         owner.deleted_at = utcnow()
@@ -72,11 +83,23 @@ def test_pending_and_takedown_deny_retained_content_exception(pg_factory):
             classify_instruction(session, actor, release.id, "retained_instruction")
         classify_instruction(session, operator, release.id, "retained_instruction")
         assert guard_release(session, actor, release)
+        assert (
+            session.scalar(
+                select(CourseSearchDocument).where(CourseSearchDocument.release_id == release.id)
+            )
+            is not None
+        )
         with pytest.raises(PlatformError):
             guard_release(session, operator, release)
         with pytest.raises(PlatformError):
             guard_release(session, actor, release, action="release.export")
         classify_instruction(session, operator, release.id, "takedown")
+        assert (
+            session.scalar(
+                select(CourseSearchDocument).where(CourseSearchDocument.release_id == release.id)
+            )
+            is None
+        )
         with pytest.raises(PlatformError):
             guard_release(session, actor, release)
         with pytest.raises(PlatformError):

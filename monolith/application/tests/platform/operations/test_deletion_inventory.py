@@ -20,7 +20,7 @@ from mytutoros.platform.agent.models import (
     ProviderProfile,
 )
 from mytutoros.platform.context import ActorContext
-from mytutoros.platform.courses.models import CourseDraft
+from mytutoros.platform.courses.models import CourseDraft, CourseRelease
 from mytutoros.platform.database import Base
 from mytutoros.platform.identity.models import ExternalIdentity, User, utcnow
 from mytutoros.platform.identity.service import signup
@@ -39,6 +39,7 @@ from mytutoros.platform.operations.ledger import DeletionLedger
 from mytutoros.platform.operations.models import InstructionDisposition, LifecycleState
 from mytutoros.platform.operations.service import LifecycleCoordinator
 from mytutoros.platform.operations.workspace import DisposableCaches, WorkspaceLifecycle
+from mytutoros.platform.search.models import CourseSearchDocument
 from mytutoros.platform.sharing.models import CourseInvite
 from mytutoros.platform.ui.models import UiPreference
 
@@ -544,6 +545,54 @@ def test_deleted_reviewer_identity_is_nulled_on_terminal_disposition(pg_factory,
         service.delete(session, reviewer)
     with pg_factory() as session:
         assert session.get(InstructionDisposition, release_id).reviewer_id is None
+
+
+def test_owner_deletion_purges_search_documents_but_keeps_quarantined_release(pg_factory, tmp_path):
+    service = _coordinator(tmp_path)
+    owner = _signed_up(pg_factory, "search-quarantine-owner@test.invalid")
+    with pg_factory() as session, session.begin():
+        for model in (CourseDraft, CourseRelease, CourseSearchDocument):
+            model.__table__.create(session.connection(), checkfirst=True)
+        draft = CourseDraft(
+            tenant_id=owner.tenant_id,
+            owner_id=owner.user_id,
+            title="Synthetic",
+            content={"modules": []},
+        )
+        session.add(draft)
+        session.flush()
+        release = CourseRelease(
+            course_id=draft.id,
+            tenant_id=owner.tenant_id,
+            owner_id=owner.user_id,
+            release_number=1,
+            draft_revision=1,
+            content_hash="0" * 64,
+            snapshot={"modules": []},
+        )
+        session.add(release)
+        session.flush()
+        session.add(
+            CourseSearchDocument(
+                tenant_id=owner.tenant_id,
+                course_id=draft.id,
+                release_id=release.id,
+                lesson_id=uuid4(),
+                block_id=uuid4(),
+                body="quarantined passage",
+            )
+        )
+        release_id = release.id
+    with pg_factory() as session, session.begin():
+        service.delete(session, owner)
+    with pg_factory() as session:
+        assert session.get(CourseRelease, release_id) is not None
+        assert (
+            session.scalar(
+                select(CourseSearchDocument).where(CourseSearchDocument.release_id == release_id)
+            )
+            is None
+        )
 
 
 def test_terminal_disposition_drops_subject_link(pg_factory):

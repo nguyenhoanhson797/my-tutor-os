@@ -462,6 +462,20 @@ class LifecycleCoordinator:
                 if licenses is not None:
                     session.execute(delete(licenses).where(licenses.c.asset_id == asset["id"]))
                 session.execute(delete(assets).where(assets.c.id == asset["id"]))
+        # The derived search copy leaves with the quarantine even though the
+        # instruction itself is retained for operator classification: passages
+        # must not stay searchable by former enrollees while direct reads are
+        # denied. A later retained_instruction decision does not reindex;
+        # only a fresh publish event does.
+        search_documents = inventory.get("platform_course_search_documents")
+        if search_documents is not None and releases is not None:
+            session.execute(
+                delete(search_documents).where(
+                    search_documents.c.release_id.in_(
+                        select(releases.c.id).where(*release_criteria)
+                    )
+                )
+            )
         self.workspace.purge_subject(subject_id)
         self.caches.purge_subject(subject_id)
         # A reviewer identity must not outlive the reviewer's account. The reviewer link is nulled
