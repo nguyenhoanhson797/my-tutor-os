@@ -42,6 +42,12 @@ def _make_docx(paragraphs: list[str]) -> bytes:
     return buf.getvalue()
 
 
+def _long_text(length: int) -> str:
+    """Varied filler: identical-character filler would look like a zip bomb."""
+    unit = "The quick brown fox jumps over the lazy dog. "
+    return (unit * (length // len(unit) + 1))[:length]
+
+
 def _make_xlsx(sheets: dict[str, list[list[object]]]) -> bytes:
     wb = Workbook()
     default = wb.active
@@ -66,6 +72,14 @@ def _make_pptx(slides_text: list[list[str]]) -> bytes:
             tb.text_frame.text = text
     buf = io.BytesIO()
     prs.save(buf)
+    return buf.getvalue()
+
+
+def _make_ooxml_zip(members: dict[str, str], *, compression: int = zipfile.ZIP_DEFLATED) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=compression) as zf:
+        for name, payload in members.items():
+            zf.writestr(name, payload)
     return buf.getvalue()
 
 
@@ -174,7 +188,7 @@ class TestExtractDocx:
         assert "Second paragraph" in text
 
     def test_path_helper_can_disable_chat_truncation(self, tmp_path) -> None:
-        data = _make_docx(["a" * (MAX_EXTRACTED_CHARS_PER_DOC + 10)])
+        data = _make_docx([_long_text(MAX_EXTRACTED_CHARS_PER_DOC + 10)])
         path = tmp_path / "long.docx"
         path.write_bytes(data)
 
@@ -236,6 +250,51 @@ class TestExtractPptx:
         assert "--- Slide 1 ---" in text
         assert "Fallback slide" in text
         assert "第二行" in text
+
+
+class TestOoxmlArchiveBounds:
+    """Audit #51: OOXML members are bounded before any Office parser reads them."""
+
+    def test_docx_rejects_a_suspicious_compression_ratio(self) -> None:
+        data = _make_ooxml_zip({"word/document.xml": "A" * 1_000_000})
+
+        with pytest.raises(DocumentTooLargeError, match="compression ratio"):
+            extract_text_from_bytes("bomb.docx", data)
+
+    def test_xlsx_rejects_a_suspicious_compression_ratio(self) -> None:
+        data = _make_ooxml_zip({"xl/worksheets/sheet1.xml": "A" * 1_000_000})
+
+        with pytest.raises(DocumentTooLargeError, match="compression ratio"):
+            extract_text_from_bytes("bomb.xlsx", data)
+
+    def test_pptx_rejects_a_suspicious_compression_ratio(self) -> None:
+        data = _make_ooxml_zip({"ppt/slides/slide1.xml": "A" * 1_000_000})
+
+        with pytest.raises(DocumentTooLargeError, match="compression ratio"):
+            extract_text_from_bytes("bomb.pptx", data)
+
+    def test_member_count_is_bounded(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(document_extractor_module, "_OOXML_MAX_MEMBERS", 2)
+        data = _make_ooxml_zip({"a.xml": "<a/>", "b.xml": "<b/>", "c.xml": "<c/>"})
+
+        with pytest.raises(DocumentTooLargeError, match="too many archive members"):
+            extract_text_from_bytes("many.docx", data)
+
+    def test_member_size_is_bounded(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(document_extractor_module, "_OOXML_MAX_MEMBER_BYTES", 64)
+        data = _make_ooxml_zip({"word/document.xml": "A" * 4096}, compression=zipfile.ZIP_STORED)
+
+        with pytest.raises(DocumentTooLargeError, match="too large"):
+            extract_text_from_bytes("huge.docx", data)
+
+    def test_total_uncompressed_size_is_bounded(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(document_extractor_module, "_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES", 64)
+        data = _make_ooxml_zip(
+            {"a.xml": "A" * 40, "b.xml": "B" * 40}, compression=zipfile.ZIP_STORED
+        )
+
+        with pytest.raises(DocumentTooLargeError, match="uncompressed contents are too large"):
+            extract_text_from_bytes("total.docx", data)
 
 
 class TestExtractEpub:
@@ -525,7 +584,7 @@ class TestFailureModes:
 class TestTruncation:
     def test_long_docx_is_truncated(self) -> None:
         # single paragraph of 250k chars → well over the 200k per-doc cap
-        long_text = "a" * 250_000
+        long_text = _long_text(250_000)
         data = _make_docx([long_text])
         text = extract_text_from_bytes("big.docx", data)
         assert len(text) <= MAX_EXTRACTED_CHARS_PER_DOC + 200  # allow notice suffix

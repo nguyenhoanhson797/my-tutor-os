@@ -318,6 +318,27 @@ def _pdf_outline(doc: object, *, page_count: int) -> tuple[OutlineEntry, ...]:
 # ---------------------------------------------------------------------------
 
 
+def _validated_ooxml(source: Path) -> bytes:
+    """Read an OOXML source after the shared archive bounds.
+
+    The rich DOCX/PPTX parsers are given bytes directly on this surface, so the
+    same member/size/ratio checks chat attachments use must run first (audit
+    #51); a refusal surfaces as a ReadingError like any other extraction
+    failure.
+    """
+    from mytutoros.utils.document_extractor import (
+        DocumentExtractionError,
+        validate_ooxml_bytes,
+    )
+
+    data = source.read_bytes()
+    try:
+        validate_ooxml_bytes(data, source.name)
+    except DocumentExtractionError as exc:
+        raise ReadingError(f"{source.name}: {exc}") from exc
+    return data
+
+
 def _extract_slides(source: Path) -> Extraction:
     text, images = _slides_text_and_images(source)
     parts = [part.strip() for part in _SLIDE_SEPARATOR.split(text)]
@@ -341,8 +362,9 @@ def _slides_text_and_images(source: Path) -> tuple[str, tuple[EmbeddedImage, ...
     read the deck, so ingest never fails on a picture quirk. The reading budget
     keeps slide pictures at source resolution, like the PDF ingest above.
     """
+    data = _validated_ooxml(source)
     try:
-        rich = extract_pptx_rich(source.read_bytes(), budget=reading_image_budget())
+        rich = extract_pptx_rich(data, budget=reading_image_budget())
     except Exception:
         rich = None
     if rich is not None and any(slide.strip() for slide in rich.slides):
@@ -374,8 +396,9 @@ def _extract_sections(source: Path) -> Extraction:
     """
     images: tuple[EmbeddedImage, ...] = ()
     if source.suffix.lower() == ".docx":
+        data = _validated_ooxml(source)
         try:
-            rich = extract_docx_rich(source.read_bytes(), budget=reading_image_budget())
+            rich = extract_docx_rich(data, budget=reading_image_budget())
         except Exception:
             rich = None
         if rich is not None and any(paragraph.strip() for paragraph in rich.paragraphs):

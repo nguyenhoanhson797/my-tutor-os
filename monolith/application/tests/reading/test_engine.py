@@ -338,6 +338,46 @@ def test_pptx_slides_become_units_when_the_extractor_marks_them(tmp_path: Path) 
     assert "First slide body" in extraction.units[0]
 
 
+def test_reading_ingest_refuses_an_office_zip_bomb(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Audit #51: the rich DOCX/PPTX intake on this surface is bounded too."""
+    import mytutoros.reading.extract as extract_module
+
+    calls: list[str] = []
+
+    def _spy(name: str, original):
+        def _inner(*args, **kwargs):
+            calls.append(name)
+            return original(*args, **kwargs)
+
+        return _inner
+
+    monkeypatch.setattr(
+        extract_module, "extract_docx_rich", _spy("docx", extract_module.extract_docx_rich)
+    )
+    monkeypatch.setattr(
+        extract_module, "extract_pptx_rich", _spy("pptx", extract_module.extract_pptx_rich)
+    )
+
+    def _bomb(member: str, name: str) -> Path:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr(member, "A" * 1_000_000)
+        path = tmp_path / name
+        path.write_bytes(buf.getvalue())
+        return path
+
+    for member, name in (
+        ("word/document.xml", "bomb.docx"),
+        ("ppt/slides/slide1.xml", "bomb.pptx"),
+    ):
+        with pytest.raises(ReadingError, match="compression ratio"):
+            extract_material(_bomb(member, name))
+
+    assert calls == [], "the rich parser must never decompress an unbounded archive"
+
+
 def _large_noise_jpeg(size: tuple[int, int] = (2000, 1200)) -> bytes:
     """A noisy JPEG past the inline long-edge bound, well inside byte budgets."""
     import random
