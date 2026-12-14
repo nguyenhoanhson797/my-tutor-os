@@ -320,7 +320,9 @@ async def dispatch_tool_calls(
             prepared[index] = (
                 call_id,
                 name,
-                kwarg_augmenter(canonical_name, resolved_args, context),
+                kwarg_augmenter(
+                    canonical_name, _strip_model_underscore_args(resolved_args), context
+                ),
             )
 
     # Three ordered stages around one concurrent middle. Every call in a round
@@ -610,6 +612,12 @@ def _prepare_tool_args(
         if not isinstance(tool_args, dict):
             tool_args = {}
         canonical_name, resolved_args = _resolve_tool_request(registry, tool_name, tool_args)
+        # Audit #65: underscore-prefixed kwargs are server-injected plumbing
+        # (_subagent, _solve_session_id, _workspace_dir, ...), never model
+        # input. Strip them from the model's args BEFORE augmentation so a
+        # forged value cannot survive an inactive capability's augmenter
+        # (which returns kwargs unchanged) into execution.
+        resolved_args = _strip_model_underscore_args(resolved_args)
         exec_args = (
             kwarg_augmenter(canonical_name, resolved_args, context)
             if kwarg_augmenter is not None
@@ -618,6 +626,15 @@ def _prepare_tool_args(
         prepared.append((tool_call_id, tool_name, exec_args))
         raw_args.append(dict(tool_args))
     return prepared, raw_args
+
+
+def _strip_model_underscore_args(args: dict[str, Any]) -> dict[str, Any]:
+    """Drop model-supplied underscore-prefixed kwargs (audit #65).
+
+    Server-owned kwargs are added afterwards by the augmenter, so legit
+    plumbing is unaffected; only forged model values are removed.
+    """
+    return {key: value for key, value in args.items() if not str(key).startswith("_")}
 
 
 def _resolve_tool_request(
