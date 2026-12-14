@@ -1,5 +1,5 @@
 {
-  "fingerprint": "c018254d7912f3dc5812f8782d082820e6b28a15d25bddc296135585c55a938b",
+  "fingerprint": "6e209980e0d8f1942f6c22bb2dc7cac567ed2c95e45e8050aa495b70b1e741ad",
   "routers": {
     "mytutoros.api.routers.auth:router": [
       {
