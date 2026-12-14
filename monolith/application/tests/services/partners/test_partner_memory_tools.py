@@ -193,6 +193,32 @@ def test_search_requires_partner_scope(partners_root: Path) -> None:
     assert "only available inside a partner" in result.content
 
 
+def test_read_requires_partner_scope(partners_root: Path) -> None:
+    """Audit #88: outside a partner scope, partner_read must refuse instead
+    of falling back to the admin path service and disclosing the owner's L3."""
+    _write_owner_preference("owner secret preference")
+    # No partner user_context → the admin/local scope is active.
+    result = _run(PartnerReadTool().execute())
+    assert not result.success
+    assert "only available inside a partner" in result.content
+    assert "owner secret preference" not in result.content
+
+
+def test_memorize_requires_partner_scope(partners_root: Path) -> None:
+    """Audit #88: partner_memorize outside a partner scope must refuse
+    rather than write into the caller's own memory scope."""
+    from mytutoros.multi_user.models import CurrentUser
+    from mytutoros.multi_user.paths import scope_for_user
+
+    outsider = CurrentUser("u_out", "u_out", "user", scope_for_user("u_out", is_admin=False))
+    with user_context(outsider):
+        result = _run(PartnerMemorizeTool().execute(op="add", text="outsider note"))
+    assert not result.success
+    assert "only available inside a partner" in result.content
+    own_pref = get_partner_workspace(PID) / "memory" / "L3" / "preferences.md"
+    assert not own_pref.exists()
+
+
 def test_memorize_rejects_bad_op(partners_root: Path) -> None:
     with user_context(partner_user(PID, name="Alice")):
         result = _run(PartnerMemorizeTool().execute(op="delete", text="x"))

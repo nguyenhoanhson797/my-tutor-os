@@ -105,6 +105,14 @@ class PartnerReadTool(BaseTool):
         from mytutoros.services.memory import memory_path_service_override
         from mytutoros.services.partners.interaction import get_partner_turn_context
 
+        # Audit #88: never fall back to the admin path service outside a
+        # partner scope — that disclosed the owner's L3 to any product-chat
+        # caller. Same gate as PartnerSearchTool.
+        if _resolve_partner_id() is None:
+            return ToolResult(
+                content="Error: partner_read is only available inside a partner.",
+                success=False,
+            )
         turn = get_partner_turn_context()
         shared_service = turn.shared_memory if turn else get_admin_path_service()
         own_service = turn.own_memory if turn else get_current_path_service()
@@ -172,6 +180,14 @@ class PartnerMemorizeTool(BaseTool):
         from mytutoros.services.memory import get_memory_store, memory_path_service_override
         from mytutoros.services.memory.trace import TraceEvent
         from mytutoros.services.partners.interaction import get_partner_turn_context
+
+        # Audit #88: same partner-scope gate as PartnerSearchTool — refuse
+        # outside a partner instead of writing into the caller's own scope.
+        if _resolve_partner_id() is None:
+            return ToolResult(
+                content="Error: partner_memorize is only available inside a partner.",
+                success=False,
+            )
 
         op = str(kwargs.get("op") or "").strip().lower()
         text = str(kwargs.get("text") or "").strip()
