@@ -31,6 +31,7 @@ from fastapi.params import File
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, model_validator
 
+from mytutoros.api.utils.http_headers import user_file_headers
 from mytutoros.learning.storage import LearningStore
 from mytutoros.multi_user.learning_access import (
     assert_learning_material,
@@ -1326,6 +1327,7 @@ def _material_file_response(material_id: str, *, browser_ready: bool) -> FileRes
         media_type=manifest.mime or "application/octet-stream",
         filename=manifest.filename,
         content_disposition_type="inline",
+        headers=user_file_headers(),
     )
 
 
@@ -1351,10 +1353,7 @@ async def get_snapshot_asset(material_id: str, asset_name: str) -> FileResponse:
         media_type=mime,
         filename=path.name,
         content_disposition_type="inline",
-        headers={
-            "Cache-Control": "private, max-age=31536000, immutable",
-            "X-Content-Type-Options": "nosniff",
-        },
+        headers=user_file_headers({"Cache-Control": "private, max-age=31536000, immutable"}),
     )
 
 
@@ -1387,6 +1386,7 @@ async def get_material_media(material_id: str, name: str) -> FileResponse:
         media_type=mime or "image/png",
         filename=name,
         content_disposition_type="inline",
+        headers=user_file_headers(),
     )
 
 

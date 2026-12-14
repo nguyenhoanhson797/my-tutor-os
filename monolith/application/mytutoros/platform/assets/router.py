@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import StreamingResponse
 
+from mytutoros.api.utils.http_headers import user_file_headers
 from mytutoros.platform.assets.service import (
     asset_view,
     get_asset,
@@ -102,11 +103,12 @@ def content(
     return StreamingResponse(
         chunks(),
         media_type=asset.mime_type,
-        headers={
-            "Cache-Control": "private, no-store",
-            "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": "attachment",
-        },
+        headers=user_file_headers(
+            {
+                "Cache-Control": "private, no-store",
+                "Content-Disposition": "attachment",
+            }
+        ),
     )
 
 

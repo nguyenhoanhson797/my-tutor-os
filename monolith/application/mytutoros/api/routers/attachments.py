@@ -23,7 +23,7 @@ import mimetypes
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from mytutoros.api.utils.http_headers import content_disposition
+from mytutoros.api.utils.http_headers import content_disposition, user_file_headers
 from mytutoros.services.storage import (
     LocalDiskAttachmentStore,
     get_attachment_store,
@@ -71,9 +71,13 @@ async def get_attachment(
 
     # ``inline`` lets the browser preview the file when possible while still
     # honouring the suggested filename for the drawer's download action.
-    headers = {
-        "Content-Disposition": _content_disposition(target.name),
-        # User-uploaded data; do not let intermediaries cache it.
-        "Cache-Control": "private, max-age=0, must-revalidate",
-    }
+    # The upload is user-controlled: sandbox CSP + nosniff keep an HTML/SVG
+    # upload from executing in the app origin (audit #54).
+    headers = user_file_headers(
+        {
+            "Content-Disposition": _content_disposition(target.name),
+            # User-uploaded data; do not let intermediaries cache it.
+            "Cache-Control": "private, max-age=0, must-revalidate",
+        }
+    )
     return FileResponse(path=str(target), media_type=media_type, headers=headers)

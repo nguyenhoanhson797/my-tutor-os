@@ -30,6 +30,7 @@ from fastapi import (
 from fastapi.responses import FileResponse
 
 from mytutoros.api.routers.auth import require_auth
+from mytutoros.api.utils.http_headers import user_file_headers
 from mytutoros.services.auth import TokenPayload
 from mytutoros.services.storage import file_library as _fl
 from mytutoros.utils.magic_bytes import check_extension as _check_extension
@@ -133,10 +134,7 @@ async def download_library_file(
         path,
         media_type=media_type,
         filename=entry["filename"],
-        headers={
-            "Cache-Control": "private, max-age=31536000, immutable",
-            "X-Content-Type-Options": "nosniff",
-        },
+        headers=user_file_headers({"Cache-Control": "private, max-age=31536000, immutable"}),
     )
 
 
