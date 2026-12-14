@@ -53,7 +53,10 @@ class CronOwner:
 
     kind: str  # "chat" | "partner"
     user_id: str = ""  # chat: owning user
-    is_admin: bool = True  # chat: scope restore
+    # Chat: scope hint persisted at schedule time. Defaults to False
+    # (fail-closed, audit #71) and the executor does not trust this stored
+    # flag — it re-derives admin scope from the live user record.
+    is_admin: bool = False
     session_id: str = ""  # chat: reply lands in this session
     workspace_id: str = ""  # chat: the content workspace that stores the session
     language: str = "en"

@@ -261,5 +261,63 @@ class TestExecutorRouting:
         assert "not running" in (error or "")
 
 
+class TestLiveAdminDerivation:
+    """Audit #71 link 2: the executor must derive admin scope from the live
+    user record, never trust the stored is_admin flag on the job."""
+
+    def _patch_user(self, monkeypatch, record):
+        import mytutoros.multi_user.identity as identity
+
+        if record is None:
+            monkeypatch.setattr(identity, "get_user_by_id", lambda _uid: None)
+        else:
+            monkeypatch.setattr(identity, "get_user_by_id", lambda _uid: ("someone", record))
+
+    def test_stored_admin_flag_ignored_for_regular_user(self, monkeypatch):
+        from mytutoros.services.cron import executor
+        from mytutoros.services.cron.service import CronOwner
+
+        self._patch_user(monkeypatch, {"role": "user"})
+        owner = CronOwner(kind="chat", user_id="u1", is_admin=True)
+        assert executor._live_owner_is_admin(owner) is False
+
+    def test_live_admin_record_grants_admin_even_if_stored_false(self, monkeypatch):
+        from mytutoros.services.cron import executor
+        from mytutoros.services.cron.service import CronOwner
+
+        self._patch_user(monkeypatch, {"role": "admin"})
+        owner = CronOwner(kind="chat", user_id="root2", is_admin=False)
+        assert executor._live_owner_is_admin(owner) is True
+
+    def test_live_disabled_admin_is_never_admin(self, monkeypatch):
+        from mytutoros.services.cron import executor
+        from mytutoros.services.cron.service import CronOwner
+
+        self._patch_user(monkeypatch, {"role": "admin", "disabled": True})
+        owner = CronOwner(kind="chat", user_id="root2", is_admin=True)
+        assert executor._live_owner_is_admin(owner) is False
+
+    def test_unknown_user_is_never_admin(self, monkeypatch):
+        from mytutoros.services.cron import executor
+        from mytutoros.services.cron.service import CronOwner
+
+        self._patch_user(monkeypatch, None)
+        owner = CronOwner(kind="chat", user_id="ghost", is_admin=True)
+        assert executor._live_owner_is_admin(owner) is False
+
+    def test_local_admin_id_is_admin_partner_never(self, monkeypatch):
+        from mytutoros.services.cron import executor
+        from mytutoros.services.cron.service import CronOwner
+
+        self._patch_user(monkeypatch, None)
+        assert executor._live_owner_is_admin(CronOwner(kind="chat", user_id="local-admin")) is True
+        assert (
+            executor._live_owner_is_admin(
+                CronOwner(kind="partner", partner_id="ada", is_admin=True)
+            )
+            is False
+        )
+
+
 async def _noop_notify(*_args, **_kwargs):
     return None
