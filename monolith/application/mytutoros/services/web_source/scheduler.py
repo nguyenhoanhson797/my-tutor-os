@@ -23,6 +23,11 @@ WEB_SYNC_CHECK_SECONDS = 15
 WEB_SYNC_LEASE_SECONDS = 60
 WEB_SYNC_LEASE_RENEW_SECONDS = 20
 WEB_SYNC_MAX_CONCURRENCY = 2
+#: Hard ceiling on one scheduled sync. The crawl is bounded by pages/depth and
+#: per-request timeouts, but a server that drips bytes just under the read
+#: timeout can keep one request (and so the job) alive forever; the job gets an
+#: overall deadline and the lease is not renewed past it (audit #84).
+WEB_SYNC_JOB_MAX_SECONDS = 60 * 60
 
 
 def _now_ms() -> int:
@@ -207,6 +212,9 @@ class WebSourceSyncScheduler:
         )
         if claimed is None:
             return
+        # The hard lifetime starts at claim: everything below, including the
+        # lease renewal, must stop at this deadline (audit #84).
+        deadline_ms = _now_ms() + WEB_SYNC_JOB_MAX_SECONDS * 1000
         source = self._sources.get(key)
         if source is None:
             # A scan may have failed after this job was queued. Keep the job
@@ -230,19 +238,23 @@ class WebSourceSyncScheduler:
         owner_task = asyncio.current_task()
         assert owner_task is not None
         lease_task = asyncio.create_task(
-            self._renew_lease(claimed, owner_task), name=f"web-source-sync:lease:{key[2]}"
+            self._renew_lease(claimed, owner_task, deadline_ms),
+            name=f"web-source-sync:lease:{key[2]}",
         )
         try:
             current = await asyncio.to_thread(self.repo.get, key)
             if current is not None and current.cancel_requested:
                 self.repo.mark_cancelled(current)
                 return
-            result = await sync_source(
-                kb_name=claimed.kb_name,
-                source=source,
-                base_dir=str(self._make_manager().base_dir),
-                max_depth=source.get("max_depth"),
-                max_pages=source.get("max_pages"),
+            result = await asyncio.wait_for(
+                sync_source(
+                    kb_name=claimed.kb_name,
+                    source=source,
+                    base_dir=str(self._make_manager().base_dir),
+                    max_depth=source.get("max_depth"),
+                    max_pages=source.get("max_pages"),
+                ),
+                timeout=WEB_SYNC_JOB_MAX_SECONDS,
             )
             current = await asyncio.to_thread(self.repo.get, key)
             if current is not None and current.cancel_requested:
@@ -253,6 +265,14 @@ class WebSourceSyncScheduler:
                 self.repo.mark_success(claimed, _now_ms() + _hours_ms(interval))
             else:
                 self._mark_failure(claimed, source, result.error or "Web synchronization failed")
+        except TimeoutError:
+            logger.warning(
+                "Scheduled web source sync exceeded %ss for %s",
+                WEB_SYNC_JOB_MAX_SECONDS,
+                source.get("url"),
+            )
+            self._mark_failure(claimed, source, "Web synchronization exceeded its maximum run time")
+            return
         except asyncio.CancelledError:
             current = self.repo.get(key)
             if current is not None and current.cancel_requested:
@@ -268,9 +288,20 @@ class WebSourceSyncScheduler:
             await asyncio.gather(lease_task, return_exceptions=True)
             reset_current_user(token)
 
-    async def _renew_lease(self, job: WebSourceSyncJob, owner_task: asyncio.Task[None]) -> None:
+    async def _renew_lease(
+        self,
+        job: WebSourceSyncJob,
+        owner_task: asyncio.Task[None],
+        deadline_ms: int,
+    ) -> None:
         while True:
             await asyncio.sleep(WEB_SYNC_LEASE_RENEW_SECONDS)
+            if _now_ms() >= deadline_ms:
+                # Past the hard job lifetime: stop extending the lease. The
+                # job's own wait_for deadline aborts the crawl; ceasing renewals
+                # means recovery can reclaim the job even if cancellation is
+                # slow to unwind (audit #84).
+                return
             renewed = await asyncio.to_thread(
                 self.repo.renew_lease, job, _now_ms() + WEB_SYNC_LEASE_SECONDS * 1000
             )

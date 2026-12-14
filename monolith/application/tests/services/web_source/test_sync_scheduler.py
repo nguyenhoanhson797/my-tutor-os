@@ -231,3 +231,65 @@ async def test_scheduler_renews_lease_during_a_long_sync(tmp_path: Path, monkeyp
         release_sync.set()
         await running
     assert repository.get(repository.key(job)).state == "pending"
+
+
+@pytest.mark.asyncio
+async def test_scheduler_stops_a_sync_past_the_job_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Audit #84: a drip-fed crawl must not hold its slot forever."""
+    from mytutoros.services.web_source import scheduler as scheduler_module
+
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_JOB_MAX_SECONDS", 0.2)
+    manager = KnowledgeBaseManager(base_dir=str(tmp_path / "kbs"))
+    (manager.base_dir / "kb").mkdir()
+    (manager.base_dir / "kb" / "metadata.json").write_text("{}", encoding="utf-8")
+    manager.register_knowledge_base("kb")
+    manager.add_web_source("kb", "https://example.com/docs/")
+    repository = SQLiteWebSourceSyncRepository(tmp_path / "jobs.sqlite")
+    scheduler = WebSourceSyncScheduler(repository=repository, manager_factory=lambda: manager)
+    await scheduler._synchronize_sources()
+    job = repository.list_jobs("local-admin", "kb")[0]
+
+    async def hanging_sync(**_kwargs):
+        await asyncio.sleep(60)
+
+    with patch("mytutoros.services.web_source.sync.sync_source", hanging_sync):
+        await scheduler._run_job(job)
+
+    persisted = repository.get(repository.key(job))
+    assert persisted is not None
+    assert persisted.state == "error"
+    assert persisted.attempt == 1
+    assert "maximum run time" in (persisted.error or "")
+    assert persisted.lease_until_ms is None, "a dead job must not keep its lease"
+
+
+@pytest.mark.asyncio
+async def test_lease_renewal_stops_at_the_job_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mytutoros.services.web_source import scheduler as scheduler_module
+
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_LEASE_RENEW_SECONDS", 0.02)
+    repository = SQLiteWebSourceSyncRepository(tmp_path / "jobs.sqlite")
+    scheduler = WebSourceSyncScheduler(repository=repository)
+    key = ("local-admin", "kb", "source")
+    repository.reconcile_sources({key})
+    claimed = repository.claim(
+        repository.get(key),
+        runner_id="runner-a",
+        lease_until_ms=int(time.time() * 1000) + 60_000,
+    )
+    assert claimed is not None
+    before = repository.get(key)
+    assert before is not None and before.lease_until_ms is not None
+
+    owner = asyncio.create_task(asyncio.sleep(60))
+    try:
+        await asyncio.wait_for(scheduler._renew_lease(claimed, owner, int(time.time() * 1000)), 2.0)
+        assert repository.get(key).lease_until_ms == before.lease_until_ms
+        assert not owner.done(), "the lease loop stops renewing; the deadline joins it"
+    finally:
+        owner.cancel()
+        await asyncio.gather(owner, return_exceptions=True)
