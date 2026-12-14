@@ -67,9 +67,68 @@ adapt to the user's level, and value accuracy over speed.
 """
 
 
+_CREDENTIALS_MARKER = ".kb-credentials-v1"
+
+
 def ensure_partner_workspace(partner_id: str) -> Path:
     """Create the full chat-format workspace tree; returns the scope root."""
-    return ensure_scope_workspace(partner_scope(partner_id))
+    root = ensure_scope_workspace(partner_scope(partner_id))
+    _migrate_legacy_kb_credentials(root)
+    return root
+
+
+def _migrate_legacy_kb_credentials(root: Path) -> None:
+    """Move any plaintext connected-KB credentials out of a partner workspace.
+
+    Rows written before audit #58 carried the owner's ``api_key``/``client_id``
+    inline, so an upgraded install keeps leaking one until it is re-provisioned.
+    The rewrite runs once per workspace (marker) and is idempotent; a context
+    with no resolvable owner, or an unreadable file, leaves the marker unset so
+    the next request-scoped touch retries.
+    """
+    kb_root = root / "knowledge_bases"
+    marker = kb_root / _CREDENTIALS_MARKER
+    if marker.exists():
+        return
+
+    from mytutoros.multi_user.paths import current_owner_id
+    from mytutoros.services.rag.kb_credentials import detach_credentials
+
+    try:
+        owner = current_owner_id()
+    except Exception:
+        return
+
+    config_file = kb_root / "kb_config.json"
+    if config_file.exists():
+        try:
+            config = json.loads(config_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            logger.warning(
+                "Could not read partner kb_config for credential migration",
+                exc_info=True,
+            )
+            return
+        entries = config.get("knowledge_bases")
+        if isinstance(entries, dict):
+            changed = False
+            for name, entry in list(entries.items()):
+                if not isinstance(entry, dict):
+                    continue
+                stripped = detach_credentials(str(name), entry, owner_id=owner)
+                if stripped != entry:
+                    entries[name] = stripped
+                    changed = True
+            if changed:
+                from mytutoros.services.file_io import atomic_write_json
+
+                atomic_write_json(config_file, config)
+
+    try:
+        kb_root.mkdir(parents=True, exist_ok=True)
+        marker.write_text("1", encoding="utf-8")
+    except OSError:
+        logger.warning("Could not mark partner KB credential migration", exc_info=True)
 
 
 def strip_frontmatter(text: str) -> str:

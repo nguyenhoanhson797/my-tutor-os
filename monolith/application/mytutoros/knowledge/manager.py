@@ -840,7 +840,9 @@ class KnowledgeBaseManager:
         input. This one takes an entry that already exists elsewhere: a
         connected KB has no ``<kb>/`` tree under ``base_dir``, so handing one
         to a partner workspace means copying its ``kb_config.json`` row rather
-        than the folder that provisioning copies for an indexed KB.
+        than the folder that provisioning copies for an indexed KB. Credential
+        fields, if the source row is a legacy one, are moved to the owner's
+        private store here so the copy carries only a reference (audit #58).
 
         Returns ``False`` when the name is already registered here, leaving
         the existing entry untouched, so callers can provision idempotently.
@@ -856,7 +858,9 @@ class KnowledgeBaseManager:
         knowledge_bases = self.config.setdefault("knowledge_bases", {})
         if name in knowledge_bases:
             return False
-        knowledge_bases[name] = dict(entry)
+        from mytutoros.services.rag import kb_credentials
+
+        knowledge_bases[name] = kb_credentials.detach_credentials(name, entry)
         self._save_config()
         return True
 
@@ -1002,10 +1006,10 @@ class KnowledgeBaseManager:
 
         Like the other connected types this creates no folder under ``base_dir``
         and runs no index pipeline: it records a ``type: lightrag_server`` entry
-        whose ``server_url`` (+ optional ``api_key``) the ``lightrag-server``
-        provider queries over HTTP. The server owns indexing entirely. Callers
-        should validate reachability with the probe helper first; this only
-        guards basic invariants. Raises ``ValueError`` on a missing name/URL or a
+        whose ``server_url`` (plus an owner-private reference to the optional
+        ``api_key``) the ``lightrag-server`` provider queries over HTTP. The
+        server owns indexing entirely. Callers should validate reachability
+        with the probe helper first; this only guards basic invariants. Raises ``ValueError`` on a missing name/URL or a
         name clash.
         """
         name = validate_knowledge_base_name(name)
@@ -1025,13 +1029,17 @@ class KnowledgeBaseManager:
             "type": LIGHTRAG_SERVER_KB_TYPE,
             "rag_provider": LIGHTRAG_SERVER_PROVIDER,
             "server_url": server_url,
-            "api_key": (api_key or "").strip(),
             "description": description or f"LightRAG server: {name}",
             "status": "ready",
             "needs_reindex": False,
             "created_at": now,
             "updated_at": now,
         }
+        api_key = (api_key or "").strip()
+        if api_key:
+            from mytutoros.services.rag import kb_credentials
+
+            entry["credentials"] = kb_credentials.store_credentials(name, {"api_key": api_key})
         search_mode = (search_mode or "").strip().lower()
         if search_mode:
             entry["search_mode"] = search_mode
@@ -1130,11 +1138,12 @@ class KnowledgeBaseManager:
 
         Credentials are optional here: leave them empty and the KB retrieves
         with the account-level pair from the engine settings, so rotating that
-        key updates every such KB at once. Passing a pair pins this KB to it —
-        the way to reach a second IMA account. Callers should validate the
-        binding with the probe helper first; this only guards basic invariants.
-        Raises ``ValueError`` on a missing field, a half-filled credential pair,
-        or a name clash.
+        key updates every such KB at once. Passing a pair pins this KB to it -
+        the way to reach a second IMA account - and the pair is kept in the
+        owner-private credential store, with only a reference in this row.
+        Callers should validate the binding with the probe helper first; this
+        only guards basic invariants. Raises ``ValueError`` on a missing field,
+        a half-filled credential pair, or a name clash.
         """
         name = validate_knowledge_base_name(name)
         _assert_move_id_available(self.base_dir, name)
@@ -1156,9 +1165,10 @@ class KnowledgeBaseManager:
             "path": name,
             "type": IMA_KB_TYPE,
             "rag_provider": IMA_PROVIDER,
-            # Written only when this KB overrides the account credentials;
-            # absent means "resolve them from the engine settings".
-            **({"client_id": client_id, "api_key": api_key} if client_id else {}),
+            # A per-KB pair is written only when this KB overrides the account
+            # credentials; absent means "resolve them from the engine settings".
+            # The pair itself stays in the owner-private store, never in a
+            # workspace row (audit #58).
             "knowledge_base_id": knowledge_base_id,
             "description": description or f"Tencent IMA: {name}",
             "status": "ready",
@@ -1166,6 +1176,12 @@ class KnowledgeBaseManager:
             "created_at": now,
             "updated_at": now,
         }
+        if client_id:
+            from mytutoros.services.rag import kb_credentials
+
+            entry["credentials"] = kb_credentials.store_credentials(
+                name, {"client_id": client_id, "api_key": api_key}
+            )
         knowledge_bases[name] = entry
         self._save_config()
         return entry
@@ -1201,7 +1217,6 @@ class KnowledgeBaseManager:
             "type": WEKNORA_KB_TYPE,
             "rag_provider": WEKNORA_PROVIDER,
             "server_url": server_url,
-            "api_key": api_key,
             "knowledge_base_id": knowledge_base_id,
             "description": description or f"WeKnora knowledge base: {name}",
             "status": "ready",
@@ -1209,6 +1224,9 @@ class KnowledgeBaseManager:
             "created_at": now,
             "updated_at": now,
         }
+        from mytutoros.services.rag import kb_credentials
+
+        entry["credentials"] = kb_credentials.store_credentials(name, {"api_key": api_key})
         knowledge_bases[name] = entry
         self._save_config()
         return entry
@@ -1864,6 +1882,7 @@ class KnowledgeBaseManager:
             )
 
         # Remove from config
+        credential_block = entry.get("credentials") if isinstance(entry, dict) else None
         if name in self.config.get("knowledge_bases", {}):
             del self.config["knowledge_bases"][name]
 
@@ -1873,7 +1892,28 @@ class KnowledgeBaseManager:
             self.config["default"] = sorted(remaining)[0] if remaining else None
 
         self._save_config()
+        # A partner row references the owner's record; only the owner's own
+        # root may drop it, or removing an assignment would revoke the source.
+        if credential_block and self._is_owner_kb_root():
+            from mytutoros.services.rag.kb_credentials import delete_credentials
+
+            delete_credentials(credential_block)
         return True
+
+    def _is_owner_kb_root(self) -> bool:
+        """Whether this manager's base is the current owner's own KB root.
+
+        Partner workspaces copy the reference row, so their base is never the
+        owner's root and deleting a partner asset leaves the source record
+        alone.
+        """
+        from mytutoros.multi_user.paths import get_owner_path_service
+
+        try:
+            owner_root = get_owner_path_service().get_knowledge_bases_root()
+            return self.base_dir.resolve() == Path(owner_root).resolve()
+        except Exception:
+            return False
 
     def _delete_marginnote4_store(self, name: str, entry: dict) -> None:
         """Remove a MarginNote library's SQLite store, best-effort.

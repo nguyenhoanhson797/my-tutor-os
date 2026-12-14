@@ -682,8 +682,17 @@ def _real_manager(monkeypatch, tmp_path: Path):
     return manager
 
 
+@pytest.fixture
+def isolated_owner_secrets(tmp_path, monkeypatch):
+    """A real manager stores connected-KB credentials in the owner-private tree."""
+    from mytutoros.multi_user import paths
+
+    monkeypatch.setattr(paths, "SYSTEM_ROOT", tmp_path / "data" / "system")
+    yield
+
+
 def test_connect_ima_uses_the_account_pair_without_copying_it(
-    monkeypatch, tmp_path: Path, ima_account
+    monkeypatch, tmp_path: Path, ima_account, isolated_owner_secrets
 ) -> None:
     ima_account.save_ima({"client_id": "account-client", "api_key": "account-key"})
     calls = _capture_probe(monkeypatch)
@@ -705,7 +714,7 @@ def test_connect_ima_uses_the_account_pair_without_copying_it(
 
 
 def test_connect_ima_pins_supplied_credentials_to_the_kb(
-    monkeypatch, tmp_path: Path, ima_account
+    monkeypatch, tmp_path: Path, ima_account, isolated_owner_secrets
 ) -> None:
     ima_account.save_ima({"client_id": "account-client", "api_key": "account-key"})
     calls = _capture_probe(monkeypatch)
@@ -724,9 +733,13 @@ def test_connect_ima_pins_supplied_credentials_to_the_kb(
 
     assert response.status_code == 200
     assert calls == [("other-client", "other-key", "kb-2")]
+    from mytutoros.services.rag.provider_binding import load_kb_config_entry
+
     entry = manager.config["knowledge_bases"]["Other"]
-    assert entry["client_id"] == "other-client"
-    assert entry["api_key"] == "other-key"
+    assert "client_id" not in entry and "api_key" not in entry
+    resolved = load_kb_config_entry(manager.base_dir, "Other")
+    assert resolved["client_id"] == "other-client"
+    assert resolved["api_key"] == "other-key"
 
 
 def test_set_rag_provider_mode_persists_validates_and_reflects() -> None:

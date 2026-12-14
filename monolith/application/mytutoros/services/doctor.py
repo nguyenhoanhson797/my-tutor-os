@@ -262,6 +262,10 @@ def _rag_check(
     for kb_name, entry in knowledge_bases.items():
         if not isinstance(entry, dict):
             continue
+        if entry.get("credentials"):
+            from mytutoros.services.rag.kb_credentials import resolve_credentials
+
+            entry = resolve_credentials(str(kb_name), entry)
         provider = normalize_provider_name(str(entry.get("rag_provider") or default_provider))
         providers.add(provider)
         if provider == WEKNORA_PROVIDER:

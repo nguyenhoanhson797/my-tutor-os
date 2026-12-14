@@ -218,6 +218,10 @@ def build_manifest(
 
     reader = _REMOTE_INVENTORY_READERS.get(kb_type)
     if reader is not None:
+        if record.get("credentials"):
+            from mytutoros.services.rag.kb_credentials import resolve_credentials
+
+            record = resolve_credentials(name, record)
         return _remote_manifest(manifest_fields, record, reader=reader, limit=limit)
 
     root = document_root(kb_dir, record)

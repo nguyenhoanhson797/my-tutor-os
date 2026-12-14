@@ -23,19 +23,28 @@ def test_ima_is_a_connected_type() -> None:
 
 
 def test_register_writes_pointer(tmp_path) -> None:
+    from mytutoros.services.rag.provider_binding import load_kb_config_entry
+
     manager = KnowledgeBaseManager(base_dir=str(tmp_path / "kbs"))
 
     entry = manager.register_ima_kb("IMA", " cid ", " secret ", " kb-1 ")
 
     assert entry["type"] == IMA_KB_TYPE
     assert entry["rag_provider"] == "ima"
-    assert entry["client_id"] == "cid"  # trimmed
-    assert entry["api_key"] == "secret"
+    # The credential pair lives in the owner-private store, not in this row;
+    # resolution happens server-side at retrieval time (audit #58).
+    assert "client_id" not in entry
+    assert "api_key" not in entry
+    assert entry["credentials"]["ref"].startswith("kc_")
     assert entry["knowledge_base_id"] == "kb-1"
     assert entry["status"] == "ready"
     assert entry["needs_reindex"] is False
     # No KB folder is created under base_dir.
     assert not (manager.base_dir / "IMA").exists()
+
+    resolved = load_kb_config_entry(manager.base_dir, "IMA")
+    assert resolved["client_id"] == "cid"  # trimmed
+    assert resolved["api_key"] == "secret"
 
 
 def test_register_keeps_the_probed_description(tmp_path) -> None:
@@ -56,6 +65,7 @@ def test_register_without_credentials_defers_to_the_account_pair(tmp_path) -> No
     assert entry["knowledge_base_id"] == "kb-1"
     assert "client_id" not in entry
     assert "api_key" not in entry
+    assert "credentials" not in entry
 
 
 @pytest.mark.parametrize(
