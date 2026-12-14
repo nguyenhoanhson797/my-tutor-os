@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
 
 from mytutoros.plugins.manifest import approval_digest
-from mytutoros.plugins.registry import PluginRegistry
+from mytutoros.plugins.registry import PluginRegistry, _distribution_identity
 
 
 def _manifest(plugin_id: str = "org.author.example", mytutoros: str = ">=1.6.0,<2") -> dict:
@@ -157,6 +158,72 @@ def test_approve_enable_disable_persists_local_state(tmp_path) -> None:
             }
         },
     }
+
+
+def _record_dist(tmp_path: Path, name: str = "example-plugin"):
+    """Fake distribution with a real RECORD pinning its installed files."""
+    root = tmp_path / name
+    root.mkdir()
+    manifest_path = root / "mytutoros.plugin.json"
+    manifest_path.write_text(json.dumps(_manifest()), encoding="utf-8")
+    code_path = root / "example_plugin.py"
+    code_path.write_text("VALUE = 1\n", encoding="utf-8")
+
+    def _row(path: Path) -> str:
+        data = path.read_bytes()
+        return f"{path.name},sha256={hashlib.sha256(data).hexdigest()},{len(data)}"
+
+    record_text = "\n".join([_row(manifest_path), _row(code_path), "RECORD,,", ""])
+    refs = [SimpleNamespace(name=p.name, path=p.name) for p in (manifest_path, code_path)]
+    dist = SimpleNamespace(
+        files=refs,
+        locate_file=lambda ref: root / (getattr(ref, "path", None) or str(ref)),
+        metadata={"Name": name, "Version": "1.0.0"},
+        read_text=lambda filename: record_text if filename == "RECORD" else None,
+    )
+    return dist, code_path
+
+
+def test_distribution_identity_detects_tampered_file_content(tmp_path) -> None:
+    """Audit #64 link 2: identity must cover RECORD-listed file contents,
+    not just the version string and RECORD text itself."""
+    dist, code_path = _record_dist(tmp_path)
+    pristine = _distribution_identity(dist)
+    assert _distribution_identity(dist) == pristine
+
+    code_path.write_text("VALUE = 2  # tampered after approval\n", encoding="utf-8")
+    assert _distribution_identity(dist) != pristine
+
+
+def test_distribution_identity_detects_missing_file(tmp_path) -> None:
+    dist, code_path = _record_dist(tmp_path)
+    pristine = _distribution_identity(dist)
+
+    code_path.unlink()
+    assert _distribution_identity(dist) != pristine
+
+
+def test_tampered_plugin_falls_back_to_approval_required(tmp_path) -> None:
+    """End to end: approve pristine, tamper one installed file, and the
+    next registry scan must not keep the plugin enabled."""
+    dist, code_path = _record_dist(tmp_path)
+    state_path = tmp_path / "plugins.json"
+    registry = PluginRegistry(
+        state_path=state_path,
+        installed_distributions=[dist],
+        mytutoros_version="1.6.0",
+    )
+    assert registry.approve("org.author.example").status == "enabled"
+
+    code_path.write_text("VALUE = 2  # tampered after approval\n", encoding="utf-8")
+    rescanned = PluginRegistry(
+        state_path=state_path,
+        installed_distributions=[dist],
+        mytutoros_version="1.6.0",
+    )
+    record = rescanned.get_plugin("org.author.example")
+    assert record is not None
+    assert record.status == "approval-required"
 
 
 def test_registry_migrates_legacy_state(tmp_path) -> None:

@@ -7,10 +7,12 @@ remains in :mod:`mytutoros.plugins.loader`.
 
 from __future__ import annotations
 
+import csv
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 import hashlib
 from importlib.metadata import Distribution, distributions
+import io
 import json
 import logging
 from pathlib import Path
@@ -653,6 +655,50 @@ def _distribution_identity(dist) -> str:
     digest = hashlib.sha256(str(dist.metadata.get("Version", "")).encode())
     # RECORD pins installed wheel contents without importing its modules.
     reader = getattr(dist, "read_text", None)
-    if callable(reader):
-        digest.update((reader("RECORD") or "").encode())
+    record_text = reader("RECORD") if callable(reader) else None
+    if record_text:
+        digest.update(record_text.encode())
+        # Audit #64 link 2: hashing RECORD alone proves nothing about the
+        # files it lists — anyone who can write one installed .py file can
+        # swap plugin code while the approval digest stays valid. Verify
+        # each listed file's content against its RECORD hash and fold the
+        # outcome into the identity, so a tampered (or missing) file yields
+        # a different identity and the stored approval no longer matches.
+        for entry_path, expected in _record_hashes(record_text):
+            digest.update(entry_path.encode())
+            digest.update(expected.encode())
+            actual = _installed_file_sha256(dist, entry_path)
+            digest.update((actual or "MISSING").encode())
+            if actual != expected:
+                digest.update(b"MISMATCH")
     return digest.hexdigest()
+
+
+def _record_hashes(record_text: str) -> list[tuple[str, str]]:
+    """(path, sha256hex) pairs from RECORD rows that carry a sha256 hash."""
+    pairs: list[tuple[str, str]] = []
+    try:
+        rows = csv.reader(io.StringIO(record_text))
+        for row in rows:
+            if len(row) < 2:
+                continue
+            path, hash_spec = row[0].strip(), row[1].strip()
+            if not path or not hash_spec.startswith("sha256="):
+                continue
+            pairs.append((path, hash_spec[len("sha256=") :].strip().lower()))
+    except csv.Error:
+        return []
+    return pairs
+
+
+def _installed_file_sha256(dist, entry_path: str) -> str | None:
+    """SHA-256 of one RECORD-listed installed file, or None if unreadable."""
+    locate_file = getattr(dist, "locate_file", None)
+    if not callable(locate_file):
+        return None
+    try:
+        candidate = Path(locate_file(entry_path))
+        data = candidate.read_bytes()
+    except (OSError, TypeError, ValueError):
+        return None
+    return hashlib.sha256(data).hexdigest()
