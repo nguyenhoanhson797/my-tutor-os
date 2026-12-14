@@ -59,6 +59,7 @@ from mytutoros.api.utils.progress_log import server_task_trace as _server_task_t
 from mytutoros.api.utils.progress_log import task_log as _task_log  # noqa: F401
 from mytutoros.api.utils.task_id_manager import TaskIDManager
 from mytutoros.api.utils.task_log_stream import capture_task_logs, get_task_stream_manager
+from mytutoros.capabilities.marginnote4.store import assert_db_path_allowed
 from mytutoros.knowledge.add_documents import (
     DocumentAdder,
     hashes_for_indexed_files,
@@ -1893,10 +1894,17 @@ async def connect_marginnote4(payload: ConnectMarginNote4Request):
     if not name:
         raise HTTPException(status_code=400, detail="name is required.")
     try:
+        # Fail at the write, not only at the read (audit #57): a pinned path
+        # outside the caller's own MarginNote4 data directory is refused here
+        # with the same helper resolution uses, so no KB row can record a
+        # store path that could never be opened.
+        db_path = (payload.db_path or "").strip()
+        if db_path:
+            db_path = str(assert_db_path_allowed(db_path))
         manager = get_kb_manager()
         entry = manager.register_marginnote4_kb(
             name,
-            db_path=(payload.db_path or "").strip(),
+            db_path=db_path,
             description=(payload.description or "").strip(),
         )
         result = {"status": "connected", "name": name}

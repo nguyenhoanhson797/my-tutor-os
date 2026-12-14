@@ -48,6 +48,19 @@ def _requested_kb(request: Request) -> str:
     return request.headers.get("x-mn4-kb", "default")
 
 
+def _allowed_db_path(kb_name: str, *, path_service: Any = None) -> Path:
+    """Resolve a store path, mapping the containment refusal (audit #57) to 403.
+
+    ``resolve_db_path`` raises ``ValueError`` for a pinned ``db_path`` outside
+    the resolved workspace's MarginNote4 data directory; endpoint code must
+    surface that as a client error, never a 500 and never an opened store.
+    """
+    try:
+        return resolve_db_path(kb_name, path_service=path_service)
+    except ValueError as exc:
+        raise HTTPException(403, "MarginNote store path is not allowed for this account.") from exc
+
+
 def _device_db_path(kb_name: str) -> Path:
     """The database the device-token endpoints address.
 
@@ -57,12 +70,17 @@ def _device_db_path(kb_name: str) -> Path:
     the store pairing wrote to, and gives :func:`pair_device` something to
     check itself against.
     """
-    return resolve_db_path(kb_name, path_service=PathService.get_instance())
+    return _allowed_db_path(kb_name, path_service=PathService.get_instance())
+
+
+def _session_db_path(kb_name: str) -> Path:
+    """The database a session-authenticated call resolves for ``kb_name``."""
+    return _allowed_db_path(kb_name)
 
 
 def _store_for(request: Request) -> MarginNoteStore:
     """Resolve (creating if absent) the store for a session-authenticated call."""
-    return MarginNoteStore(resolve_db_path(_requested_kb(request)))
+    return MarginNoteStore(_session_db_path(_requested_kb(request)))
 
 
 def _auth_device(request: Request, authorization: str | None) -> tuple[str, MarginNoteStore]:
@@ -153,7 +171,7 @@ async def pair_device(body: PairRequest, request: Request) -> PairResponse:
     Returns a one-time token the Add-on stores and presents on every sync.
     """
     kb_name = _requested_kb(request)
-    if resolve_db_path(kb_name) != _device_db_path(kb_name):
+    if _session_db_path(kb_name) != _device_db_path(kb_name):
         # Pairing runs under a session and resolves the caller's own
         # workspace; /sync does not and resolves the default one. Where those
         # differ, pairing would hand out a token that 403s on every sync

@@ -39,7 +39,14 @@ def _resolve(context: UnifiedContext) -> dict[str, str] | None:
             continue
         from mytutoros.capabilities.marginnote4.store import resolve_db_path
 
-        db_path = str(resolve_db_path(ref, metadata=meta))
+        try:
+            db_path = str(resolve_db_path(ref, metadata=meta))
+        except ValueError:
+            # A pinned path outside the caller's own MarginNote4 data
+            # directory (audit #57) — possibly stamped by another tenant's
+            # metadata. Fail closed: this KB never binds, so its tools are
+            # never exposed on the turn.
+            continue
         return {"name": str(meta.get("name") or ref), "db_path": db_path}
     return None
 

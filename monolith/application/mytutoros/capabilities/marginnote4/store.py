@@ -93,6 +93,32 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def marginnote4_data_dir(*, path_service: Any = None) -> Path:
+    """The caller's own MarginNote4 data directory (where stores may live)."""
+    if path_service is None:
+        from mytutoros.services.path_service import get_path_service
+
+        path_service = get_path_service()
+    return path_service.user_data_dir / "marginnote4"
+
+
+def assert_db_path_allowed(pinned: str, *, path_service: Any = None) -> Path:
+    """Resolve a pinned ``db_path`` and require it inside the caller's data dir.
+
+    Mirrors the merged workspace containment (audit #85/#57): the candidate is
+    fully resolved first — symlinks and junctions are followed, and on Windows
+    the OS folds case and trailing dots/spaces during resolution — then tested
+    against the resolved caller directory, so a link planted inside that
+    directory cannot tunnel out and a case-variant spelling cannot sneak past
+    on a case-insensitive filesystem. Raises ``ValueError`` when outside.
+    """
+    root = marginnote4_data_dir(path_service=path_service).resolve()
+    candidate = Path(pinned).expanduser().resolve()
+    if candidate != root and root not in candidate.parents:
+        raise ValueError(f"db_path must be inside your MarginNote 4 data directory ({root}).")
+    return candidate
+
+
 def default_db_path(kb_name: str, *, path_service: Any = None) -> Path:
     """Default database location under MyTutorOS's data directory.
 
@@ -102,11 +128,7 @@ def default_db_path(kb_name: str, *, path_service: Any = None) -> Path:
     see ``api/routers/marginnote4.py``.
     """
     safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in kb_name)
-    if path_service is None:
-        from mytutoros.services.path_service import get_path_service
-
-        path_service = get_path_service()
-    return path_service.user_data_dir / "marginnote4" / f"{safe}.db"
+    return marginnote4_data_dir(path_service=path_service) / f"{safe}.db"
 
 
 def resolve_db_path(
@@ -131,7 +153,11 @@ def resolve_db_path(
         metadata = _kb_metadata(kb_name)
     pinned = str((metadata or {}).get("db_path") or "").strip()
     if pinned:
-        return Path(pinned)
+        # A pinned path is KB metadata an attacker can stamp with another
+        # tenant's synced store location; confine it to the caller's own
+        # MarginNote4 data directory at resolution (audit #57). Raises
+        # ValueError when outside — consumers fail closed rather than open.
+        return assert_db_path_allowed(pinned, path_service=path_service)
     return default_db_path(kb_name, path_service=path_service)
 
 
