@@ -41,6 +41,7 @@ from pathlib import Path
 import re
 import stat
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 if TYPE_CHECKING:  # pragma: no cover - import-time typing only
     import httpx
@@ -214,21 +215,72 @@ _PUBLIC_URL_ENV = "MYTUTOROS_PUBLIC_URL"
 #: Single-container compose publishes the frontend here (see docker-compose.yml).
 _DEFAULT_PUBLIC_URL = "http://localhost:3782"
 
+#: Only these hosts may supply the redirect origin when no public URL is set.
+#: A request-derived remote origin would let the caller choose where the
+#: provider delivers the authorization code (audit #73).
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+class OAuthPublicUrlError(RuntimeError):
+    """The deployment origin cannot be registered safely as a redirect URI."""
+
+
+def _validated_public_origin(value: str) -> str | None:
+    """Return a normalised ``scheme://host[:port][/path]`` or ``None``.
+
+    Absolute http(s) only, a host is required, and userinfo, query strings and
+    fragments are refused: each of them changes what a browser will do with the
+    redirect in ways a callback URL must not allow.
+    """
+    candidate = value.strip()
+    if not candidate:
+        return None
+    try:
+        parsed = urlsplit(candidate)
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return None
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        return None
+    base = f"{parsed.scheme}://{parsed.netloc}{parsed.path}".rstrip("/")
+    return base or None
+
 
 def oauth_redirect_uri(origin: str = "") -> str:
     """The redirect URI to register and to expect the browser back on.
 
-    *origin* is the origin the person is actually browsing, which the route that
-    starts a flow can read off its own request — that makes the common
-    deployment work with no configuration. ``MYTUTOROS_PUBLIC_URL`` overrides it
-    for a reverse proxy that rewrites the host, and it wins on purpose: an
-    operator who has stated the public URL means it.
+    ``MYTUTOROS_PUBLIC_URL`` is the only deployment-configured source. When it
+    is set it must be a valid absolute http(s) origin (audit #73); it wins over
+    anything a request says, and an invalid value fails closed.
+
+    With no configured public URL, a request origin is accepted only when it is
+    loopback (the desktop app served on localhost/127.0.0.1/[::1]); anything
+    remote would let the caller pick where the provider sends the authorization
+    code. An empty *origin* (background reconnects, client metadata) uses the
+    fixed loopback default, which trusts no request data. A non-loopback request
+    origin with no configured public URL raises :class:`OAuthPublicUrlError`.
 
     A registration is bound to its redirect URI, so changing this invalidates
     existing ones; :func:`forget` clears the pair together.
     """
-    configured = os.environ.get(_PUBLIC_URL_ENV, "").strip().rstrip("/")
-    base = configured or origin.strip().rstrip("/") or _DEFAULT_PUBLIC_URL
+    configured = os.environ.get(_PUBLIC_URL_ENV, "")
+    if configured.strip():
+        base = _validated_public_origin(configured)
+        if base is None:
+            raise OAuthPublicUrlError(
+                f"{_PUBLIC_URL_ENV} must be an absolute http(s) origin with a host "
+                "and no credentials, query string or fragment"
+            )
+        return f"{base}{CALLBACK_PATH}"
+    if not origin.strip():
+        return f"{_DEFAULT_PUBLIC_URL}{CALLBACK_PATH}"
+    base = _validated_public_origin(origin)
+    if base is None or urlsplit(base).hostname not in _LOOPBACK_HOSTS:
+        raise OAuthPublicUrlError(
+            f"{_PUBLIC_URL_ENV} is not set and the request origin is not loopback; "
+            "refusing to register a request-derived redirect URI"
+        )
     return f"{base}{CALLBACK_PATH}"
 
 
