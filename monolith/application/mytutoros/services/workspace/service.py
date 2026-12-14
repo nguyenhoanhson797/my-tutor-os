@@ -29,6 +29,16 @@ _SETTINGS_NAME = "content_workspace"
 _DEPLOYMENT_ROOT_ENV = "MYTUTOROS_WORKSPACE_ROOT"
 _ALLOWED_ROOTS_ENV = "MYTUTOROS_WORKSPACE_ALLOWED_ROOTS"
 _INTERNAL_DIR = ".deeptutor"
+
+
+def _is_internal_segment(part: str) -> bool:
+    # Win32 folds trailing dots/spaces and case when resolving a name, so a
+    # lexical equality check misses `.deeptutor.`, `.deeptutor ` and
+    # `.DEEPTUTOR` spellings that resolve into the real tree (audit #85
+    # addendum). Compare the folded spelling.
+    return part.casefold().rstrip(". ") == _INTERNAL_DIR
+
+
 _MAX_SEARCH_SCAN_ENTRIES = 10_000
 _SAFE_COMPONENT = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -100,14 +110,32 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
 
     def _allowed_roots(self) -> tuple[Path, ...]:
         raw = os.environ.get(_ALLOWED_ROOTS_ENV, "")
-        roots = [
+        operator_roots = [
             Path(value).expanduser().resolve() for value in raw.split(os.pathsep) if value.strip()
         ]
-        roots.append(self._default_root())
-        roots.extend([self._managed_root().resolve(), self._session_root().resolve()])
         deployment = self._deployment_root()
         if deployment is not None:
-            roots.append(deployment)
+            # Deployment mode mounts one tree for every user, and the documented
+            # container run passed the same path as an operator root. A root that
+            # equals or contains the deployment root would re-authorize every
+            # owner leaf through relative_to, so it is ignored: the escape hatch
+            # stays a deliberately narrower, env-only grant (audit #85 fix B).
+            operator_roots = [
+                root
+                for root in operator_roots
+                if not (root == deployment or deployment.is_relative_to(root))
+            ]
+        roots = [*operator_roots, self._default_root()]
+        roots.extend([self._managed_root().resolve(), self._session_root().resolve()])
+        if deployment is not None:
+            # The tree itself is the locked current binding for everyone
+            # (allowed by equality in _assert_allowed_root), but a *selected*
+            # root must stay inside this caller's own leaf: the leaf is
+            # computable from a user id, so the deployment prefix alone must
+            # not authorize a sibling (audit #85).
+            leaf = self._deployment_content_root()
+            if leaf is not None:
+                roots.append(leaf)
         return tuple(dict.fromkeys(roots))
 
     @staticmethod
@@ -193,6 +221,12 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
     def _assert_allowed_root(self, root: Path) -> None:
         user = get_current_user()
         if user.is_admin:
+            return
+        deployment = self._deployment_root()
+        if deployment is not None and root == deployment:
+            # The mounted tree itself is the locked current binding every user
+            # already has in deployment mode; only selection below it is
+            # confined to the caller's leaf (audit #85).
             return
         for allowed in self._allowed_roots():
             try:
@@ -342,13 +376,24 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
         self, binding: WorkspaceBinding, relative_path: str, *, write: bool = False
     ) -> Path:
         relative = _normalise_relative(relative_path)
+        # The app's private state (the per-owner leaves, session and workspace
+        # data) must never be reachable through a user-supplied path, whichever
+        # sink resolves it - export, read, list, search or publish. The guard
+        # lives here so a future sink inherits it (audit #85 fix-forward A),
+        # and compares the Win32-folded spelling on both the requested path
+        # and the resolved candidate, so trailing-dot/space and case variants
+        # cannot slip through (audit #85 addendum).
+        if any(_is_internal_segment(part) for part in PurePosixPath(relative).parts):
+            raise WorkspaceError("MyTutorOS's internal workspace files cannot be accessed.")
         if write and PurePosixPath(relative).parts[0] != "outputs":
             raise WorkspaceError("Writes outside outputs require an explicit user grant.")
         candidate = (binding.root / Path(*PurePosixPath(relative).parts)).resolve()
         try:
-            candidate.relative_to(binding.root)
+            resolved_relative = candidate.relative_to(binding.root)
         except ValueError as exc:
             raise WorkspaceError("The path leaves the selected workspace.") from exc
+        if any(_is_internal_segment(part) for part in resolved_relative.parts):
+            raise WorkspaceError("MyTutorOS's internal workspace files cannot be accessed.")
         return candidate
 
     def relative_path(self, binding: WorkspaceBinding, path: str | Path) -> str:
@@ -366,7 +411,9 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
         cursor = binding.root
         for part in PurePosixPath(relative_path).parts:
             cursor /= part
-            if cursor.is_symlink():
+            # Junctions are reparse points too; is_symlink alone misses them
+            # on some Python versions (audit #85 addendum).
+            if cursor.is_symlink() or (hasattr(cursor, "is_junction") and cursor.is_junction()):
                 raise WorkspaceError(f"The {operation} path cannot contain symbolic links.")
 
     @staticmethod
@@ -623,8 +670,9 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
         prepared: list[tuple[Mapping[str, Any], str, Path]] = []
         for raw in items:
             relative = _normalise_relative(str(raw.get("path") or ""))
-            if _INTERNAL_DIR in PurePosixPath(relative).parts:
+            if any(_is_internal_segment(part) for part in PurePosixPath(relative).parts):
                 raise WorkspaceError("MyTutorOS's internal workspace files cannot be presented.")
+            self._assert_no_symlink_components(binding, relative, operation="presented source")
             source = self.resolve(binding, relative)
             if not source.is_file():
                 raise WorkspaceError(f"Workspace item is not a file: {relative}")
@@ -708,6 +756,7 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
         self._assert_no_symlink_components(
             binding, destination_relative, operation="export destination"
         )
+        self._assert_no_symlink_components(binding, source_relative, operation="export source")
         source = self.resolve(binding, source_relative)
         destination = self.resolve(binding, destination_relative)
         if not source.is_file():
@@ -754,6 +803,12 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
             binding, request["destination_path"], operation="export destination"
         )
         destination = self.resolve(binding, request["destination_path"])
+        # Same apply-time re-check for the source: a link planted between
+        # authorization and the copy must not redirect the read.
+        self._assert_no_symlink_components(
+            binding, request["source_path"], operation="export source"
+        )
+        source = self.resolve(binding, request["source_path"])
         fd, temp_name = tempfile.mkstemp(prefix=".mytutoros-export-", dir=destination.parent)
         os.close(fd)
         temporary = Path(temp_name)
