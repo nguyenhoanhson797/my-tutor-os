@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import importlib
 import inspect
 import logging
@@ -13,7 +14,7 @@ from pydantic import BaseModel
 from mytutoros.core.capability_protocol import TurnCapability
 from mytutoros.i18n.metadata_i18n import capability_description_i18n
 from mytutoros.modules.catalog import contribution_enabled
-from mytutoros.plugins.entry_points import load_entry_point_group
+from mytutoros.plugins.entry_points import factory_allowed, load_entry_point_group, stamp_trust
 from mytutoros.runtime.bootstrap.builtin_capabilities import BUILTIN_CAPABILITY_SPECS
 from mytutoros.runtime.capability_catalog import (
     CapabilityCatalog,
@@ -34,7 +35,9 @@ def _import_capability_class(path: str) -> type[TurnCapability]:
     return getattr(module, class_name)
 
 
-def _turn_factory(loaded: object) -> tuple[TurnCapability, type[TurnCapability]] | None:
+def _turn_factory(
+    loaded: object,
+) -> tuple[TurnCapability, Callable[[], TurnCapability]] | None:
     obj: Any = loaded
     if inspect.isclass(obj):
         instance = obj()
@@ -42,14 +45,28 @@ def _turn_factory(loaded: object) -> tuple[TurnCapability, type[TurnCapability]]
     elif callable(obj) and not isinstance(obj, TurnCapability):
         produced = obj()
         if inspect.isclass(produced):
+            factory = stamp_trust(obj, produced)
             instance = produced()
-            factory = produced
         else:
             instance = produced
             factory = obj
     else:
         instance = obj
-        factory = type(obj)
+        # Audit #42: factory=type(obj) discarded the guarded instance's
+        # _plugin_allowed and method wrappers, so a revoked instance-style
+        # capability stayed instantiable via the raw class. Return a
+        # factory over the guarded instance itself, carrying its guard,
+        # and refuse to hand it out once revoked.
+        allowed = getattr(obj, "_plugin_allowed", None)
+
+        def factory(_obj: Any = obj, _allowed: Any = allowed) -> Any:
+            if callable(_allowed) and not _allowed():
+                raise RuntimeError("Plugin capability is disabled, unapproved or revoked.")
+            return _obj
+
+        if callable(allowed):
+            factory._plugin_allowed = allowed  # type: ignore[attr-defined]
+        stamp_trust(obj, factory)
     if not isinstance(instance, TurnCapability):
         return None
     return instance, factory
@@ -71,6 +88,15 @@ class CapabilityRegistry:
         if resolved is None:
             raise TypeError("Expected a TurnCapability class, factory, or instance")
         instance, factory = resolved
+        if not callable(getattr(factory, "_plugin_allowed", None)) and not getattr(
+            factory, "_official_entry_point", False
+        ):
+            # Explicit in-process registration is a trusted caller (entry-point
+            # discovery remains fail-closed in get()/get_manifests()).
+            try:
+                factory._official_entry_point = True  # type: ignore[attr-defined]
+            except Exception:
+                pass
         model = config_model or CAPABILITY_CONFIG_MODELS.get(instance.name, EmptyConfig)
         self.catalog.register(
             name=instance.name,
@@ -93,6 +119,8 @@ class CapabilityRegistry:
             def _factory(path: str = class_path) -> TurnCapability:
                 return _import_capability_class(path)()
 
+            _factory._official_entry_point = True  # type: ignore[attr-defined]
+
             self.catalog.register(
                 name=name,
                 kind="turn",
@@ -111,10 +139,7 @@ class CapabilityRegistry:
                 return None
             instance, _factory = resolved
             existing = self.catalog.get("turn", instance.name)
-            if (
-                existing is not None
-                and getattr(existing.factory, "_plugin_allowed", lambda: True)()
-            ):
+            if existing is not None and factory_allowed(existing.factory):
                 logger.warning("Turn extension %s is already registered; ignoring", ep_name)
                 return None
             self.register(loaded)
@@ -170,7 +195,7 @@ class CapabilityRegistry:
         if name not in BUILTIN_CAPABILITY_SPECS:
             self.load_plugins()
         entry = self.catalog.get("turn", name)
-        if entry is not None and not getattr(entry.factory, "_plugin_allowed", lambda: True)():
+        if entry is not None and not factory_allowed(entry.factory):
             return None
         capability = self.catalog.create("turn", name)
         return capability if isinstance(capability, TurnCapability) else None
@@ -195,8 +220,7 @@ class CapabilityRegistry:
                 "config_defaults": entry.manifest.config_defaults,
             }
             for entry in self.catalog.entries("turn")
-            if contribution_enabled("capabilities", entry.name)
-            and getattr(entry.factory, "_plugin_allowed", lambda: True)()
+            if contribution_enabled("capabilities", entry.name) and factory_allowed(entry.factory)
         ]
         from mytutoros.plugins.runtime import runtime_plugin_records
 

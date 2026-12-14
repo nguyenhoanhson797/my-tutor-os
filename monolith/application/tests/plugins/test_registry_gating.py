@@ -173,6 +173,88 @@ def test_loop_entry_point_waits_for_approval(monkeypatch, tmp_path) -> None:
         discover_external_loop_capabilities.cache_clear()
 
 
+def test_loop_factory_carries_instance_guard() -> None:
+    """Audit #29: _coerce_loop_factory must not discard an instance's
+    _plugin_allowed via factory=type(obj)."""
+    from mytutoros.capabilities.registry import _coerce_loop_factory
+
+    revoked = _DemoLoop()
+    revoked._plugin_allowed = lambda: False  # type: ignore[attr-defined]
+    resolved = _coerce_loop_factory(revoked)
+    assert resolved is not None
+    _extension, factory = resolved
+    assert factory._plugin_allowed() is False
+    with pytest.raises(RuntimeError):
+        factory()
+
+    allowed = _DemoLoop()
+    allowed._plugin_allowed = lambda: True  # type: ignore[attr-defined]
+    resolved_allowed = _coerce_loop_factory(allowed)
+    assert resolved_allowed is not None
+    assert resolved_allowed[1]() is allowed
+
+
+def test_turn_factory_carries_instance_guard() -> None:
+    """Audit #42: _turn_factory must not discard an instance's guard."""
+    from mytutoros.runtime.registry.capability_registry import _turn_factory
+
+    revoked = _EchoCapability()
+    revoked._plugin_allowed = lambda: False  # type: ignore[attr-defined]
+    resolved = _turn_factory(revoked)
+    assert resolved is not None
+    _instance, factory = resolved
+    assert factory._plugin_allowed() is False
+    with pytest.raises(RuntimeError):
+        factory()
+
+
+def test_instance_loop_entry_point_revocation_after_discovery(monkeypatch, tmp_path) -> None:
+    """Audit #29 end to end: an instance-style loop plugin discovered while
+    approved must drop out of discovery once revoked, without reload."""
+    registry = _plugin_registry(
+        tmp_path,
+        [{"type": "loop_capability", "id": "demo_loop", "entry_point": "demo_loop"}],
+    )
+    monkeypatch.setattr("mytutoros.plugins.registry.PluginRegistry", lambda: registry)
+    _patch_entry_points(
+        monkeypatch,
+        "mytutoros.loop_capabilities",
+        "demo_loop",
+        _DemoLoop(),
+    )
+    registry.approve("org.author.gated")
+    discover_external_loop_capabilities.cache_clear()
+    try:
+        assert any(item[0] == "demo_loop" for item in discover_external_loop_capabilities())
+        registry.set_enabled("org.author.gated", False)
+        # No cache_clear: the cached factory's own guard must exclude it.
+        assert not any(item[0] == "demo_loop" for item in discover_external_loop_capabilities())
+    finally:
+        discover_external_loop_capabilities.cache_clear()
+
+
+def test_instance_capability_entry_point_revocation_after_approval(monkeypatch, tmp_path) -> None:
+    """Audit #42 end to end: get() must refuse an approved-then-revoked
+    instance-style capability."""
+    registry = _plugin_registry(tmp_path)
+    _patch_plugin_registry(monkeypatch, registry)
+    _patch_entry_points(
+        monkeypatch, "mytutoros.extensions", "declared_capability", _EchoCapability()
+    )
+
+    cap_registry = CapabilityRegistry()
+    cap_registry.load_plugins()
+    assert cap_registry.get("declared_capability") is None
+
+    registry.approve("org.author.gated")
+    cap_registry = CapabilityRegistry()
+    cap_registry.load_plugins()
+    assert isinstance(cap_registry.get("declared_capability"), _EchoCapability)
+
+    registry.set_enabled("org.author.gated", False)
+    assert cap_registry.get("declared_capability") is None
+
+
 def test_reading_entry_point_waits_for_approval(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(entry_points, "_module_entry_points", lambda _group: {})
     registry = _plugin_registry(

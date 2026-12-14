@@ -24,6 +24,44 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
 
+TRUST_ATTRS = ("_plugin_allowed", "_official_entry_point", "_legacy_unguarded")
+
+
+def stamp_trust(src: Any, dst: Any) -> Any:
+    """Copy revocation/trust attributes from *src* onto *dst* (best effort).
+
+    The guard installed by ``guard_entry_point_loaded`` lives on the loaded
+    object; every factory/manifest conversion downstream must carry it (or
+    the official/legacy markers below) or revocation checks fail open
+    (audit #29/#42/#63). Attribute writes that the target refuses are
+    skipped — the fail-closed checks then treat the result as untrusted.
+    """
+    for attr in TRUST_ATTRS:
+        if hasattr(src, attr):
+            try:
+                setattr(dst, attr, getattr(src, attr))
+            except Exception:
+                pass
+    return dst
+
+
+def factory_allowed(factory: Any) -> bool:
+    """Whether an entry-point factory may still run.
+
+    Guarded factories answer via their ``_plugin_allowed`` callable.
+    Official module entry points and legacy unguarded packages carry an
+    explicit marker instead. Anything else — an external factory whose
+    guard was dropped in conversion — fails closed.
+    """
+    allowed = getattr(factory, "_plugin_allowed", None)
+    if callable(allowed):
+        return bool(allowed())
+    return bool(
+        getattr(factory, "_official_entry_point", False)
+        or getattr(factory, "_legacy_unguarded", False)
+    )
+
+
 def _module_entry_points(group: str) -> dict[tuple[str, str], bool]:
     from mytutoros.modules.catalog import manifests, module_enabled
 
@@ -76,7 +114,12 @@ def load_entry_point_group(
                 # Official code is governed by module selection, while external
                 # distributions retain the plugin approval/revocation checks.
                 if official[identity]:
-                    value = coerce(name, ep.load())
+                    loaded = ep.load()
+                    try:
+                        loaded._official_entry_point = True
+                    except Exception:
+                        pass
+                    value = coerce(name, loaded)
                     if value is not None:
                         out.append(value)
                 continue
@@ -88,7 +131,17 @@ def load_entry_point_group(
                     name,
                 )
                 continue
-            value = coerce(name, guard_entry_point_loaded(ep, group, ep.load()))
+            guarded = guard_entry_point_loaded(ep, group, ep.load())
+            if not callable(getattr(guarded, "_plugin_allowed", None)):
+                # Legacy package without a root manifest: deliberately
+                # unguarded (entry_point_can_load retains compatibility).
+                # Mark it explicitly so fail-closed factory checks can
+                # tell it apart from a dropped guard.
+                try:
+                    guarded._legacy_unguarded = True
+                except Exception:
+                    pass
+            value = coerce(name, guarded)
         except Exception:
             emit.warning("Failed to load %s entry point %r; skipping.", group, name, exc_info=True)
             continue
@@ -97,4 +150,4 @@ def load_entry_point_group(
     return out
 
 
-__all__ = ["load_entry_point_group"]
+__all__ = ["factory_allowed", "load_entry_point_group", "stamp_trust"]
