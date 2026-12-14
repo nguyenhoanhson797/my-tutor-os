@@ -1558,6 +1558,20 @@ def start(
     ensure_runtime_settings_files()
     settings = load_launch_settings(runtime_home)
     backend_workers = max(1, int(load_system_settings().get("backend_workers") or 1))
+    if backend_workers > 1:
+        # MCP OAuth consent flows live in process memory (services/mcp/oauth.py:
+        # _PENDING and the per-flow cookie MAC key), so authorize and callback
+        # must reach the same worker; a callback served elsewhere fails closed
+        # with a 400. Keep workers=1 or move the flow store to a shared store
+        # before scaling out (M1 successor of audit #74).
+        print(
+            "WARNING: backend_workers=%s: MCP OAuth consent flows are process-local. "
+            "Authorize and callback must reach the same worker, otherwise the "
+            "callback fails closed with HTTP 400. Keep workers=1, or move the MCP "
+            "OAuth flow store to a shared store before scaling out." % backend_workers,
+            file=sys.stderr,
+            flush=True,
+        )
     runtime_env = export_runtime_settings_to_env(overwrite=True)
     auth_enabled = bool(load_auth_settings()["enabled"])
 
