@@ -597,6 +597,33 @@ function Get-BackendEnvironment([string]$App, [string]$StateDir) {
     return $vars
 }
 
+# Environment for web and desktop steps: an ALLOWLIST, not a blocklist (audit #93). These steps
+# run PR npm installs and JS tests on the operator host, so the launching shell's whole
+# environment must not reach them - a shell carrying gh/cloud/npm tokens would hand them to
+# install/test code. Every inherited variable not named here is cleared ($null, which
+# Invoke-Step and the web-step jobs apply as a delete); only the host tooling facts Node/npm
+# and their child processes genuinely need survive, plus the step's explicit variables:
+#   PATH/TEMP/TMP   tool resolution and scratch space
+#   SystemRoot/windir/SystemDrive/OS/ComSpec/PATHEXT   Windows process creation and cmd shims
+#   USERPROFILE/HOMEDRIVE/HOMEPATH/HOME/APPDATA/LOCALAPPDATA   home resolution for the npm cache
+#   NUMBER_OF_PROCESSORS/PROCESSOR_ARCHITECTURE   host facts some Node tooling falls back to
+function Get-AllowlistedStepEnvironment([hashtable]$Explicit = @{}) {
+    $allow = @(
+        'PATH', 'TEMP', 'TMP',
+        'SystemRoot', 'windir', 'SystemDrive', 'OS', 'ComSpec', 'PATHEXT',
+        'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'HOME', 'APPDATA', 'LOCALAPPDATA',
+        'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE'
+    )
+    $processVars = [Environment]::GetEnvironmentVariables('Process')
+    $vars = @{}
+    foreach ($key in $processVars.Keys) {
+        if ($allow -contains $key) { $vars[[string]$key] = $processVars[$key] }
+        else { $vars[[string]$key] = $null }
+    }
+    foreach ($key in $Explicit.Keys) { $vars[$key] = $Explicit[$key] }
+    return $vars
+}
+
 # Item 201: arm periodic faulthandler dumps in the gate venv so the next offline-pytest exit hang
 # names its thread by itself (the hang seen once on 2026-12-06 left a complete JUnit and, killed
 # ten minutes later, no dump to read). The sitecustomize written here is inert unless
@@ -691,7 +718,10 @@ function Invoke-Step {
     $saved = @{}
     foreach ($key in $Environment.Keys) {
         $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
-        [Environment]::SetEnvironmentVariable($key, $Environment[$key], 'Process')
+        # A $null value must DELETE the variable: PowerShell converts $null to '' for the
+        # string parameter, which would leave a present-but-empty variable behind.
+        if ($null -eq $Environment[$key]) { Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue }
+        else { [Environment]::SetEnvironmentVariable($key, $Environment[$key], 'Process') }
     }
     # A report left by an earlier run must never be read as this run's evidence.
     if ($PytestJUnit -and $JUnitPath) { Remove-Item -LiteralPath $JUnitPath -Force -ErrorAction SilentlyContinue }
@@ -711,7 +741,10 @@ function Invoke-Step {
         Add-Content -LiteralPath $logPath -Value ($_ | Out-String)
     }
     finally {
-        foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process') }
+        foreach ($key in $saved.Keys) {
+            if ($null -eq $saved[$key]) { Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue }
+            else { [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process') }
+        }
         $timer.Stop()
         $script:StepJUnitPath = ''
     }
@@ -800,7 +833,11 @@ function Start-WebStepJob {
     $job = Start-Job -ScriptBlock {
         param($NodePath, $NpmCliPath, $EslintPath, $NodeDir, $WorkingDirectory, $LogPath, $Arguments, $EnvironmentPairs, $Kind)
         foreach ($key in $EnvironmentPairs.Keys) {
-            [Environment]::SetEnvironmentVariable($key, "$($EnvironmentPairs[$key])", 'Process')
+            # A $null value deletes the variable (the allowlist table's scrub entries);
+            # PowerShell would otherwise convert it to an empty string and leave the
+            # variable present-but-empty, as Invoke-Step's restore path also guards.
+            if ($null -eq $EnvironmentPairs[$key]) { Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue }
+            else { [Environment]::SetEnvironmentVariable($key, $EnvironmentPairs[$key], 'Process') }
         }
         $env:PATH = "$NodeDir;$env:PATH"
         Push-Location -LiteralPath $WorkingDirectory
@@ -1366,7 +1403,7 @@ try {
     }
 
     # --- web --------------------------------------------------------------------------------------
-    $webEnv = @{ CI = 'true'; NEXT_TELEMETRY_DISABLED = '1' }
+    $webEnv = Get-AllowlistedStepEnvironment -Explicit @{ CI = 'true'; NEXT_TELEMETRY_DISABLED = '1' }
     $vitestJUnit = Join-Path $script:RunDir 'junit-web-vitest.xml'
     $webDir = $web
     $nodeDirectory = Split-Path -Parent $nodeExe
@@ -1580,7 +1617,8 @@ try {
 
         # --ignore-scripts: electron's postinstall would download a ~100 MB binary no test uses.
         # The cache holds the lockfile's files; the suite needs nothing else.
-        $desktopInstall = Invoke-Step -Group 'Desktop' -Name $desktopInstallName -Directory $desktopDir -LogName 'desktop-npm-ci.log' -Environment @{} -Command {
+        $desktopEnv = Get-AllowlistedStepEnvironment -Explicit @{ CI = 'true'; NEXT_TELEMETRY_DISABLED = '1' }
+        $desktopInstall = Invoke-Step -Group 'Desktop' -Name $desktopInstallName -Directory $desktopDir -LogName 'desktop-npm-ci.log' -Environment $desktopEnv -Command {
             param($Log, $Arguments)
             $result = Enable-NodeModulesCache -WebDir $desktopDir -CacheRoot $desktopCacheRoot -Install {
                 & $invokeNpm -WorkingDirectory $desktopDir -NpmArguments $Arguments *> $Log
@@ -1625,7 +1663,7 @@ const found = helpers.filter(name => typeof mod[name] === "function");
 console.log("import ok: " + process.env.MTOS_IMPORT_TARGET);
 console.log("staging helpers found: " + (found.join(", ") || "(none; an older tree)"));
 '@
-            $desktopPrepareEnv = @{
+            $desktopPrepareEnv = Get-AllowlistedStepEnvironment -Explicit @{
                 MYTUTOROS_RUNTIME_DIR = $importProbe
                 MTOS_IMPORT_TARGET     = $prepareScript
             }
@@ -1653,7 +1691,7 @@ console.log("staging helpers found: " + (found.join(", ") || "(none; an older tr
                 return 0
             } | Out-Null
 
-            Invoke-Step -Group 'Desktop' -Name $desktopSuiteName -Directory $desktopDir -LogName 'desktop-tests.log' -Environment @{} -Command {
+            Invoke-Step -Group 'Desktop' -Name $desktopSuiteName -Directory $desktopDir -LogName 'desktop-tests.log' -Environment $desktopEnv -Command {
                 param($Log, $Arguments)
                 & $nodeExe --test @Arguments *> $Log
                 return $LASTEXITCODE
