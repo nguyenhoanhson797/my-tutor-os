@@ -41,9 +41,7 @@ async def rag_search(
     resource = resolve_for_rag(kb_name)
     if resource is None:
         raise ValueError(f"Knowledge base '{kb_name}' is not accessible.")
-    if kb_base_dir is not None and Path(kb_base_dir).resolve() != Path(
-        resource.base_dir
-    ).resolve():
+    if kb_base_dir is not None and Path(kb_base_dir).resolve() != Path(resource.base_dir).resolve():
         raise ValueError(f"Knowledge base '{kb_name}' is not accessible.")
     kb_base_dir = str(resource.base_dir)
     kb_name = resource.name
