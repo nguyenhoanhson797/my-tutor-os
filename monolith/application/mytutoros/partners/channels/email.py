@@ -15,12 +15,35 @@ import ssl
 from typing import Any
 
 from loguru import logger
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from mytutoros.partners.bus.events import OutboundMessage
 from mytutoros.partners.bus.queue import MessageBus
 from mytutoros.partners.channels.base import BaseChannel
 from mytutoros.partners.config.schema import DeliveryOverrides
+
+#: Providers whose inbound Authentication-Results header omits the authserv-id.
+#: ``"*"`` is only honoured for these hosts: elsewhere it would trust whatever
+#: Authentication-Results header the sender put first (audit #59 review).
+_MICROSOFT_IMAP_HOSTS = frozenset(
+    {
+        "imap-mail.outlook.com",
+        "outlook.office.com",
+        "outlook.office365.com",
+    }
+)
+
+#: Safe authserv defaults for the mailbox providers the channel knows. A
+#: configured host keeps working on upgrade without a manual setting.
+_AUTHSERV_DEFAULTS: dict[str, tuple[str, ...]] = {
+    "imap.gmail.com": ("mx.google.com",),
+    "imap.googlemail.com": ("mx.google.com",),
+    **{host: ("*",) for host in _MICROSOFT_IMAP_HOSTS},
+}
+
+
+def _normalized_host(host: str) -> str:
+    return host.strip().lower().rstrip(".")
 
 
 class EmailConfig(DeliveryOverrides):
@@ -35,6 +58,22 @@ class EmailConfig(DeliveryOverrides):
     imap_password: str = ""
     imap_mailbox: str = "INBOX"
     imap_use_ssl: bool = True
+    #: Authentication-Results authserv-ids this mailbox's MTA writes. The
+    #: From header is only trusted when one of these reports an aligned
+    #: DKIM/DMARC pass. A known provider host fills a safe default; other
+    #: hosts must name their authserv-id. ``"*"`` is accepted only for the
+    #: known Microsoft 365 hosts, whose header carries no authserv-id; the
+    #: first Authentication-Results header then decides, which still rejects
+    #: a pass appended after the provider's own.
+    imap_authserv_ids: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Authserv-ids your mailbox provider writes in Authentication-Results "
+            "(for example mx.google.com). Inbound email is refused unless the first "
+            "matching header reports an aligned DKIM/DMARC pass. * is accepted only "
+            "for known Microsoft 365 hosts, which omit the authserv-id."
+        ),
+    )
 
     smtp_host: str = ""
     smtp_port: int = 587
@@ -51,6 +90,67 @@ class EmailConfig(DeliveryOverrides):
     subject_prefix: str = "Re: "
     allow_from: list[str] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def _fill_known_provider_authserv(self) -> "EmailConfig":
+        """A configured Gmail/Microsoft host keeps working without a new step."""
+        if not self.imap_authserv_ids:
+            defaults = _AUTHSERV_DEFAULTS.get(_normalized_host(self.imap_host))
+            if defaults:
+                self.imap_authserv_ids = list(defaults)
+        return self
+
+
+_AUTH_PASS = re.compile(r"\b(dmarc|dkim)\s*=\s*pass\b", re.IGNORECASE)
+_AUTH_FROM = re.compile(r"\bheader\.from\s*=\s*\"?([^\s;\")]+)", re.IGNORECASE)
+_AUTH_DKIM_DOMAIN = re.compile(r"\bheader\.d\s*=\s*\"?([^\s;\")]+)", re.IGNORECASE)
+
+
+def _authserv_id(header_value: str) -> str:
+    """The authserv-id a receiving MTA writes before the method list."""
+    token = header_value.split(";", 1)[0].strip().split()
+    return token[0].lower() if token else ""
+
+
+def _aligned_pass(header_value: str, domain: str) -> bool:
+    """Whether an Authentication-Results value reports an aligned pass."""
+    for method in header_value.split(";")[1:]:
+        match = _AUTH_PASS.search(method)
+        if match is None:
+            continue
+        pattern = _AUTH_FROM if match.group(1).lower() == "dmarc" else _AUTH_DKIM_DOMAIN
+        claim = pattern.search(method)
+        if claim is not None and claim.group(1).strip("\"'").lower() == domain:
+            return True
+    return False
+
+
+def _sender_is_authenticated(parsed: Any, trusted_authserv_ids: list[str], imap_host: str) -> bool:
+    """Whether the RFC5322 From header was authenticated by a trusted MTA.
+
+    The mailbox is polled, so ``From`` is attacker-chosen until a receiving
+    MTA vouches for it. Only an ``Authentication-Results`` header written by
+    one of the configured authserv-ids counts, and only a DMARC pass or a
+    DKIM pass whose signing domain equals the From domain is accepted. The
+    first trusted header decides: a sender can append a forged header but
+    cannot put it above the receiving MTA's own. ``"*"`` is honoured only for
+    the known Microsoft 365 hosts, whose header omits the authserv-id;
+    elsewhere it would trust whatever header the sender put first.
+    """
+    trusted = {value.strip().lower() for value in trusted_authserv_ids if value and value.strip()}
+    if not trusted:
+        return False
+    wildcard = "*" in trusted and _normalized_host(imap_host) in _MICROSOFT_IMAP_HOSTS
+    sender = parseaddr(parsed.get("From", ""))[1].strip().lower()
+    local, _, domain = sender.rpartition("@")
+    if not local or not domain:
+        return False
+    for header in parsed.get_all("Authentication-Results", []):
+        value = str(header)
+        if not wildcard and _authserv_id(value) not in trusted:
+            continue
+        return _aligned_pass(value, domain)
+    return False
+
 
 class EmailChannel(BaseChannel):
     """
@@ -59,6 +159,8 @@ class EmailChannel(BaseChannel):
     Inbound:
     - Poll IMAP mailbox for unread messages.
     - Convert each message into an inbound event.
+    - Trust the From header only when the mailbox's MTA reports an aligned
+      DKIM/DMARC pass for it; anything else is refused (audit #59).
 
     Outbound:
     - Send responses via SMTP back to the sender address.
@@ -108,14 +210,10 @@ class EmailChannel(BaseChannel):
             )
             return
 
-        if not self._validate_config():
-            self.set_setup_state(
-                "action_required",
-                message=(
-                    "Required fields are missing. Complete the channel configuration "
-                    "and save again."
-                ),
-            )
+        problem = self._configuration_problem()
+        if problem is not None:
+            logger.warning("Email channel not started: {}", problem)
+            self.set_setup_state("action_required", message=problem)
             return
 
         self._running = True
@@ -205,7 +303,8 @@ class EmailChannel(BaseChannel):
             logger.error("Error sending email to {}: {}", to_addr, e)
             raise
 
-    def _validate_config(self) -> bool:
+    def _configuration_problem(self) -> str | None:
+        """Why this configuration cannot poll, as text for the channel status."""
         missing = []
         if not self.config.imap_host:
             missing.append("imap_host")
@@ -222,8 +321,33 @@ class EmailChannel(BaseChannel):
 
         if missing:
             logger.error("Email channel not configured, missing: {}", ", ".join(missing))
-            return False
-        return True
+            return (
+                f"Missing required fields ({', '.join(missing)}). "
+                "Complete the channel configuration and save again."
+            )
+
+        host = _normalized_host(self.config.imap_host)
+        if "*" in self.config.imap_authserv_ids and host not in _MICROSOFT_IMAP_HOSTS:
+            logger.error(
+                "Email channel imap_authserv_ids '*' needs a known Microsoft 365 host; got {}",
+                self.config.imap_host,
+            )
+            return (
+                'imap_authserv_ids "*" is only accepted for a known Microsoft 365 host '
+                f"({', '.join(sorted(_MICROSOFT_IMAP_HOSTS))}); name the authserv-id "
+                "your provider writes instead."
+            )
+
+        if not self.config.imap_authserv_ids:
+            logger.error("Email channel has no trusted Authentication-Results authserv-id")
+            return (
+                "Set imap_authserv_ids to the Authentication-Results authserv-id your "
+                "mailbox provider writes (for example mx.google.com)."
+            )
+        return None
+
+    def _validate_config(self) -> bool:
+        return self._configuration_problem() is None
 
     def _smtp_send(self, msg: EmailMessage) -> None:
         timeout = 30
@@ -326,39 +450,49 @@ class EmailChannel(BaseChannel):
                 if not sender:
                     continue
 
-                subject = self._decode_header_value(parsed.get("Subject", ""))
-                date_value = parsed.get("Date", "")
-                message_id = parsed.get("Message-ID", "").strip()
-                body = self._extract_text_body(parsed)
+                if not _sender_is_authenticated(
+                    parsed, self.config.imap_authserv_ids, self.config.imap_host
+                ):
+                    logger.warning(
+                        "Refusing email from {}: no aligned DKIM/DMARC pass from a "
+                        "trusted Authentication-Results authserv-id (trusted: {})",
+                        sender,
+                        ", ".join(self.config.imap_authserv_ids) or "none configured",
+                    )
+                else:
+                    subject = self._decode_header_value(parsed.get("Subject", ""))
+                    date_value = parsed.get("Date", "")
+                    message_id = parsed.get("Message-ID", "").strip()
+                    body = self._extract_text_body(parsed)
 
-                if not body:
-                    body = "(empty email body)"
+                    if not body:
+                        body = "(empty email body)"
 
-                body = body[: self.config.max_body_chars]
-                content = (
-                    f"Email received.\n"
-                    f"From: {sender}\n"
-                    f"Subject: {subject}\n"
-                    f"Date: {date_value}\n\n"
-                    f"{body}"
-                )
+                    body = body[: self.config.max_body_chars]
+                    content = (
+                        f"Email received.\n"
+                        f"From: {sender}\n"
+                        f"Subject: {subject}\n"
+                        f"Date: {date_value}\n\n"
+                        f"{body}"
+                    )
 
-                metadata = {
-                    "message_id": message_id,
-                    "subject": subject,
-                    "date": date_value,
-                    "sender_email": sender,
-                    "uid": uid,
-                }
-                messages.append(
-                    {
-                        "sender": sender,
-                        "subject": subject,
+                    metadata = {
                         "message_id": message_id,
-                        "content": content,
-                        "metadata": metadata,
+                        "subject": subject,
+                        "date": date_value,
+                        "sender_email": sender,
+                        "uid": uid,
                     }
-                )
+                    messages.append(
+                        {
+                            "sender": sender,
+                            "subject": subject,
+                            "message_id": message_id,
+                            "content": content,
+                            "metadata": metadata,
+                        }
+                    )
 
                 if dedupe and uid:
                     self._processed_uids.add(uid)
