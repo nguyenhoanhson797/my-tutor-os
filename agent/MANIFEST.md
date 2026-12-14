@@ -208,6 +208,7 @@ Touch points: 10 non-agent backend modules import the platform agent (section 17
 | `monolith/application/tests/agents/chat/test_context_budget.py` | Per-turn context-window accounting for the chat loop. |
 | `monolith/application/tests/agents/chat/test_context_window_guard.py` | Test: context window guard |
 | `monolith/application/tests/agents/chat/test_dsml_tool_calls.py` | Tests for the DeepSeek DSML text-format tool-call fallback parser (issue #666). |
+| `monolith/application/tests/agents/chat/test_exec_gate_k6.py` | Exec gate under APPLICATION isolation fails closed without identity (K6). |
 | `monolith/application/tests/agents/chat/test_kb_manifest_note.py` | Runtime context states what the attached knowledge bases contain. |
 | `monolith/application/tests/agents/chat/test_kb_seed_context.py` | Pre-loop KB grounding (#532). |
 | `monolith/application/tests/agents/chat/test_language_prompts.py` | Test: language prompts |
