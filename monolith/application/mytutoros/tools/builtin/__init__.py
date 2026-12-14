@@ -363,6 +363,8 @@ class RAGTool(_PromptHintsMixin, BaseTool):
             not in {
                 "query",
                 "kb_name",
+                "kb_base_dir",
+                "provider",
                 "event_sink",
                 "_vision_supported",
                 "presentation",

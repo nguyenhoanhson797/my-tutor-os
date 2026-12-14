@@ -87,6 +87,21 @@ def test_responses_conversion_retains_selector_semantics():
 
 
 @pytest.mark.asyncio
+async def test_model_supplied_kb_base_dir_and_provider_are_stripped(kb, rag_calls):
+    result = await RAGTool().execute(
+        query="pump seal",
+        kb_name=kb.name,
+        kb_base_dir="/tmp/other-tenant-kbs",
+        provider="evil-provider",
+    )
+    assert result.success
+    assert len(rag_calls["rag_search"]) == 1
+    forwarded = rag_calls["rag_search"][0]
+    assert "kb_base_dir" not in forwarded
+    assert "provider" not in forwarded
+
+
+@pytest.mark.asyncio
 async def test_null_and_omitted_selectors_stay_semantic(kb, rag_calls):
     for extra in (
         {"region": []},

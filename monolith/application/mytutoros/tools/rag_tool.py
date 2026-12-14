@@ -7,6 +7,7 @@ this module therefore never resolves aliases or falls back to a default KB.
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Dict, List, Optional
 
 from mytutoros.services.rag.service import RAGService
@@ -22,9 +23,11 @@ async def rag_search(
 ) -> dict:
     """Retrieve passages from ``kb_name`` and synthesise an answer.
 
-    ``kb_name`` must match a knowledge base the current user can access;
-    multi-user routing is delegated to :func:`resolve_for_rag` when no
-    explicit ``kb_base_dir`` is given.
+    ``kb_name`` must match a knowledge base the current user can access.
+    Authorization is always re-checked via :func:`resolve_for_rag`, even when
+    a caller supplies ``kb_base_dir``: a supplied base dir must resolve to the
+    same directory as the authorized resource, otherwise the search refuses
+    before any retrieval happens.
     """
     query = query.strip() if isinstance(query, str) else ""
     kb_name = kb_name.strip() if isinstance(kb_name, str) else ""
@@ -33,14 +36,15 @@ async def rag_search(
     if not kb_name:
         raise ValueError("RAG requires an explicit kb_name.")
 
-    if kb_base_dir is None:
-        from mytutoros.multi_user.knowledge_access import resolve_for_rag
+    from mytutoros.multi_user.knowledge_access import resolve_for_rag
 
-        resource = resolve_for_rag(kb_name)
-        if resource is None:
-            raise ValueError(f"Knowledge base '{kb_name}' is not accessible.")
-        kb_base_dir = str(resource.base_dir)
-        kb_name = resource.name
+    resource = resolve_for_rag(kb_name)
+    if resource is None:
+        raise ValueError(f"Knowledge base '{kb_name}' is not accessible.")
+    if kb_base_dir is not None and Path(kb_base_dir).resolve() != Path(resource.base_dir).resolve():
+        raise ValueError(f"Knowledge base '{kb_name}' is not accessible.")
+    kb_base_dir = str(resource.base_dir)
+    kb_name = resource.name
 
     service = RAGService(kb_base_dir=kb_base_dir, provider=provider)
     return await service.search(
