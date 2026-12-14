@@ -19,12 +19,17 @@ from mytutoros.tools.web_fetch import (
     DEFAULT_USER_AGENT,
     MAX_REDIRECTS,
     _is_disallowed_host,
+    _is_disallowed_ip,
 )
 
 logger = logging.getLogger(__name__)
 
 MAX_SNAPSHOT_IMAGES = 24
 MAX_SNAPSHOT_IMAGE_BYTES = 8 * 1024 * 1024
+#: Total wall-clock budget for one image (all redirect hops plus the body
+#: read). The per-operation httpx timeout does not bound a server that
+#: drips bytes under the size cap, so a total deadline does (audit #357).
+SNAPSHOT_IMAGE_DEADLINE_S = DEFAULT_TIMEOUT_S * 3
 _IMAGE = re.compile(
     r"!\[([^\]]*)\]\(\s*(https?://[^\s)]+)(?:\s+[\"'][^)]*[\"'])?\s*\)",
     re.IGNORECASE,
@@ -59,7 +64,12 @@ async def localize_snapshot_images(
     async def load(url: str) -> tuple[str, SnapshotAsset | None]:
         try:
             async with semaphore:
-                return url, await resolved_fetcher(url)
+                # A custom fetcher is bounded like the default one: no image
+                # may hold the ingestion task indefinitely (audit #357).
+                asset = await asyncio.wait_for(
+                    resolved_fetcher(url), timeout=SNAPSHOT_IMAGE_DEADLINE_S
+                )
+                return url, asset
         except Exception:
             logger.info("Snapshot image could not be localized: %s", url, exc_info=True)
             return url, None
@@ -91,10 +101,41 @@ async def fetch_snapshot_image(
     url: str,
     *,
     timeout_s: float = DEFAULT_TIMEOUT_S,
+    total_timeout_s: float | None = None,
     client_factory: Any = None,
     host_validator: Any = None,
 ) -> SnapshotAsset | None:
-    """Fetch one public raster image with redirect, MIME, and size guards."""
+    """Fetch one public raster image with redirect, MIME, and size guards.
+
+    ``total_timeout_s`` bounds the whole fetch (every redirect hop plus the
+    body read); it defaults to three times the per-operation timeout. A
+    slow-drip server that never trips the byte cap therefore cannot hold the
+    ingestion task forever (audit #357). Hosts are validated per hop and the
+    connection is pinned to the validated address by the default client
+    (audit #358).
+    """
+    budget = total_timeout_s if total_timeout_s is not None else timeout_s * 3
+    try:
+        return await asyncio.wait_for(
+            _fetch_snapshot_image(
+                url,
+                timeout_s=timeout_s,
+                client_factory=client_factory,
+                host_validator=host_validator,
+            ),
+            timeout=budget,
+        )
+    except (TimeoutError, httpx.HTTPError):
+        return None
+
+
+async def _fetch_snapshot_image(
+    url: str,
+    *,
+    timeout_s: float,
+    client_factory: Any,
+    host_validator: Any,
+) -> SnapshotAsset | None:
     current_url = str(url or "").strip()
     validator = host_validator or _is_disallowed_host
     factory = client_factory or _default_client_factory
@@ -132,7 +173,18 @@ async def fetch_snapshot_image(
 
 
 def _default_client_factory(*, timeout: float) -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=timeout, max_redirects=MAX_REDIRECTS)
+    # Audit #358: the host validator resolves and discards its answers, so a
+    # client that reconnects by name resolves a second time with no
+    # revalidation. The pinned transport resolves once per request, requires
+    # every answer to pass the same address policy, and dials the judged
+    # address with the original host kept in Host/SNI.
+    from mytutoros.services.llm.pinned_transport import pinned_transport
+
+    return httpx.AsyncClient(
+        timeout=timeout,
+        max_redirects=MAX_REDIRECTS,
+        transport=pinned_transport(httpx.AsyncClient, blocked=_is_disallowed_ip),
+    )
 
 
 async def _bounded_image_read(response: httpx.Response) -> bytes:
@@ -164,6 +216,7 @@ def snapshot_asset_mime(data: bytes) -> str | None:
 __all__ = [
     "MAX_SNAPSHOT_IMAGE_BYTES",
     "MAX_SNAPSHOT_IMAGES",
+    "SNAPSHOT_IMAGE_DEADLINE_S",
     "SnapshotAsset",
     "fetch_snapshot_image",
     "localize_snapshot_images",
