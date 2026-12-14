@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import MetaData, Table, delete, func, inspect, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from mytutoros.platform.errors import PlatformError
@@ -113,10 +113,20 @@ def drop_release_documents(session, release_id) -> int:
     operator takedown): the derived search copy must not outlive the
     release's readability, or former enrollees keep obtaining passages
     through search after direct reads are denied.
+
+    Table-presence-aware like the lifecycle inventory: partial-schema
+    deployments/tests that never created the search table have no derived
+    copy to purge, so absence is a no-op rather than an error.
     """
-    result = session.execute(
-        delete(CourseSearchDocument).where(CourseSearchDocument.release_id == UUID(str(release_id)))
+    connection = session.connection()
+    if not inspect(connection).has_table("platform_course_search_documents"):
+        return 0
+    table = Table(
+        "platform_course_search_documents",
+        MetaData(),
+        autoload_with=connection,
     )
+    result = session.execute(delete(table).where(table.c.release_id == UUID(str(release_id))))
     return result.rowcount or 0
 
 
