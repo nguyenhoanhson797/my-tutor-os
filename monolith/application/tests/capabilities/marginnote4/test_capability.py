@@ -16,7 +16,21 @@ from mytutoros.core.context import UnifiedContext
 
 
 def _bind(monkeypatch, db_path: str, name: str = "mylibrary") -> None:
-    """Make resolve_kb_metadata report ``name`` as a marginnote4 KB."""
+    """Make resolve_kb_metadata report ``name`` as a marginnote4 KB.
+
+    Fixture disclosure (audit #57): the pinned path now sits inside the
+    caller's MarginNote4 data directory, so ``_bind`` also installs a fake
+    path service whose ``user_data_dir`` is the pin's grandparent — the
+    containment-checked resolution then accepts the pin exactly as it would
+    for a real default-derived store.
+    """
+    from types import SimpleNamespace
+
+    fake = SimpleNamespace(user_data_dir=Path(db_path).parent.parent)
+    monkeypatch.setattr(
+        "mytutoros.services.path_service.get_path_service",
+        lambda: fake,
+    )
     monkeypatch.setattr(
         "mytutoros.multi_user.knowledge_access.resolve_kb_metadata",
         lambda ref: (
@@ -28,7 +42,7 @@ def _bind(monkeypatch, db_path: str, name: str = "mylibrary") -> None:
 
 
 def test_capability_inactive_without_mn4_kb(monkeypatch, tmp_path: Path) -> None:
-    _bind(monkeypatch, str(tmp_path / "test.db"))
+    _bind(monkeypatch, str(tmp_path / "marginnote4" / "test.db"))
     cap = MarginNoteCapability()
     ctx = UnifiedContext(user_message="hi", knowledge_bases=["plain-kb"])
     assert cap.is_active(ctx) is False
@@ -36,7 +50,7 @@ def test_capability_inactive_without_mn4_kb(monkeypatch, tmp_path: Path) -> None
 
 
 def test_capability_active_injects_db_path(monkeypatch, tmp_path: Path) -> None:
-    db_path = str(tmp_path / "test.db")
+    db_path = str(tmp_path / "marginnote4" / "test.db")
     _bind(monkeypatch, db_path)
     cap = MarginNoteCapability()
     ctx = UnifiedContext(user_message="hi", knowledge_bases=["mylibrary"])
@@ -50,7 +64,7 @@ def test_capability_active_injects_db_path(monkeypatch, tmp_path: Path) -> None:
 
 
 def test_system_block_contains_library_name(monkeypatch, tmp_path: Path) -> None:
-    _bind(monkeypatch, str(tmp_path / "test.db"))
+    _bind(monkeypatch, str(tmp_path / "marginnote4" / "test.db"))
     cap = MarginNoteCapability()
     ctx = UnifiedContext(user_message="hi", knowledge_bases=["mylibrary"])
     block = cap.system_block(ctx, language="en", prompts={})
@@ -59,7 +73,7 @@ def test_system_block_contains_library_name(monkeypatch, tmp_path: Path) -> None
 
 
 def test_system_block_zh(monkeypatch, tmp_path: Path) -> None:
-    _bind(monkeypatch, str(tmp_path / "test.db"))
+    _bind(monkeypatch, str(tmp_path / "marginnote4" / "test.db"))
     cap = MarginNoteCapability()
     ctx = UnifiedContext(user_message="hi", knowledge_bases=["mylibrary"])
     block = cap.system_block(ctx, language="zh", prompts={})
@@ -67,12 +81,22 @@ def test_system_block_zh(monkeypatch, tmp_path: Path) -> None:
 
 
 def test_binding_resolved_once_and_cached(monkeypatch, tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
     calls = {"n": 0}
 
     def fake(ref):
         calls["n"] += 1
-        return {"name": ref, "type": "marginnote4", "db_path": str(tmp_path / "x.db")}
+        return {
+            "name": ref,
+            "type": "marginnote4",
+            "db_path": str(tmp_path / "marginnote4" / "x.db"),
+        }
 
+    monkeypatch.setattr(
+        "mytutoros.services.path_service.get_path_service",
+        lambda: SimpleNamespace(user_data_dir=tmp_path),
+    )
     monkeypatch.setattr("mytutoros.multi_user.knowledge_access.resolve_kb_metadata", fake)
     ctx = UnifiedContext(user_message="hi", knowledge_bases=["lib"])
     mn4_binding.marginnote_binding(ctx)
@@ -81,7 +105,7 @@ def test_binding_resolved_once_and_cached(monkeypatch, tmp_path: Path) -> None:
 
 
 def test_owned_kbs_reports_only_mn4_refs(monkeypatch, tmp_path: Path) -> None:
-    _bind(monkeypatch, str(tmp_path / "test.db"))
+    _bind(monkeypatch, str(tmp_path / "marginnote4" / "test.db"))
     cap = MarginNoteCapability()
     ctx = UnifiedContext(user_message="hi", knowledge_bases=["mylibrary", "kb-plain"])
     assert cap.owned_kbs(ctx) == {"mylibrary"}
@@ -99,7 +123,7 @@ def test_kb_refs_enumerates_every_selected_library(monkeypatch, tmp_path: Path) 
 
 
 def test_exclusive_flag_replaces_tool_surface(monkeypatch, tmp_path: Path) -> None:
-    _bind(monkeypatch, str(tmp_path / "test.db"))
+    _bind(monkeypatch, str(tmp_path / "marginnote4" / "test.db"))
     mn4_turn = UnifiedContext(user_message="hi", knowledge_bases=["mylibrary"])
     plain_turn = UnifiedContext(user_message="hi", knowledge_bases=["plain-kb"])
     assert any_exclusive_capability_active(mn4_turn) is True

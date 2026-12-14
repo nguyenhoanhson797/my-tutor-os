@@ -1107,10 +1107,18 @@ class KnowledgeBaseManager:
         knowledge_bases: dict[str, Any],
     ) -> str | None:
         """Name of the MarginNote library already using this store, if any."""
-        from mytutoros.capabilities.marginnote4.store import resolve_db_path
+        from mytutoros.capabilities.marginnote4.store import default_db_path
 
         def _store(kb_name: str, entry: dict) -> Path:
-            return resolve_db_path(kb_name, metadata=entry).expanduser().resolve()
+            # Identity comparison only — nothing is opened here, so this must
+            # not use the containment-checked resolve: a legacy entry pinned
+            # outside the data directory should not block registering a
+            # legitimate library, and the write/read gates (registration in
+            # the connect endpoint, resolution before any open) refuse it.
+            pinned = str(entry.get("db_path") or "").strip()
+            if pinned:
+                return Path(pinned).expanduser().resolve()
+            return default_db_path(kb_name).expanduser().resolve()
 
         wanted = _store(name, {"db_path": db_path})
         for other_name, other in knowledge_bases.items():
