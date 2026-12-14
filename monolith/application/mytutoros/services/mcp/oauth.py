@@ -46,6 +46,12 @@ import stat
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+from mytutoros.utils.secret_files import (
+    ensure_private_directory,
+    ensure_private_file,
+    harden_new_secret_file,
+)
+
 if TYPE_CHECKING:  # pragma: no cover - import-time typing only
     import httpx
     from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
@@ -97,9 +103,8 @@ def _store_path(owner_id: str, server: str) -> Path:
         raise ValueError(f"Unsafe MCP server name for an OAuth store: {server!r}")
     path = owner_secrets_dir(owner_id)
     for part in _OAUTH_SUBDIR:
-        path = path / part
-    path.mkdir(parents=True, exist_ok=True)
-    os.chmod(path, stat.S_IRWXU)
+        # ``private/`` included: owner-only protected DACL (audit #69).
+        path = ensure_private_directory(path / part, strict=True)
     return path / f"{server}.json"
 
 
@@ -110,6 +115,8 @@ def _read(owner_id: str, server: str) -> dict[str, Any]:
         return {}
     if not path.exists():
         return {}
+    # Tighten a file written before the Windows ACL fix on this use.
+    ensure_private_file(path)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -125,6 +132,8 @@ def _write(owner_id: str, server: str, data: dict[str, Any]) -> None:
     tmp = path.with_name(f"{path.name}.tmp")
     try:
         with tmp.open("w", encoding="utf-8") as handle:
+            # Owner-only protected DACL before the first secret byte (audit #69).
+            harden_new_secret_file(tmp)
             handle.write(json.dumps(data, ensure_ascii=False, indent=2))
             handle.flush()
             os.fsync(handle.fileno())

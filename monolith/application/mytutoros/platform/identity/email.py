@@ -19,7 +19,7 @@ import urllib.request
 from mytutoros.platform.config import DEFAULT_PUBLIC_BASE_URL
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.links import sign_in_link, verification_link
-from mytutoros.utils.secret_files import ensure_private_directory
+from mytutoros.utils.secret_files import ensure_private_directory, harden_new_secret_file
 
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 RELAY_SIGNATURE_HEADER = "X-Relay-Signature"
@@ -162,10 +162,12 @@ def default_relay_install_state_path():
 def write_private_json(path, payload):
     """Atomically write owner-only JSON: temp file, fsync, replace, mode 0600."""
     path = Path(path)
-    ensure_private_directory(path.parent)
+    ensure_private_directory(path.parent, strict=True)
     descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=".mail-relay-", suffix=".tmp")
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            # Owner-only protected DACL before the first secret byte (audit #69).
+            harden_new_secret_file(temporary)
             json.dump(payload, handle, sort_keys=True)
             handle.flush()
             os.fsync(handle.fileno())
