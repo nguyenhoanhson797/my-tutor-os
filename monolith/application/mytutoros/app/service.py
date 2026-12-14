@@ -12,6 +12,7 @@ from typing import Any
 
 from mytutoros.runtime.coordination import RuntimeCoordinator
 from mytutoros.services.session.protocol import ActiveTurnConflict, SessionStoreProtocol
+from mytutoros.services.session.scope import store_belongs_to_caller
 from mytutoros.services.session.turn_runtime import TurnRuntimeManager
 from mytutoros.services.workspace.activity import workspace_writer
 
@@ -49,7 +50,10 @@ class TurnApplicationService:
         if get_workspace_scope() is None and "workspace_id" in wire:
             with workspace_context(wire.get("workspace_id")):
                 return await self.replace_submission(original_id, request, start=start)
-        store, _ = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            raise RuntimeError("Conversation not found in this workspace.")
+        store, _ = resolved
         replace = getattr(store, "replace_submission", None)
         if not callable(replace):
             raise NotImplementedError("This session store does not support submission replacement.")
@@ -109,6 +113,21 @@ class TurnApplicationService:
         store = self.store_provider.get()
         return store, self.runtime_registry.get(store)
 
+    def _resolve_owned(self) -> tuple[SessionStoreProtocol, TurnRuntimeManager] | None:
+        """Resolve a store this identity may act for; ``None`` means foreign.
+
+        SQLite keeps one account's sessions per database file and PocketBase
+        checks the owner per row, but neither would protect a deployment that
+        shares one store between accounts. The turn protocol only carries a
+        ``turn_id``, so the boundary belongs here: every id-taking operation
+        refuses a store captured by another account instead of trusting that
+        the id it can name belongs to the caller (audit #80).
+        """
+        store, runtime = self._resolve()
+        if not store_belongs_to_caller(store):
+            return None
+        return store, runtime
+
     @workspace_writer
     async def start_turn(
         self, payload: TurnRequest | dict[str, Any]
@@ -125,7 +144,10 @@ class TurnApplicationService:
         if get_workspace_scope() is None and "workspace_id" in payload:
             with workspace_context(payload.get("workspace_id")):
                 return await self.start_turn(payload)
-        store, runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            raise RuntimeError("Conversation not found in this workspace.")
+        store, runtime = resolved
         reserve = getattr(store, "reserve_submission", None)
         submission_turn = getattr(store, "submission_turn", None)
         if (
@@ -204,7 +226,10 @@ class TurnApplicationService:
         session_id: str,
         overrides: dict[str, Any] | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        _store, runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            raise RuntimeError("Conversation not found in this workspace.")
+        _store, runtime = resolved
         try:
             return await runtime.regenerate_last_turn(session_id, overrides=overrides)
         except ActiveTurnConflict:
@@ -250,7 +275,10 @@ class TurnApplicationService:
         turn_id: str,
         after_seq: int = 0,
     ) -> AsyncIterator[dict[str, Any]]:
-        store, _runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            return
+        store, _runtime = resolved
         if await store.get_turn(turn_id) is None:
             return
         last_seq = max(0, int(after_seq))
@@ -382,7 +410,10 @@ class TurnApplicationService:
             yield event
 
     async def check_active_turn(self, session_id: str) -> dict[str, Any] | None:
-        store, _runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            return None
+        store, _runtime = resolved
         turn = await store.get_active_turn(session_id)
         if turn is None:
             return None
@@ -396,7 +427,10 @@ class TurnApplicationService:
 
     @workspace_writer
     async def cancel_turn(self, turn_id: str, *, command_id: str | None = None) -> bool:
-        store, _runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            return False
+        store, _runtime = resolved
         turn = await store.get_turn(turn_id)
         if turn is None or turn.get("status") not in {
             "queued",
@@ -460,7 +494,10 @@ class TurnApplicationService:
         answers: list[dict[str, Any]] | None = None,
         command_id: str | None = None,
     ) -> bool:
-        store, _runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            return False
+        store, _runtime = resolved
         if await store.get_turn(turn_id) is None:
             return False
         if await self.coordinator.get_lease(turn_id) is None:
@@ -602,7 +639,10 @@ class TurnApplicationService:
         command_id: str | None = None,
         withdraw: str | None = None,
     ) -> bool:
-        store, _runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            return False
+        store, _runtime = resolved
         if (
             await store.get_turn(turn_id) is None
             or await self.coordinator.get_lease(turn_id) is None
@@ -617,19 +657,31 @@ class TurnApplicationService:
         return True
 
     async def list_sessions(self, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
-        store, _runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            return []
+        store, _runtime = resolved
         return await store.list_sessions(limit=limit, offset=offset)
 
     async def get_session(self, session_id: str) -> dict[str, Any] | None:
-        store, _runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            return None
+        store, _runtime = resolved
         return await store.get_session_with_messages(session_id)
 
     async def rename_session(self, session_id: str, title: str) -> bool:
-        store, _runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            return False
+        store, _runtime = resolved
         return await store.update_session_title(session_id, title)
 
     async def delete_session(self, session_id: str) -> bool:
-        store, _runtime = self._resolve()
+        resolved = self._resolve_owned()
+        if resolved is None:
+            return False
+        store, _runtime = resolved
         active = await store.list_active_turns(session_id)
         for turn in active:
             await self.cancel_turn(str(turn["id"]))
