@@ -24,7 +24,7 @@ def test_second_save_user_keeps_user_role(mu_isolated_root):
 
 
 def test_concurrent_first_save_only_one_admin(mu_isolated_root):
-    """``_USERS_WRITE_LOCK`` must serialise read-modify-write so only one
+    """The users.json write lock must serialise read-modify-write so only one
     concurrent first-time registration can flip the empty-store branch."""
     from mytutoros.multi_user.identity import list_user_info, save_user
 

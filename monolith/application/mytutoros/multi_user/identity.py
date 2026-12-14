@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
 import secrets
+import sys
 import threading
 from typing import Any
 from uuid import uuid4
@@ -30,11 +32,62 @@ from .paths import PROJECT_ROOT, SYSTEM_ROOT, migrate_legacy_multi_user_tree
 logger = logging.getLogger(__name__)
 
 # Serialises writes to USERS_FILE so a concurrent burst of /register requests
-# cannot all see ``not users`` and each promote themselves to admin. Single-
-# process FastAPI deployments (the ``mytutoros start`` launcher) are fully covered;
-# multi-worker deployments still race and must rely on an external user store
-# (e.g. PocketBase), which is documented in the multi-user README.
-_USERS_WRITE_LOCK = threading.Lock()
+# cannot all see ``not users`` and each promote themselves to admin. The file
+# lock below extends the same guarantee across processes (audit #32), so a
+# multi-worker deployment cannot mint two first admins either.
+_USERS_THREAD_LOCKS: dict[Path, threading.Lock] = {}
+_USERS_THREAD_LOCKS_GUARD = threading.Lock()
+
+
+class BootstrapAdminDeleteError(ValueError):
+    """Refused deletion of the ``auth.json``-configured bootstrap admin (audit #33).
+
+    The store cannot make that deletion stick: :func:`load_users` re-merges the
+    configured bootstrap admin whenever its username is absent, so deleting the
+    stored record would only make the account log in again with the bootstrap
+    password. Retiring it is a deployment-config action.
+    """
+
+    def __init__(self, username: str):
+        self.username = username
+        super().__init__(
+            f"'{username}' is the bootstrap admin configured in auth.json and cannot be "
+            "deleted here. Remove or change that username (or its password_hash) in the "
+            "deployment's auth.json to retire it."
+        )
+
+
+@contextmanager
+def _users_write_lock(path: Path):
+    """Serialize cooperative ``users.json`` writers within and across processes."""
+    with _USERS_THREAD_LOCKS_GUARD:
+        thread_lock = _USERS_THREAD_LOCKS.setdefault(path, threading.Lock())
+    with thread_lock:
+        lock_path = path.with_name(f".{path.name}.lock")
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with lock_path.open("a+b") as handle:
+            handle.seek(0, 2)
+            if handle.tell() == 0:
+                handle.write(b"\0")
+                handle.flush()
+            handle.seek(0)
+            if sys.platform == "win32":  # pragma: no cover - covered by platform simulation
+                import msvcrt
+
+                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                if sys.platform == "win32":  # pragma: no cover - covered by platform simulation
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
 
 AUTH_DIR = SYSTEM_ROOT / "auth"
 USERS_FILE = AUTH_DIR / "users.json"
@@ -227,8 +280,9 @@ def save_user(
 ) -> dict[str, Any]:
     USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
     # Read-modify-write must be atomic so concurrent first-time registrations
-    # cannot each see an empty store and each promote themselves to admin.
-    with _USERS_WRITE_LOCK:
+    # cannot each see an empty store and each promote themselves to admin,
+    # including when the requests land on different worker processes.
+    with _users_write_lock(USERS_FILE):
         # Called without the env arguments on purpose: ``users`` is written back
         # to disk below, and the bootstrap admin must stay an in-memory overlay.
         users = load_users()
@@ -302,7 +356,7 @@ def get_learner_profile(username: str) -> dict[str, Any] | None:
 
 def set_learner_profile(username: str, profile: dict[str, Any] | None) -> dict[str, Any] | None:
     """Atomically replace one ordinary user's structured learner profile."""
-    with _USERS_WRITE_LOCK:
+    with _users_write_lock(USERS_FILE):
         users = load_users()
         record = users.get(username)
         if (
@@ -321,7 +375,7 @@ def set_book_permission(username: str, permission: BookPermission) -> bool:
 
     if not USERS_FILE.exists():
         return False
-    with _USERS_WRITE_LOCK:
+    with _users_write_lock(USERS_FILE):
         users = load_users()
         record = users.get(username)
         if record is None:
@@ -340,7 +394,7 @@ def remove_book_permission_overrides(book_id: str) -> list[str]:
     if not USERS_FILE.exists():
         return []
     affected: list[str] = []
-    with _USERS_WRITE_LOCK:
+    with _users_write_lock(USERS_FILE):
         users = load_users()
         changed = False
         for record in users.values():
@@ -366,11 +420,17 @@ def remove_book_permission_overrides(book_id: str) -> list[str]:
 def delete_user(username: str) -> bool:
     if not USERS_FILE.exists():
         return False
-    with _USERS_WRITE_LOCK:
+    with _users_write_lock(USERS_FILE):
         users = load_users()
         record = users.get(username)
         if record is None:
             return False
+        # Refuse inside the lock (audit #33): the env overlay would resurrect
+        # this account on the next load, so the store must not pretend the
+        # deletion stuck. The operator retires it in auth.json instead.
+        env_username, _ = _env_bootstrap_admin()
+        if env_username and username == env_username:
+            raise BootstrapAdminDeleteError(username)
         user_id = str(record.get("id") or "")
         users.pop(username, None)
         _write_users(users)
@@ -389,7 +449,7 @@ def set_password(username: str, hashed_password: str) -> dict[str, Any] | None:
     """Replace one account's password hash without changing its identity fields."""
     if not USERS_FILE.exists():
         return None
-    with _USERS_WRITE_LOCK:
+    with _users_write_lock(USERS_FILE):
         users = load_users()
         record = users.get(username)
         if record is None:
@@ -403,7 +463,7 @@ def set_avatar(username: str, avatar: str) -> bool:
     """Update the avatar marker for an existing user. Returns True on success."""
     if not USERS_FILE.exists():
         return False
-    with _USERS_WRITE_LOCK:
+    with _users_write_lock(USERS_FILE):
         users = load_users()
         if username not in users:
             return False
@@ -462,11 +522,12 @@ def set_role(username: str, role: Role) -> bool:
         raise ValueError(f"role must be one of {sorted(VALID_ROLES)}")
     if not USERS_FILE.exists():
         return False
-    users = load_users()
-    if username not in users:
-        return False
-    users[username]["role"] = role
-    _write_users(users)
+    with _users_write_lock(USERS_FILE):
+        users = load_users()
+        if username not in users:
+            return False
+        users[username]["role"] = role
+        _write_users(users)
     return True
 
 
@@ -478,7 +539,7 @@ def set_preset(
         raise ValueError("preset must be 'standard', 'learner', or 'custom'")
     if not USERS_FILE.exists():
         return False
-    with _USERS_WRITE_LOCK:
+    with _users_write_lock(USERS_FILE):
         users = load_users()
         if username not in users:
             return False

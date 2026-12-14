@@ -1,9 +1,94 @@
+import multiprocessing
 from pathlib import Path
+import threading
 
 from mytutoros.multi_user import identity, paths
 from mytutoros.multi_user.context import reset_current_user, set_current_user
 from mytutoros.multi_user.models import CurrentUser, UserScope
 from mytutoros.services.path_service import get_path_service
+
+
+def _hold_users_file_lock(path: str, ready, release) -> None:
+    from mytutoros.multi_user.identity import _users_write_lock
+
+    with _users_write_lock(Path(path)):
+        ready.set()
+        assert release.wait(10)
+
+
+def _wait_for_users_file_lock(path: str, attempting, acquired) -> None:
+    from mytutoros.multi_user.identity import _users_write_lock
+
+    attempting.set()
+    with _users_write_lock(Path(path)):
+        acquired.set()
+
+
+def test_users_file_lock_serializes_processes(tmp_path):
+    context = multiprocessing.get_context("spawn")
+    ready = context.Event()
+    release = context.Event()
+    attempting = context.Event()
+    acquired = context.Event()
+    path = str(tmp_path / "users.json")
+    holder = context.Process(target=_hold_users_file_lock, args=(path, ready, release))
+    contender = context.Process(target=_wait_for_users_file_lock, args=(path, attempting, acquired))
+    try:
+        holder.start()
+        assert ready.wait(10)
+        contender.start()
+        assert attempting.wait(10)
+        assert not acquired.wait(0.2)
+        release.set()
+        assert acquired.wait(10)
+    finally:
+        release.set()
+        for process in (holder, contender):
+            if process.pid is None:
+                continue
+            process.join(timeout=10)
+            if process.is_alive():
+                process.terminate()
+                process.join(timeout=10)
+    assert holder.exitcode == 0
+    assert contender.exitcode == 0
+
+
+def test_save_user_waits_for_the_process_lock(mu_isolated_root):
+    """The first-admin decision must be serialized across processes (audit #32)."""
+    users_file = identity.USERS_FILE
+    context = multiprocessing.get_context("spawn")
+    ready = context.Event()
+    release = context.Event()
+    done = threading.Event()
+    result = {}
+    holder = context.Process(target=_hold_users_file_lock, args=(str(users_file), ready, release))
+
+    def register():
+        result["record"] = identity.save_user("first", "$2b$12$placeholder")
+        done.set()
+
+    worker = threading.Thread(target=register)
+    try:
+        holder.start()
+        assert ready.wait(10)
+        worker.start()
+        # The child holds the file lock: save_user must not finish the
+        # read-modify-write until that cross-process lock is released.
+        assert not done.wait(0.2)
+        release.set()
+        assert done.wait(10)
+    finally:
+        release.set()
+        if holder.pid is not None:
+            holder.join(timeout=10)
+            if holder.is_alive():
+                holder.terminate()
+                holder.join(timeout=10)
+        worker.join(timeout=10)
+    assert holder.exitcode == 0
+    assert result["record"]["role"] == "admin"
+    assert "first" in identity.load_users()
 
 
 def test_identity_migrates_legacy_users_with_stable_uid(tmp_path, monkeypatch):

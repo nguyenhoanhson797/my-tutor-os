@@ -1816,7 +1816,19 @@ def _create_admin_user(
     preset = str(created.get("preset") or "standard") if created else "standard"
 
     if role != "user":
-        delete_user(body.username)
+        from mytutoros.multi_user.identity import BootstrapAdminDeleteError
+
+        try:
+            delete_user(body.username)
+        except BootstrapAdminDeleteError:
+            # The configured bootstrap username was adopted as an admin; the
+            # store keeps it (retiring it is an auth.json action), but this
+            # endpoint still refuses to provision admins.
+            logger.warning(
+                "Not reverting the adopted bootstrap admin '%s' after refusing to "
+                "provision it as an admin",
+                body.username,
+            )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Only non-admin users can be provisioned by this endpoint.",
@@ -2005,7 +2017,14 @@ def _delete_admin_user(username: str, current: TokenPayload | None) -> tuple[int
     # Capture the id before the record disappears so the avatar file can go too.
     info = get_user_info(username)
 
-    removed = delete_user(username)
+    from mytutoros.multi_user.identity import BootstrapAdminDeleteError
+
+    try:
+        removed = delete_user(username)
+    except BootstrapAdminDeleteError as exc:
+        # Audit #33: the auth.json overlay would resurrect this account, so the
+        # deletion is refused rather than reported as done and undone on reload.
+        return 409, str(exc)
     if not removed:
         return 404, "User not found"
 
