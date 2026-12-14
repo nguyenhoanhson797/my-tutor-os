@@ -29,6 +29,30 @@ from mytutoros.services.sandbox.spec import ExecRequest, ExecResult, IsolationLe
 
 logger = logging.getLogger(__name__)
 
+#: Refusal returned when a partner turn reaches host subprocess exec on a
+#: multi-user deployment. The turn is a different human from the process
+#: identity, and the fallback backend has no filesystem confinement, so a
+#: relative path reaches ``data/system/user-secrets``. Kept here (not in i18n)
+#: because it names deployment settings an operator must act on.
+PARTNER_EXEC_ISOLATION_REQUIRED = (
+    "Partner code execution requires OS-level isolation on a multi-user "
+    "deployment. Configure a sandbox runner (MYTUTOROS_SANDBOX_RUNNER_URL) or "
+    "use bwrap, or set MYTUTOROS_SANDBOX_ALLOW_SUBPROCESS=false to turn host "
+    "subprocess exec off."
+)
+
+
+def _partner_turn_active() -> bool:
+    """Whether the current turn is a partner turn.
+
+    The partner turn contextvar is set for the whole turn, including turns that
+    run under the human owner's identity because a content workspace is bound.
+    Checking the current user id alone would miss that shape.
+    """
+    from mytutoros.services.partners.interaction import get_partner_turn_context
+
+    return get_partner_turn_context() is not None
+
 
 class SandboxService:
     def __init__(self, settings: SandboxSettings | None = None) -> None:
@@ -111,6 +135,18 @@ class SandboxService:
         :attr:`ExecResult.error`."""
         if not await self._ensure_healthy() or self._backend is None:
             return ExecResult(error=self._health_detail or t("sandbox.no_backend"))
+        # Backstop for partner turns: the loop hides exec and
+        # ``exec_capability_available`` hides it from the capability pipelines,
+        # but every path that reaches the sandbox still answers here. An
+        # unhealthy bwrap backend degrades to the APPLICATION fallback in
+        # ``_try_subprocess_fallback`` above, so this refusal covers that
+        # case; a down runner stays failed at OFF and is refused on health
+        # above, before any backend runs.
+        if await self.isolation_level() is IsolationLevel.APPLICATION:
+            from mytutoros.multi_user.context import auth_enabled
+
+            if auth_enabled() and _partner_turn_active():
+                return ExecResult(error=PARTNER_EXEC_ISOLATION_REQUIRED)
         # Backstop for the per-user exec grant: pipelines hide the exec tool
         # when the grant denies it, but any path that reaches the sandbox
         # directly still answers to the same policy.
@@ -146,16 +182,27 @@ def reset_sandbox_service() -> None:
 
 
 def exec_capability_available(kind: str = "shell") -> bool:
-    """Whether a usable sandbox exists — used by skill ``requires.sandbox``.
+    """Whether a usable sandbox exists - used by skill ``requires.sandbox``.
 
     Synchronous (skill summary rendering is sync). Returns ``True`` when a
     backend is configured at all; the per-run health probe still gates
     actual execution, so a configured-but-down runner won't silently run
-    unsandboxed.
+    unsandboxed. A partner turn on a multi-user deployment is answered
+    ``False`` at APPLICATION isolation: the capability pipelines mount exec
+    from this answer, and the run backstop would refuse it anyway - hiding it
+    here avoids offering a tool the turn cannot use (audit #58 follow-up).
     """
     if kind not in ("", "shell"):
         return False
-    return get_sandbox_service()._backend is not None
+    service = get_sandbox_service()
+    if service._backend is None:
+        return False
+    if getattr(service._backend, "level", None) is IsolationLevel.APPLICATION:
+        from mytutoros.multi_user.context import auth_enabled
+
+        if auth_enabled() and _partner_turn_active():
+            return False
+    return True
 
 
 __all__ = [

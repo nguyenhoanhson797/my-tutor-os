@@ -28,8 +28,47 @@ import sys
 import pytest
 
 from mytutoros.services.rag.kb_credentials import store_credentials
+from mytutoros.services.sandbox.spec import IsolationLevel
 
 SECRET = "owner-secret-in-the-private-store"
+
+
+class _FakeBackend:
+    def __init__(self, level: IsolationLevel) -> None:
+        self.level = level
+        self.calls = 0
+
+    async def health(self) -> tuple[bool, str]:
+        return True, "ok"
+
+    async def exec(self, request):
+        self.calls += 1
+        from mytutoros.services.sandbox.spec import ExecResult
+
+        return ExecResult(stdout="ran", exit_code=0)
+
+
+def _sandbox_service(monkeypatch, backend: _FakeBackend):
+    from mytutoros.services.sandbox.config import SandboxSettings
+    from mytutoros.services.sandbox.service import SandboxService
+
+    service = SandboxService(settings=SandboxSettings(allow_subprocess=True))
+    service._backend = backend
+    service._healthy = True
+    service._health_detail = "ok"
+    monkeypatch.setattr("mytutoros.services.sandbox.service.get_sandbox_service", lambda: service)
+    return service
+
+
+def _set_partner_turn(monkeypatch, active: bool) -> None:
+    monkeypatch.setattr(
+        "mytutoros.services.partners.interaction.get_partner_turn_context",
+        lambda: object() if active else None,
+    )
+
+
+def _set_auth(monkeypatch, enabled: bool) -> None:
+    monkeypatch.setattr("mytutoros.services.auth.AUTH_ENABLED", enabled)
 
 
 def _record_and_workspace(partners_root: Path) -> tuple[Path, Path]:
@@ -95,3 +134,61 @@ async def test_bwrap_partner_exec_cannot_read_the_owner_record(partners_root) ->
         result = await backend.exec(request)
         assert SECRET not in result.stdout
         assert result.exit_code != 0 or result.error
+
+
+@pytest.mark.asyncio
+async def test_the_sandbox_service_refuses_a_partner_turn_at_application_with_auth_on(
+    monkeypatch,
+) -> None:
+    """No path may reach the subprocess backend for a partner with auth on.
+
+    This is the capability-pipeline backstop: question/research mount exec from
+    ``exec_capability_available`` and a partner with a bound workspace runs as
+    the human owner, so the current-user id alone would miss it.
+    """
+    from mytutoros.services.sandbox.service import PARTNER_EXEC_ISOLATION_REQUIRED
+    from mytutoros.services.sandbox.spec import ExecRequest
+
+    backend = _FakeBackend(IsolationLevel.APPLICATION)
+    service = _sandbox_service(monkeypatch, backend)
+    _set_partner_turn(monkeypatch, True)
+    _set_auth(monkeypatch, True)
+
+    result = await service.run(ExecRequest(command="echo hi"), user_id="partner_ada")
+
+    assert result.error == PARTNER_EXEC_ISOLATION_REQUIRED
+    assert "MYTUTOROS_SANDBOX_RUNNER_URL" in result.error
+    assert "MYTUTOROS_SANDBOX_ALLOW_SUBPROCESS" in result.error
+    assert backend.calls == 0
+
+
+@pytest.mark.asyncio
+async def test_the_sandbox_service_allows_auth_off_and_system_isolation(monkeypatch) -> None:
+    from mytutoros.services.sandbox.spec import ExecRequest
+
+    backend = _FakeBackend(IsolationLevel.APPLICATION)
+    service = _sandbox_service(monkeypatch, backend)
+    _set_partner_turn(monkeypatch, True)
+    _set_auth(monkeypatch, False)
+    assert (await service.run(ExecRequest(command="echo hi"), user_id="partner_ada")).error == ""
+    assert backend.calls == 1
+
+    system = _FakeBackend(IsolationLevel.SYSTEM)
+    service = _sandbox_service(monkeypatch, system)
+    _set_auth(monkeypatch, True)
+    assert (await service.run(ExecRequest(command="echo hi"), user_id="partner_ada")).error == ""
+    assert system.calls == 1
+
+
+def test_exec_capability_is_hidden_from_a_partner_turn_at_application_with_auth_on(
+    monkeypatch,
+) -> None:
+    from mytutoros.services.sandbox.service import exec_capability_available
+
+    _sandbox_service(monkeypatch, _FakeBackend(IsolationLevel.APPLICATION))
+    _set_partner_turn(monkeypatch, True)
+    _set_auth(monkeypatch, True)
+    assert exec_capability_available() is False
+
+    _set_auth(monkeypatch, False)
+    assert exec_capability_available() is True
