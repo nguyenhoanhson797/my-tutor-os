@@ -123,6 +123,31 @@ async def _execute_partner_job(job: CronJob) -> tuple[str, str | None]:
     return "ok", None
 
 
+def _live_owner_is_admin(owner) -> bool:
+    """Whether a chat cron owner's scope is admin, from the *live* user
+    record (audit #71): the stored ``owner.is_admin`` flag is never
+    consulted, so a forged or stale persisted flag cannot restore admin
+    scope for a regular user. The synthetic local-admin identity (auth-off
+    single-user mode) is admin by construction; an unknown user id fails
+    closed. Partner owners are never admin here.
+    """
+    if owner.kind != "chat":
+        return False
+    from mytutoros.multi_user.models import LOCAL_ADMIN_ID
+
+    if owner.user_id == LOCAL_ADMIN_ID:
+        return True
+    if not owner.user_id:
+        return False
+    from mytutoros.multi_user.identity import get_user_by_id
+
+    found = get_user_by_id(owner.user_id)
+    if found is None:
+        return False
+    _username, record = found
+    return str(record.get("role") or "") == "admin"
+
+
 async def _execute_chat_job(job: CronJob) -> tuple[str, str | None]:
     """Run one chat turn in the owner's scope and append the exchange to the
     originating session, so the result is waiting in their chat history."""
@@ -131,7 +156,7 @@ async def _execute_chat_job(job: CronJob) -> tuple[str, str | None]:
     from mytutoros.services.workspace.context import resolve_workspace_scope, workspace_context
     from mytutoros.services.workspace.models import WorkspaceError
 
-    if job.owner.is_admin:
+    if _live_owner_is_admin(job.owner):
         user = local_admin_user()
     else:
         user = CurrentUser(

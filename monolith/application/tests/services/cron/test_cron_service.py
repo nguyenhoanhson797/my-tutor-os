@@ -28,6 +28,29 @@ def _chat_owner(user_id: str = "local-admin") -> CronOwner:
     return CronOwner(kind="chat", user_id=user_id, session_id="s1")
 
 
+def test_cron_owner_is_admin_defaults_false() -> None:
+    """Audit #71 link 2: admin scope must never be the dataclass default —
+    a CronOwner built from a dict that omits is_admin (e.g. a forged
+    _cron_owner) must not silently become an admin-scope job."""
+    assert CronOwner(kind="chat", user_id="u1").is_admin is False
+    assert CronOwner(kind="partner", partner_id="ada").is_admin is False
+
+
+def test_cron_job_from_dict_without_is_admin_stays_non_admin() -> None:
+    from mytutoros.services.cron.service import CronJob
+
+    job = CronJob.from_dict(
+        {
+            "id": "j1",
+            "name": "n",
+            "message": "m",
+            "schedule": {"kind": "every", "every_seconds": 60},
+            "owner": {"kind": "chat", "user_id": "u1", "session_id": "s1"},
+        }
+    )
+    assert job.owner.is_admin is False
+
+
 def test_cron_repository_does_not_bind_fcntl_at_import() -> None:
     assert "fcntl" not in cron_repository.__dict__
 
