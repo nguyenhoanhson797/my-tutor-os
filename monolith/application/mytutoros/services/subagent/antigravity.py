@@ -130,6 +130,11 @@ class AntigravityBackend(SubagentBackend):
     kind = "antigravity"
     display_name = "Antigravity CLI"
     cli_command = "agy"
+    # Audit #60: agy's handling of the Claude-shaped ``--tools ""`` tutor
+    # profile is unverified upstream, and its soft-deny only covers tools
+    # that would need approval. Tutor turns therefore refuse closed for
+    # this driver (run_backend_turn) until a verified tool-disable exists.
+    honors_tutor_no_tools = False
 
     async def detect(self) -> DetectResult:
         ok, text = await probe_version([self.cli_command, "--version"])

@@ -356,7 +356,11 @@ class OpencodeFamilyBackend(SubagentBackend):
         config: BackendConfig,
     ) -> None:
         permission_id = str(props.get("id") or "")
-        reply = "once" if config.auto_approve else "reject"
+        # Audit #81: the tutor profile pins the no-tools profile
+        # (extra_args carries ``--tools``); under it every ask is rejected
+        # even if a stored per-backend config enabled auto-approve.
+        no_tools_profile = "--tools" in (config.extra_args or [])
+        reply = "reject" if no_tools_profile or not config.auto_approve else "once"
         label = _permission_label(props)
         if client is not None and permission_id:
             try:

@@ -30,6 +30,11 @@ class SubagentBackend(ABC):
     # own list and sit out detection.
     local_cli: bool = True
     detectable: bool = False
+    # Whether this driver verifiably enforces the pinned tutor-turn profile
+    # (CLI tools disabled, permission asks denied). Tutor turns refuse
+    # closed for drivers that cannot (audit #60: agy's handling of the
+    # Claude-shaped ``--tools ""`` profile is unverified upstream).
+    honors_tutor_no_tools: bool = True
 
     @abstractmethod
     async def detect(self) -> DetectResult:

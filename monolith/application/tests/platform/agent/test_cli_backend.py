@@ -237,6 +237,20 @@ def test_the_flag_off_refuses_the_saved_choice():
     assert outcome.events[0]["reason"] == "disabled"
 
 
+def test_a_driver_that_cannot_enforce_the_no_tools_profile_refuses_closed():
+    """Audit #60: a driver that cannot verifiably enforce the pinned
+    no-tools tutor profile (e.g. antigravity) refuses before any consult."""
+    backend = FakeBackend(result=ConsultResult(final_text="ok"))
+    backend.honors_tutor_no_tools = False
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "error"
+    assert outcome.code == REFUSED_CODE
+    assert outcome.events[0]["reason"] == "tutor_profile_unsupported"
+    assert backend.calls == []
+
+
 def test_a_failed_cli_run_fails_the_turn_with_its_reason():
     backend = FakeBackend(result=ConsultResult(success=False, error="claude exited with code 1"))
 
@@ -570,6 +584,9 @@ def test_the_tutor_turn_runs_the_pinned_profile():
     assert config.permission_mode == TUTOR_PERMISSION_MODE == "dontAsk"
     assert config.extra_args == list(TUTOR_EXTRA_ARGS) == ["--tools", ""]
     assert config.system_prompt == TUTOR_SYSTEM_PROMPT
+    # Audit #81: auto-approve is pinned off for tutor turns regardless of
+    # the dataclass default or any stored per-backend setting.
+    assert config.auto_approve is False
     # The profile is the tutor turn's own; the model is unchanged (empty = the
     # tool's own choice, exactly what the save validated).
     assert config.model == ""
