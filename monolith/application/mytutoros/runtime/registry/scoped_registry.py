@@ -30,7 +30,13 @@ from collections.abc import Iterable
 import logging
 from typing import Any
 
-from mytutoros.core.tool_protocol import BaseTool, ToolDefinition, ToolLookup, ToolResult
+from mytutoros.core.tool_protocol import (
+    BaseTool,
+    ToolDefinition,
+    ToolLookup,
+    ToolResult,
+    authorization_identity,
+)
 from mytutoros.runtime.providers.allowlist import Allowlist
 from mytutoros.tools.prompting import compose_prompt_text
 
@@ -57,9 +63,17 @@ class ScopedToolRegistry:
         overlay: Iterable[BaseTool] = (),
         allowed: Allowlist | None = None,
         refusal_message: str = "",
+        authorized_identities: Iterable[tuple[str, str, str, str]] | None = None,
     ) -> None:
         self._base = base
         self._allowed = allowed if allowed is not None else Allowlist.of([])
+        # Audit #67: when given, provider authorisation keys on tool
+        # identity (kind, provider_id, owner, name), not the bare name —
+        # a name authorised for one provider's tool must not unlock a
+        # colliding name from another provider.
+        self._authorized_identities = (
+            frozenset(authorized_identities) if authorized_identities is not None else None
+        )
         self._refusal_message = refusal_message or _DEFAULT_REFUSAL
         self._overlay: dict[str, BaseTool] = {}
         for tool in overlay:
@@ -76,12 +90,27 @@ class ScopedToolRegistry:
                 # Two tenants must never resolve one name. The write paths
                 # refuse colliding server names, so reaching here means a
                 # guard upstream is missing — drop the overlay entry rather
-                # than shadow a shared tool with a user-owned one.
-                logger.error(
-                    "scoped registry: overlay tool %r collides with a shared tool; dropping it",
+                # than shadow a shared tool with a user-owned one. Exception
+                # (audit #67): with identity authorisation, an authorised
+                # overlay tool may shadow a same-named shared tool that is
+                # NOT authorised this turn; dispatch then reaches only the
+                # authorised identity.
+                authorized_shadow = (
+                    self._authorized_identities is not None
+                    and authorization_identity(tool) in self._authorized_identities
+                    and authorization_identity(existing) not in self._authorized_identities
+                )
+                if not authorized_shadow:
+                    logger.error(
+                        "scoped registry: overlay tool %r collides with a shared tool; dropping it",
+                        name,
+                    )
+                    continue
+                logger.warning(
+                    "scoped registry: authorised overlay tool %r shadows an "
+                    "unauthorised shared tool of the same name this turn",
                     name,
                 )
-                continue
             self._overlay[name] = tool
 
     # ── lookup ─────────────────────────────────────────────────────────
@@ -147,7 +176,7 @@ class ScopedToolRegistry:
         """
         overlay_tool = self._overlay.get(name)
         if overlay_tool is not None:
-            if not self._allowed.allows(overlay_tool.name):
+            if not self._provider_allowed(overlay_tool):
                 return self._refuse(overlay_tool.name)
             return await overlay_tool.execute(**kwargs)
 
@@ -157,10 +186,15 @@ class ScopedToolRegistry:
         if (
             base_tool is not None
             and getattr(base_tool, "deferred", False)
-            and not self._allowed.allows(base_tool.name)
+            and not self._provider_allowed(base_tool)
         ):
             return self._refuse(base_tool.name)
         return await self._base.execute(name, **kwargs)
+
+    def _provider_allowed(self, tool: BaseTool) -> bool:
+        if self._authorized_identities is not None:
+            return authorization_identity(tool) in self._authorized_identities
+        return self._allowed.allows(tool.name)
 
     def _refuse(self, name: str) -> ToolResult:
         logger.info("scoped registry refused unauthorised provider tool %r", name)
@@ -178,7 +212,7 @@ class ScopedToolRegistry:
         ):
             if candidate is None or candidate.name in seen:
                 continue
-            if getattr(candidate, "deferred", False) and not self._allowed.allows(candidate.name):
+            if getattr(candidate, "deferred", False) and not self._provider_allowed(candidate):
                 continue
             out.append(candidate)
             seen.add(candidate.name)
