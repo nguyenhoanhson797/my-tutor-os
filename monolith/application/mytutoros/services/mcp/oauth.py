@@ -34,11 +34,14 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+import hashlib
+import hmac
 import json
 import logging
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -372,10 +375,70 @@ class _PendingFlow:
 #: Keyed on ``state`` rather than on ``(owner, server)`` because ``state`` is what
 #: comes back on the redirect, and matching a callback to a flow by anything the
 #: *caller* supplies would let one person's redirect complete another's consent.
+#: ``state`` alone is not sufficient either - it travels through the provider and
+#: can be observed - so the callback route also requires the per-flow binding
+#: cookie minted when the flow started (:func:`binding_cookie_name`).
 _PENDING: "dict[str, _PendingFlow]" = {}
 
 #: A consent screen left open forever is a leaked task and a leaked pending entry.
 FLOW_TIMEOUT_S = 600.0
+
+#: Name prefix of the per-flow binding cookie. The suffix is derived from the
+#: flow's ``state`` so two concurrent consents (two tabs) cannot clobber one
+#: another, and a callback clears only the flow it consumed (audit #74).
+BINDING_COOKIE_PREFIX = "mtos_oauth_"
+
+#: MAC key for the binding cookie. Process-local on purpose: it lives and dies
+#: with ``_PENDING`` (a restart invalidates pending flows and their cookies
+#: together), and it is deliberately not ``AUTH_SECRET``, which is empty in
+#: AUTH-off and PocketBase modes.
+#:
+#: Authorize and callback must reach the same process: both ``_PENDING`` and this
+#: key are in-process state. The hosted deployment runs one api process
+#: (Caddy -> api, uvicorn --workers 1), and the local launcher warns loudly when
+#: ``backend_workers > 1``. Horizontally scaling the api requires moving the flow
+#: store and this key to a shared store first - without that, every callback
+#: served by another process fails closed with a 400.
+_BINDING_KEY = secrets.token_bytes(32)
+
+
+def binding_cookie_name(state: str) -> str:
+    """The cookie name this flow's initiating browser must present back."""
+    digest = hashlib.sha256(state.encode("utf-8")).hexdigest()[:16]
+    return f"{BINDING_COOKIE_PREFIX}{digest}"
+
+
+def binding_value(state: str) -> str:
+    """The MAC the initiating browser carries back for ``state``."""
+    return hmac.new(_BINDING_KEY, state.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def verify_binding(state: str, presented: str) -> bool:
+    """Constant-time check of a callback's flow cookie.
+
+    Any absence or error is a refusal; there is no fallback to state-only
+    completion (audit #74).
+    """
+    if not state or not presented:
+        return False
+    try:
+        return hmac.compare_digest(presented, binding_value(state))
+    except Exception:  # pragma: no cover - compare_digest accepts str here
+        return False
+
+
+def discard_authorization(state: str) -> bool:
+    """End a flow without delivering a code: the provider reported an error.
+
+    Only called after the binding verified. Popping on an unverified callback
+    would let anyone who observed a ``state`` cancel that consent, so a mismatch
+    leaves the flow to expire on its own.
+    """
+    flow = _PENDING.pop(state, None)
+    if flow is None or flow.result.done():
+        return False
+    flow.result.set_result(("", state))
+    return True
 
 
 async def begin_authorization(
@@ -472,12 +535,22 @@ def _state_from(authorize_url: str) -> str:
     return (parse_qs(urlsplit(authorize_url).query).get("state") or [""])[0]
 
 
+def state_from(authorize_url: str) -> str:
+    """The ``state`` parameter of an authorize URL (``""`` when absent)."""
+    return _state_from(authorize_url)
+
+
 __all__ = [
     "CALLBACK_PATH",
     "CLIENT_NAME",
     "FLOW_TIMEOUT_S",
     "begin_authorization",
+    "binding_cookie_name",
+    "binding_value",
     "complete_authorization",
+    "discard_authorization",
+    "state_from",
+    "verify_binding",
     "AuthorizationRequired",
     "OAuthState",
     "OwnerTokenStorage",

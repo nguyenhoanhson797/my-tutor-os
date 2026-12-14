@@ -79,6 +79,20 @@ def main() -> None:
             "Development reload and backend_workers > 1 are mutually exclusive. "
             "Set backend_workers=1 or disable MYTUTOROS_DEV_RELOAD."
         )
+    if backend_workers > 1:
+        # MCP OAuth consent flows live in process memory: the pending-flow store
+        # and the per-flow cookie MAC key are both module state in
+        # mytutoros/services/mcp/oauth.py. Authorize and callback must therefore
+        # reach the same worker; a callback served elsewhere fails closed with a
+        # 400 rather than completing. The hosted deploy pins --workers 1; scaling
+        # out requires moving that flow store and key to a shared store first.
+        print(
+            "WARNING: backend_workers=%s: MCP OAuth consent flows are process-local. "
+            "Authorize and callback must reach the same worker, otherwise the "
+            "callback fails closed with HTTP 400. Keep workers=1, or move the MCP "
+            "OAuth flow store to a shared store before scaling out." % backend_workers,
+            file=sys.stderr,
+        )
     # Fail closed (audit F-717de074a6): default to a loopback bind, and
     # refuse a non-loopback bind while auth is disabled — every request
     # would otherwise resolve to the synthetic local admin. Deployments

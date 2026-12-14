@@ -322,3 +322,56 @@ def test_the_client_registration_declares_exactly_one_redirect(monkeypatch) -> N
     ]
     assert "refresh_token" in metadata.grant_types, "without it every session needs re-consent"
     assert metadata.client_name == "MyTutorOS"
+
+
+# -- the callback binding (audit #74) ---------------------------------------
+
+
+def test_each_flow_gets_its_own_cookie_name() -> None:
+    assert oauth.binding_cookie_name("state-a").startswith("mtos_oauth_")
+    assert oauth.binding_cookie_name("state-a") != oauth.binding_cookie_name("state-b")
+
+
+def test_the_binding_is_bound_to_one_state() -> None:
+    value = oauth.binding_value("state-a")
+
+    assert oauth.verify_binding("state-a", value) is True
+    assert oauth.verify_binding("state-b", value) is False
+    assert oauth.verify_binding("state-a", "") is False
+    assert oauth.verify_binding("", value) is False
+
+
+def test_an_unverified_callback_leaves_the_flow_for_its_owner() -> None:
+    """A missing or wrong cookie must not consume the flow."""
+
+    async def run() -> None:
+        loop = asyncio.get_running_loop()
+        flow = oauth._PendingFlow(owner_id="u_ada", server="notion", result=loop.create_future())
+        oauth._PENDING["state-arm"] = flow
+        try:
+            assert oauth.verify_binding("state-arm", "") is False
+            assert oauth.verify_binding("state-arm", "0" * 64) is False
+            assert "state-arm" in oauth._PENDING, "a mismatch cannot cancel the flow"
+
+            assert oauth.complete_authorization("state-arm", "code-1") is True
+            assert await flow.result == ("code-1", "state-arm")
+            assert "state-arm" not in oauth._PENDING
+        finally:
+            oauth._PENDING.pop("state-arm", None)
+
+    asyncio.run(run())
+
+
+def test_discarding_ends_a_flow_so_a_replay_completes_nothing() -> None:
+    async def run() -> None:
+        loop = asyncio.get_running_loop()
+        flow = oauth._PendingFlow(owner_id="u_ada", server="notion", result=loop.create_future())
+        oauth._PENDING["state-gone"] = flow
+        try:
+            assert oauth.discard_authorization("state-gone") is True
+            assert await flow.result == ("", "state-gone")
+            assert oauth.complete_authorization("state-gone", "code") is False
+        finally:
+            oauth._PENDING.pop("state-gone", None)
+
+    asyncio.run(run())
