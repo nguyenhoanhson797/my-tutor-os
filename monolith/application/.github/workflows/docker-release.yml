@@ -67,6 +67,24 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+
+      # A release can be published by a principal who cannot merge to main;
+      # refuse before any build, push, or `latest` tagging unless the tagged
+      # commit is an ancestor of origin/main (mirrors pypi-release.yml).
+      - name: Verify release tag is on main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main:refs/remotes/origin/main --no-tags
+          tag="${{ github.event.release.tag_name }}"
+          tag_commit="$(git rev-list -n 1 "$tag")"
+          if ! git merge-base --is-ancestor "$tag_commit" origin/main; then
+            echo "Release tag $tag ($tag_commit) is not on origin/main; refusing to publish Docker image to GHCR." >&2
+            exit 1
+          fi
 
       # Required for linux/arm64 cross-compilation on GitHub-hosted ubuntu runners
       - name: Set up QEMU

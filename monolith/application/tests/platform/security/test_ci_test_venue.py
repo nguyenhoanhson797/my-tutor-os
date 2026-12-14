@@ -51,7 +51,7 @@ BASELINE_UNCOVERED: dict[str, int] = {
     "reading": 27,
     "runtime": 36,
     "scripts": 11,
-    "services": 365,
+    "services": 367,  # +2 when #464 (partners exec/creds arms) merged after the freeze
     "textbook_struct": 1,
     "tools": 26,
     "utils": 8,
