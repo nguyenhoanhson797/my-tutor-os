@@ -75,6 +75,63 @@ ProcessLine = tuple[str, str]
 
 _TERMINATE_GRACE_SECONDS = 5.0
 
+# Audit #82: spawned CLI agents must not inherit the full server
+# environment (signing keys, provider keys, database URLs, ...). The child
+# env is built from this allowlist of operational variables the CLIs need
+# to locate themselves and their per-user config/auth dirs, plus any
+# explicit overlay the (trusted, server-side) caller passes. Proxy
+# variables are deliberately excluded: their values may embed credentials,
+# and a deployment that needs them must pass them via the explicit overlay.
+_ENV_ALLOWLIST = frozenset(
+    {
+        "APPDATA",
+        "COMSPEC",
+        "HOME",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "LANG",
+        "LANGUAGE",
+        "LOCALAPPDATA",
+        "LOGNAME",
+        "NODE_EXTRA_CA_CERTS",
+        "PATH",
+        "PATHEXT",
+        "PROGRAMDATA",
+        "SHELL",
+        "SSL_CERT_DIR",
+        "SSL_CERT_FILE",
+        "SYSTEMROOT",
+        "TEMP",
+        "TERM",
+        "TMP",
+        "TMPDIR",
+        "TZ",
+        "USER",
+        "USERNAME",
+        "USERPROFILE",
+        "WINDIR",
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+    }
+)
+
+
+def subprocess_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Child-process environment: allowlisted inherited vars + explicit overlay.
+
+    Matching is case-insensitive (Windows env names are); original key
+    casing is preserved for the child.
+    """
+    child = {
+        key: value
+        for key, value in os.environ.items()
+        if key.upper() in _ENV_ALLOWLIST or key.upper().startswith("LC_")
+    }
+    if env:
+        child.update(env)
+    return child
+
 
 async def stream_process_lines(
     cmd: Sequence[str],
@@ -88,7 +145,7 @@ async def stream_process_lines(
     clean finish from an early break. stdout and stderr are interleaved in
     arrival order via a shared queue.
     """
-    full_env = {**os.environ, **(env or {})}
+    full_env = subprocess_env(env)
     resolved_cmd = resolve_cli_command(cmd, path=full_env.get("PATH"))
     process = await asyncio.create_subprocess_exec(
         *resolved_cmd,
@@ -190,6 +247,7 @@ async def probe_version(cmd: Sequence[str], *, timeout: float = 8.0) -> tuple[bo
         resolved_cmd = resolve_cli_command(cmd)
         process = await asyncio.create_subprocess_exec(
             *resolved_cmd,
+            env=subprocess_env(),
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
@@ -237,6 +295,7 @@ __all__ = [
     "no_window_kwargs",
     "not_found_detail",
     "probe_version",
+    "subprocess_env",
     "truncate_field",
     "resolve_cli_command",
     "stream_process_lines",
