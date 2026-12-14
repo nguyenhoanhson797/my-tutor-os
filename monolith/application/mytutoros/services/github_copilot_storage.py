@@ -5,9 +5,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 import json
-import os
 from pathlib import Path
-import stat
 import threading
 from typing import Iterator
 
@@ -18,6 +16,7 @@ from mytutoros.services.codex_auth.storage import (
     _atomic_write_json,
     _locked_file,
 )
+from mytutoros.utils.secret_files import ensure_private_directory, ensure_private_file
 
 
 @dataclass(frozen=True)
@@ -39,10 +38,18 @@ class GitHubCopilotStorage:
             with self._thread_lock:
                 for directory in (self.root.parent, self.root):
                     _assert_safe_directory(directory)
-                    directory.mkdir(parents=True, exist_ok=True)
-                    os.chmod(directory, stat.S_IRWXU)
+                    # ``private/`` included: created (or re-hardened from before
+                    # audit #69) with an owner-only protected DACL, strictly,
+                    # before any credential file is opened.
+                    ensure_private_directory(directory, strict=True)
+                    _assert_safe_directory(directory)
                 with _locked_file(self.root / "auth.lock"):
                     _assert_safe_regular_path(self.credentials_path)
+                    if self.credentials_path.exists():
+                        # A file written before the ACL fix keeps its inherited
+                        # DACL until the next save; tighten it on this use so a
+                        # plain load() does not leave it readable (audit #69).
+                        ensure_private_file(self.credentials_path)
                     yield
         except CodexAuthError as exc:
             raise RuntimeError("GitHub Copilot credential storage uses an unsafe path.") from exc

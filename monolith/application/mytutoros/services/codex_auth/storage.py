@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
+import contextlib
 from contextlib import contextmanager
 from dataclasses import replace
 import hashlib
@@ -14,6 +15,12 @@ import sys
 import tempfile
 import threading
 from typing import Any, BinaryIO
+
+from mytutoros.utils.secret_files import (
+    ensure_private_directory,
+    ensure_private_file,
+    harden_new_secret_file,
+)
 
 from .contracts import CatalogSnapshot, CodexAuthError, CodexCredentials
 
@@ -54,9 +61,9 @@ def _assert_safe_regular_path(path: Path) -> None:
 @contextmanager
 def _locked_file(path: Path) -> Iterator[BinaryIO]:
     _assert_safe_regular_path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    ensure_private_directory(path.parent)
     with path.open("a+b") as handle:
-        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+        ensure_private_file(path)
         handle.seek(0, os.SEEK_END)
         if handle.tell() == 0:
             handle.write(b"\0")
@@ -84,7 +91,7 @@ def _locked_file(path: Path) -> Iterator[BinaryIO]:
 
 def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
     _assert_safe_regular_path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    ensure_private_directory(path.parent)
     fd, temp_name = tempfile.mkstemp(
         prefix=f".{path.name}.",
         suffix=".tmp",
@@ -93,11 +100,15 @@ def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
     temp_path = Path(temp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            # The temp file is created with the parent's inherited ACL; apply
+            # the owner-only DACL before the first secret byte (audit #69).
+            harden_new_secret_file(temp_path)
             json.dump(payload, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
+        with contextlib.suppress(OSError):
+            os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
         os.replace(temp_path, path)
     finally:
         temp_path.unlink(missing_ok=True)
@@ -128,12 +139,24 @@ class CodexCredentialStore:
 
     def _ensure_root(self) -> None:
         private_root = self.root.parent
-        private_root.mkdir(parents=True, exist_ok=True)
+        # Created (or re-hardened, for a directory from before audit #69) with
+        # owner-only access before any credential file is opened.
+        ensure_private_directory(private_root, strict=True)
         _assert_safe_directory(private_root)
-        self.root.mkdir(exist_ok=True)
+        ensure_private_directory(self.root, strict=True)
         _assert_safe_directory(self.root)
-        os.chmod(private_root, stat.S_IRWXU)
-        os.chmod(self.root, stat.S_IRWXU)
+        # A file written before this fix already exists with the inherited ACL;
+        # tighten it on the next store use. Best-effort per file so an odd
+        # filesystem cannot turn a read into a failure - the read paths still
+        # re-assert the path shape.
+        for existing in (
+            self.credentials_path,
+            self.state_path,
+            self.catalog_cache_path,
+            self.lock_path,
+        ):
+            if existing.exists() and not existing.is_symlink() and not _is_reparse_point(existing):
+                ensure_private_file(existing)
 
     @contextmanager
     def _locked(self) -> Iterator[None]:

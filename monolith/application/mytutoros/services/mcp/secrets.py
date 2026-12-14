@@ -31,6 +31,12 @@ import stat
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from mytutoros.utils.secret_files import (
+    ensure_private_directory,
+    ensure_private_file,
+    harden_new_secret_file,
+)
+
 logger = logging.getLogger(__name__)
 
 #: ``${secret:<server>/<field>}`` — the only form a config may carry.
@@ -50,9 +56,9 @@ def _secrets_dir(owner_id: str) -> Path:
 
     path = owner_secrets_dir(owner_id)
     for part in _SECRETS_SUBDIR:
-        path = path / part
-    path.mkdir(parents=True, exist_ok=True)
-    os.chmod(path, stat.S_IRWXU)
+        # ``private/`` included: owner-only protected DACL on Windows, applied
+        # at creation and re-applied on every use (audit #69).
+        path = ensure_private_directory(path / part, strict=True)
     return path
 
 
@@ -158,6 +164,8 @@ def resolve_url_references(owner_id: str, url: str) -> str:
 def _read_all(path: Path) -> dict[str, str]:
     if not path.exists():
         return {}
+    # Tighten a file written before the Windows ACL fix on this use.
+    ensure_private_file(path)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -172,6 +180,8 @@ def _write_all(path: Path, values: dict[str, str]) -> None:
     tmp = path.with_name(f"{path.name}.tmp")
     try:
         with tmp.open("w", encoding="utf-8") as handle:
+            # Owner-only protected DACL before the first secret byte (audit #69).
+            harden_new_secret_file(tmp)
             handle.write(json.dumps(values, ensure_ascii=False, indent=2))
             handle.flush()
             os.fsync(handle.fileno())

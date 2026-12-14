@@ -18,6 +18,7 @@ import time
 from typing import Any
 
 from mytutoros.multi_user.paths import owner_secrets_dir
+from mytutoros.utils.secret_files import ensure_private_directory, harden_new_secret_file
 
 _SECRETS_SUBDIR = ("private", "video-learning-invidious")
 
@@ -33,9 +34,8 @@ class PendingFlow:
 def asset_dir(owner_id: str) -> Path:
     path = owner_secrets_dir(owner_id)
     for part in _SECRETS_SUBDIR:
-        path = path / part
-        path.mkdir(parents=True, exist_ok=True)
-        os.chmod(path, stat.S_IRWXU)
+        # ``private/`` included: owner-only protected DACL (audit #69).
+        path = ensure_private_directory(path / part, strict=True)
     return path
 
 
@@ -44,10 +44,7 @@ def account_path(owner_id: str) -> Path:
 
 
 def pending_dir(owner_id: str) -> Path:
-    path = asset_dir(owner_id) / "pending"
-    path.mkdir(parents=True, exist_ok=True)
-    os.chmod(path, stat.S_IRWXU)
-    return path
+    return ensure_private_directory(asset_dir(owner_id) / "pending", strict=True)
 
 
 def flow_path(owner_id: str, state: str) -> Path:
@@ -75,6 +72,8 @@ def write_private_json(path: Path, payload: dict[str, Any]) -> None:
             stat.S_IRUSR | stat.S_IWUSR,
         )
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            # Owner-only protected DACL before the first secret byte (audit #69).
+            harden_new_secret_file(temporary)
             handle.write(json.dumps(payload, ensure_ascii=False, indent=2))
             handle.flush()
             os.fsync(handle.fileno())
