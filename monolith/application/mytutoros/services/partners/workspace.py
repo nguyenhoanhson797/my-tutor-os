@@ -82,9 +82,11 @@ def _migrate_legacy_kb_credentials(root: Path) -> None:
 
     Rows written before audit #58 carried the owner's ``api_key``/``client_id``
     inline, so an upgraded install keeps leaking one until it is re-provisioned.
-    The rewrite runs once per workspace (marker) and is idempotent; a context
-    with no resolvable owner, or an unreadable file, leaves the marker unset so
-    the next request-scoped touch retries.
+    The primary sweep runs at startup over every workspace, dormant partners
+    included; this per-workspace pass stays as the first line for a partner
+    created after that sweep. The marker makes it idempotent, and a context
+    with no resolvable owner or an unreadable file leaves it unset so the next
+    replacement-scoped touch retries.
     """
     kb_root = root / "knowledge_bases"
     marker = kb_root / _CREDENTIALS_MARKER
@@ -92,37 +94,15 @@ def _migrate_legacy_kb_credentials(root: Path) -> None:
         return
 
     from mytutoros.multi_user.paths import current_owner_id
-    from mytutoros.services.rag.kb_credentials import detach_credentials
+    from mytutoros.services.rag.kb_credentials import migrate_config_file
 
     try:
         owner = current_owner_id()
     except Exception:
         return
 
-    config_file = kb_root / "kb_config.json"
-    if config_file.exists():
-        try:
-            config = json.loads(config_file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            logger.warning(
-                "Could not read partner kb_config for credential migration",
-                exc_info=True,
-            )
-            return
-        entries = config.get("knowledge_bases")
-        if isinstance(entries, dict):
-            changed = False
-            for name, entry in list(entries.items()):
-                if not isinstance(entry, dict):
-                    continue
-                stripped = detach_credentials(str(name), entry, owner_id=owner)
-                if stripped != entry:
-                    entries[name] = stripped
-                    changed = True
-            if changed:
-                from mytutoros.services.file_io import atomic_write_json
-
-                atomic_write_json(config_file, config)
+    if migrate_config_file(kb_root / "kb_config.json", owner) is None:
+        return
 
     try:
         kb_root.mkdir(parents=True, exist_ok=True)

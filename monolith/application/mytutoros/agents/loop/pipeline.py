@@ -756,10 +756,32 @@ class AgenticLoopPipeline:
 
                 return exec_override() is not False
             if level is IsolationLevel.APPLICATION:
-                if is_partner:
-                    return True
                 from mytutoros.multi_user.context import auth_enabled, get_current_user
 
+                if is_partner:
+                    # Audit #58 follow-up: on a multi-user deployment a partner
+                    # turn is a different human from the process identity, and
+                    # the subprocess fallback has no filesystem confinement - a
+                    # relative path reaches data/system/user-secrets. Only the
+                    # explicit single-user AUTH-off local install may use it.
+                    if not auth_enabled():
+                        return True
+                    from mytutoros.services.sandbox.config import (
+                        ALLOW_SUBPROCESS_ENV,
+                        RUNNER_URL_ENV,
+                    )
+
+                    logger.error(
+                        "Partner exec refused: OS-level isolation is required on a "
+                        "multi-user deployment because a partner turn is a different "
+                        "human from the process identity and can read the owner's "
+                        "secret store through a relative path. Run a sandbox runner "
+                        "(%s) or use bwrap, or set %s=false to turn host subprocess "
+                        "exec off.",
+                        RUNNER_URL_ENV,
+                        ALLOW_SUBPROCESS_ENV,
+                    )
+                    return False
                 try:
                     return bool(get_current_user().is_admin)
                 except Exception:

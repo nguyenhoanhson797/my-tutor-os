@@ -323,6 +323,56 @@ def _rag_check(
     )
 
 
+def _kb_credentials_check() -> DoctorCheck:
+    """Report connected-KB credentials that still sit in a workspace file.
+
+    Audit #58: a connected KB's ``api_key``/``client_id`` must live in the
+    owner-private secrets tree, never in a workspace ``kb_config.json`` that a
+    partner or sandbox can read. Startup migrates legacy rows; this check makes
+    any leftover visible - an unresolvable owner, an unreadable file, or a
+    workspace created after the sweep.
+    """
+    try:
+        from mytutoros.services.rag.kb_credentials import scan_legacy_credentials
+
+        remaining = scan_legacy_credentials()
+    except Exception as exc:
+        return DoctorCheck(
+            key="kb_credentials",
+            label="Connected KB credentials",
+            status="fail",
+            detail=(f"Could not inspect connected-KB credential storage: {type(exc).__name__}"),
+            required=False,
+        )
+
+    if not remaining:
+        return DoctorCheck(
+            key="kb_credentials",
+            label="Connected KB credentials",
+            status="pass",
+            detail="No connected knowledge base stores a credential in a workspace file.",
+            required=False,
+        )
+
+    rows = sum(item["rows"] for item in remaining if item["rows"] > 0)
+    shown = ", ".join(str(item["path"]) for item in remaining[:3])
+    more = "" if len(remaining) <= 3 else f" (+{len(remaining) - 3} more)"
+    if rows <= 0:
+        detail = f"Could not read {len(remaining)} knowledge-base config file(s): {shown}{more}"
+    else:
+        detail = (
+            f"{rows} connected-KB credential row(s) still sit in a workspace file: "
+            f"{shown}{more}. Restart to run the startup migration, or reconnect the KB."
+        )
+    return DoctorCheck(
+        key="kb_credentials",
+        label="Connected KB credentials",
+        status="fail",
+        detail=detail,
+        required=False,
+    )
+
+
 def _redact_error(exc: Exception, config: Any) -> str:
     message = str(exc).strip() or type(exc).__name__
     extra_headers = getattr(config, "extra_headers", None) or {}
@@ -453,6 +503,8 @@ async def run_diagnostics(
                 required=False,
             )
         )
+
+    checks.append(_kb_credentials_check())
 
     if not online:
         checks.append(
