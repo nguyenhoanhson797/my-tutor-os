@@ -35,14 +35,17 @@ def test_owned_servers_are_authorised_by_ownership_not_by_grant() -> None:
     """A user's self-configured server is their own property.
 
     Running it through ``grant.mcp_tools`` (which is deny-by-default) would
-    make self-service configuration silently useless.
+    make self-service configuration silently useless. Ownership is keyed by
+    tool identity in ``view`` (audit #67): the shared name gate must NOT be
+    widened with owned names, or a colliding wrapped name would unlock the
+    deployment tool of the same name.
     """
     allowed = authorize_mcp_tools(
         scope=ToolScope(owner_id="u1"),
         user_grant=UNGRANTED,
         owned_names=["mcp_mynotion_search"],
     )
-    assert allowed.allows("mcp_mynotion_search")
+    assert not allowed.allows("mcp_mynotion_search")
     assert not allowed.allows("mcp_gh_search")
 
 

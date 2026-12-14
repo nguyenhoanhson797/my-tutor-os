@@ -29,18 +29,21 @@ def authorize_mcp_tools(
     user_grant: Allowlist,
     owned_names: Iterable[str] = (),
 ) -> Allowlist:
-    """Which MCP tool names *scope* may see and call.
+    """Which *deployment (shared)* MCP tool names *scope* may see and call.
 
     ``user_grant`` is the caller's ``grant.mcp_tools`` as an
     :class:`Allowlist` (unrestricted for administrators, and — by design —
     *empty* for a non-admin whose grant omits the field, so deployment
     servers fail closed).
 
-    ``owned_names`` are tools from servers the caller configured themselves.
-    They are authorised by ownership: the admin grant governs the deployment's
-    shared servers, and applying it to a user's own server would make
-    self-service configuration silently useless.
+    Servers the caller configured themselves are authorised by ownership at
+    the pool level in ``view`` (identity-keyed), NOT by widening this shared
+    name gate: bare-name widening let an owned tool name that collides with
+    a deployment tool's wrapped name unlock that deployment tool (audit
+    #67). ``owned_names`` is accepted for compatibility and deliberately
+    ignored here.
     """
+    del owned_names  # ownership authorisation is identity-keyed in view.py
     if scope.exclusive_capability:
         return Allowlist.of([])
 
@@ -53,7 +56,7 @@ def authorize_mcp_tools(
     if shared_gate.is_unrestricted:
         return Allowlist.unrestricted()
 
-    return shared_gate.widen(owned_names)
+    return shared_gate
 
 
 __all__ = ["authorize_mcp_tools"]

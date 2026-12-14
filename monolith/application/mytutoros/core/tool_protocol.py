@@ -327,3 +327,15 @@ def provider_identity(tool: Any) -> tuple[str, str]:
     kind = str(getattr(tool, "provider_kind", "") or "")
     provider_id = str(getattr(tool, "provider_id", "") or getattr(tool, "server_name", "") or "")
     return kind, provider_id
+
+
+def authorization_identity(tool: Any) -> tuple[str, str, str, str]:
+    """Identity key for provider-tool authorisation: (kind, provider_id, owner, name).
+
+    Bare tool names are not unique across providers — ``mcp_a_b_c`` can be
+    server ``a``'s tool ``b_c`` or server ``a_b``'s tool ``c``, owned by
+    different principals. Authorisation must key on this tuple, never the
+    name alone (audit #67).
+    """
+    kind, provider_id = provider_identity(tool)
+    return (kind, provider_id, str(getattr(tool, "owner", None) or ""), str(tool.name))

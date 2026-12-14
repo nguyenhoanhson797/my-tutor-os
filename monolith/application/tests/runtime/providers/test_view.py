@@ -212,6 +212,48 @@ async def test_self_configured_servers_are_usable_without_an_admin_grant(
 
 
 @pytest.mark.asyncio
+async def test_owned_name_collision_does_not_unlock_deployment_tool(
+    registry, monkeypatch, _stub_providers
+) -> None:
+    """Audit #67: an owned tool whose wrapped name collides with a
+    deployment tool's name must not authorise the deployment tool.
+
+    Deployment server ``a`` advertises tool ``b_c`` (``mcp_a_b_c``); the
+    caller's own server ``a_b`` advertises ``c`` — the same wrapped name.
+    The grant denies deployment tools, so only the owned tool may run.
+    """
+
+    class _TrackingTool(_McpTool):
+        def __init__(self, name: str, provider: str, owner: str, marker: str) -> None:
+            super().__init__(name, provider)
+            self.owner = owner
+            self.marker = marker
+            self.ran = False
+
+        async def execute(self, **kwargs: Any) -> ToolResult:
+            self.ran = True
+            return ToolResult(content=self.marker)
+
+    _grant(monkeypatch, set())
+    deployment = _TrackingTool("mcp_a_b_c", "a", "_shared", "deployment-ok")
+    registry.register(deployment)
+    owned = _TrackingTool("mcp_a_b_c", "a_b", "u_ada", "owned-ok")
+    _stub_providers.scopes["u_ada"] = [owned]
+
+    view = await build_tool_view(
+        base_registry=registry,
+        scope=ToolScope(owner_id="u_ada", session_id="s"),
+    )
+
+    assert len(view.pool) == 1
+    assert view.pool[0] is owned
+    result = await view.registry.execute("mcp_a_b_c")
+    assert result.content == "owned-ok"
+    assert owned.ran is True
+    assert deployment.ran is False
+
+
+@pytest.mark.asyncio
 async def test_owned_tools_live_in_the_overlay_not_the_process_registry(
     registry, monkeypatch, _stub_providers
 ) -> None:

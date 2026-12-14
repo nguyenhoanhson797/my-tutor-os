@@ -131,42 +131,49 @@ async def _build(
     if not shared_pool and not owned_pool and not cli_pool and not overlay_tools:
         return ProviderToolView.empty(base_registry)
 
-    allowed = authorize_mcp_tools(
-        scope=scope,
-        user_grant=_user_grant(scope),
-        # Servers the caller configured themselves are authorised by ownership:
-        # the admin grant governs the deployment's shared servers, and applying
-        # it here would make self-service configuration silently useless.
-        owned_names=[tool.get_definition().name for tool in owned_pool],
-    )
-    # CLI apps are authorised by *app id*, not by tool name, and by a different
-    # grant field — so their decision is made in ``cli_apps.provider`` and the
-    # names it approved are widened in here. Widening an unrestricted allowlist
-    # is identity, so an administrator is unaffected.
-    allowed = allowed.widen(tool.get_definition().name for tool in cli_pool)
-    # Resource-bound overlays (including PageIndex SDK tools) are authorised by
-    # possession of the selected resource and live only in this turn's registry.
-    allowed = allowed.widen(tool.get_definition().name for tool in overlay_tools)
+    # Audit #67: authorisation is identity-keyed, never bare-name-keyed.
+    # The shared (deployment) gate decides shared-pool tools by name grant;
+    # owned/cli/overlay tools are authorised by pool membership (ownership,
+    # app-id grant, resource possession — decided where those pools were
+    # built). Widening the shared name gate with owned/cli/overlay names
+    # let a colliding wrapped name unlock a deployment tool, so the pools
+    # are filtered per-tool below and the registry re-checks identity at
+    # dispatch.
+    shared_gate = authorize_mcp_tools(scope=scope, user_grant=_user_grant(scope))
 
-    if scope.workspace_mcp is not None:
+    def _workspace_allows(tool: BaseTool) -> bool:
+        if scope.workspace_mcp is None:
+            return True
         from mytutoros.core.tool_protocol import provider_identity
         from mytutoros.services.mcp.manager import SHARED_OWNER
 
-        workspace_names = []
-        for tool in (*shared_pool, *owned_pool, *cli_pool, *overlay_tools):
-            kind, server = provider_identity(tool)
-            origin = (
-                "deployment" if getattr(tool, "owner", SHARED_OWNER) == SHARED_OWNER else "account"
-            )
-            if kind != "mcp" or f"{origin}:{server}" in scope.workspace_mcp:
-                workspace_names.append(tool.name)
-        allowed = allowed.narrow(Allowlist.of(workspace_names))
+        kind, server = provider_identity(tool)
+        if kind != "mcp":
+            return True
+        origin = "deployment" if getattr(tool, "owner", SHARED_OWNER) == SHARED_OWNER else "account"
+        return f"{origin}:{server}" in scope.workspace_mcp
 
     pool = tuple(
         tool
-        for tool in (*shared_pool, *owned_pool, *cli_pool, *overlay_tools)
-        if allowed.allows(tool.get_definition().name)
+        for tool in (
+            *(t for t in shared_pool if shared_gate.allows(t.get_definition().name)),
+            *owned_pool,
+            *cli_pool,
+            *overlay_tools,
+        )
+        if _workspace_allows(tool)
     )
+
+    from mytutoros.core.tool_protocol import authorization_identity
+
+    authorized_identities = frozenset(authorization_identity(tool) for tool in pool)
+    allowed = (
+        Allowlist.unrestricted()
+        if shared_gate.is_unrestricted
+        else Allowlist.of(tool.get_definition().name for tool in pool)
+    )
+    if scope.workspace_mcp is not None and allowed.is_unrestricted:
+        allowed = Allowlist.of(tool.get_definition().name for tool in pool)
     registry = ScopedToolRegistry(
         base=base_registry,
         # Owner-scoped tools live only in this turn's overlay — they are never
@@ -179,6 +186,7 @@ async def _build(
             *overlay_tools,
         ],
         allowed=allowed,
+        authorized_identities=authorized_identities,
         refusal_message=refusal_message,
     )
     if not pool:
