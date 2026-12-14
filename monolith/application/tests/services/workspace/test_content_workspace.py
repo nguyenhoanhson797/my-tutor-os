@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
+import sys
+import uuid
 
 import pytest
 
@@ -530,6 +533,267 @@ def test_deployment_root_locks_user_selection(
     assert binding.locked is True
     with pytest.raises(WorkspaceError, match="locks"):
         service.set_workspace(tmp_path)
+
+
+def _user(paths, user_id: str, *, role: str = "user") -> CurrentUser:
+    return CurrentUser(
+        id=user_id,
+        username=user_id,
+        role=role,
+        scope=UserScope(kind="user", user_id=user_id, root=paths.workspace_root),
+    )
+
+
+def _owner_leaf(deployment: Path, user_id: str) -> Path:
+    # Mirrors catalog.py:85-86 — the leaf is computable from the user id alone,
+    # which is exactly why the root check must not stop at the deployment root.
+    return (
+        deployment / "outputs" / ".deeptutor" / "chat" / uuid.uuid5(uuid.NAMESPACE_URL, user_id).hex
+    )
+
+
+def test_non_admin_cannot_claim_another_owners_leaf(
+    workspace_service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Audit #85: the deployment root must not be a blanket claimable prefix."""
+    service, paths = workspace_service
+    deployment = tmp_path / "mounted-workspace"
+    deployment.mkdir()
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ROOT", str(deployment))
+    victim_leaf = _owner_leaf(deployment, "victim")
+    victim_leaf.mkdir(parents=True)
+    shared_sibling = deployment / "outputs" / "team-shared"
+    shared_sibling.mkdir(parents=True)
+
+    token = set_current_user(_user(paths, "attacker"))
+    try:
+        with pytest.raises(WorkspaceError, match="outside the workspace roots"):
+            service.create_workspace("stolen", path=str(victim_leaf))
+        with pytest.raises(WorkspaceError, match="outside the workspace roots"):
+            service.create_workspace("shared", path=str(shared_sibling))
+    finally:
+        reset_current_user(token)
+
+
+def test_non_admin_can_select_inside_their_own_leaf(
+    workspace_service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, paths = workspace_service
+    deployment = tmp_path / "mounted-workspace"
+    deployment.mkdir()
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ROOT", str(deployment))
+    own_folder = _owner_leaf(deployment, "user-two") / "projects" / "mine"
+    own_folder.mkdir(parents=True)
+
+    token = set_current_user(_user(paths, "user-two"))
+    try:
+        binding = service.create_workspace("mine", path=str(own_folder))
+    finally:
+        reset_current_user(token)
+
+    assert binding["path"] == str(own_folder.resolve())
+    assert binding["display_name"] == "mine"
+
+
+def test_non_admin_keeps_the_locked_deployment_binding(
+    workspace_service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shared tree itself stays every user's locked current binding."""
+    service, paths = workspace_service
+    deployment = tmp_path / "mounted-workspace"
+    deployment.mkdir()
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ROOT", str(deployment))
+
+    token = set_current_user(_user(paths, "user-two"))
+    try:
+        binding = service.current_binding(ensure_output=True)
+        resolved = service.binding_by_id(binding.workspace_id)
+    finally:
+        reset_current_user(token)
+
+    assert binding.root == deployment.resolve()
+    assert binding.locked is True
+    assert resolved.root == deployment.resolve()
+    assert (deployment / "outputs").is_dir()
+
+
+def test_admin_can_still_select_under_the_deployment_root(
+    workspace_service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, paths = workspace_service
+    deployment = tmp_path / "mounted-workspace"
+    deployment.mkdir()
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ROOT", str(deployment))
+    team_folder = deployment / "outputs" / "team-shared"
+    team_folder.mkdir(parents=True)
+
+    token = set_current_user(_user(paths, "admin-two", role="admin"))
+    try:
+        binding = service.create_workspace("team", path=str(team_folder))
+    finally:
+        reset_current_user(token)
+
+    assert binding["path"] == str(team_folder.resolve())
+
+
+def test_non_admin_export_cannot_read_another_owners_leaf(
+    workspace_service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fix A: the retained deployment-root binding must not reach a victim leaf."""
+    service, paths = workspace_service
+    deployment = tmp_path / "mounted-workspace"
+    deployment.mkdir()
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ROOT", str(deployment))
+    victim_leaf = _owner_leaf(deployment, "victim")
+    (victim_leaf / "workspaces" / "victim-ws").mkdir(parents=True)
+    (victim_leaf / "secret.txt").write_text("VICTIM-SECRET", encoding="utf-8")
+    (victim_leaf / "workspaces" / "victim-ws" / "thesis.txt").write_text(
+        "VICTIM-THESIS", encoding="utf-8"
+    )
+    victim_uuid = uuid.uuid5(uuid.NAMESPACE_URL, "victim").hex
+    sources = (
+        f"outputs/.deeptutor/chat/{victim_uuid}/secret.txt",
+        f"outputs/.deeptutor/chat/{victim_uuid}/workspaces/victim-ws/thesis.txt",
+    )
+
+    token = set_current_user(_user(paths, "attacker"))
+    try:
+        binding = service.current_binding(ensure_output=True)
+        assert binding.locked is True
+        for source in sources:
+            with pytest.raises(WorkspaceError, match="internal workspace files"):
+                service.validate_export(binding, source_path=source, destination_path="stolen.txt")
+            with pytest.raises(WorkspaceError, match="internal workspace files"):
+                service.export_once(binding, source_path=source, destination_path="stolen.txt")
+    finally:
+        reset_current_user(token)
+
+    assert not (deployment / "stolen.txt").exists()
+
+
+def test_internal_dir_spelling_variants_are_refused(
+    workspace_service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Addendum: Win32 folds trailing dots/spaces and case; the guard must too."""
+    service, paths = workspace_service
+    deployment = tmp_path / "mounted-workspace"
+    deployment.mkdir()
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ROOT", str(deployment))
+    victim_leaf = _owner_leaf(deployment, "victim")
+    victim_leaf.mkdir(parents=True)
+    (victim_leaf / "secret.txt").write_text("VICTIM-SECRET", encoding="utf-8")
+    victim_uuid = uuid.uuid5(uuid.NAMESPACE_URL, "victim").hex
+    variants = (
+        f"outputs/.deeptutor./chat/{victim_uuid}/secret.txt",
+        f"outputs/.deeptutor /chat/{victim_uuid}/secret.txt",
+        f"outputs/.DEEPTUTOR/chat/{victim_uuid}/secret.txt",
+        f"outputs/.DeepTutor/chat/{victim_uuid}/secret.txt",
+    )
+    already_refused = (
+        f"outputs/./.deeptutor/chat/{victim_uuid}/secret.txt",
+        f"outputs/x/../.deeptutor/chat/{victim_uuid}/secret.txt",
+    )
+
+    token = set_current_user(_user(paths, "attacker"))
+    try:
+        binding = service.current_binding(ensure_output=True)
+        assert binding.locked is True
+        for source in variants:
+            with pytest.raises(WorkspaceError, match="internal workspace files"):
+                service.resolve(binding, source)
+            with pytest.raises(WorkspaceError, match="internal workspace files"):
+                service.validate_export(binding, source_path=source, destination_path="stolen.txt")
+            with pytest.raises(WorkspaceError, match="internal workspace files"):
+                service.export_once(binding, source_path=source, destination_path="stolen.txt")
+        for source in already_refused:
+            with pytest.raises(WorkspaceError):
+                service.resolve(binding, source)
+    finally:
+        reset_current_user(token)
+
+    assert not (deployment / "stolen.txt").exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junctions are a Windows reparse point")
+def test_export_and_publish_refuse_a_junction_to_a_victim_leaf(
+    workspace_service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Addendum: a junction under outputs must not smuggle a victim leaf in."""
+    service, paths = workspace_service
+    deployment = tmp_path / "mounted-workspace"
+    deployment.mkdir()
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ROOT", str(deployment))
+    victim_leaf = _owner_leaf(deployment, "victim")
+    victim_leaf.mkdir(parents=True)
+    (victim_leaf / "secret.txt").write_text("VICTIM-SECRET", encoding="utf-8")
+    link = deployment / "outputs" / "link"
+    subprocess.run(
+        f'cmd /c mklink /J "{link}" "{victim_leaf}"', shell=True, check=True, capture_output=True
+    )
+    assert link.is_junction()
+
+    token = set_current_user(_user(paths, "attacker"))
+    try:
+        binding = service.current_binding(ensure_output=True)
+        with pytest.raises(WorkspaceError):
+            service.validate_export(
+                binding, source_path="outputs/link/secret.txt", destination_path="stolen.txt"
+            )
+        with pytest.raises(WorkspaceError):
+            service.export_once(
+                binding, source_path="outputs/link/secret.txt", destination_path="stolen.txt"
+            )
+        with pytest.raises(WorkspaceError):
+            service.publish(binding, [{"path": "outputs/link/secret.txt"}])
+    finally:
+        reset_current_user(token)
+
+    assert not (deployment / "stolen.txt").exists()
+
+
+def test_operator_root_containing_the_deployment_root_is_ignored(
+    workspace_service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fix B: the documented ALLOWED_ROOTS=/workspace must not reopen the tree."""
+    service, paths = workspace_service
+    deployment = tmp_path / "mounted-workspace"
+    deployment.mkdir()
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ROOT", str(deployment))
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ALLOWED_ROOTS", str(deployment))
+    victim_leaf = _owner_leaf(deployment, "victim")
+    victim_leaf.mkdir(parents=True)
+    shared_sibling = deployment / "outputs" / "team-shared"
+    shared_sibling.mkdir(parents=True)
+
+    token = set_current_user(_user(paths, "attacker"))
+    try:
+        for target in (victim_leaf, shared_sibling):
+            with pytest.raises(WorkspaceError, match="outside the workspace roots"):
+                service.create_workspace("stolen", path=str(target))
+    finally:
+        reset_current_user(token)
+
+
+def test_a_narrow_operator_root_inside_the_deployment_still_applies(
+    workspace_service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The env-only escape hatch still grants a deliberately narrower subtree."""
+    service, paths = workspace_service
+    deployment = tmp_path / "mounted-workspace"
+    deployment.mkdir()
+    team = deployment / "team"
+    folder = team / "shared"
+    folder.mkdir(parents=True)
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ROOT", str(deployment))
+    monkeypatch.setenv("MYTUTOROS_WORKSPACE_ALLOWED_ROOTS", str(team))
+
+    token = set_current_user(_user(paths, "attacker"))
+    try:
+        binding = service.create_workspace("team", path=str(folder))
+    finally:
+        reset_current_user(token)
+
+    assert binding["path"] == str(folder.resolve())
 
 
 def test_workspace_id_cannot_be_reused_by_another_user(workspace_service) -> None:

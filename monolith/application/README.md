@@ -442,7 +442,6 @@ docker run --rm --name mytutoros \
   -v mytutoros-data:/app/data \
   -v "$PWD/mytutoros-workspace:/workspace" \
   -e MYTUTOROS_WORKSPACE_ROOT=/workspace \
-  -e MYTUTOROS_WORKSPACE_ALLOWED_ROOTS=/workspace \
   ghcr.io/hkuds/deeptutor:latest
 ```
 
