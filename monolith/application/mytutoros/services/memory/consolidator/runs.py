@@ -14,8 +14,9 @@ Why an in-memory manager instead of a DB:
 
 Concurrency rules
 -----------------
-At most one **active** run per ``(layer, key)``. Starting a second run
-while the first is active returns ``RunBusyError``. Once a run reaches
+At most one **active** run per ``(owner_id, layer, key)``. Starting a second run
+for the same owner and document while the first is active returns
+``RunBusyError``. Once a run reaches
 a terminal status (``done`` / ``cancelled`` / ``error``) it stays in
 the registry indefinitely so the UI can re-attach to see the final
 trace; older runs evict on FIFO when ``_MAX_HISTORY`` is exceeded.
@@ -73,6 +74,9 @@ class Run:
     params: dict[str, Any]
     language: str
     user_label: str
+    # Workspace scope that started the run. Memory files are workspace-keyed,
+    # so this is the scope user id rather than an account-owner resolution.
+    owner_id: str = ""
     status: RunStatus = "queued"
     started_at: str = ""
     ended_at: str | None = None
@@ -124,26 +128,44 @@ class RunManager:
     def __init__(self) -> None:
         self._runs: dict[str, Run] = {}
         self._order: list[str] = []  # FIFO for eviction
-        self._active: dict[tuple[str, str], str] = {}
+        self._active: dict[tuple[str, str, str], str] = {}
         self._lock = asyncio.Lock()
 
     # ── Lookup ─────────────────────────────────────────────────────────
 
-    def get(self, run_id: str) -> Run | None:
-        return self._runs.get(run_id)
+    @staticmethod
+    def _current_owner_id() -> str:
+        from mytutoros.multi_user.context import get_current_user
 
-    def active_for(self, layer: str, key: str) -> Run | None:
-        run_id = self._active.get((layer, key))
+        return get_current_user().scope.user_id
+
+    def get(self, run_id: str, *, owner_id: str | None = None) -> Run | None:
+        run = self._runs.get(run_id)
+        if run is None:
+            return None
+        effective_owner = self._current_owner_id() if owner_id is None else owner_id
+        return run if run.owner_id == effective_owner else None
+
+    def active_for(self, layer: str, key: str, *, owner_id: str | None = None) -> Run | None:
+        effective_owner = self._current_owner_id() if owner_id is None else owner_id
+        run_id = self._active.get((effective_owner, layer, key))
         if run_id is None:
             return None
         run = self._runs.get(run_id)
         return run if run is not None and run.active else None
 
-    def list_for(self, layer: str | None = None, key: str | None = None) -> list[Run]:
+    def list_for(
+        self,
+        layer: str | None = None,
+        key: str | None = None,
+        *,
+        owner_id: str | None = None,
+    ) -> list[Run]:
+        effective_owner = self._current_owner_id() if owner_id is None else owner_id
         out: list[Run] = []
         for rid in self._order:
             run = self._runs.get(rid)
-            if run is None:
+            if run is None or run.owner_id != effective_owner:
                 continue
             if layer is not None and run.layer != layer:
                 continue
@@ -171,8 +193,9 @@ class RunManager:
         and runs the consolidator mode. The manager wires the callback to
         the event buffer + waiter machinery.
         """
+        owner_id = self._current_owner_id()
         async with self._lock:
-            if self.active_for(layer, key) is not None:
+            if self.active_for(layer, key, owner_id=owner_id) is not None:
                 raise RunBusyError(f"a run is already in progress for {layer}/{key}")
             run = Run(
                 id=uuid.uuid4().hex,
@@ -182,19 +205,20 @@ class RunManager:
                 params=dict(params or {}),
                 language=language,
                 user_label=user_label,
+                owner_id=owner_id,
                 status="queued",
                 started_at=_now_iso(),
             )
             self._runs[run.id] = run
             self._order.append(run.id)
-            self._active[(layer, key)] = run.id
+            self._active[(owner_id, layer, key)] = run.id
             self._evict_if_needed()
 
         run._task = asyncio.create_task(self._drive(run, runner))
         return run
 
-    async def cancel(self, run_id: str) -> bool:
-        run = self._runs.get(run_id)
+    async def cancel(self, run_id: str, *, owner_id: str | None = None) -> bool:
+        run = self.get(run_id, owner_id=owner_id)
         if run is None or not run.active:
             return False
         run._cancel_flag.set()
@@ -202,9 +226,9 @@ class RunManager:
             run._task.cancel()
         return True
 
-    async def undo_last(self, run_id: str) -> RunEvent | None:
+    async def undo_last(self, run_id: str, *, owner_id: str | None = None) -> RunEvent | None:
         """Restore the document snapshot before the latest run write."""
-        run = self._runs.get(run_id)
+        run = self.get(run_id, owner_id=owner_id)
         if run is None:
             raise KeyError(run_id)
         if run.active:
@@ -294,7 +318,7 @@ class RunManager:
         finally:
             run.ended_at = _now_iso()
             await self._emit(run, {"stage": "run_ended", "status": run.status})
-            self._active.pop((run.layer, run.key), None)
+            self._active.pop((run.owner_id, run.layer, run.key), None)
             # Wake any remaining waiters so they observe the terminal state.
             for w in list(run._waiters):
                 w.set()
