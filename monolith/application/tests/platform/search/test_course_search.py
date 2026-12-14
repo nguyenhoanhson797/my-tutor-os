@@ -15,10 +15,12 @@ from mytutoros.platform.database import session_scope
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.events.consumers.search import process_pending_release_indexes
 from mytutoros.platform.identity.models import Membership
+from mytutoros.platform.operations.models import InstructionDisposition
 from mytutoros.platform.search.course import (
     MAX_CHARS,
     MAX_RESULTS,
     index_missing_releases,
+    readable_release_ids,
     search_course,
 )
 from mytutoros.platform.sharing.models import CourseGrant
@@ -256,6 +258,64 @@ def test_backfill_indexes_a_release_whose_event_is_gone(learner_http, pg_factory
     actor = _actor(pg_factory, email)
     with _service_session(pg_factory, app) as session:
         assert search_course(session, actor, course["id"], "chlorophyll", 5)
+
+
+def test_enrolled_pin_is_refused_after_owner_suppression(learner_http, pg_factory):
+    app = learner_http.app()
+    owner_email, learner_email = learner_http.email(), learner_http.email()
+    from fastapi.testclient import TestClient
+
+    from mytutoros.platform.identity.models import User
+
+    with TestClient(app) as owner_client, TestClient(app) as learner_client:
+        owner = learner_http.account(owner_client, owner_email)
+        learner_http.account(learner_client, learner_email)
+        course, release_id = _publish_and_index(
+            learner_http,
+            owner_client,
+            owner,
+            [_prose("Suppressed chlorophyll passage.")],
+        )
+        with session_scope(pg_factory) as session:
+            from mytutoros.platform.learning.models import Enrollment
+
+            owner_user = session.scalar(select(User).where(User.email == owner_email))
+            learner_user = session.scalar(select(User).where(User.email == learner_email))
+            learner_tenant = session.scalar(
+                select(Membership.tenant_id).where(Membership.user_id == learner_user.id)
+            )
+            session.add(
+                Enrollment(
+                    tenant_id=learner_tenant,
+                    learner_id=learner_user.id,
+                    course_id=uuid.UUID(str(course["id"])),
+                    release_id=uuid.UUID(str(release_id)),
+                )
+            )
+            session.commit()
+
+    with session_scope(pg_factory) as session:
+        process_pending_release_indexes(session)
+
+    actor = _actor(pg_factory, learner_email)
+    with _service_session(pg_factory, app) as session:
+        owner_id = session.scalar(select(User.id).where(User.email == owner_email))
+        session.add(
+            InstructionDisposition(release_id=uuid.UUID(str(release_id)), subject_id=owner_id)
+        )
+        session.flush()
+        session.info["deletion_ledger"] = _SuppressingLedger(owner_id)
+        with pytest.raises(PlatformError) as error:
+            readable_release_ids(session, actor, course["id"])
+    assert error.value.code == "not_found"
+
+
+class _SuppressingLedger:
+    def __init__(self, suppressed_id):
+        self._suppressed_id = suppressed_id
+
+    def contains(self, user_id):
+        return user_id == self._suppressed_id
 
 
 def test_results_are_bounded_in_count_and_characters(learner_http, pg_factory):

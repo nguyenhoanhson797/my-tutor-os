@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import MetaData, Table, delete, func, inspect, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from mytutoros.platform.errors import PlatformError
@@ -106,6 +106,30 @@ def drop_course_documents(session, course_id) -> int:
     return result.rowcount or 0
 
 
+def drop_release_documents(session, release_id) -> int:
+    """Delete every index row of one release, in the caller's transaction.
+
+    Called when a release is suppressed (owner-deletion quarantine or an
+    operator takedown): the derived search copy must not outlive the
+    release's readability, or former enrollees keep obtaining passages
+    through search after direct reads are denied.
+
+    Table-presence-aware like the lifecycle inventory: partial-schema
+    deployments/tests that never created the search table have no derived
+    copy to purge, so absence is a no-op rather than an error.
+    """
+    connection = session.connection()
+    if not inspect(connection).has_table("platform_course_search_documents"):
+        return 0
+    table = Table(
+        "platform_course_search_documents",
+        MetaData(),
+        autoload_with=connection,
+    )
+    result = session.execute(delete(table).where(table.c.release_id == UUID(str(release_id))))
+    return result.rowcount or 0
+
+
 def readable_release_ids(session, actor, course_id) -> list[UUID]:
     """The releases in this course the actor may read, pinned to one release per learner."""
     from mytutoros.platform.courses import service as courses
@@ -121,6 +145,10 @@ def readable_release_ids(session, actor, course_id) -> list[UUID]:
         )
     )
     if enrolled is not None:
+        # The pin is not an authorization: apply the same reader policy as
+        # the latest-release branch so a suppressed/taken-down release drops
+        # out as not_found instead of remaining searchable by enrollees.
+        courses.get_reader_release(session, actor, enrolled)
         return [enrolled]
     latest = session.scalar(
         select(CourseRelease.id)

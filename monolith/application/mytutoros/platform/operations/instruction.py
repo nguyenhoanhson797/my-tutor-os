@@ -51,6 +51,12 @@ def classify_instruction(session, actor, release_id, state):
     row.reason_code = (
         "instruction_no_personal_data" if state == "retained_instruction" else "privacy_takedown"
     )
+    if state == "takedown":
+        # The derived search copy must not outlive the takedown: delete it in
+        # this transaction so passages stop being searchable immediately.
+        from mytutoros.platform.search.course import drop_release_documents
+
+        drop_release_documents(session, release_id)
     # The quarantine is over once a terminal state is reached: the row keeps the decision but
     # no longer links the release to the person who owned it.
     row.subject_id = uuid4()

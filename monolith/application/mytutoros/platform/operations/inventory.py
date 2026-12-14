@@ -65,6 +65,10 @@ RECONCILED = frozenset(
         # Personal courses are emptied in place and their releases quarantined, never deleted.
         "platform_courses",
         "platform_course_releases",
+        # Derived learner-view search text of those releases: purged by
+        # release id when the owner is reconciled (and on operator takedown),
+        # so suppressed passages do not stay searchable after direct reads close.
+        "platform_course_search_documents",
         # Enrollments are deleted by learner_id; their chat quiz cards cascade from them.
         "platform_learning_enrollments",
         "platform_learning_quizzes",
