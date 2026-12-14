@@ -31,6 +31,7 @@ from mytutoros.platform.ratelimit import (
     enforce,
     lock_seconds,
 )
+from mytutoros.services.mcp.oauth import callback_path_for
 
 router = APIRouter()
 
@@ -350,7 +351,6 @@ def logout(request: Request, session=Depends(get_session), actor=Depends(require
 
 
 GOOGLE_COOKIE = "mt_google"
-GOOGLE_COOKIE_PATH = "/api/v1/auth/google"
 
 
 def _google_settings(request):
@@ -372,9 +372,8 @@ def google_start(request: Request):
     discovery = google.fetch_discovery()
     state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     verifier, challenge = google.new_pkce_pair()
-    url = google.authorization_url(
-        discovery, settings, state, nonce, challenge, _google_redirect_uri(settings)
-    )
+    redirect_uri = _google_redirect_uri(settings)
+    url = google.authorization_url(discovery, settings, state, nonce, challenge, redirect_uri)
     response = RedirectResponse(url, status_code=302)
     response.set_cookie(
         GOOGLE_COOKIE,
@@ -383,7 +382,7 @@ def google_start(request: Request):
         httponly=True,
         secure=not settings.insecure_loopback_cookies,
         samesite="lax",
-        path=GOOGLE_COOKIE_PATH,
+        path=callback_path_for(redirect_uri),
     )
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -398,9 +397,8 @@ def google_callback(
     if sealed is None or not code or not hmac.compare_digest(sealed["state"], state):
         raise PlatformError("invalid_state", "Sign-in expired or invalid. Start again.", 400)
     discovery = google.fetch_discovery()
-    tokens = google.exchange_code(
-        discovery, settings, code, sealed["verifier"], _google_redirect_uri(settings)
-    )
+    redirect_uri = _google_redirect_uri(settings)
+    tokens = google.exchange_code(discovery, settings, code, sealed["verifier"], redirect_uri)
     claims = google.verify_id_token(
         tokens.get("id_token", ""),
         google.fetch_jwks(discovery),
@@ -433,7 +431,7 @@ def google_callback(
             pass
     record, token = create_session(session, user, tenant)
     issue_session_cookie(response, request, session, token)
-    response.delete_cookie(GOOGLE_COOKIE, path=GOOGLE_COOKIE_PATH)
+    response.delete_cookie(GOOGLE_COOKIE, path=callback_path_for(redirect_uri))
     return response
 
 

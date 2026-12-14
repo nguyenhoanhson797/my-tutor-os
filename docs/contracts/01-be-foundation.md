@@ -236,7 +236,7 @@ CORS does not allow it.
 | `POST /api/v1/auth/google/exchange` | public | `{code <=128}` and the `mt_google_bind` cookie | 200 token for the user's default workspace (shape assumed equal to `/auth/token`) | 401 (missing, expired or used code; missing or wrong bind cookie; user no longer active); 429 `login-ip` |
 | `POST /api/v1/auth/delegations` | user token + `X-Service-Authorization` | `{ability 1-60 chars matching ^[A-Za-z0-9._-]+$, job_id (UUID), thread_id 1-100 chars matching ^[A-Za-z0-9._:-]+$}` (`extra=forbid`; `scope` or `minutes` gives 422) | 200 `{"access_token","token_type","expires_in"}` (status code not pinned; 200 assumed) | 401 (either token missing; delegated token used as user token); 403 (role lacks `agent.run`); 404 ability missing or disabled; 429 `delegate:<user_id>` |
 
-Cookie `mt_google`: HttpOnly, Secure unless `ENVIRONMENT` is `development` or `test`, SameSite=Lax, Path `/api/v1/auth/google`, 600 s.
+Cookie `mt_google`: HttpOnly, Secure unless `ENVIRONMENT` is `development` or `test`, SameSite=Lax, Path `/api/v1/auth/google/callback` (or the prefixed callback path when `PUBLIC_BASE_URL` carries one), 600 s.
 Cookie `mt_google_bind` (set by the callback, cleared by the exchange): 32 random bytes, HttpOnly, Secure as above,
 SameSite=Lax, Path `/api/v1/auth/google`, 60 s. Redis keeps `sha256(bind)` next to the user id under the code key, so
 a code stolen from a URL cannot be redeemed from another browser (R33). The FE `/auth/google/complete` page must send
