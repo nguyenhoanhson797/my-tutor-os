@@ -762,6 +762,42 @@ async def test_stream_process_lines_reports_nonzero_exit() -> None:
     assert seen[-1] == ("exit", "3")
 
 
+def test_subprocess_env_allowlists_inherited_vars(monkeypatch) -> None:
+    """Audit #82: server secrets must not be inherited by spawned CLIs."""
+    monkeypatch.setenv("PLATFORM_SIGNING_KEY", "super-secret-signing-key")
+    monkeypatch.setenv("DATABASE_URL", "postgres://db-secret")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-secret")
+    monkeypatch.setenv("MY_CUSTOM_TOKEN", "tok-secret")
+    monkeypatch.setenv("HTTPS_PROXY", "http://user:pass@proxy.example:8080")
+
+    child = process_mod.subprocess_env({"EXPLICIT_FLAG": "1"})
+
+    for secret_name in (
+        "PLATFORM_SIGNING_KEY",
+        "DATABASE_URL",
+        "ANTHROPIC_API_KEY",
+        "MY_CUSTOM_TOKEN",
+        "HTTPS_PROXY",
+    ):
+        assert secret_name not in child
+    assert "super-secret-signing-key" not in child.values()
+    # Operational vars the CLIs need survive; explicit overlay lands too.
+    assert child.get("PATH")
+    assert child["EXPLICIT_FLAG"] == "1"
+
+
+@pytest.mark.asyncio
+async def test_spawned_child_does_not_see_server_secrets(monkeypatch) -> None:
+    monkeypatch.setenv("PLATFORM_SIGNING_KEY", "super-secret-signing-key")
+    script = "import os; print('LEAK' if os.environ.get('PLATFORM_SIGNING_KEY') else 'CLEAN')"
+    seen = [
+        line
+        async for channel, line in stream_process_lines([sys.executable, "-c", script])
+        if channel == "stdout"
+    ]
+    assert seen == ["CLEAN"]
+
+
 # ---- command resolution (Windows .cmd shim fix, issue #759) -------------------
 
 
