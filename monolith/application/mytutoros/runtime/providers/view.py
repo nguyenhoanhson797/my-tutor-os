@@ -122,9 +122,16 @@ async def _build(
             )
         ]
         shared_pool.extend(adapters_for(SHARED_OWNER))
+    # An exclusive knowledge capability replaces the tool surface entirely:
+    # owned servers are excluded too (and never connected), mirroring
+    # ``_cli_app_tools`` (QA PR #446 B1).
     owned_pool = (
         await _owned_tools(manager, scope)
-        if scope.workspace_mcp is None or any(r.startswith("account:") for r in scope.workspace_mcp)
+        if not scope.exclusive_capability
+        and (
+            scope.workspace_mcp is None
+            or any(r.startswith("account:") for r in scope.workspace_mcp)
+        )
         else []
     )
     cli_pool = _cli_app_tools(scope)

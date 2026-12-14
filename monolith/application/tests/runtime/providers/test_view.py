@@ -116,6 +116,46 @@ async def test_exclusive_capability_suppresses_configured_mcp_tools(registry, mo
 
 
 @pytest.mark.asyncio
+async def test_exclusive_capability_suppresses_owned_mcp_tools(
+    registry, monkeypatch, _stub_providers
+) -> None:
+    """QA PR #446 B1: exclusive turns admit no owned MCP tool either.
+
+    Membership authorises owned tools in the identity-keyed pool, so the
+    exclusive suppression must exclude the owned pool itself (and skip the
+    scope connect) — otherwise the tool is dispatchable while the manifest
+    stays suppressed.
+    """
+
+    class _TrackingTool(_McpTool):
+        def __init__(self) -> None:
+            super().__init__("mcp_mynotion_search", "mynotion")
+            self.ran = False
+
+        async def execute(self, **kwargs: Any) -> ToolResult:
+            self.ran = True
+            return ToolResult(content="owned-ok")
+
+    _grant(monkeypatch, None)  # unrestricted: only exclusive suppresses
+    owned = _TrackingTool()
+    _stub_providers.scopes["u_ada"] = [owned]
+
+    view = await build_tool_view(
+        base_registry=registry,
+        scope=ToolScope(owner_id="u_ada", session_id="s", exclusive_capability=True),
+    )
+
+    assert view.pool == ()
+    assert view.manifest == ""
+    assert _stub_providers.scope_calls == []
+    # The name is not dispatchable at all this turn (the owned pool never
+    # enters the registry overlay, and the base registry does not know it).
+    with pytest.raises(KeyError):
+        await view.registry.execute("mcp_mynotion_search")
+    assert owned.ran is False
+
+
+@pytest.mark.asyncio
 async def test_partner_uses_its_own_filter(registry, monkeypatch) -> None:
     _grant(monkeypatch, set())  # would deny everything if it were consulted
     view = await build_tool_view(
