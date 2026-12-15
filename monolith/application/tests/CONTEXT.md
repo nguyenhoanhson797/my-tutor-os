@@ -18,7 +18,9 @@ those paths, not just checks.
 
 ## Scope
 
-- PR CI (`ci.yml`) runs `tests/platform` and `tests/i18n` in the backend job, `tests/api` in
+- PR CI (`ci.yml`) runs `tests/platform` as six file shards plus `tests/i18n` in `backend-meta`
+  (item 477; the required `Backend platform tests` context is the `backend-gate` aggregator),
+  `tests/api` in
   `backend-api`, `tests/core` in `backend-core`, the bounded `tests/services/partners` +
   `tests/services/workspace` subset in `backend-services`, and the Windows-only security arms
   `tests/platform/security/test_windows_secret_acls.py` +
