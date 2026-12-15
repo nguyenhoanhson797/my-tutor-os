@@ -753,6 +753,14 @@ def _production_llm(
     return client, model, binding, completion_kwargs
 
 
+def _ordered_schemas(schemas):
+    """Tool schemas in name order so the prefix is byte-identical turn to turn for caches."""
+    return sorted(
+        schemas,
+        key=lambda schema: str((schema.get("function") or {}).get("name", "")),
+    )
+
+
 _DEFAULT_PROMPTS = {
     "builder_chat": "Help the creator build this course. Read the outline first, then propose changes.",
     "assist_block": "Improve the selected block for the creator.",
@@ -1012,11 +1020,13 @@ async def run_platform_agent(
     )
 
     def schemas_for(mode: str) -> list[dict[str, Any]]:
-        return [
-            names.schema(tool.get_definition().to_openai_schema())
-            for tool in tools
-            if authorize_tool_call(task_type, tool.name, mode, has_course=has_course)
-        ]
+        return _ordered_schemas(
+            [
+                names.schema(tool.get_definition().to_openai_schema())
+                for tool in tools
+                if authorize_tool_call(task_type, tool.name, mode, has_course=has_course)
+            ]
+        )
 
     def on_switch(target: str) -> None:
         initial_messages[0]["content"] = modes.prompt_for(
@@ -1056,7 +1066,11 @@ async def run_platform_agent(
     # skill.read and mode.switch are mapped too. The loop's own names keep their dots; the model
     # sees lesson_read and never the dotted form, which some endpoints reject with a 400.
     names = ToolNames(tool.name for tool in tools)
-    tool_schemas.extend(names.schema(tool.get_definition().to_openai_schema()) for tool in allowed)
+    tool_schemas.extend(
+        _ordered_schemas(
+            [names.schema(tool.get_definition().to_openai_schema()) for tool in allowed]
+        )
+    )
     usage = usage or UsageTracker()
 
     def usage_summary():

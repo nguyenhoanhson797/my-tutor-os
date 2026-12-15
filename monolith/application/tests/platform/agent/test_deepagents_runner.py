@@ -547,6 +547,93 @@ def test_the_slim_chat_harness_drops_planning_and_delegation_and_fits_the_budget
 
 
 @pytest.mark.requires_package("deepagents")
+def test_two_home_chat_turns_share_a_byte_stable_cacheable_prefix():
+    """The system message and sorted tool schemas are identical bytes across turns and inputs."""
+    from mytutoros.platform.agent.tools import build_agent_tools
+
+    def capture(context, *, reverse=False):
+        tools = build_agent_tools(
+            "home_chat",
+            context={"message": "What should I study next?"},
+            emit=lambda *args: None,
+            usage=UsageTracker(model="test-model"),
+            max_quiz_blocks=5,
+        )
+        if reverse:
+            tools = list(reversed(tools))
+        client = ScriptedClient([reply("An answer.")])
+        outcome = asyncio.run(
+            run_deepagents_agent(
+                task(),
+                tools,
+                Budget(tool_calls=5, seconds=20, tokens=100000),
+                client=client,
+                session_factory=fake_session_factory,
+                context=context,
+                usage=UsageTracker(model="test-model"),
+            )
+        )
+        assert outcome.status == "ok", outcome
+        return client.requests[0]
+
+    first = capture({"message": "First turn"})
+    second = capture({"message": "Second turn"})
+    reversed_input = capture({"message": "First turn"}, reverse=True)
+    assert first["messages"][1]["content"] != second["messages"][1]["content"]
+
+    def prefix(request):
+        return json.dumps(
+            {"messages": request["messages"][:1], "tools": request.get("tools") or []},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+
+    assert prefix(first) == prefix(second)
+    assert prefix(first) == prefix(reversed_input)
+    names = [tool["function"]["name"] for tool in first["tools"]]
+    assert names == sorted(names)
+    try:
+        import tiktoken
+
+        encoding = tiktoken.get_encoding("cl100k_base")
+    except Exception:
+        encoding = None
+    if encoding is not None:
+        # Measured ~1,600 tokens: the stable system + tool prefix is the cacheable share.
+        assert len(encoding.encode(prefix(first).decode("utf-8"))) >= 1000
+
+
+@pytest.mark.requires_package("deepagents")
+def test_deepseek_prompt_cache_hit_tokens_reach_cache_read_usage():
+    """DeepSeek's streaming usage field maps through usage_frame into the tracked cache reads."""
+    provider_usage = SimpleNamespace(
+        prompt_tokens=1200,
+        completion_tokens=12,
+        total_tokens=1212,
+        prompt_cache_hit_tokens=768,
+        prompt_cache_miss_tokens=432,
+    )
+    stream = StreamedReply([chunk(content="hi"), SimpleNamespace(choices=[], usage=provider_usage)])
+    client = ScriptedClient([stream])
+    tracker = UsageTracker(model="test-model")
+    outcome = asyncio.run(
+        run_deepagents_agent(
+            task(),
+            all_tools(),
+            Budget(tool_calls=5, seconds=20, tokens=100000),
+            client=client,
+            session_factory=fake_session_factory,
+            context={"message": "What should I study next?"},
+            usage=tracker,
+        )
+    )
+    assert outcome.status == "ok", outcome
+    assert outcome.usage["prompt_tokens"] == 1200
+    assert outcome.usage["cache_read_tokens"] == 768
+    assert tracker.cache_read_tokens == 768
+
+
+@pytest.mark.requires_package("deepagents")
 @pytest.mark.parametrize(
     "task_type",
     sorted(set(PLATFORM_TOOL_ALLOWLIST) - deepagents_runner.SLIM_CHAT_TASK_TYPES),
