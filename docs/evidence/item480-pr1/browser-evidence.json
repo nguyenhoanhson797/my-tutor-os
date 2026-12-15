@@ -1,0 +1,965 @@
+{
+  "serverPid": 21876,
+  "port": 61427,
+  "seedMode": "All /api/v1/** requests fulfilled by Playwright route handlers; no backend contacted.",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "publicPages": {
+    "desktop": {
+      "/signin": {
+        "route": "/signin",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/public-signin-1440.png",
+        "title": "MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Welcome back"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/signup": {
+        "route": "/signup",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/public-signup-1440.png",
+        "title": "MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Create your account"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 0,
+        "otherApiCalls": [
+          {
+            "method": "POST",
+            "path": "/api/v1/funnel/events"
+          }
+        ],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/verify-email": {
+        "route": "/verify-email",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/public-verify-email-1440.png",
+        "title": "MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Verify your email"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 14,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/privacy": {
+        "route": "/privacy",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/public-privacy-1440.png",
+        "title": "Privacy Policy | MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Privacy Policy"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/terms": {
+        "route": "/terms",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/public-terms-1440.png",
+        "title": "Terms of Service | MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Terms of Service"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/licenses": {
+        "route": "/licenses",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/public-licenses-1440.png",
+        "title": "Third-party licences | MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Third-party licences"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      }
+    },
+    "mobile": {
+      "/signin": {
+        "route": "/signin",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/public-signin-390.png",
+        "title": "MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Welcome back"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/signup": {
+        "route": "/signup",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/public-signup-390.png",
+        "title": "MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Create your account"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 0,
+        "otherApiCalls": [
+          {
+            "method": "POST",
+            "path": "/api/v1/funnel/events"
+          }
+        ],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/verify-email": {
+        "route": "/verify-email",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/public-verify-email-390.png",
+        "title": "MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Verify your email"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 14,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/privacy": {
+        "route": "/privacy",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/public-privacy-390.png",
+        "title": "Privacy Policy | MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Privacy Policy"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/terms": {
+        "route": "/terms",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/public-terms-390.png",
+        "title": "Terms of Service | MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Terms of Service"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      },
+      "/licenses": {
+        "route": "/licenses",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/public-licenses-390.png",
+        "title": "Third-party licences | MyTutorOS",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Third-party licences"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "otherApiCalls": [],
+        "chunkCount": 15,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "pageErrors": []
+      }
+    }
+  },
+  "keyboardSelfTest": {
+    "signin": {
+      "desktop": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "initialTabStops": [
+          {
+            "tag": "INPUT",
+            "id": "_r_0_",
+            "name": "email",
+            "type": "email",
+            "role": null,
+            "ariaLabel": null,
+            "text": "",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "INPUT",
+            "id": "_r_1_",
+            "name": "password",
+            "type": "password",
+            "role": null,
+            "ariaLabel": null,
+            "text": "",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "BUTTON",
+            "id": null,
+            "name": null,
+            "type": "submit",
+            "role": null,
+            "ariaLabel": null,
+            "text": "Sign in",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Continue with Google",
+            "href": "/api/v1/auth/google/start",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Terms of Service",
+            "href": "/terms",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          }
+        ],
+        "emailReachedByTab": true,
+        "emailTabStops": [
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Privacy Policy",
+            "href": "/privacy",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Create an account",
+            "href": "/signup",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "BUTTON",
+            "id": null,
+            "name": null,
+            "type": "button",
+            "role": null,
+            "ariaLabel": null,
+            "text": "Forgot password?",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Privacy Policy",
+            "href": "/privacy",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Terms of Service",
+            "href": "/terms",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Open-source notices",
+            "href": "/licenses",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "BODY",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Welcome backSign in to your course workspace.EmailPasswordSign inContinue with G",
+            "href": null,
+            "outlineStyle": "none",
+            "outlineWidth": "0px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "INPUT",
+            "id": "_r_0_",
+            "name": "email",
+            "type": "email",
+            "role": null,
+            "ariaLabel": null,
+            "text": "",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          }
+        ],
+        "emailFocused": {
+          "tag": "INPUT",
+          "id": "_r_0_",
+          "name": "email",
+          "type": "email",
+          "role": null,
+          "ariaLabel": null,
+          "text": "",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        },
+        "emailValueAfterTyping": "ada@example.com",
+        "passwordFocusedAfterTab": {
+          "tag": "INPUT",
+          "id": "_r_1_",
+          "name": "password",
+          "type": "password",
+          "role": null,
+          "ariaLabel": null,
+          "text": "",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        },
+        "passwordLengthAfterTyping": 21,
+        "passwordType": "password",
+        "shiftTabReturnedToEmail": true,
+        "afterSecondTabFromPassword": {
+          "tag": "BUTTON",
+          "id": null,
+          "name": null,
+          "type": "submit",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Sign in",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        },
+        "sessionCallCountBeforeSubmit": 0,
+        "pageErrors": []
+      },
+      "mobile": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "initialTabStops": [
+          {
+            "tag": "INPUT",
+            "id": "_r_0_",
+            "name": "email",
+            "type": "email",
+            "role": null,
+            "ariaLabel": null,
+            "text": "",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "INPUT",
+            "id": "_r_1_",
+            "name": "password",
+            "type": "password",
+            "role": null,
+            "ariaLabel": null,
+            "text": "",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "BUTTON",
+            "id": null,
+            "name": null,
+            "type": "submit",
+            "role": null,
+            "ariaLabel": null,
+            "text": "Sign in",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Continue with Google",
+            "href": "/api/v1/auth/google/start",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Terms of Service",
+            "href": "/terms",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          }
+        ],
+        "emailReachedByTab": true,
+        "emailTabStops": [
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Privacy Policy",
+            "href": "/privacy",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Create an account",
+            "href": "/signup",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "BUTTON",
+            "id": null,
+            "name": null,
+            "type": "button",
+            "role": null,
+            "ariaLabel": null,
+            "text": "Forgot password?",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Privacy Policy",
+            "href": "/privacy",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Terms of Service",
+            "href": "/terms",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "A",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Open-source notices",
+            "href": "/licenses",
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "BODY",
+            "id": null,
+            "name": null,
+            "type": null,
+            "role": null,
+            "ariaLabel": null,
+            "text": "Welcome backSign in to your course workspace.EmailPasswordSign inContinue with G",
+            "href": null,
+            "outlineStyle": "none",
+            "outlineWidth": "0px",
+            "boxShadow": "none"
+          },
+          {
+            "tag": "INPUT",
+            "id": "_r_0_",
+            "name": "email",
+            "type": "email",
+            "role": null,
+            "ariaLabel": null,
+            "text": "",
+            "href": null,
+            "outlineStyle": "solid",
+            "outlineWidth": "2px",
+            "boxShadow": "present"
+          }
+        ],
+        "emailFocused": {
+          "tag": "INPUT",
+          "id": "_r_0_",
+          "name": "email",
+          "type": "email",
+          "role": null,
+          "ariaLabel": null,
+          "text": "",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        },
+        "emailValueAfterTyping": "ada@example.com",
+        "passwordFocusedAfterTab": {
+          "tag": "INPUT",
+          "id": "_r_1_",
+          "name": "password",
+          "type": "password",
+          "role": null,
+          "ariaLabel": null,
+          "text": "",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        },
+        "passwordLengthAfterTyping": 21,
+        "passwordType": "password",
+        "shiftTabReturnedToEmail": true,
+        "afterSecondTabFromPassword": {
+          "tag": "BUTTON",
+          "id": null,
+          "name": null,
+          "type": "submit",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Sign in",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        },
+        "sessionCallCountBeforeSubmit": 0,
+        "pageErrors": []
+      }
+    }
+  },
+  "outageGate": {
+    "desktop": {
+      "route": "/learn/today",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "screenshot": "screenshots/outage-gate-1440.png",
+      "elapsedFromNavigationToCardMs": 2317,
+      "retryButtonVisible": true,
+      "sessionCallsAtCard": 4,
+      "contextCallsAtCard": 0,
+      "sessionCallTimestampsMs": [
+        496,
+        515,
+        932,
+        2138,
+        2501
+      ],
+      "title": "MyTutorOS",
+      "mainCount": 1,
+      "mainId": "platform-main",
+      "mainTabIndex": "-1",
+      "hasProductShell": true,
+      "hasProductNav": false,
+      "hasShellTopbar": false,
+      "h1": [
+        "Unable to connect"
+      ],
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "horizontalOverflow": false,
+      "tabToRetryReached": true,
+      "tabStopsToRetry": [
+        {
+          "tag": "BUTTON",
+          "id": null,
+          "name": null,
+          "type": "button",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Retry connection",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        }
+      ],
+      "retryFocused": {
+        "tag": "BUTTON",
+        "id": null,
+        "name": null,
+        "type": "button",
+        "role": null,
+        "ariaLabel": null,
+        "text": "Retry connection",
+        "href": null,
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "present"
+      },
+      "keyboardRetryTriggeredNewSessionCall": true,
+      "sessionCallsAfterKeyboardRetry": 5,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "pageErrors": []
+    },
+    "mobile": {
+      "route": "/learn/today",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "screenshots/outage-gate-390.png",
+      "elapsedFromNavigationToCardMs": 2100,
+      "retryButtonVisible": true,
+      "sessionCallsAtCard": 4,
+      "contextCallsAtCard": 0,
+      "sessionCallTimestampsMs": [
+        287,
+        296,
+        716,
+        1923,
+        2255
+      ],
+      "title": "MyTutorOS",
+      "mainCount": 1,
+      "mainId": "platform-main",
+      "mainTabIndex": "-1",
+      "hasProductShell": true,
+      "hasProductNav": false,
+      "hasShellTopbar": false,
+      "h1": [
+        "Unable to connect"
+      ],
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "horizontalOverflow": false,
+      "tabToRetryReached": true,
+      "tabStopsToRetry": [
+        {
+          "tag": "BUTTON",
+          "id": null,
+          "name": null,
+          "type": "button",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Retry connection",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        }
+      ],
+      "retryFocused": {
+        "tag": "BUTTON",
+        "id": null,
+        "name": null,
+        "type": "button",
+        "role": null,
+        "ariaLabel": null,
+        "text": "Retry connection",
+        "href": null,
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "present"
+      },
+      "keyboardRetryTriggeredNewSessionCall": true,
+      "sessionCallsAfterKeyboardRetry": 5,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "pageErrors": []
+    }
+  }
+}
