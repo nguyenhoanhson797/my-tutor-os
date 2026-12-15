@@ -214,14 +214,23 @@ async function linkTree(source, target, top = true) {
       }
     }
   };
+  const walkStart = Date.now();
   walk(source, target, top);
+  const walkMs = Date.now() - walkStart;
+  const mkdirStart = Date.now();
   for (const dir of dirs) fs.mkdirSync(dir, { recursive: true });
+  const mkdirMs = Date.now() - mkdirStart;
 
+  let linked = 0;
+  let copied = 0;
+  const placeStart = Date.now();
   const placeFile = async ({ from, to }) => {
     try {
       await fsp.link(from, to);
+      linked += 1;
     } catch {
       await fsp.copyFile(from, to);
+      copied += 1;
     }
   };
   let next = 0;
@@ -244,6 +253,10 @@ async function linkTree(source, target, top = true) {
   );
   const failedResult = results.find(result => result.status === "rejected");
   if (failedResult) throw failedResult.reason;
+  // Phase timings for the cold-start log (item 482 follow-up): packaged seeding measured
+  // ~22s where the isolated bench placed the same trees in ~13-15s, so the split between
+  // walk/mkdir/placement (and hardlink vs copy) must be visible on the next packaged run.
+  return { files: files.length, dirs: dirs.length, linked, copied, walkMs, mkdirMs, placeMs: Date.now() - placeStart };
 }
 
 /** Extract the runtime archive the installer carries into the cache, once per digest. */
@@ -382,7 +395,11 @@ async function extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot
     fs.mkdirSync(staging, { recursive: true });
     onStatus("Preparing the local runtime. This happens once; later starts are faster.");
     try {
-      await linkTree(seedDir, staging);
+      const seeded = await linkTree(seedDir, staging);
+      onStatus(
+        `runtime seeded: ${seeded.files} files (${seeded.linked} linked, ${seeded.copied} copied), ` +
+          `${seeded.dirs} dirs; walk ${seeded.walkMs}ms, mkdir ${seeded.mkdirMs}ms, place ${seeded.placeMs}ms`,
+      );
       fs.writeFileSync(path.join(staging, ".ready"), `${new Date().toISOString()}\n`, "utf8");
     } catch {
       await removeQuietly(staging);
