@@ -63,6 +63,35 @@ test("an expired relaunch marker is not honoured and is deleted", () =>
     for (const target of written) assert.equal(fs.existsSync(target), false, target);
   }));
 
+test("an isolated profile extracts its runtime under its data home; the default keeps the shared cache", () => {
+  const home = path.join("D:", "qa-profile", "home");
+  assert.equal(
+    profile.profileRuntimeCacheRoot({
+      explicit: true,
+      homePath: home,
+      localAppData: path.join("C:", "Users", "owner", "AppData", "Local"),
+      userData: path.join("D:", "qa-profile"),
+    }),
+    path.resolve(home),
+    "explicit isolation wins over the shared LocalAppData tree",
+  );
+  assert.equal(
+    profile.profileRuntimeCacheRoot({
+      explicit: false,
+      homePath: home,
+      localAppData: path.join("C:", "Users", "owner", "AppData", "Local"),
+      userData: path.join("D:", "qa-profile"),
+    }),
+    path.join("C:", "Users", "owner", "AppData", "Local", "MyTutorOS"),
+    "the default profile keeps the shared cache",
+  );
+  assert.equal(
+    profile.profileRuntimeCacheRoot({ explicit: false, homePath: home, localAppData: "", userData: path.join("D:", "qa-profile") }),
+    path.resolve(path.join("D:", "qa-profile")),
+    "without LocalAppData the userData folder is the fallback",
+  );
+});
+
 test("no marker means no relaunch profile", () =>
   withTempDir(dir => {
     const env = { LOCALAPPDATA: path.join(dir, "Local") };

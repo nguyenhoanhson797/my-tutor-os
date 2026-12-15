@@ -37,6 +37,28 @@ test("a home's own PostgreSQL port is the one its database URL and environment u
   assert.equal(config.databaseUrl(SECRETS.postgresPassword).includes(`:${config.PORTS.postgres}/`), true, "without one, the default is unchanged");
 });
 
+test("a home's own full port set drives origins, public base URL, SMTP, database and ready URLs", () => {
+  const ports = { web: 51230, api: 51231, mailSmtp: 51232, mailHttp: 51233, postgres: 51234 };
+  const env = config.platformEnv(HOME, SECRETS, { ports });
+  assert.equal(env.PLATFORM_FRONTEND_ORIGINS, "http://127.0.0.1:51230,http://localhost:51230");
+  assert.equal(env.PLATFORM_PUBLIC_BASE_URL, "http://127.0.0.1:51230");
+  assert.equal(env.PLATFORM_SMTP_PORT, "51232");
+  assert.ok(env.PLATFORM_DATABASE_URL.includes(":51234/"), "the database uses the assigned PostgreSQL port");
+  assert.deepEqual(config.urlsForPorts(ports), {
+    webUrl: "http://127.0.0.1:51230",
+    apiUrl: "http://127.0.0.1:51231",
+    mailUrl: "http://127.0.0.1:51233",
+  });
+  assert.deepEqual(config.readyForPorts(ports), {
+    api: "http://127.0.0.1:51231/api/v1/agent/status",
+    web: "http://127.0.0.1:51230/signin",
+  });
+  // Without an assigned set the fixed defaults are unchanged.
+  const plain = config.platformEnv(HOME, SECRETS);
+  assert.equal(plain.PLATFORM_PUBLIC_BASE_URL, `http://127.0.0.1:${config.PORTS.web}`);
+  assert.equal(plain.PLATFORM_SMTP_PORT, String(config.PORTS.mailSmtp));
+});
+
 test("platform environment points only into the desktop home and never at the developer stack", () => {
   const env = config.platformEnv(HOME, SECRETS);
   assert.equal(env.MYTUTOROS_HOME, HOME, "Python children resolve runtime data from the desktop home");

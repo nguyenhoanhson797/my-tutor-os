@@ -50,6 +50,18 @@ function resolveIsolatedUserData({ argv = process.argv, env = process.env } = {}
   return parseUserDataArg(argv) || String(env.MYTUTOROS_USER_DATA_DIR || "").trim() || null;
 }
 
+/**
+ * Where the extracted runtime cache lives (item 463). An explicitly isolated profile extracts
+ * under its own data home, so a second profile never writes into (or cleans up) the default
+ * profile's shared LocalAppData runtime tree. The default profile keeps the shared cache.
+ */
+function profileRuntimeCacheRoot({ explicit = false, homePath = "", localAppData = "", userData = "" } = {}) {
+  if (explicit && homePath) return path.resolve(homePath);
+  const local = String(localAppData || "").trim();
+  if (local) return path.join(local, "MyTutorOS");
+  return userData ? path.resolve(userData) : "";
+}
+
 function markerPaths({ env = process.env, homedir = os.homedir() } = {}) {
   const paths = [];
   const local = String(env.LOCALAPPDATA || "").trim();
@@ -114,6 +126,7 @@ module.exports = {
   UPDATER_CACHE_DIR_NAME,
   parseUserDataArg,
   resolveIsolatedUserData,
+  profileRuntimeCacheRoot,
   markerPaths,
   writeRelaunchMarker,
   readRelaunchMarker,

@@ -25,7 +25,7 @@ const config = require("./config");
 const dbinit = require("./dbinit");
 const warmstack = require("./warmstack");
 
-const { PORTS, DATABASE, READY, API_URL, WEB_URL, cleanBaseEnv, platformEnv, pythonEnv } = config;
+const { PORTS, DATABASE, cleanBaseEnv, platformEnv, pythonEnv } = config;
 
 class RuntimeFailure extends Error {}
 
@@ -204,7 +204,14 @@ class MonolithRuntime {
     this.secrets = secrets;
     this.paths = paths;
     // The desktop's own ports unless a test passes free ones, so a running app cannot break the tests.
+    // Every URL/ready check derives from this set, so a home with its own ports (item 463) is
+    // never pointed at the default profile's fixed addresses.
     this.ports = ports;
+    const urls = config.urlsForPorts(ports);
+    this.webUrl = urls.webUrl;
+    this.apiUrl = urls.apiUrl;
+    this.mailUrl = urls.mailUrl;
+    this.ready = config.readyForPorts(ports);
     this.onLine = onLine;
     this.fetchImpl = fetchImpl;
     this.timeoutMs = timeoutMs;
@@ -256,13 +263,14 @@ class MonolithRuntime {
    */
   async up({ onWebReady = () => {}, trace = () => {} } = {}) {
     if (this.running) {
-      onWebReady(WEB_URL);
-      return { webUrl: WEB_URL, adopted: this.adopted.size > 0 };
+      onWebReady(this.webUrl);
+      return { webUrl: this.webUrl, adopted: this.adopted.size > 0 };
     }
     this.trace = typeof trace === "function" ? trace : () => {};
     this.env = platformEnv(this.home, this.secrets, {
       googleClientId: String(this.paths.manifest?.google_client_id || "").trim(),
       postgresPort: this.ports.postgres,
+      ports: this.ports,
     });
     const saved = warmstack.read(this.home);
     // After a reboot the saved pids may belong to unrelated processes; never health-check or kill
@@ -313,8 +321,8 @@ class MonolithRuntime {
       if (mailError) throw mailError;
       this.running = true;
       this.saveWarmState();
-      this.onLine(`MyTutorOS is running at ${WEB_URL}`);
-      return { webUrl: WEB_URL, adopted: this.adopted.size > 0 };
+      this.onLine(`MyTutorOS is running at ${this.webUrl}`);
+      return { webUrl: this.webUrl, adopted: this.adopted.size > 0 };
     } catch (error) {
       // While it is still recovering, PostgreSQL keeps replaying its recovery for the next attempt,
       // but every other child is stopped so the retry starts from a clean set of ports. A real
@@ -344,8 +352,8 @@ class MonolithRuntime {
     if (!state) return;
     const pids = state.pids || {};
     const candidates = [
-      ["web", pids.web, () => this.httpReady(READY.web), sameBuild, [this.ports.web], ["mytutoros.exe", "electron.exe"]],
-      ["api", pids.api, () => this.httpReady(READY.api), sameBuild, [this.ports.api], ["python.exe", "pythonw.exe"]],
+      ["web", pids.web, () => this.httpReady(this.ready.web), sameBuild, [this.ports.web], ["mytutoros.exe", "electron.exe"]],
+      ["api", pids.api, () => this.httpReady(this.ready.api), sameBuild, [this.ports.api], ["python.exe", "pythonw.exe"]],
       ["worker", pids.worker, async () => warmstack.alive(pids.worker), sameBuild, [], ["python.exe", "pythonw.exe"]],
       [
         "mailpit",
@@ -424,6 +432,7 @@ class MonolithRuntime {
         bootTime: warmstack.bootTime(),
         migrationHead: this.bundledMigrationHead(),
         migrated: true,
+        ports: { ...this.ports },
         postgresBin: this.paths.postgresBin,
         pids,
       });
@@ -467,7 +476,7 @@ class MonolithRuntime {
   async ensureWeb({ onWebReady }) {
     if (this.adopted.has("web")) {
       this.trace("web-ready", "adopted=1");
-      onWebReady(WEB_URL);
+      onWebReady(this.webUrl);
       return;
     }
     this.trace("web-start");
@@ -480,14 +489,14 @@ class MonolithRuntime {
         NEXT_TELEMETRY_DISABLED: "1",
         HOSTNAME: "127.0.0.1",
         PORT: String(this.ports.web),
-        MYTUTOROS_API_BASE_URL: API_URL,
+        MYTUTOROS_API_BASE_URL: this.apiUrl,
         MYTUTOROS_AUTH_ENABLED: "false",
         MYTUTOROS_PRODUCT_ONLY: "1",
       },
     });
-    await this.waitReady("web", READY.web, { acceptBelow: 500 });
+    await this.waitReady("web", this.ready.web, { acceptBelow: 500 });
     this.trace("web-ready");
-    onWebReady(WEB_URL);
+    onWebReady(this.webUrl);
   }
 
   async ensureMail() {
@@ -532,7 +541,7 @@ class MonolithRuntime {
       "1",
       "--no-access-log",
     ], { cwd: this.paths.appSrc, env: this.pythonEnvironment() });
-    await this.waitReady("api", READY.api, { acceptBelow: 500 });
+    await this.waitReady("api", this.ready.api, { acceptBelow: 500 });
     this.trace("api-ready");
   }
 

@@ -65,6 +65,20 @@ function initHome(home, { appVersion } = {}) {
   return manifest;
 }
 
+const PORT_KEYS = Object.freeze(["web", "api", "mailSmtp", "mailHttp", "postgres"]);
+const PORT_LABELS = Object.freeze({
+  web: "web app",
+  api: "API",
+  mailSmtp: "mail inbox",
+  mailHttp: "mail inbox page",
+  postgres: "PostgreSQL",
+});
+
+function validPort(value) {
+  const port = Number(value);
+  return Number.isInteger(port) && port > 0 && port <= 65535 ? port : null;
+}
+
 /** The PostgreSQL port this home was given, or null when it has none yet. */
 function readPostgresPort(home) {
   try {
@@ -80,7 +94,47 @@ function recordPostgresPort(home, port) {
   const root = path.resolve(home);
   const manifest = readManifest(root);
   manifest.postgres_port = port;
+  if (manifest.ports && typeof manifest.ports === "object") manifest.ports.postgres = port;
   fs.writeFileSync(manifestPath(root), `${JSON.stringify(manifest, null, 2)}\n`, { encoding: "utf8" });
+}
+
+/** The full recorded port set for this home (only the keys it actually has). */
+function readPorts(home) {
+  try {
+    const manifest = readManifest(path.resolve(home));
+    const raw = manifest.ports && typeof manifest.ports === "object" ? manifest.ports : {};
+    const ports = {};
+    for (const key of PORT_KEYS) {
+      const port = validPort(raw[key]);
+      if (port) ports[key] = port;
+    }
+    if (!ports.postgres) {
+      const legacy = validPort(manifest.postgres_port);
+      if (legacy) ports.postgres = legacy;
+    }
+    return ports;
+  } catch {
+    return {};
+  }
+}
+
+/** Record the full port set inside home.json, mirroring the legacy postgres_port key. */
+function recordPorts(home, ports) {
+  const root = path.resolve(home);
+  const manifest = readManifest(root);
+  const clean = {};
+  for (const key of PORT_KEYS) {
+    const port = validPort(ports[key]);
+    if (!port) throw new HomeError(`home.json has no usable ${PORT_LABELS[key]} port`);
+    clean[key] = port;
+  }
+  if (new Set(Object.values(clean)).size !== PORT_KEYS.length) {
+    throw new HomeError("home.json records the same port for two desktop services");
+  }
+  manifest.ports = clean;
+  manifest.postgres_port = clean.postgres;
+  fs.writeFileSync(manifestPath(root), `${JSON.stringify(manifest, null, 2)}\n`, { encoding: "utf8" });
+  return clean;
 }
 
 /** A port this machine can bind now, picked by the OS from its free range. */
@@ -103,21 +157,90 @@ function bindable(port) {
   });
 }
 
+/** A free port the OS offers that is neither reserved nor already chosen for this home. */
+async function allocatePort(reserved, chosen) {
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const port = await freePort();
+    if (reserved.has(port) || chosen.has(port)) continue;
+    chosen.add(port);
+    return port;
+  }
+  throw new HomeError("MyTutorOS could not find a free local port for this profile. Close another program and start MyTutorOS again.");
+}
+
+/**
+ * The full port set for this home (item 463). A home that already has ports recorded keeps them,
+ * and a recorded port that another program holds is refused by name, never reused — unless this
+ * home's own warm stack is the holder, in which case the recorded set is returned and the runtime
+ * validates it by adoption. A new default home takes the preferred (fixed) ports when they are
+ * free; a new explicitly isolated profile is given its own OS-free ports instead of claiming the
+ * fixed ones, so it can run beside the default profile. The set is recorded in home.json.
+ */
+async function assignDesktopPorts(home, { preferred = {}, reservedPorts = [], isolated = false, warm = false } = {}) {
+  const root = path.resolve(home);
+  const recorded = readPorts(root);
+  const reserved = new Set(reservedPorts.map(value => Number(value)));
+  const chosen = new Set();
+  const ports = {};
+  const recordedKeys = new Set();
+  for (const key of PORT_KEYS) {
+    const port = recorded[key];
+    if (port && !reserved.has(port) && !chosen.has(port)) {
+      ports[key] = port;
+      chosen.add(port);
+      recordedKeys.add(key);
+    }
+  }
+  for (const key of PORT_KEYS) {
+    if (ports[key]) continue;
+    const wanted = validPort(preferred[key]);
+    const wantedUsable = wanted && !reserved.has(wanted) && !chosen.has(wanted);
+    if (wantedUsable && warm) {
+      ports[key] = wanted;
+      chosen.add(wanted);
+      continue;
+    }
+    if (isolated && key !== "postgres") {
+      ports[key] = await allocatePort(reserved, chosen);
+      continue;
+    }
+    if (wantedUsable && (await bindable(wanted))) {
+      ports[key] = wanted;
+      chosen.add(wanted);
+      continue;
+    }
+    ports[key] = await allocatePort(reserved, chosen);
+  }
+  if (!warm) {
+    for (const key of recordedKeys) {
+      if (!(await bindable(ports[key]))) {
+        throw new HomeError(
+          `Port ${ports[key]} (${PORT_LABELS[key]}) is already in use by another MyTutorOS profile or another program. ` +
+            "Close that one or reset this profile, then start MyTutorOS again.",
+        );
+      }
+    }
+  }
+  const manifest = readManifest(root);
+  if (!manifest.ports || PORT_KEYS.some(key => ports[key] !== recorded[key])) recordPorts(root, ports);
+  return { ...ports };
+}
+
 /**
  * The PostgreSQL port for this home. A home that already has one keeps it, and a recorded port that
  * another program holds is refused by name, never reused. A new home takes the preferred port when it
  * is free, otherwise a free port from the OS, and records it.
  */
-async function assignPostgresPort(home, { preferred } = {}) {
+async function assignPostgresPort(home, { preferred, warm = false } = {}) {
   const root = path.resolve(home);
   const recorded = readPostgresPort(root);
   if (recorded) {
-    if (!(await bindable(recorded))) {
+    if (!warm && !(await bindable(recorded))) {
       throw new HomeError(`PostgreSQL port ${recorded} is already in use by another program. Close it and start MyTutorOS again.`);
     }
     return recorded;
   }
-  const port = preferred && (await bindable(preferred)) ? preferred : await freePort();
+  const port = preferred && (warm || (await bindable(preferred))) ? preferred : await freePort();
   recordPostgresPort(root, port);
   return port;
 }
@@ -138,4 +261,4 @@ function problems(home) {
   return found;
 }
 
-module.exports = { HomeError, KIND, LAYOUT, LIFECYCLE_FILES, SCHEMA, assignPostgresPort, initHome, manifestPath, problems, readManifest, readPostgresPort, recordPostgresPort };
+module.exports = { HomeError, KIND, LAYOUT, LIFECYCLE_FILES, PORT_KEYS, SCHEMA, assignDesktopPorts, assignPostgresPort, initHome, manifestPath, problems, readManifest, readPorts, readPostgresPort, recordPorts, recordPostgresPort };

@@ -34,6 +34,41 @@ const READY = Object.freeze({
   web: `${WEB_URL}/signin`,
 });
 
+/**
+ * A home's own port set (item 463), with any missing key falling back to the fixed defaults.
+ * The defaults stay the default profile's ports; an isolated profile's home records its own set.
+ */
+function assignedPorts(ports = {}) {
+  const pick = (value, fallback) => {
+    const port = Number(value);
+    return Number.isInteger(port) && port > 0 && port <= 65535 ? port : fallback;
+  };
+  return {
+    web: pick(ports.web, PORTS.web),
+    api: pick(ports.api, PORTS.api),
+    mailSmtp: pick(ports.mailSmtp, PORTS.mailSmtp),
+    mailHttp: pick(ports.mailHttp, PORTS.mailHttp),
+    postgres: pick(ports.postgres, PORTS.postgres),
+  };
+}
+
+function urlsForPorts(ports = {}) {
+  const assigned = assignedPorts(ports);
+  return {
+    webUrl: `http://127.0.0.1:${assigned.web}`,
+    apiUrl: `http://127.0.0.1:${assigned.api}`,
+    mailUrl: `http://127.0.0.1:${assigned.mailHttp}`,
+  };
+}
+
+function readyForPorts(ports = {}) {
+  const urls = urlsForPorts(ports);
+  return {
+    api: `${urls.apiUrl}/api/v1/agent/status`,
+    web: `${urls.webUrl}/signin`,
+  };
+}
+
 /** The variables a child process inherits from Windows. Nothing else from the parent is passed on. */
 const INHERITED = Object.freeze([
   "SYSTEMROOT",
@@ -95,10 +130,13 @@ function mailRelayUrl(configPath = MAIL_RELAY_CONFIG) {
 function platformEnv(
   home,
   secrets,
-  { googleClientId = "", mailRelayUrl: relayUrl, postgresPort = PORTS.postgres } = {}
+  { googleClientId = "", mailRelayUrl: relayUrl, postgresPort = PORTS.postgres, ports } = {}
 ) {
   const state = path.join(home, "state");
   const relay = relayUrl !== undefined ? relayUrl : mailRelayUrl();
+  const assigned = assignedPorts(ports || {});
+  const webUrl = urlsForPorts(assigned).webUrl;
+  const effectivePostgresPort = ports && ports.postgres ? assigned.postgres : postgresPort;
   return {
     // The Python children resolve runtime data from this, not from their working directory. Their
     // cwd is the staged app-src, which a runtime update replaces; the home is what must survive it.
@@ -113,16 +151,16 @@ function platformEnv(
     ...(secrets.desktopLocalSecret
       ? { MYTUTOROS_DESKTOP_LOCAL_SECRET: secrets.desktopLocalSecret }
       : {}),
-    PLATFORM_DATABASE_URL: databaseUrl(secrets.postgresPassword, postgresPort),
-    PLATFORM_FRONTEND_ORIGINS: `${WEB_URL},http://localhost:${PORTS.web}`,
+    PLATFORM_DATABASE_URL: databaseUrl(secrets.postgresPassword, effectivePostgresPort),
+    PLATFORM_FRONTEND_ORIGINS: `${webUrl},http://localhost:${assigned.web}`,
     PLATFORM_INSECURE_LOOPBACK_COOKIES: "true",
-    PLATFORM_PUBLIC_BASE_URL: WEB_URL,
+    PLATFORM_PUBLIC_BASE_URL: webUrl,
     PLATFORM_SIGNUP_CHALLENGE: "off",
     // Seals the Google OAuth state cookie; generated per install, never shipped.
     PLATFORM_SIGNING_KEY: secrets.signingKey,
     ...(googleClientId ? { PLATFORM_GOOGLE_CLIENT_ID: googleClientId } : {}),
     PLATFORM_SMTP_HOST: "127.0.0.1",
-    PLATFORM_SMTP_PORT: String(PORTS.mailSmtp),
+    PLATFORM_SMTP_PORT: String(assigned.mailSmtp),
     PLATFORM_SMTP_FROM: "no-reply@localhost",
     // A shipped relay URL selects the signed HTTPS relay for identity mail; the
     // API registers this install on first send. SMTP stays configured so
@@ -169,9 +207,12 @@ module.exports = {
   READY,
   RESERVED_PORTS,
   WEB_URL,
+  assignedPorts,
   cleanBaseEnv,
   databaseUrl,
   mailRelayUrl,
   platformEnv,
   pythonEnv,
+  readyForPorts,
+  urlsForPorts,
 };

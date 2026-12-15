@@ -275,6 +275,26 @@ test("a port this home's own warm stack already holds is adopted, not refused", 
   }
 });
 
+test("the runtime derives its web/API/mail URLs and ready checks from its own ports", () => {
+  const root = tempDir("mtos-own-ports-");
+  try {
+    const ports = portsFrom([51110, 51111, 51112, 51113, 51114]);
+    const runtime = new MonolithRuntime({
+      home: path.join(root, "home"),
+      ports,
+      secrets: { postgresPassword: "e".repeat(48), agentKeyEncryptionKey: "f".repeat(43) },
+      paths: { python: "x", appSrc: root, postgresBin: root, mailpit: "x", webServer: "x", webDir: root },
+    });
+    assert.equal(runtime.webUrl, "http://127.0.0.1:51110", "the web URL names this home's web port, not the fixed one");
+    assert.equal(runtime.apiUrl, "http://127.0.0.1:51111", "the API URL names this home's API port");
+    assert.equal(runtime.mailUrl, "http://127.0.0.1:51113");
+    assert.equal(runtime.ready.web, "http://127.0.0.1:51110/signin");
+    assert.equal(runtime.ready.api, "http://127.0.0.1:51111/api/v1/agent/status");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("waitFor returns true once a check passes and false when the deadline ends", async () => {
   let calls = 0;
   assert.equal(await waitFor(() => ++calls >= 2, { timeoutMs: 3000, intervalMs: 10 }), true);
