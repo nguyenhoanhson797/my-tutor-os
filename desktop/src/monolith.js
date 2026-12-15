@@ -560,12 +560,7 @@ class MonolithRuntime {
   }
 
   pythonEnvironment(extra = {}) {
-    // Pure-Python site-packages ship zipped as lib.zip beside python.exe (item 482):
-    // thousands of small files became one, which is what an isolated profile pays
-    // to link at first start. Loose runtimes have no lib.zip and keep the old path.
-    const zip = this.paths && this.paths.python ? path.join(path.dirname(this.paths.python), "lib.zip") : "";
-    const pythonPath = zip && fs.existsSync(zip) ? `${this.paths.appSrc}${path.delimiter}${zip}` : this.paths.appSrc;
-    return pythonEnv({ ...this.env, PYTHONPATH: pythonPath, ...extra });
+    return pythonEnv({ ...this.env, PYTHONPATH: this.paths.appSrc, ...extra });
   }
 
   async checkPorts() {

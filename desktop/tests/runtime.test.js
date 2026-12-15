@@ -373,44 +373,21 @@ test("seeding the template cluster does not block the event loop (item 482)", as
   assert.ok(ticks >= 3, `event loop starved during the copy (ticks=${ticks})`);
 });
 
-test("pure site-packages zip into lib.zip and impure ones stay on disk (item 482)", async () => {
-  const { pathToFileURL } = require("node:url");
-  const prepare = await import(pathToFileURL(path.join(__dirname, "../scripts/prepare-runtime.mjs")).href);
-  const root = tempDir("mtos-zippure-");
-  const site = path.join(root, "python", "Lib", "site-packages");
-  const write = (relative, text = "x") => {
-    const full = path.join(site, relative);
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full, text);
-  };
-  write("purepkg/__init__.py", "");
-  write("purepkg/mod.py", "VALUE = 1\n");
-  write("purepkg/py.typed", "");
-  write("purepkg/sub/deep.py", "VALUE = 2\n");
-  write("purepkg/types.pyi", "VALUE: int\n");
-  // The template staging run leaves __pycache__ behind; a .pyc must not disqualify the package.
-  write("purepkg/__pycache__/mod.cpython-313.pyc", "bytecode");
-  write("nativepkg/__init__.py", "");
-  write("nativepkg/_speed.pyd", "binary");
-  write("datapkg/__init__.py", "");
-  write("datapkg/schema.json", "{}");
-  write("loose.py", "VALUE = 3\n");
-  write("purepkg-1.0.dist-info/METADATA", "Name: purepkg\n");
-
-  assert.deepEqual(prepare.classifyPurePackage(path.join(site, "purepkg")), { safe: true, files: 6 });
-  assert.equal(prepare.classifyPurePackage(path.join(site, "nativepkg")).safe, false);
-  assert.equal(prepare.classifyPurePackage(path.join(site, "datapkg")).safe, false);
-
-  const result = prepare.zipPureSitePackages(path.join(root, "python"));
-  assert.deepEqual(result.packages, ["purepkg"]);
-  assert.equal(result.files, 6);
-  assert.equal(fs.existsSync(path.join(site, "purepkg")), false, "zipped package removed from disk");
-  assert.ok(fs.existsSync(path.join(site, "nativepkg")), "native package stays unpacked");
-  assert.ok(fs.existsSync(path.join(site, "datapkg")), "data package stays unpacked");
-  assert.ok(fs.existsSync(path.join(site, "loose.py")), "loose modules stay unpacked");
-  const listing = spawnSync(sevenZip.path7za, ["l", path.join(root, "python", "lib.zip")], { encoding: "utf8" });
-  assert.equal(listing.status, 0, listing.stderr);
-  assert.match(listing.stdout, /purepkg\/mod\.py|purepkg\\mod\.py/);
+test("linkTree reports phase timings and link/copy counts (item 482 follow-up)", async () => {
+  const { linkTree } = require("../src/runtimes");
+  const root = tempDir("mtos-linktree-");
+  const source = path.join(root, "source");
+  fs.mkdirSync(path.join(source, "sub"), { recursive: true });
+  fs.writeFileSync(path.join(source, "a.txt"), "a");
+  fs.writeFileSync(path.join(source, "sub", "b.txt"), "b");
+  const target = path.join(root, "target");
+  const stats = await linkTree(source, target);
+  assert.equal(stats.files, 2);
+  assert.equal(stats.dirs, 2);
+  assert.equal(stats.linked + stats.copied, 2);
+  assert.ok(stats.linked >= 1, "same-volume seeding hardlinks");
+  assert.ok(Number.isFinite(stats.walkMs) && Number.isFinite(stats.mkdirMs) && Number.isFinite(stats.placeMs));
+  assert.equal(fs.readFileSync(path.join(target, "sub", "b.txt"), "utf8"), "b");
 });
 
 test("the template postgresql.conf stops fighting the start-time overrides (item 482)", async () => {

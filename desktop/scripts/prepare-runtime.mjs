@@ -5,9 +5,10 @@
  *
  *   runtime/python/            CPython 3.13 (python-build-standalone, relocatable) with the desktop's
  *                              locked dependencies (desktop/requirements/windows-x64-desktop.lock.txt,
- *                              hashed); pure-Python site-packages are zipped into python/lib.zip
- *                              (item 482) so an isolated profile links thousands fewer files at
- *                              first start, and src/monolith.js puts lib.zip on PYTHONPATH
+ *                              hashed), shipped loose like every other tree: an earlier item-482
+ *                              experiment zipped pure site-packages into lib.zip, but zipimport
+ *                              recompiles them on every start (packaged API boot regressed), so
+ *                              the follow-up keeps them unpacked with their per-profile __pycache__
  *   runtime/app-src/           the monolith's Python sources (the same paths the product image copies)
  *                              plus alembic.ini, platform_migrations and mtos_desktop
  *   runtime/postgres/          PostgreSQL 16 binaries from @embedded-postgres/windows-x64 (pinned),
@@ -420,70 +421,6 @@ function prunePython(pythonRoot) {
   log(`python pruned: ${counters.files} files (${(counters.bytes / 1024 / 1024).toFixed(1)} MB)`);
 }
 
-/**
- * Extensions a package may carry and still load correctly from a zip (item 482).
- * Anything else — native binaries, data files a package reads through `__file__`
- * paths, schemas — keeps the package on disk, untouched. The classifier is
- * deliberately conservative: when in doubt, the package stays unpacked and the
- * first start simply links it like everything else.
- */
-const ZIP_SAFE_EXTENSIONS = new Set([".py", ".pyc", ".pyi", ".typed", ".md", ".txt", ".keep", ""]);
-
-/** Classify one top-level site-packages directory: zip-safe only when every file is. */
-function classifyPurePackage(dir) {
-  let files = 0;
-  const walk = current => {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      const full = path.join(current, entry.name);
-      if (entry.isSymbolicLink()) return false;
-      if (entry.isDirectory()) {
-        if (!walk(full)) return false;
-      } else if (entry.isFile()) {
-        files += 1;
-        if (!ZIP_SAFE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) return false;
-      } else {
-        return false;
-      }
-    }
-    return true;
-  };
-  return walk(dir) ? { safe: true, files } : { safe: false, files };
-}
-
-/**
- * Zip every pure-Python top-level package into `python/lib.zip` and remove the
- * loose copies (item 482). Seeding an isolated profile hardlinks the whole runtime
- * tree file by file; the pure SDKs alone were ~9k small files of the ~23k total,
- * and zipimport loads them identically. `src/monolith.js` adds lib.zip to
- * PYTHONPATH when it exists. Returns what was zipped, for logs and tests.
- */
-function zipPureSitePackages(pythonRoot) {
-  const site = path.join(pythonRoot, "Lib", "site-packages");
-  if (!existsSync(site)) return { packages: [], files: 0 };
-  const pure = [];
-  let files = 0;
-  for (const entry of readdirSync(site, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.endsWith(".dist-info") || entry.name === "__pycache__") continue;
-    const verdict = classifyPurePackage(path.join(site, entry.name));
-    if (verdict.safe) {
-      pure.push(entry.name);
-      files += verdict.files;
-    }
-  }
-  if (!pure.length) {
-    log("python zip: no pure site-packages to zip");
-    return { packages: pure, files };
-  }
-  const zipPath = path.join(pythonRoot, "lib.zip");
-  // Append, never delete first: a reused python tree (--skip-python) may already carry a lib.zip
-  // from an earlier staging, and its packages must survive a re-run that only finds new ones.
-  run(sevenZipBin().path7za, ["a", "-tzip", "-mx=5", zipPath, ...pure], { cwd: site, stdio: "inherit" });
-  if (!existsSync(zipPath)) fail("the site-packages zip was not created");
-  for (const name of pure) rmSync(path.join(site, name), { recursive: true, force: true });
-  log(`python zip: ${pure.length} pure packages (${files} files) -> lib.zip`);
-  return { packages: pure, files };
-}
-
 function stageAppSource() {
   const target = path.join(runtimeRoot, "app-src");
   rmSync(target, { recursive: true, force: true });
@@ -809,10 +746,6 @@ async function main() {
     log(`web reused and pruned -> ${webTarget}`);
   }
   if (!args.has("--skip-db-template")) await stageDbTemplate();
-  // Zip last (item 482): stageDbTemplate runs the staged interpreter, so the loose
-  // site-packages must stay intact until it is done; the copy it leaves behind
-  // (including its __pycache__ .pyc files) is exactly what the classifier allows.
-  zipPureSitePackages(path.join(runtimeRoot, "python"));
   // Read the staged sources before stageArchive deletes them: the migration head is what lets the
   // app skip `alembic upgrade head` on a start whose schema is already current.
   const migrationHeadValue = migrationHead(path.join(runtimeRoot, "app-src"));
@@ -855,8 +788,6 @@ export {
   googleClientId,
   buildMarketplace,
   reusedMarketplace,
-  classifyPurePackage,
-  zipPureSitePackages,
   sanitizeTemplatePostgresqlConf,
 };
 
