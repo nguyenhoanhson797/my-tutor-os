@@ -110,8 +110,7 @@ def _covered_directories() -> set[str]:
 
 def _is_covered(relative_posix: str, covered_paths: set[str]) -> bool:
     return any(
-        relative_posix == path or relative_posix.startswith(path + "/")
-        for path in covered_paths
+        relative_posix == path or relative_posix.startswith(path + "/") for path in covered_paths
     )
 
 
