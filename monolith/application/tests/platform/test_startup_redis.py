@@ -134,7 +134,9 @@ def test_missing_ledger_path_still_fails_the_boot_with_the_same_message(tmp_path
         create_app(settings, session_factory=_Session(), storage=_Storage(), email_adapter=_Mail())
 
 
-def test_a_failing_database_probe_still_runs_the_other_probes_and_reports_first(tmp_path, monkeypatch):
+def test_a_failing_database_probe_still_runs_the_other_probes_and_reports_first(
+    tmp_path, monkeypatch
+):
     # Probes run concurrently now: a dead database must not stop the limiter probe from
     # running, and the database failure is still the one reported (probe order is preserved).
     client = _Answering()
@@ -149,7 +151,9 @@ def test_a_failing_database_probe_still_runs_the_other_probes_and_reports_first(
     # A configured (never contacted) database URL satisfies the profile report without an
     # injected factory, so the boot reaches the database probe this test replaces.
     settings.database_url = "postgresql+psycopg://mtos:test@127.0.0.1:1/mytutoros_desktop"
-    settings.deletion_ledger_path = ""  # the ledger probe would fail too; database still reports first
+    settings.deletion_ledger_path = (
+        ""  # the ledger probe would fail too; database still reports first
+    )
     with pytest.raises(RuntimeError, match="database probe failed"):
         create_app(settings, storage=_Storage(), email_adapter=_Mail())
     assert client.calls == 1, "the limiter probe ran even though the database probe failed"
