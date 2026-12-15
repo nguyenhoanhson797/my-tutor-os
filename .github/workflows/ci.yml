@@ -17,9 +17,8 @@ permissions:
   contents: read
 
 jobs:
-  # Item 477: tests/platform is sharded by nodeid modulo across eight matrix
-  # jobs (every collected test in exactly one shard; interleaving spreads each
-  # file's slow tests across all shards instead of concentrating them). The
+  # Item 477: tests/platform is sharded by file across ten matrix jobs (each
+  # test file in exactly one shard, balanced by test-function count). The
   # required "Backend platform tests" context is the backend-gate aggregator
   # below, which fails if any shard (or the meta/redis side jobs) fails;
   # branch protection is unchanged and no test is skipped.
@@ -30,10 +29,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     env:
       SHARD_INDEX: ${{ matrix.shard }}
-      SHARD_TOTAL: "8"
+      SHARD_TOTAL: "10"
 
     services:
       postgres:
@@ -46,7 +45,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U tutor -d mytutoros_test"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
       redis:
@@ -55,7 +54,7 @@ jobs:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
 
@@ -65,10 +64,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
-          cache-dependency-path: |
-            monolith/application/requirements.txt
-            monolith/application/requirements/*.txt
+          # No pip cache: uv (setup step below) owns dependency caching (item 477).
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -82,8 +78,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the eight-way platform sharding (item 477) a wall win instead
-        # of eight full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the ten-way platform sharding (item 477) a wall win instead
+        # of ten full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -99,37 +95,28 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
           touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
 
-      - name: Collect and select this shard's platform tests
-        env:
-          PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
-          # Alembic's env.py requires this even when a test supplies its own connection. Same
-          # throwaway CI database; the migration tests work in isolated schemas.
-          PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
-          PLATFORM_REDIS_URL: redis://127.0.0.1:6379/0
-          PLATFORM_PUBLIC_BASE_URL: http://localhost:3000
-          PLATFORM_FRONTEND_ORIGINS: http://localhost:3000
-          PLATFORM_INSECURE_LOOPBACK_COOKIES: "true"
-          PLATFORM_SIGNUP_CHALLENGE: "off"
-          PLATFORM_MAINTENANCE: "false"
-          PLATFORM_SIGNING_KEY: ci-signing-key-0123456789abcdef0123456789abcdef
-          PLATFORM_DELETION_LEDGER_PATH: ${{ runner.temp }}/tutor/deletion-ledger.jsonl
-          PLATFORM_STAGED_OBJECTS_PATH: ${{ runner.temp }}/tutor/staged.jsonl
-          # Account lifecycle needs a workspace root, outside the ledger directory.
-          PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
-          PYTHONPATH: monolith/application
+      - name: Select this shard's platform test files
         run: |
-          pytest --collect-only -q monolith/application/tests/platform > "$RUNNER_TEMP/platform-nodeids.txt"
           python3 - <<'PY'
-          import os, pathlib
+          import os, pathlib, re
+          shard_root = pathlib.Path("monolith/application/tests/platform")
           total = int(os.environ["SHARD_TOTAL"])
           shard = int(os.environ["SHARD_INDEX"])
-          lines = pathlib.Path(os.environ["RUNNER_TEMP"], "platform-nodeids.txt").read_text(encoding="utf-8", errors="ignore").splitlines()
-          nodeids = [ln.strip() for ln in lines if ln.startswith("tests/platform/") and "::" in ln]
-          selected = ["monolith/application/" + n for i, n in enumerate(nodeids) if i % total == shard - 1]
+          files = sorted(shard_root.rglob("test_*.py"))
+          def weight(path):
+              text = path.read_text(encoding="utf-8", errors="ignore")
+              return max(1, len(re.findall(r"^\s*(?:async\s+)?def test_", text, re.M)))
+          loads = [0] * total
+          buckets = [[] for _ in range(total)]
+          for path in sorted(files, key=lambda p: (-weight(p), str(p))):
+              idx = min(range(total), key=lambda j: loads[j])
+              buckets[idx].append(path)
+              loads[idx] += weight(path)
+          selected = buckets[shard - 1]
           assert selected, "empty platform shard selection"
           out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "platform-shard.txt"
-          out.write_text("\n".join(selected) + "\n", encoding="utf-8")
-          print(f"shard {shard}/{total}: {len(selected)} of {len(nodeids)} platform tests")
+          out.write_text("\n".join(str(p) for p in selected) + "\n", encoding="utf-8")
+          print(f"shard {shard}/{total}: {len(selected)} files, weight {loads[shard-1]}")
           PY
 
       - name: Run platform tests (this shard)
@@ -177,7 +164,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U tutor -d mytutoros_test"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
       redis:
@@ -186,7 +173,7 @@ jobs:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
 
@@ -196,10 +183,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
-          cache-dependency-path: |
-            monolith/application/requirements.txt
-            monolith/application/requirements/*.txt
+          # No pip cache: uv (setup step below) owns dependency caching (item 477).
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -213,8 +197,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the eight-way platform sharding (item 477) a wall win instead
-        # of eight full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the ten-way platform sharding (item 477) a wall win instead
+        # of ten full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -290,7 +274,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U tutor -d mytutoros_test"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
       redis:
@@ -299,7 +283,7 @@ jobs:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
 
@@ -309,10 +293,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
-          cache-dependency-path: |
-            monolith/application/requirements.txt
-            monolith/application/requirements/*.txt
+          # No pip cache: uv (setup step below) owns dependency caching (item 477).
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -326,8 +307,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the eight-way platform sharding (item 477) a wall win instead
-        # of eight full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the ten-way platform sharding (item 477) a wall win instead
+        # of ten full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -417,7 +398,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U tutor -d mytutoros_test"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
       redis:
@@ -426,7 +407,7 @@ jobs:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
 
@@ -436,10 +417,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
-          cache-dependency-path: |
-            monolith/application/requirements.txt
-            monolith/application/requirements/*.txt
+          # No pip cache: uv (setup step below) owns dependency caching (item 477).
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -453,8 +431,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the eight-way platform sharding (item 477) a wall win instead
-        # of eight full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the ten-way platform sharding (item 477) a wall win instead
+        # of ten full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -516,7 +494,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U tutor -d mytutoros_test"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
       redis:
@@ -525,7 +503,7 @@ jobs:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
 
@@ -535,10 +513,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
-          cache-dependency-path: |
-            monolith/application/requirements.txt
-            monolith/application/requirements/*.txt
+          # No pip cache: uv (setup step below) owns dependency caching (item 477).
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -552,8 +527,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the eight-way platform sharding (item 477) a wall win instead
-        # of eight full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the ten-way platform sharding (item 477) a wall win instead
+        # of ten full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -616,7 +591,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U tutor -d mytutoros_test"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
       redis:
@@ -625,7 +600,7 @@ jobs:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
           --health-retries 20
 
@@ -635,10 +610,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
-          cache-dependency-path: |
-            monolith/application/requirements.txt
-            monolith/application/requirements/*.txt
+          # No pip cache: uv (setup step below) owns dependency caching (item 477).
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -652,8 +624,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the eight-way platform sharding (item 477) a wall win instead
-        # of eight full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the ten-way platform sharding (item 477) a wall win instead
+        # of ten full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
