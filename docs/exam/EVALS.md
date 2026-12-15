@@ -163,7 +163,7 @@ The suite is written to be safe to run and safe to publish:
 
 ## The v2 suite (120 cases) — status
 
-The v2 suite lives in `monolith/application/eval_suite/` (ten YAML files, schema 2) and runs with
+The v2 suite lives in `monolith/application/eval_suite/` (eleven YAML files, schema 2) and runs with
 `python -m mytutoros.platform.agent.evals.suite`. Each case is labelled **pure** (real code, no
 database), **scripted** (real services on a throwaway Postgres with attacker-shaped input) or **live**
 (a real model through the platform pipeline). Live cases refuse to start without `--live` and a
