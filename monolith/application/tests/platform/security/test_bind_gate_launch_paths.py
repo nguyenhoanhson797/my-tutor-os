@@ -18,13 +18,13 @@ The launcher's *frontend* bind is covered here too (K15, finding #66
 remainder): the frontend child received a hardcoded ``HOSTNAME=0.0.0.0`` even
 after #385 made the backend follow the resolved host, so the web server stayed
 on every interface while the API was loopback-only. The executed tests below
-capture the child environment at the first spawn and pin ``HOSTNAME`` to the
-same resolved host the backend gets. The exception is ``--dev`` source
-frontends (item 396a): this Next version's dev server ignores ``HOSTNAME``,
-so ``_resolve_frontend`` must carry ``--hostname <bind_host>`` in the child
-argv instead; a reused dev frontend keeps the bind it was started with.
-Docker/desktop frontends declare their own hosts and are separate exposure
-families.
+capture each spawned child's environment and select the frontend child by
+name, pinning its ``HOSTNAME`` to the same resolved host the backend gets.
+The exception is ``--dev`` source frontends (item 396a): this Next version's
+dev server ignores ``HOSTNAME``, so ``_resolve_frontend`` must carry
+``--hostname <bind_host>`` in the child argv instead; a reused dev frontend
+keeps the bind it was started with. Docker/desktop/dev frontends declare
+their own hosts and are separate exposure families.
 
 Enumerated and excluded, with reasons in the PR body: the platform app
 (``mytutoros.app.platform_agent`` / ``monolith/deploy`` images — no
@@ -156,13 +156,42 @@ class _SpawnSentinel(RuntimeError):
     """Raised by the fake spawn so start() stops before waiting on HTTP."""
 
 
+def test_spawn_env_selection_picks_the_named_frontend_child() -> None:
+    """Per-name selection returns the frontend env, not the first spawn's.
+
+    In real ``start()`` runs both children receive the same ``common_env``
+    dict, so the values are identical by construction today; this arm feeds
+    divergent records to prove the selection itself is by child name.
+    """
+    spawns = [
+        ("backend", {"HOSTNAME": "backend-only"}),
+        ("frontend", {"HOSTNAME": "frontend-only"}),
+    ]
+
+    assert _select_spawn_env(spawns, "frontend") == {"HOSTNAME": "frontend-only"}
+    with pytest.raises(AssertionError, match="no 'missing' child was spawned"):
+        _select_spawn_env(spawns, "missing")
+
+
+def _select_spawn_env(spawns: list[tuple[str, dict[str, str]]], name: str) -> dict[str, str]:
+    """Return a copy of the env recorded for the child spawned as ``name``."""
+    for spawn_name, env in spawns:
+        if spawn_name == name:
+            return dict(env)
+    raise AssertionError(f"no {name!r} child was spawned: {[n for n, _env in spawns]!r}")
+
+
 def _captured_child_env(monkeypatch: pytest.MonkeyPatch, home: Path) -> dict[str, str]:
-    """Run launcher.start() up to the first child spawn and return its env."""
+    """Run launcher.start() through the frontend spawn; return its env by name.
+
+    Each spawn's env is copied at spawn time (item 396c): the backend spawn
+    no longer stands in for the frontend child through a shared dict.
+    """
     from mytutoros.runtime import launcher
     from mytutoros.services import config as services_config
     from mytutoros.services import setup as services_setup
 
-    captured: dict[str, str] = {}
+    spawns: list[tuple[str, dict[str, str]]] = []
     frontend = SimpleNamespace(
         kind="bundled",
         command=[sys.executable, "-c", "pass"],
@@ -196,14 +225,18 @@ def _captured_child_env(monkeypatch: pytest.MonkeyPatch, home: Path) -> dict[str
     )
 
     def _spawn(_cmd: list[str], *, cwd: str, env: dict[str, str], name: str) -> Any:
-        captured.update(env)
+        spawns.append((name, dict(env)))
+        if name == "backend":
+            fake_process = SimpleNamespace(poll=lambda: 0, pid=999999)
+            return launcher.ManagedProcess(name=name, process=fake_process, pgid=None)
         raise _SpawnSentinel
 
     monkeypatch.setattr(launcher, "_spawn", _spawn)
+    monkeypatch.setattr(launcher, "_wait_for_http", lambda **_kwargs: None)
 
     with pytest.raises(_SpawnSentinel):
         launcher.start(home=home, open_browser=False)
-    return captured
+    return _select_spawn_env(spawns, "frontend")
 
 
 def test_launcher_frontend_bind_defaults_to_loopback(
