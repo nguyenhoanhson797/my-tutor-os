@@ -158,6 +158,50 @@ test("a complete alternate runtime is reused when the canonical folder is incomp
   assert.equal(fs.readFileSync(second.webServer, "utf8"), "placeholder");
 });
 
+test("an isolated cache seeds its runtime by hardlink from an extracted shared cache, without unpacking", async () => {
+  // Item 475: the installer extracts the shared cache at install time; an isolated profile must
+  // be able to seed its own tree from it by hardlink instead of unpacking the archive again.
+  const root = tempDir("mtos-seed-");
+  const { bundled } = bundledArchive(root);
+  const shared = path.join(root, "shared-cache");
+  const seeded = await runtimes.ensureRuntime({ resourcesPath: path.join(root, "resources"), here: root, cacheRoot: shared });
+  assert.ok(fs.existsSync(path.join(seeded.root, ".ready")));
+  // Make the bundled archive unusable: any extraction attempt now fails, so success below can
+  // only come from seeding. The manifest digest is unchanged, as after a real install.
+  fs.writeFileSync(path.join(bundled, "runtime.7z"), "garbage-not-an-archive");
+  const isolated = path.join(root, "isolated-cache");
+  const paths = await runtimes.ensureRuntime({
+    resourcesPath: path.join(root, "resources"),
+    here: root,
+    cacheRoot: isolated,
+    seedRoot: shared,
+  });
+  assert.ok(paths.root.startsWith(isolated), `expected the seeded profile tree, got ${paths.root}`);
+  assert.equal(fs.readFileSync(paths.webServer, "utf8"), "placeholder");
+  assert.ok(fs.existsSync(path.join(paths.root, ".ready")));
+  assert.equal(
+    fs.statSync(paths.webServer).ino,
+    fs.statSync(seeded.webServer).ino,
+    "seeded files are hardlinks into the shared tree, not copies",
+  );
+  assert.equal(fs.readFileSync(seeded.webServer, "utf8"), "placeholder", "the seed tree is only read");
+});
+
+test("a seed root without the ready digest falls back to extracting the archive", async () => {
+  const root = tempDir("mtos-seed-miss-");
+  bundledArchive(root);
+  const isolated = path.join(root, "isolated-cache");
+  const paths = await runtimes.ensureRuntime({
+    resourcesPath: path.join(root, "resources"),
+    here: root,
+    cacheRoot: isolated,
+    seedRoot: path.join(root, "never-extracted"),
+  });
+  assert.ok(paths.root.startsWith(isolated));
+  assert.equal(fs.readFileSync(paths.webServer, "utf8"), "placeholder");
+  assert.ok(fs.existsSync(path.join(paths.root, ".ready")));
+});
+
 test("an incomplete runtime is reported in plain words, without a build command", () => {
   const root = tempDir("mtos-runtime-");
   assert.throws(
@@ -191,6 +235,92 @@ test("a missing PostgreSQL runtime fails cleanly, leaves no password file, and s
   assert.equal(runtime.running, false);
   assert.equal(runtime.children.size, 0);
   assert.ok(lines.every(line => !line.includes(secrets.postgresPassword)), "secrets never reach the status lines");
+});
+
+/** A runtime whose pg_ctl and Python helpers are fakes; `adoptCode` answers the template password helper. */
+function templateRuntime({ adoptCode = 0 } = {}) {
+  const root = tempDir("mtos-template-");
+  const home = path.join(root, "home");
+  const runtimeRoot = path.join(root, "runtime");
+  const template = path.join(runtimeRoot, "pgdata-template");
+  fs.mkdirSync(path.join(template, "base"), { recursive: true });
+  fs.mkdirSync(path.join(home, "secrets"), { recursive: true });
+  fs.mkdirSync(path.join(home, "logs"), { recursive: true });
+  fs.writeFileSync(path.join(template, "PG_VERSION"), "16\n");
+  fs.writeFileSync(path.join(template, "template-marker"), "from-template");
+  fs.writeFileSync(
+    path.join(template, "pg_hba.conf"),
+    [
+      "# TYPE  DATABASE        USER            ADDRESS                 METHOD",
+      "local   all             all                                     trust",
+      "host    all             all             127.0.0.1/32            trust",
+      "host    all             all             ::1/128                 trust",
+      "host    replication     all             127.0.0.1/32            trust",
+      "",
+    ].join("\n"),
+  );
+  const calls = [];
+  const lines = [];
+  let running = false;
+  const runner = async (file, args) => {
+    calls.push({ file, args });
+    if (/pg_ctl/.test(file)) {
+      if (args.includes("status")) return { code: running ? 0 : 3 };
+      if (args.includes("start")) {
+        running = true;
+        return { code: 0 };
+      }
+      if (args.includes("stop")) running = false;
+      return { code: 0 };
+    }
+    return { code: args.join(" ").includes("template_password") ? adoptCode : 0 };
+  };
+  const runtime = new MonolithRuntime({
+    home,
+    secrets: { postgresPassword: "c".repeat(48), agentKeyEncryptionKey: "d".repeat(43) },
+    paths: {
+      root: runtimeRoot,
+      python: "python.exe",
+      appSrc: root,
+      postgresBin: path.join(root, "pg"),
+      mailpit: "x",
+      webServer: "x",
+      webDir: root,
+    },
+    ports: portsFrom([1, 2, 3, 4, 5]),
+    runner,
+    sleep: async () => {},
+    onLine: line => lines.push(line),
+  });
+  return { runtime, calls, lines, home };
+}
+
+test("a fresh home seeds its cluster from the bundled template and tightens pg_hba, without initdb", async () => {
+  const { runtime, calls, lines, home } = templateRuntime();
+  await runtime.startPostgres();
+  const pgdata = path.join(home, "pgdata");
+  assert.equal(fs.readFileSync(path.join(pgdata, "template-marker"), "utf8"), "from-template", "the cluster came from the template copy");
+  const hba = fs.readFileSync(path.join(pgdata, "pg_hba.conf"), "utf8");
+  assert.ok(/127\.0\.0\.1\/32\s+scram-sha-256/.test(hba), "the loopback host line is tightened");
+  assert.ok(!/^host\s+all\s+all\s+127\.0\.0\.1\/32\s+trust/m.test(hba), "no trust loopback host line remains");
+  assert.ok(calls.some(call => call.args.join(" ").includes("mtos_desktop.template_password")), "the password helper ran");
+  assert.ok(calls.some(call => /pg_ctl/.test(call.file) && call.args.includes("reload")), "pg_hba was reloaded");
+  // No initdb ran: initCluster spawns postgresBin/initdb.exe directly and that file does not
+  // exist in this fixture, so a successful start proves the template path was taken.
+  assert.ok(lines.every(line => !line.includes(runtime.secrets.postgresPassword)), "the password never reaches the status lines");
+});
+
+test("a template that cannot be adopted is discarded and a fresh cluster is attempted", async () => {
+  const { runtime, home } = templateRuntime({ adoptCode: 1 });
+  await assert.rejects(
+    runtime.startPostgres(),
+    error => error instanceof RuntimeFailure && /database cluster could not be created/.test(error.message),
+  );
+  assert.equal(
+    fs.existsSync(path.join(home, "pgdata", "template-marker")),
+    false,
+    "the adopted copy was discarded before the fresh initdb attempt",
+  );
 });
 
 test("the runtime refuses to start over a port another program holds", async () => {

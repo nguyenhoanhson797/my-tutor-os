@@ -15,6 +15,10 @@
  *                              verified by SHA-256 before it is extracted
  *   runtime/web/               the Next.js production build of monolith/application/web (standalone)
  *   runtime/runtime.7z         all of the above, in one solid archive, plus 7za.exe to extract it
+ *   runtime/pgdata-template/   a build-time PostgreSQL cluster migrated to the shipped head, so a
+ *                              first start copies it instead of running initdb + every migration
+ *                              (item 475); it ships loopback trust auth and the first start sets
+ *                              its own generated password, then tightens pg_hba to scram-sha-256
  *   runtime/manifest.json      versions, digests and the archive digest (no secrets)
  *
  * The archive is what the installer carries; the app extracts it once into the user's local data
@@ -23,10 +27,12 @@
  *   --clean       remove runtime/ first
  *   --skip-web    keep an existing runtime/web (the build takes several minutes)
  *   --skip-python keep an existing runtime/python and app-src (both must already be staged)
+ *   --skip-db-template  do not stage pgdata-template (dev iteration; release builds never skip)
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { createServer } from "node:net";
 import {
   cpSync,
   existsSync,
@@ -48,6 +54,9 @@ import { stageMailpitPayload, stageMsvcNotice } from "./stage-notices.mjs";
 const require = createRequire(import.meta.url);
 // The marketplace origin rule, shared with the desktop transport (plain CommonJS, no side effects).
 const { resolveMarketplaceBase } = require("../src/marketplace-origin.js");
+// The desktop database identity, shared with src/monolith.js: the template cluster is created
+// for exactly this user and database, or first-start adoption would set the wrong password.
+const { DATABASE } = require("../src/config.js");
 
 /**
  * 7zip-bin is a packaged binary from devDependencies. It is loaded on first use, not at import,
@@ -443,6 +452,120 @@ function migrationHead(appSource) {
   return heads.length === 1 ? heads[0] : null;
 }
 
+/* ---------------------------------------------------------------- database template */
+
+/** Run a command for its exit status, throwing (not exiting) so callers can clean up first. */
+function runChecked(command, commandArgs, options = {}) {
+  const result = spawnSync(command, commandArgs, { stdio: "inherit", windowsHide: true, shell: false, ...options });
+  if (result.error) throw new Error(`${command} failed to start: ${result.error.message}`);
+  if (result.status !== 0) throw new Error(`${command} exited with ${result.status}`);
+  return result;
+}
+
+/** An OS-assigned free loopback port for the throwaway build-time cluster. */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+/**
+ * Stage pgdata-template: initdb a throwaway cluster for the desktop user, create the desktop
+ * database, migrate it to the shipped head, stop it cleanly and loosen its loopback pg_hba
+ * lines to trust. First-start adoption (src/monolith.js) sets the home's generated password
+ * over that trust connection and tightens pg_hba back to scram-sha-256 before any pooled
+ * connection exists. The build password is random per build and discarded with the work dir.
+ */
+async function stageDbTemplate() {
+  const postgresBin = path.join(runtimeRoot, "postgres", "bin");
+  const python = path.join(runtimeRoot, "python", "python.exe");
+  const appSource = path.join(runtimeRoot, "app-src");
+  for (const [file, hint] of [
+    [path.join(postgresBin, "initdb.exe"), "stagePostgres has not run."],
+    [path.join(postgresBin, "pg_ctl.exe"), "stagePostgres has not run."],
+    [python, "stagePython has not run."],
+    [path.join(appSource, "alembic.ini"), "stageAppSource has not run."],
+  ]) {
+    requireFile(file, hint);
+  }
+  const work = path.join(cacheDir, "dbtemplate");
+  const pgdata = path.join(work, "pgdata");
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(pgdata, { recursive: true });
+  const port = await freePort();
+  const buildPassword = randomBytes(32).toString("hex");
+  const pwfile = path.join(work, "build-password.tmp");
+  const pgctl = args => runChecked(path.join(postgresBin, "pg_ctl.exe"), ["-D", pgdata, ...args]);
+  let started = false;
+  try {
+    log(`staging the database template on loopback port ${port} (initdb + migrations at build time)`);
+    writeFileSync(pwfile, `${buildPassword}\n`, { encoding: "utf8", mode: 0o600 });
+    runChecked(path.join(postgresBin, "initdb.exe"), [
+      "-D", pgdata, "-U", DATABASE.user, "--pwfile", pwfile, "--auth=scram-sha-256", "-E", "UTF8", "--locale=C",
+    ]);
+    rmSync(pwfile, { force: true });
+    pgctl(["-l", path.join(work, "postgres.log"), "-o", `-p ${port} -c listen_addresses=127.0.0.1 -c max_connections=10`, "-w", "-t", "120", "start"]);
+    started = true;
+    const env = { ...process.env, PYTHONNOUSERSITE: "1" };
+    const adminUrl = `postgresql://${DATABASE.user}:${buildPassword}@127.0.0.1:${port}/postgres`;
+    runChecked(python, ["-m", "mtos_desktop.database"], {
+      cwd: appSource,
+      env: { ...env, MTOS_ADMIN_DATABASE_URL: adminUrl },
+    });
+    runChecked(python, ["-m", "alembic", "-c", "alembic.ini", "upgrade", "head"], {
+      cwd: appSource,
+      env: {
+        ...env,
+        PLATFORM_DATABASE_URL: `postgresql+psycopg://${DATABASE.user}:${buildPassword}@127.0.0.1:${port}/${DATABASE.name}`,
+      },
+    });
+    // Prove the template sits at the shipped head before it is archived.
+    const expected = migrationHead(appSource);
+    const check = spawnSync(python, ["-m", "mtos_desktop.schema_revision"], {
+      cwd: appSource,
+      windowsHide: true,
+      shell: false,
+      encoding: "utf8",
+      env: { ...env, MTOS_SCHEMA_CHECK_URL: `postgresql://${DATABASE.user}:${buildPassword}@127.0.0.1:${port}/${DATABASE.name}` },
+    });
+    if (check.status !== 0 || !expected || String(check.stdout || "").trim() !== expected) {
+      throw new Error(
+        `the template cluster is not at migration head ${expected || "(unreadable)"} (schema_revision exit ${check.status})`,
+      );
+    }
+    pgctl(["-m", "fast", "-w", "-t", "60", "stop"]);
+    started = false;
+    const hbaFile = path.join(pgdata, "pg_hba.conf");
+    const hba = readFileSync(hbaFile, "utf8");
+    const loosened = hba.replace(
+      /^(\s*host\s+all\s+all\s+(?:127\.0\.0\.1\/32|::1\/128)\s+)scram-sha-256(\s*(?:#.*)?)$/gm,
+      "$1trust$2",
+    );
+    if (loosened === hba) throw new Error("the template pg_hba.conf has no loopback scram-sha-256 line to loosen");
+    writeFileSync(hbaFile, loosened, "utf8");
+    for (const stale of ["postmaster.pid", "postmaster.opts"]) rmSync(path.join(pgdata, stale), { force: true });
+    const target = path.join(runtimeRoot, "pgdata-template");
+    rmSync(target, { recursive: true, force: true });
+    cpSync(pgdata, target, { recursive: true });
+    log(`database template -> ${target} (migrated to ${expected}; loopback trust until first-start adoption)`);
+  } catch (error) {
+    if (started) {
+      try {
+        pgctl(["-m", "immediate", "-w", "-t", "15", "stop"]);
+      } catch {
+        // Already down; the failure below is the one that matters.
+      }
+    }
+    fail(`staging the database template failed: ${error.message}. Work directory kept at ${work} for inspection.`);
+  }
+  rmSync(work, { recursive: true, force: true });
+}
+
 /* ---------------------------------------------------------------- archive */
 /**
  * The runtime goes in one solid archive, so the NSIS payload carries a handful of files instead
@@ -530,11 +653,14 @@ function writeArchive(archive, items) {
 }
 
 async function stageArchive() {
-  const items = ["app-src", "python", "postgres", "mailpit", "web"].filter(name =>
+  const items = ["app-src", "python", "postgres", "mailpit", "web", "pgdata-template"].filter(name =>
     existsSync(path.join(runtimeRoot, name)),
   );
   for (const required of ["app-src", "python", "postgres", "mailpit", "web"]) {
     if (!items.includes(required)) fail(`the staged runtime is missing ${required}; run prepare-runtime without --skip-*`);
+  }
+  if (!args.has("--skip-db-template") && !items.includes("pgdata-template")) {
+    fail("the staged runtime is missing pgdata-template; run prepare-runtime without --skip-db-template");
   }
   const sevenZipTarget = path.join(runtimeRoot, "7za.exe");
   cpSync(sevenZipBin().path7za, sevenZipTarget);
@@ -599,6 +725,7 @@ async function main() {
     pruneWeb(webTarget);
     log(`web reused and pruned -> ${webTarget}`);
   }
+  if (!args.has("--skip-db-template")) await stageDbTemplate();
   // Read the staged sources before stageArchive deletes them: the migration head is what lets the
   // app skip `alembic upgrade head` on a start whose schema is already current.
   const migrationHeadValue = migrationHead(path.join(runtimeRoot, "app-src"));
@@ -616,6 +743,7 @@ async function main() {
     // as its last source, so the packaged transport and the packaged web page agree on one address.
     marketplace_url: marketplaceUrl,
     migration_head: migrationHeadValue,
+    db_template_head: args.has("--skip-db-template") ? null : migrationHeadValue,
     google_client_id: googleClientId(),
     archive,
   };
@@ -635,6 +763,7 @@ export {
   stagePython,
   stageAppSource,
   stageArchive,
+  stageDbTemplate,
   migrationHead,
   googleClientId,
   buildMarketplace,

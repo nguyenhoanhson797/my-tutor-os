@@ -581,10 +581,72 @@ class MonolithRuntime {
 
   async startPostgres() {
     const pgdata = path.join(this.home, "pgdata");
-    if (!fs.existsSync(path.join(pgdata, "PG_VERSION"))) await this.initCluster(pgdata);
+    let seeded = false;
+    if (!fs.existsSync(path.join(pgdata, "PG_VERSION"))) {
+      seeded = await this.seedClusterFromTemplate(pgdata);
+      if (!seeded) await this.initCluster(pgdata);
+    }
     await this.startServer();
     this.postgresStarted = true;
+    if (seeded) await this.adoptTemplateCluster(pgdata);
     await this.ensureDatabase();
+  }
+
+  /**
+   * First start with no cluster: copy the build-time template cluster (item 475) instead of
+   * running initdb. The template ships loopback trust auth; adoptTemplateCluster sets this
+   * home's password and tightens pg_hba right after the first start. Returns false when no
+   * template is bundled (loose/dev runtime) or the copy fails, leaving initCluster in charge.
+   */
+  async seedClusterFromTemplate(pgdata) {
+    const root = this.paths && this.paths.root ? path.resolve(this.paths.root) : "";
+    const template = root ? path.join(root, "pgdata-template") : "";
+    if (!template || !fs.existsSync(path.join(template, "PG_VERSION"))) return false;
+    try {
+      this.onLine("preparing the local database from the bundled template");
+      fs.cpSync(template, pgdata, { recursive: true });
+    } catch {
+      fs.rmSync(pgdata, { recursive: true, force: true });
+      this.onLine("the bundled database template could not be copied; creating a fresh local database instead");
+      return false;
+    }
+    this.trace("db-template");
+    return true;
+  }
+
+  /**
+   * A seeded template cluster starts under loopback trust: set this home's generated password
+   * over that trust connection, tighten pg_hba.conf back to scram-sha-256 and reload, all
+   * before any pooled connection exists. The trust window holds an empty template schema and
+   * lasts until the reload. Any failure discards the copy and falls back to a freshly
+   * initdb'd cluster, so adoption can never strand the first start.
+   */
+  async adoptTemplateCluster(pgdata) {
+    try {
+      const adminUrl = `postgresql://${DATABASE.user}@127.0.0.1:${this.ports.postgres}/postgres`;
+      const result = await this.runner(this.paths.python, ["-m", "mtos_desktop.template_password"], {
+        cwd: this.paths.appSrc,
+        env: this.pythonEnvironment({
+          MTOS_ADOPT_DATABASE_URL: adminUrl,
+          MTOS_ADOPT_ROLE: DATABASE.user,
+          MTOS_ADOPT_PASSWORD: this.secrets.postgresPassword,
+        }),
+        timeoutMs: 60000,
+      });
+      if (result.code !== 0) throw new Error("the password helper failed");
+      tightenPgHba(pgdata);
+      const reloaded = await this.pgctl(["reload"]);
+      if (reloaded.code !== 0) throw new Error("pg_ctl reload failed");
+      this.onLine("local database template adopted");
+    } catch {
+      this.onLine("the bundled database template could not be adopted; creating a fresh local database instead");
+      await this.pgctl(["-m", "immediate", "-w", "-t", "15", "stop"], { timeoutMs: 30000 }).catch(() => {});
+      this.postgresStarted = false;
+      fs.rmSync(pgdata, { recursive: true, force: true });
+      await this.initCluster(pgdata);
+      await this.startServer();
+      this.postgresStarted = true;
+    }
   }
 
   /** Start PostgreSQL unless it already answers pg_ctl status. */
@@ -972,4 +1034,16 @@ class MonolithRuntime {
   }
 }
 
-module.exports = { MonolithRuntime, PostgresRecovering, RuntimeFailure, killPid, killTree, portOpen, runCommand, waitFor };
+/** Tighten a seeded template's loopback host lines from trust back to scram-sha-256. */
+function tightenPgHba(pgdata) {
+  const file = path.join(pgdata, "pg_hba.conf");
+  const text = fs.readFileSync(file, "utf8");
+  const tightened = text.replace(
+    /^(\s*host\s+all\s+all\s+(?:127\.0\.0\.1\/32|::1\/128)\s+)trust(\s*(?:#.*)?)$/gm,
+    "$1scram-sha-256$2",
+  );
+  if (tightened === text) throw new Error("the template pg_hba.conf has no loopback trust line to tighten");
+  fs.writeFileSync(file, tightened, "utf8");
+}
+
+module.exports = { MonolithRuntime, PostgresRecovering, RuntimeFailure, killPid, killTree, portOpen, runCommand, tightenPgHba, waitFor };
