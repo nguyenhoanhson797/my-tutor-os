@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from mytutoros.services.session.protocol import TurnRepository
+from mytutoros.services.session.scope import internal_turn_read_scope
 
 from .protocol import RuntimeCoordinator
 from .types import TurnFailureCode, TurnStatus
@@ -40,7 +41,12 @@ class TurnRecoveryService:
         recovered = 0
         for turn_id in turn_ids:
             try:
-                outcome = await self._recover_turn(turn_id)
+                # Leader-only background recovery is the one trusted-internal
+                # reader (census in services/session/scope.py): it runs with
+                # no request identity and acts only on lease-expired ids,
+                # with writes gated by the fencing-token CAS in _recover_turn.
+                with internal_turn_read_scope():
+                    outcome = await self._recover_turn(turn_id)
                 # An expired id can belong to a different user repository.
                 # Do not globally acknowledge it until the leader finds the
                 # repository that owns the turn.

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -69,6 +72,36 @@ def turn_row_may_act(turn: Any) -> bool:
     if not isinstance(turn, dict) or "principal_id" not in turn:
         return True
     return user_may_act_on_principal(str(turn.get("principal_id") or ""))
+
+
+# Trusted-internal marker for turn reads (audit #80 successor, item 426).
+# Census of permitted users: TurnRecoveryService._recover_turn
+# (runtime/coordination/recovery.py) only — leader-only background recovery
+# of lease-expired turns, writes gated by fencing-token CAS. Every other
+# reader keys off an installed principal (request context, or the context
+# copied into the owning execution): app/service entry points, the
+# TurnLifecycle execution/subscribe paths, learning_adapter, mastery
+# choices recovery, and request_preparer. Do not add a caller here without
+# recording why no identity can be installed.
+_internal_turn_reads: ContextVar[bool] = ContextVar("mytutoros_internal_turn_reads", default=False)
+
+
+@contextmanager
+def internal_turn_read_scope() -> Iterator[None]:
+    """Mark turn reads by this task as trusted-internal (unscoped).
+
+    Only the census above may enter. Absent identity alone never grants
+    this: see ``SQLiteSessionStore._turn_read_owner``.
+    """
+    token = _internal_turn_reads.set(True)
+    try:
+        yield
+    finally:
+        _internal_turn_reads.reset(token)
+
+
+def in_internal_turn_read_scope() -> bool:
+    return _internal_turn_reads.get()
 
 
 def pocketbase_scope(url: str) -> StoreScope:
@@ -139,6 +172,8 @@ __all__ = [
     "StoreScope",
     "current_owner_id",
     "current_principal_id",
+    "in_internal_turn_read_scope",
+    "internal_turn_read_scope",
     "pocketbase_scope",
     "store_belongs_to_caller",
     "store_owner_id",
