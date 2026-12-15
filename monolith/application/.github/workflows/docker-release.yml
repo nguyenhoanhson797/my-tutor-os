@@ -1,5 +1,21 @@
 name: Docker Release
 
+# DORMANT - NOT REGISTERED (ruling, item 429): this workflow is vendored from
+# the upstream application source and is deliberately not registered on
+# GitHub Actions. It lives outside the root .github/workflows/ directory, the
+# repo's workflow registry lists only the eight root workflows, and this repo
+# has no releases - so nothing triggers it and nothing may depend on it.
+# Do not move it into the root directory or otherwise register/activate it
+# without an explicit ruling superseding this header. This product's images
+# are built by the root ci.yml "Build release images" job from
+# monolith/deploy/Dockerfile.api + Dockerfile.web (my-tutor-os-prod/* tags);
+# the image named below (ghcr.io/hkuds/deeptutor) is upstream's namespace,
+# which this repo's token cannot write - registering as-is would fail at
+# push on the next published release, after appearing to be the live path.
+# Any future activation must first re-verify the #53 ancestor gate in the
+# build job (K21, PR #471) and necessarily rename/repoint the image - the
+# gate guards publishing only if this file ever becomes the publishing path.
+
 # Triggered when a GitHub Release is published.
 # Builds a multi-platform Docker image and pushes it to GitHub Container Registry (GHCR).
 #

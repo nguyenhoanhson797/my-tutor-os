@@ -73,6 +73,21 @@ def test_ancestor_gate_before_build_push_and_metadata() -> None:
     assert verify_index < build_index, "ancestor gate must run before build/push"
 
 
+def test_workflow_header_records_the_dormant_ruling() -> None:
+    """Item 429: this workflow is vendored upstream and NOT registered.
+
+    The header must keep stating the dormancy ruling so nobody registers or
+    moves the file into root .github/workflows/ believing it is the live
+    publishing path - it publishes ghcr.io/hkuds/deeptutor (upstream's
+    namespace), not this product's images.
+    """
+    text = DOCKER_WORKFLOW.read_text(encoding="utf-8")
+    header = "\n".join(text.splitlines()[:35])
+    assert "DORMANT" in header
+    assert "item 429" in header
+    assert "hkuds/deeptutor" in header
+
+
 def test_latest_tag_is_computed_only_after_the_gate() -> None:
     """`latest` lives in the metadata step; a refused run dies before it."""
     steps = _steps()
