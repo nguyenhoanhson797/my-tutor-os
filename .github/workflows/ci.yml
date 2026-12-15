@@ -124,8 +124,8 @@ jobs:
           total = int(os.environ["SHARD_TOTAL"])
           shard = int(os.environ["SHARD_INDEX"])
           lines = pathlib.Path(os.environ["RUNNER_TEMP"], "platform-nodeids.txt").read_text(encoding="utf-8", errors="ignore").splitlines()
-          nodeids = [ln.strip() for ln in lines if ln.startswith("monolith/application/tests/platform/") and "::" in ln]
-          selected = [n for i, n in enumerate(nodeids) if i % total == shard - 1]
+          nodeids = [ln.strip() for ln in lines if ln.startswith("tests/platform/") and "::" in ln]
+          selected = ["monolith/application/" + n for i, n in enumerate(nodeids) if i % total == shard - 1]
           assert selected, "empty platform shard selection"
           out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "platform-shard.txt"
           out.write_text("\n".join(selected) + "\n", encoding="utf-8")
