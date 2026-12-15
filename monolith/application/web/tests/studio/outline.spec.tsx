@@ -48,17 +48,17 @@ describe("OutlineTree", () => {
       "Delete lesson Intro",
     ]) {
       const button = screen.getByRole("button", { name });
-      expect(button.className).toContain("min-h-10");
-      expect(button.className).toContain("min-w-10");
+      expect(button.className).toContain("min-h-control");
+      expect(button.className).toContain("min-w-control");
       expect(button.className).toContain("lg:min-h-0");
       expect(button.className).toContain("lg:min-w-0");
     }
     for (const name of ["Module 1", "Intro"]) {
       const title = screen.getByRole("button", { name });
-      expect(title.className).toContain("min-h-10");
+      expect(title.className).toContain("min-h-control");
       expect(title.className).toContain("lg:min-h-0");
     }
-    expect(screen.getByRole("button", { name: "Add module" }).className).toContain("min-h-10");
+    expect(screen.getByRole("button", { name: "Add module" }).className).toContain("min-h-control");
   });
 
   it("labels a quiz-only lesson as an assessment", () => {

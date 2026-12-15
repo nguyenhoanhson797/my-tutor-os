@@ -52,7 +52,7 @@ export function LessonOutlinePanel({
 
         <Link
           href={`/learn/courses/${encodeURIComponent(enrollmentId)}`}
-          className="mt-4 inline-flex min-h-10 items-center gap-1.5 px-1 text-sm font-label text-brand-text hover:underline lg:min-h-0"
+          className="mt-4 inline-flex min-h-control items-center gap-1.5 px-1 text-sm font-label text-brand-text hover:underline lg:min-h-0"
         >
           <MapIcon size={15} aria-hidden="true" />
           {t("Course map")}

@@ -258,8 +258,8 @@ describe("lesson player at 1440 and above", () => {
       "href",
       "/learn/courses/e1/lessons/l3",
     );
-    expect(within(outline).getByRole("link", { name: "Course map" })).toHaveClass(
-      "min-h-10",
+    expect(outline.getByRole("link", { name: "Course map" })).toHaveClass(
+      "min-h-control",
       "lg:min-h-0",
     );
   });
@@ -593,7 +593,7 @@ describe("lesson player below 1024", () => {
     for (const key of ["Enter", "Space"] as const) {
       fireEvent.click(screen.getByRole("button", { name: "More actions" }));
       const item = await screen.findByRole("menuitem", { name: "Show lesson outline" });
-      item.focus();
+      act(() => item.focus());
       pressMenuItem(item, key);
 
       await waitFor(() => expect(outlinePanel()).not.toBeNull());
@@ -615,7 +615,7 @@ describe("lesson player below 1024", () => {
     for (const key of ["Enter", "Space"] as const) {
       fireEvent.click(screen.getByRole("button", { name: "More actions" }));
       const item = await screen.findByRole("menuitem", { name: "Show tutor" });
-      item.focus();
+      act(() => item.focus());
       pressMenuItem(item, key);
 
       await waitFor(() => {
@@ -637,7 +637,7 @@ describe("lesson player below 1024", () => {
     for (const key of ["Enter", "Space"] as const) {
       fireEvent.click(screen.getByRole("button", { name: "More actions" }));
       const item = await screen.findByRole("menuitem", { name: "Focus mode" });
-      item.focus();
+      act(() => item.focus());
       pressMenuItem(item, key);
 
       await waitFor(() => {
@@ -651,7 +651,7 @@ describe("lesson player below 1024", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "More actions" }));
       const exit = await screen.findByRole("menuitem", { name: "Exit focus mode" });
-      exit.focus();
+      act(() => exit.focus());
       pressMenuItem(exit, key);
 
       await waitFor(() => {

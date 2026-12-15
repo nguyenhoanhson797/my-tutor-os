@@ -124,7 +124,7 @@ export function OutlineModuleRow({
               aria-label={t("Move module {{title}}", { title: module.title })}
               aria-pressed={grabbed}
               onKeyDown={onHandleKeyDown}
-              className="inline-flex min-h-10 min-w-10 cursor-grab items-center justify-center rounded-control p-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing lg:min-h-0 lg:min-w-0"
+              className="inline-flex min-h-control min-w-control cursor-grab items-center justify-center rounded-control p-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing lg:min-h-0 lg:min-w-0"
             >
               <GripVertical className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -137,7 +137,7 @@ export function OutlineModuleRow({
                   : t("Collapse {{title}}", { title: module.title })
               }
               aria-expanded={!collapsed}
-              className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-control p-1 text-muted-foreground lg:min-h-0 lg:min-w-0"
+              className="inline-flex min-h-control min-w-control items-center justify-center rounded-control p-1 text-muted-foreground lg:min-h-0 lg:min-w-0"
             >
               {collapsed ? (
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -153,7 +153,7 @@ export function OutlineModuleRow({
             <Button
               size="small"
               type="text"
-              className="min-h-10 min-w-10 lg:min-h-0 lg:min-w-0"
+              className="min-h-control min-w-control lg:min-h-0 lg:min-w-0"
               aria-label={t("Add lesson to {{title}}", { title: module.title })}
               icon={<Plus className="h-4 w-4" aria-hidden="true" />}
               disabled={blocked}
@@ -170,7 +170,7 @@ export function OutlineModuleRow({
                 size="small"
                 type="text"
                 danger
-                className="min-h-10 min-w-10 lg:min-h-0 lg:min-w-0"
+                className="min-h-control min-w-control lg:min-h-0 lg:min-w-0"
                 aria-label={t("Delete module {{title}}", { title: module.title })}
                 disabled={blocked}
                 icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
@@ -210,7 +210,7 @@ export function OutlineModuleRow({
               setTitle(module.title);
               setEditing(true);
             }}
-            className="flex min-h-10 w-full items-center text-left text-sm font-strong text-foreground lg:min-h-0"
+            className="flex min-h-control w-full items-center text-left text-sm font-strong text-foreground lg:min-h-0"
           >
             <span className="min-w-0 truncate">{module.title}</span>
           </button>
@@ -340,7 +340,7 @@ export function OutlineLessonRow({
             aria-label={t("Move lesson {{title}}", { title: lesson.title })}
             aria-pressed={grabbed}
             onKeyDown={onHandleKeyDown}
-            className="inline-flex min-h-10 min-w-10 cursor-grab items-center justify-center rounded-control p-0.5 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing lg:min-h-0 lg:min-w-0"
+            className="inline-flex min-h-control min-w-control cursor-grab items-center justify-center rounded-control p-0.5 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing lg:min-h-0 lg:min-w-0"
           >
             <GripVertical className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -369,7 +369,7 @@ export function OutlineLessonRow({
               size="small"
               type="text"
               danger
-              className="min-h-10 min-w-10 lg:min-h-0 lg:min-w-0"
+              className="min-h-control min-w-control lg:min-h-0 lg:min-w-0"
               aria-label={t("Delete lesson {{title}}", { title: lesson.title })}
               disabled={blocked}
               icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
@@ -409,7 +409,7 @@ export function OutlineLessonRow({
               setTitle(lesson.title);
               setEditing(true);
             }}
-            className="flex min-h-10 w-full items-center text-left text-sm lg:min-h-0"
+            className="flex min-h-control w-full items-center text-left text-sm lg:min-h-0"
           >
             <span className="min-w-0 truncate">{lesson.title}</span>
           </button>

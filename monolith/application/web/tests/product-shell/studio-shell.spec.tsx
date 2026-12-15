@@ -1,5 +1,5 @@
 import { App } from "antd";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StudioShell, type StudioShellProps } from "@/features/product-shell/StudioShell";
 
@@ -130,7 +130,7 @@ describe("StudioShell", () => {
     const more = screen.getByRole("button", { name: "More actions" });
     await openMenu();
     const item = screen.getByRole("menuitem", { name: "Show block library" });
-    item.focus();
+    act(() => item.focus());
     fireEvent.click(item);
     expect(onOverflowAction).toHaveBeenCalledWith("toggle-outline");
     expect(document.activeElement).toBe(more);
