@@ -31,7 +31,7 @@ No alerting or monitoring was found in the repo (`dpia-draft.md` section 4). The
 
 | Source | Where | What to look for |
 |---|---|---|
-| Application logs | Container logs (`json-file`, 10 MB x 5, `deploy/compose.prod.yaml`) | Repeated 401/403 on `/api/v1/auth/login`; `challenge_failed` on sign-up; `Refusal` events from the relay |
+| Application logs | Container logs (`json-file`, 10 MB x 5, `monolith/deploy/compose.prod.yaml`) | Repeated 401/403 on `/api/v1/auth/login`; `challenge_failed` on sign-up; `Refusal` events from the relay |
 | Rate-limit counters (Redis, `mt:rl:*`) | Redis (`platform/ratelimit.py`) | Spikes on `login-ip:` or `recovery:` keys |
 | Account lifecycle | `platform_lifecycle_state`, the deletion ledger | Unexpected deletions or ledger entries |
 | Audit tables | `platform_agent_settings_audit`, `platform_catalog_curation_audit`, `platform_moderation_audit` | Settings or curation changes the operator did not make |
@@ -50,7 +50,7 @@ No alerting or monitoring was found in the repo (`dpia-draft.md` section 4). The
 3. **Decide the severity** (section 5).
 4. **Contain.** Choose the step that matches the source:
    - Compromised operator login: revoke sessions (`platform_sessions.revoked_at`), reset the password, and rotate `PLATFORM_SIGNING_KEY` only after counsel and the operator agree the effect on sessions.
-   - Leaked provider key: rotate the key at the provider and in `deploy/.env`; set `PLATFORM_AGENT_ENABLED=false` and restart with `pwsh monolith/runtime/mtos.ps1 restart`, which reloads the API and worker on the checked-out code (`AGENTS.md`). Do not print values from `platform.env`.
+   - Leaked provider key: rotate the key at the provider and in `monolith/deploy/.env`; set `PLATFORM_AGENT_ENABLED=false` and restart with `pwsh monolith/runtime/mtos.ps1 restart`, which reloads the API and worker on the checked-out code (`AGENTS.md`). Do not print values from `platform.env`.
    - Bucket or storage exposure: remove public access at the provider and list affected keys from `platform_assets` and `platform_package_results` (`object_key`).
    - Database exposure: take the affected service offline; keep the database snapshot for evidence.
    - Mail abuse: revoke the install in `RELAY_REVOKED_INSTALLS` (`relay/config.py`), or lower `RELAY_GLOBAL_HOURLY` on the relay host. Do not change `RELAY_PROVIDER` as a containment step: it switches the sending path, not the abuse.

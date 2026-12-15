@@ -142,7 +142,7 @@ Decree 356 Article 6(4) requires that the person be told the data is sensitive w
 1. "We rely on that provider's standard contractual clauses. We do not rely on an adequacy decision for any provider." (Law 91 has neither mechanism. Section 1.2.)
 2. "The AI tutor and agent are switched off in the launch deployment." True in `compose.prod.yaml`. False for `compose.managed.yaml` and the desktop build, which default the agent on. The sentence must be made true for each deployment before it is shown.
 3. "We will respond within the period the law allows." Replace with the periods in section 3.
-4. "Encrypted backups are kept for 30 days." True in `deploy/scripts/backup.sh`. Counsel must confirm the basis (section 3).
+4. "Encrypted backups are kept for 30 days." True in `monolith/deploy/scripts/backup.sh`. Counsel must confirm the basis (section 3).
 5. "Google Cloud ... `us-central1-c` zone." True today. It stops being true after the VPS move, and the page must then be updated.
 6. The effective date is shown with `LEGAL_EFFECTIVE_DATE_CONFIRMED = false`.
 

@@ -7,7 +7,7 @@ title: web app
 description: Next.js application in monolith/application/web: routes, features, shared UI, generated contracts and check gate.
 entity: monolith/application/web/package.json
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # Web app

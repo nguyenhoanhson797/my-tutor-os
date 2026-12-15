@@ -19,3 +19,6 @@ Caddyfile     text eol=lf
 *.timer       text eol=lf
 *.json        text eol=lf
 *.md          text eol=lf
+
+# Archived material is dead and never built or served; keep it byte-for-byte as moved.
+_archive/** -text

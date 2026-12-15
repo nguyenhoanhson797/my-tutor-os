@@ -7,7 +7,7 @@ title: backend API and worker
 description: FastAPI API and background worker, composed from the same backend and shipped in one image.
 entity: monolith/application/mytutoros/app/platform_agent.py
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # Backend API and worker

@@ -10,8 +10,8 @@ Source of truth is the code; this page names it so the checks can be re-run.
 
 | Layer | Control | Where |
 |---|---|---|
-| Compose | `PLATFORM_AGENT_ENABLED: "false"`, hard-coded, not read from `deploy/.env` | `deploy/compose.prod.yaml` |
-| Deploy script | Refuses to treat any form other than the literal `"false"` as off | `deploy/scripts/common.sh` |
+| Compose | `PLATFORM_AGENT_ENABLED: "false"`, hard-coded, not read from `monolith/deploy/.env` | `monolith/deploy/compose.prod.yaml` |
+| Deploy script | Refuses to treat any form other than the literal `"false"` as off | `monolith/deploy/scripts/common.sh` |
 | API surface | `POST /api/v1/agent/tasks` calls `AgentPolicy.require_available()` in the handler — after authentication, before the rate limiter and before any task row — and the worker does the same before any turn. Read routes serve stored rows and never call a provider | `application/mytutoros/platform/agent/router.py` |
 | Worker | `SDKGateway.require_available()` runs before any turn or job | `application/mytutoros/platform/agent/gateway.py` |
 | Memory consolidation | Job refuses when the policy is disabled | `application/mytutoros/platform/agent/consolidation_job.py` |
@@ -74,8 +74,8 @@ capped, so an unpriced start is always refused.
 
 ## 3. Launch gate (agent off) ΓÇö all must hold
 
-- [ ] `deploy/compose.prod.yaml` has exactly one `PLATFORM_AGENT_ENABLED` line and it reads `"false"`.
-- [ ] `deploy/scripts/deploy.sh <tag>` exits 0 on the launch host.
+- [ ] `monolith/deploy/compose.prod.yaml` has exactly one `PLATFORM_AGENT_ENABLED` line and it reads `"false"`.
+- [ ] `monolith/deploy/scripts/deploy.sh <tag>` exits 0 on the launch host.
 - [ ] `GET /api/v1/agent/status` answers `200` with `not_configured`; `POST /api/v1/agent/tasks` answers `503 provider_unavailable`.
 - [ ] `tests/platform/agent/test_limits.py::test_agent_disabled_closes_every_agent_route` passes on the release tag: it sweeps the app's own route table, asserts that no route reaches the provider and that nothing creates a task while the flag is off.
 - [ ] No provider key is present on the host, so a route that somehow missed the gate still cannot spend.

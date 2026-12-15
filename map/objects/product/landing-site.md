@@ -7,7 +7,7 @@ title: landing site
 description: Static pre-release public site at mytutoros.com: landing/index.html, styles, copied brand/fonts and review evidence.
 entity: landing/index.html
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # Landing site

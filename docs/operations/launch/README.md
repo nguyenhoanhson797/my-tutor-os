@@ -18,7 +18,7 @@ Read `../CLOUD_MVP_RUNBOOK.md` first for the server, deploy and go-live checks. 
 ## Fixed decisions this plan is built on
 
 - The AI tutor and agent stay **off** for launch (`PLATFORM_AGENT_ENABLED=false`). No email, page or reply in this plan promises tutoring, chat, auto-grading or generated content.
-- Hosting is one Hetzner 16 GB VM with Docker Compose, deployed from `deploy/compose.prod.yaml`.
+- Hosting is one Hetzner 16 GB VM with Docker Compose, deployed from `monolith/deploy/compose.prod.yaml`.
 - The cohort is **50 invited people in three waves**, not an open sign-up.
 - There is no public catalogue at launch. Courses are reached through personal invites, course invites and share links.
 - The pilot is free, with no service-level agreement. Support is best effort within the targets in `SUPPORT_TRIAGE.md`.

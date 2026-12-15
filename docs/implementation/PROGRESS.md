@@ -100,8 +100,8 @@ Backend (`application/deeptutor/platform`), closed:
 - Gates pass: whole-tree `ruff check .` and `ruff format --check .` exit 0. lint-imports and check_architecture.py exit 0. Affected test set 100 passed.
 - Config: `config.py` (92 lines) and `app.py` (192 lines) are untracked. Their ownership is recorded here, not in git.
 
-Deploy (`deploy/`), closed except as noted:
-- Images built for API, web, and MinIO (IDs in `deploy/IMAGES.md`).
+Deploy (`monolith/deploy/`), closed except as noted:
+- Images built for API, web, and MinIO (IDs in `monolith/deploy/IMAGES.md`).
 - Compose and Caddy: only Caddy publishes host ports. Product-only routes verified through Caddy.
 - Clean-state rehearsal (rehearsal-4) passes. Backup and restore pass on a clean-run backup set.
 - Backup gate closed on nine consecutive passing prune runs. The original `rclone rmdirs` failure has no root cause. If it recurs, the gate reopens (runbook section 11).

@@ -7,7 +7,7 @@ title: pre-merge gate
 description: Local check-pr gate that tests a PR head in an isolated worktree and writes a PASS/FAIL/TIMEOUT summary.
 entity: monolith/runtime/check-pr.ps1
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # Pre-merge gate

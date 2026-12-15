@@ -7,7 +7,7 @@ title: desktop app
 description: Windows Electron shell that runs the monolith locally with its own ports, data home and updater.
 entity: desktop/package.json
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # Desktop app

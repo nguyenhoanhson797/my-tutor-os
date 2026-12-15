@@ -6,7 +6,7 @@ description: Learner or builder request becomes an agent task, runs through the 
 consumes: ["../objects/product/platform-agent.md", "../objects/product/backend-api-worker.md", "../objects/product/web-app.md"]
 produces: ["../objects/product/platform-agent.md"]
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # agent-turn

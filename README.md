@@ -51,8 +51,8 @@ agent is part of the monolith backend, not the root `agent/` folder (see
   They are **deleted from this checkout**; their separate GitHub repositories remain. Nothing in
   the product imports them, and the hub `.gitignore` still lists them so a stray copy from an old
   clone can never be committed here. New work does not go there.
-- `deploy/` is legacy for the same reason: self-host and device-runtime files for those three
-  child repos. The monolith deploys from `monolith/deploy/`; nothing in `deploy/` is used.
+- Legacy root `deploy/` was self-host and device-runtime files for those three child repos; it is
+  archived at `_archive/deploy/` and not used. The monolith deploys from `monolith/deploy/`.
 - `desktop/` is the Windows desktop app for the monolith (see [`desktop/README.md`](desktop/README.md)):
   it runs the monolith on this machine with its own ports and database, and updates itself from
   the public releases feed.

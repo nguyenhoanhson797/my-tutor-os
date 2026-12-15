@@ -33,8 +33,8 @@ Each row is a flow from `data-map.md` section 6 (outbound calls) and sections 1-
 | # | Flow | Personal data | Destination | Trigger | Status today |
 |---|---|---|---|---|---|
 | T1 | PostgreSQL, Redis, object storage, staged uploads, `platform_*` tables | Every account, learning, memory and asset record | Google Cloud `us-central1-c` (`LEGAL_HOSTING_REGION`) | (a) | **Triggered.** Legal copy says this openly (`legal-content.ts`, "Where it lives") |
-| T2 | Encrypted backups | Full PostgreSQL dump and object-storage tar, `age`-encrypted | `BACKUP_RCLONE_REMOTE`; the remote is set in `deploy/.env`, not in the repo | (a) if the remote is abroad | **OPEN**: remote location not verified |
-| T3 | Transactional mail (verification, recovery) | Recipient address, single-use token | Brevo SMTP (`smtp-relay.brevo.com`, named in legal copy); cloud SMTP host set in `deploy/.env` | (b) | **Triggered** in the cloud profile |
+| T2 | Encrypted backups | Full PostgreSQL dump and object-storage tar, `age`-encrypted | `BACKUP_RCLONE_REMOTE`; the remote is set in `monolith/deploy/.env`, not in the repo | (a) if the remote is abroad | **OPEN**: remote location not verified |
+| T3 | Transactional mail (verification, recovery) | Recipient address, single-use token | Brevo SMTP (`smtp-relay.brevo.com`, named in legal copy); cloud SMTP host set in `monolith/deploy/.env` | (b) | **Triggered** in the cloud profile |
 | T4 | Mail relay for desktop installs | Recipient address, token, `base_url` | Relay host (Fly.io, Cloud Run or Hetzner per `docs/operations/MAIL_RELAY.md`; **none chosen**), then Brevo | (a) or (b) | **Triggered** whenever a desktop ships `config/mail-relay.json`, and the relay host is abroad under every option in the doc |
 | T5 | Cloudflare Turnstile at sign-up | Turnstile token, client IP (`remoteip`), server secret | `challenges.cloudflare.com` (`platform/challenge.py`) | (b) | **Triggered** when `PLATFORM_SIGNUP_CHALLENGE=turnstile`, which is the default in `compose.managed.yaml` and in the free profile |
 | T6 | Google sign-in | Authorisation code, PKCE verifier; receives `sub`, `email`, `name` | `accounts.google.com` (`platform/identity/google.py`) | (b) | **Triggered** when the Google client is configured. Required in `compose.managed.yaml` (`:?`) |
@@ -91,7 +91,7 @@ The removal has to cover every trigger that applies. Removing only the items nam
 A removal counts only when each item is checked with evidence, not by intention:
 
 - [ ] Vietnamese VPS provider confirms in writing that the server is physically in Viet Nam, and names the data centre.
-- [ ] `deploy/.env` in the production VPS points to Vietnamese endpoints only. Check with a list of hostnames, not with values (`AGENTS.md`: never print values from `platform.env`).
+- [ ] `monolith/deploy/.env` in the production VPS points to Vietnamese endpoints only. Check with a list of hostnames, not with values (`AGENTS.md`: never print values from `platform.env`).
 - [ ] Backup remote is in Viet Nam, confirmed in writing by the provider.
 - [ ] Mail provider and relay host are in Viet Nam, confirmed in writing.
 - [ ] Turnstile is off, or replaced by a Vietnamese challenge.

@@ -7,7 +7,7 @@ title: monolith/application
 description: Product workspace: FastAPI backend, agent, worker, CLI, Next.js web, migrations and tests.
 entity: monolith/application/pyproject.toml
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # monolith/application
@@ -38,7 +38,7 @@ Citations: `monolith/application/pyproject.toml:9`, `monolith/application/pyproj
 ## If you change this
 
 - **Hits:** `web/contracts/` regeneration when backend wire contracts change; Alembic single-head check for `platform_migrations/`; `monolith/deploy/Dockerfile.api` COPY list and desktop `APP_PATHS` if package roots change; `agent/tools/manifest.py` + generated `agent/MANIFEST.md` for agent-related paths; CI lint/pytest paths and `check-pr` path classification; packaging tests.
-- **Does not hit:** root `map/` cards unless a noun's source path or waterfall changes; `landing/`; `monolith/relay/`; legacy root `deploy/`.
+- **Does not hit:** root `map/` cards unless a noun's source path or waterfall changes; `landing/`; `monolith/relay/`; archived `_archive/deploy/`.
 
 ## Surfaces
 

@@ -35,7 +35,7 @@ and hashes, remove original; never delete). `links.py` skips `_archive/`.
 | `agent/` at repo root | live (exam/map) | Entry map for the agent exam: README + generated `MANIFEST.md` + manifest/export tools. Not a copy of agent code. |
 | `monolith/application/mytutoros/agents/` | leftover | Older capability-agent pipelines; platform agent does not use them; listed as legacy in the agent manifest. |
 | `monolith/deploy/` | live | Production deploy stack used by `ci.yml` images job and `deploy-checks.yml`. |
-| `deploy/` at repo root | leftover / ghost (Dead role) | Legacy self-host/device runtime for the absent three-service child repos; README says unused by the monolith; still referenced by `agent/tools/manifest.py` and some docs. Archived in a later, separate PR. |
+| `deploy/` at repo root | ghost (archived) | Legacy self-host/device runtime for the absent three-service child repos; moved to `_archive/deploy/`; README says unused by the monolith; no live referrers. |
 | `landing/` | live product | Static public site served by Caddy in `monolith/deploy/compose.prod.yaml` and `compose.market.yaml`. |
 | `docs/landing/` | live evidence | Review screenshots; not the site; referenced by `check-pr-decisions.tests.ps1`. |
 | `docs/design/` | live reference + images | Design notes, mockups, old screenshots (older blue theme). |
@@ -63,11 +63,11 @@ and hashes, remove original; never delete). `links.py` skips `_archive/`.
   test guard.
 - Generated indexes are never hand-edited: `agent/MANIFEST.md`, web generated contracts/tokens,
   and `map/objects/*/_index.md` (only via `index.py`).
-- `links.py` and `index.py` live in `map/_tools/` (copied from icm-architect, MIT), not at
-  workspace root. `links.py` skips `_archive`, `_templates`, `raw`, `node_modules` and
-  dot-folders, and ignores Markdown links that sit inside inline code spans (a local fix with
-  a comment, so examples like `[link](url)` do not fail the walk); real links that contain a
-  code span in their link text are still checked.
+- `links.py` and `index.py` live in `map/_tools/` (copied from RinDig/icm-architect, MIT; see
+  `map/_tools/LICENSE`), not at workspace root. `links.py` skips `_archive`, `_templates`, `raw`,
+  `node_modules` and dot-folders, and ignores Markdown links that sit inside inline code spans
+  (a local fix with a comment, so examples like `[link](url)` do not fail the walk); real links
+  that contain a code span in their link text are still checked.
 
 ## Check (run from repository root)
 

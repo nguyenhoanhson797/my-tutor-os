@@ -7,7 +7,7 @@ title: mail relay
 description: Standalone FastAPI mail relay in monolith/relay sending fixed identity templates through Brevo.
 entity: monolith/relay/relay/app.py
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # Mail relay

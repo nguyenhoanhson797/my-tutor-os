@@ -183,7 +183,7 @@ instant is absent from the backup.
 
 Named deliberately; each one is a real hole in a restore, not a footnote.
 
-1. **`deploy/.env`, including `PLATFORM_AGENT_KEY_ENCRYPTION_KEY`.** The database stores
+1. **`monolith/deploy/.env`, including `PLATFORM_AGENT_KEY_ENCRYPTION_KEY`.** The database stores
    BYOK provider keys sealed with this key. A restore without the same key brings rows
    back as ciphertext nobody can open. `PLATFORM_SIGNING_KEY` matters the same way for
    anything signed with it. The backup covers data, not the secret material needed to
