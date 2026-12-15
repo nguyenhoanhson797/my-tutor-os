@@ -2,29 +2,25 @@
 
 The product is `monolith/application/`: a FastAPI API, an AI agent, a background worker and
 a Next.js web app, run together on a developer machine with one command. Every change lands
-there. The other top-level folders are tooling, docs, legacy code and history.
+there. The other top-level folders are tooling, docs, legacy code and history. Start at
+[`AGENTS.md`](AGENTS.md) for routing; the [system map](map/AGENTS.md) says what each noun is
+and what a change hits.
 
-## What is what
+## Where things live
 
-```text
-my-tutor-os/
-├─ monolith/             # THE PRODUCT
-│  ├─ application/       # the code we build, test and demo
-│  │  ├─ mytutoros/      #   Python backend: API, worker, agent
-│  │  │  ├─ app/         #     composition root (platform_agent.py is the API/worker entry)
-│  │  │  └─ platform/    #     domain code: courses, paths, mastery, jobs, ...
-│  │  │     └─ agent/    #     the agent (see "Where the agent lives")
-│  │  ├─ web/            #   Next.js web app
-│  │  └─ platform_migrations/  # Alembic migrations (PostgreSQL)
-│  ├─ runtime/           # local run tooling: mtos.ps1 and the Start-*.ps1 helpers
-│  └─ deploy/            # Compose stack, Caddy and deploy scripts
-├─ agent/                # the product agent's manifest, export tooling and tests (see agent/README.md)
-├─ docs/                 # blueprint, contracts, operations, design, reference
-├─ desktop/              # Windows desktop app for the monolith (self-updating; see desktop/README.md)
-├─ deploy/               # LEGACY: self-host and device-runtime files for the three child repos that left this checkout; nothing here is used by the monolith
-├─ landing/              # static HTML site
-└─ .github/              # CI workflows
-```
+| Path | What it is |
+|---|---|
+| `monolith/application/` | THE PRODUCT: Python backend (API, worker, agent), Next.js web, migrations, tests ([contract](monolith/application/CONTEXT.md)) |
+| `monolith/runtime/` | local run tooling and the pre-merge gate ([contract](monolith/runtime/CONTEXT.md)) |
+| `monolith/deploy/` | production Compose stack, Caddy, Dockerfiles and deploy scripts ([contract](monolith/deploy/CONTEXT.md)) |
+| `monolith/relay/` | standalone mail relay service ([contract](monolith/relay/CONTEXT.md)) |
+| `desktop/` | Windows desktop app for the monolith ([contract](desktop/CONTEXT.md)) |
+| `agent/` | agent exam/map folder: README, generated manifest, export tools ([contract](agent/CONTEXT.md)) |
+| `docs/` | blueprint, contracts, operations, design, reference, evidence ([contract](docs/CONTEXT.md)) |
+| `landing/` | static public landing site ([contract](landing/CONTEXT.md)) |
+| `.github/` | CI workflows and audit allowlists ([contract](.github/CONTEXT.md)) |
+| `map/` | system map: objects, processes, effects ([map/AGENTS.md](map/AGENTS.md)) |
+| `_archive/` | archived dead material, kept for history, never built ([record](_archive/README.md)) |
 
 ## Run it
 
@@ -35,28 +31,19 @@ pwsh monolith/runtime/mtos.ps1 restart   # reload only the API and worker on the
 pwsh monolith/runtime/mtos.ps1 stop
 ```
 
-Run `restart` after pulling backend changes: `start` leaves running processes alone and
-would keep serving the old code. Do not start the API, worker or web by hand. The worker
-needs the agent gateway and the web needs `--webpack`; `mtos` does both. First-time setup,
-ports, `platform.env` and logs are in [`monolith/runtime/README.md`](monolith/runtime/README.md).
-The app is at `http://127.0.0.1:53000`; the provider key for the agent is saved in
-Settings -> AI agent, not in `platform.env`.
+Run `restart` after pulling backend changes: `start` leaves running processes alone and would
+keep serving the old code. Do not start the API, worker or web by hand. The app is at
+`http://127.0.0.1:53000`; the provider key for the agent is saved in Settings -> AI & Models,
+not in `platform.env`. First-time setup, ports, `platform.env` and logs are in
+[`monolith/runtime/README.md`](monolith/runtime/README.md).
 
 ## Contributing
 
 Branch from `main`, keep one concern per commit, and open a pull request. The checks in
-`.github/workflows/ci.yml` run on every pull request and must pass before a change merges.
-[`AGENTS.md`](AGENTS.md) has the details: what each check runs, conventions, and what never
-goes into the repository.
-
-## Where the agent lives
-
-The agent is part of the monolith backend, in
-[`monolith/application/mytutoros/platform/agent/`](monolith/application/mytutoros/platform/agent/):
-the gateway, the turn loop, modes and policy, tools, run limits and provider settings, plus
-the LangGraph and (opt-in) deepagents runners. The API and the worker are composed in
-`monolith/application/mytutoros/app/platform_agent.py`. The web side of the agent is under
-`monolith/application/web/features/` (for example `tutor/` and `settings/`).
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) run on every pull request and must pass
+before a change merges. [`AGENTS.md`](AGENTS.md) routes to each area contract; the product
+agent is part of the monolith backend, not the root `agent/` folder (see
+[`map/CONTEXT.md`](map/CONTEXT.md) for colliding names).
 
 ## Legacy and history
 
@@ -68,7 +55,7 @@ the LangGraph and (opt-in) deepagents runners. The API and the worker are compos
   child repos. The monolith deploys from `monolith/deploy/`; nothing in `deploy/` is used.
 - `desktop/` is the Windows desktop app for the monolith (see [`desktop/README.md`](desktop/README.md)):
   it runs the monolith on this machine with its own ports and database, and updates itself from
-  the public releases feed. The old Electron build that bundled the legacy child repos was replaced.
+  the public releases feed.
 
 ## Licence and upstream
 
@@ -115,6 +102,7 @@ build.
 
 - Release path: [`docs/blueprint/18_ROADMAP_TO_REAL_USERS.md`](docs/blueprint/18_ROADMAP_TO_REAL_USERS.md)
 - Product thesis: [`docs/blueprint/PROJECT_CHARTER.md`](docs/blueprint/PROJECT_CHARTER.md)
+- System map: [`map/AGENTS.md`](map/AGENTS.md); shelf index: [`docs/CONTEXT.md`](docs/CONTEXT.md)
 - CI runs on every pull request and on manual dispatch. Merging, tagging and deploying
   remain human decisions.
 

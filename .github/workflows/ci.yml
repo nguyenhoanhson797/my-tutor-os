@@ -88,6 +88,12 @@ jobs:
       - name: Agent manifest matches git ls-files
         run: python -m pytest -q agent/tests/test_manifest.py
 
+      - name: Map links and generated indexes
+        run: |
+          python -I map/_tools/links.py .
+          python -I map/_tools/index.py map/objects/product map/objects/domain map/objects/operations map/objects/docs
+          git diff --exit-code -- map/objects
+
       - name: Create runtime state files
         run: |
           mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
