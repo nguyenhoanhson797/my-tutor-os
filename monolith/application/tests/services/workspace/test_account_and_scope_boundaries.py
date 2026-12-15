@@ -18,6 +18,7 @@ async def test_cron_reminder_runs_in_the_workspace_it_was_scheduled_from(account
     from mytutoros.core.stream import StreamEvent, StreamEventType
     from mytutoros.multi_user import paths
     from mytutoros.multi_user.context import get_current_user
+    from mytutoros.multi_user.models import LOCAL_ADMIN_ID
     from mytutoros.runtime import turn_engine
     from mytutoros.services.cron import executor
     from mytutoros.services.cron.service import CronJob, CronOwner, CronSchedule
@@ -40,7 +41,12 @@ async def test_cron_reminder_runs_in_the_workspace_it_was_scheduled_from(account
         name="Study",
         message="Study vectors",
         schedule=CronSchedule(kind="every", every_seconds=3600),
-        owner=CronOwner(kind="chat", session_id=session["id"], workspace_id=target),
+        owner=CronOwner(
+            kind="chat",
+            user_id=LOCAL_ADMIN_ID,
+            session_id=session["id"],
+            workspace_id=target,
+        ),
     )
     assert await executor._execute_chat_job(job) == ("ok", None)
     with workspace_context(target):

@@ -409,15 +409,8 @@ jobs:
         # Own invocation so the job log carries the executed count separately.
         # --dist loadfile matches the nightly whole-tree conditions this
         # subset was measured under.
-        # One exclusion, named here not hidden: test_cron_reminder_* fails
-        # pre-existing (nightly 49354776030 and this job's first trials:
-        # "workspace no longer exists"); the nightly still runs it
-        # report-only. Remove this exclusion when it passes nightly; the fix
-        # belongs to the cron/workspace owner, not to this routing change.
-        # (-k by test name: a --deselect nodeid matched nothing under xdist
-        # in trial 2, same count out; the keyword filter is exact here.)
         run: |
-          pytest -q -n auto --dist loadfile monolith/application/tests/services/partners monolith/application/tests/services/workspace -k 'not test_cron_reminder_runs_in_the_workspace_it_was_scheduled_from'
+          pytest -q -n auto --dist loadfile monolith/application/tests/services/partners monolith/application/tests/services/workspace
 
   # Bounded Windows Python lane (item 403): the ubuntu jobs above collect the
   # win32 arms in these two files and SKIP them, so Windows-only security
