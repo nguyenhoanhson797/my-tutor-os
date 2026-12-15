@@ -15,7 +15,7 @@ from mytutoros.platform.courses.models import CourseDraft, CourseRelease
 from mytutoros.platform.database import session_scope
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import Membership, User, utcnow
-from mytutoros.platform.identity.service import actor_for_user
+from mytutoros.platform.identity.service import actor_for_user, actor_resolution_cache
 from mytutoros.platform.jobs.dispatcher import REVOKED_CODES, AuthorizationRevoked, PhasedJobHandler
 from mytutoros.platform.jobs.models import Job
 from mytutoros.platform.jobs.service import cancel_job, enqueue_job, get_job, heartbeat_job
@@ -247,13 +247,23 @@ def _lock_for_write(session, lease):
     raise PlatformError("conflict", "Authorization changed while the write was locking")
 
 
-def owned(session, actor, task_id):
-    actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
-    row = session.info.get("agent_pending", {}).get(task_id) or session.get(AgentTask, task_id)
-    if not row or row.tenant_id != actor.tenant_id or row.user_id != actor.user_id:
-        raise PlatformError("not_found")
-    AgentContextAdapter().build(session, actor, row.task_type, row.inputs)
-    return row
+def owned(session, actor, task_id, *, check_access=True):
+    """The caller's own task row, after a fresh membership and ownership check.
+
+    Read paths (get/cancel/view, events, stream, job resolution) do not need the task's
+    built context, so they use the lightweight access check (``check_access=True``): fresh
+    actor resolution, task tenant/user ownership, and the task type's input and resource
+    authorization. The worker's load path calls its own full ``Adapter.build`` before a run;
+    it passes ``check_access=False`` here only to skip a duplicate access pass.
+    """
+    with actor_resolution_cache(session):
+        actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
+        row = session.info.get("agent_pending", {}).get(task_id) or session.get(AgentTask, task_id)
+        if not row or row.tenant_id != actor.tenant_id or row.user_id != actor.user_id:
+            raise PlatformError("not_found")
+        if check_access:
+            AgentContextAdapter().check_access(session, actor, row.task_type, row.inputs)
+        return row
 
 
 def resolve_task(session, actor, task_id):
@@ -565,7 +575,9 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
                 f"{name.capitalize()} is longer than this workspace allows",
                 details={"fields": {name: "too_long"}, "limit": int(getattr(limits, field))},
             )
-    AgentContextAdapter().build(session, actor, task_type, inputs, limits=limits)
+    # Validation only: authorize the inputs and resources now, then the worker's load builds
+    # the context fresh, so a setting or course change while queued is honored.
+    AgentContextAdapter().check_access(session, actor, task_type, inputs, limits=limits)
     # Which layer pays decides whether the platform probe is needed; a BYOK member must be able
     # to start while the platform key is absent or unhealthy. Test gateways keep the old gate.
     startable = getattr(gateway, "require_startable", None)
@@ -752,7 +764,7 @@ class AgentTaskHandler(PhasedJobHandler):
         self.scanner = scanner
         self.deletion_ledger = deletion_ledger
 
-    def _task(self, session, lease):
+    def _task(self, session, lease, *, check_access=True):
         if self.deletion_ledger is None:
             raise RuntimeError("Agent worker requires external deletion authority")
         self.deletion_ledger.require_ready()
@@ -766,12 +778,13 @@ class AgentTaskHandler(PhasedJobHandler):
             or row.inputs != lease.payload["inputs"]
         ):
             raise PlatformError("integrity_error", "Agent task does not match its job")
-        return owned(session, lease.actor, row.id)
+        return owned(session, lease.actor, row.id, check_access=check_access)
 
     def load(self, session, lease):
         scope = JobScope()
         tag(session, scope)
-        row = self._task(session, lease)
+        row = self._task(session, lease, check_access=False)
+        # The one full build of the turn, and the revocation gate before the run starts.
         context, _ = AgentContextAdapter().build(session, lease.actor, row.task_type, row.inputs)
         # Every run, whatever its mode or engine, starts knowing what this learner said about
         # themselves: their own rows only, read-only, within a fixed size.

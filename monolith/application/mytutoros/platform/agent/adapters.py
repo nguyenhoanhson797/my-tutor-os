@@ -4,7 +4,7 @@ from pathlib import Path
 from uuid import UUID
 
 from mytutoros.platform.errors import PlatformError
-from mytutoros.platform.identity.service import actor_for_user
+from mytutoros.platform.identity.service import actor_for_user, actor_resolution_cache
 
 from .conversations import conversation_messages, lesson_conversation_id
 from .policy import TaskInputs
@@ -242,8 +242,8 @@ def _home_context(session, actor, inputs, limits=None):
     """
     from sqlalchemy import select
 
+    from mytutoros.platform.courses.service import reader_releases
     from mytutoros.platform.learning.models import Enrollment
-    from mytutoros.platform.learning.service import _release
     from mytutoros.platform.memory.service import personalization_on, recall_facts
     from mytutoros.platform.planner.models import Goal, LearningProfile
 
@@ -259,14 +259,15 @@ def _home_context(session, actor, inputs, limits=None):
         .order_by(Enrollment.created_at.desc())
         .limit(_HOME_SCAN_LIMIT)
     ).all()
+    # One release fetch and one authorization pass for the batch. A withdrawn release is in
+    # ``unreadable`` and is skipped, so it never blocks the home context or an old home task.
+    releases, _unreadable = reader_releases(session, actor, [row.release_id for row in rows])
     enrollments, lessons = [], []
     for row in rows:
         if len(enrollments) == _HOME_LIST_LIMIT:
             break
-        try:
-            release = _release(session, actor, row.release_id)
-        except PlatformError:
-            # A withdrawn release must not block the home context or an old home task.
+        release = releases.get(row.release_id)
+        if release is None:
             continue
         current = _home_current_lesson(row, _reader_lessons(release))
         title = _clip(current["title"], _HOME_TITLE_CHARS) if current else None
@@ -458,7 +459,126 @@ def _fit_lesson_context(context, limit=None):
 
 
 class AgentContextAdapter:
+    def check_access(self, session, actor, task_type, inputs, limits=None):
+        """Validate and authorize one task's inputs and resources without building context.
+
+        Used by ``start_task`` and the read paths behind ``owned()``. The worker's ``load`` path
+        still calls :meth:`build`, so a run is gated by the full build before it starts.
+        """
+        with actor_resolution_cache(session):
+            actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
+            inputs = TaskInputs.model_validate(inputs)
+            if inputs.turn and task_type != "learner_chat":
+                raise PlatformError("validation_error", "Only a lesson chat has a turn kind")
+            self._check_branch(session, actor, task_type, inputs)
+            return inputs
+
+    def _check_branch(self, session, actor, task_type, inputs):
+        lesson = None
+        lesson_list = None
+        if task_type == "tutor":
+            _require(inputs.prompt, "A prompt is required")
+            if not inputs.enrollment_id or not inputs.lesson_id or inputs.course_id:
+                raise PlatformError("validation_error", "Choose an enrolled lesson")
+            from mytutoros.platform.learning.service import _enrollment, _lesson
+
+            row = _enrollment(session, actor, inputs.enrollment_id)
+            lesson = _lesson(session, actor, row, inputs.lesson_id)
+        elif task_type in {"outline", "draft_blocks"}:
+            _require(inputs.prompt, "A prompt is required")
+            if not inputs.course_id or inputs.enrollment_id:
+                raise PlatformError("validation_error", "Choose an editable course")
+            from mytutoros.platform.content.registry import learner_projection
+            from mytutoros.platform.courses.service import get_draft
+
+            draft = get_draft(session, actor, inputs.course_id)
+            lessons = [
+                {
+                    "id": x["id"],
+                    "title": x["title"],
+                    "blocks": learner_projection(x["blocks"]),
+                }
+                for module in draft["modules"]
+                for x in module["lessons"]
+            ]
+            if inputs.lesson_id:
+                lessons = [x for x in lessons if UUID(x["id"]) == inputs.lesson_id]
+                if not lessons:
+                    raise PlatformError("not_found")
+            lesson_list = lessons
+        elif task_type == "builder_chat":
+            _require(inputs.course_id, "Choose an editable course")
+            _require(inputs.message, "A message is required")
+            if inputs.enrollment_id:
+                raise PlatformError("validation_error", "Choose an editable course")
+            from mytutoros.platform.courses.service import get_draft
+
+            get_draft(session, actor, inputs.course_id)
+        elif task_type in {"assist_block", "assist_explain"}:
+            _require(inputs.course_id, "Choose an editable course")
+            _require(inputs.block_id, "Choose a block")
+            if inputs.enrollment_id:
+                raise PlatformError("validation_error", "Choose an editable course")
+            if task_type == "assist_block" and not inputs.action:
+                raise PlatformError("validation_error", "Choose an action")
+            from mytutoros.platform.courses.service import get_draft
+
+            draft = get_draft(session, actor, inputs.course_id)
+            _module, _lesson_row, block = _find_block(draft, inputs.block_id)
+            if block is None:
+                raise PlatformError("not_found")
+        elif task_type == "assist_quiz":
+            _require(inputs.course_id, "Choose an editable course")
+            _require(inputs.lesson_id, "Choose a lesson")
+            if inputs.enrollment_id:
+                raise PlatformError("validation_error", "Choose an editable course")
+            from mytutoros.platform.courses.service import get_draft
+
+            draft = get_draft(session, actor, inputs.course_id)
+            _module, lesson_row = _find_lesson(draft, inputs.lesson_id)
+            if lesson_row is None:
+                raise PlatformError("not_found")
+        elif task_type == "learner_chat":
+            _require(inputs.enrollment_id, "Choose an enrollment")
+            _require(inputs.message, "A message is required")
+            row, release, lesson = _learner_context(session, actor, inputs)
+            if inputs.turn == "adapt":
+                _adapt_focus(session, row, lesson, inputs)
+        elif task_type == "recommend":
+            if inputs.enrollment_id:
+                from mytutoros.platform.learning.service import _enrollment
+
+                _enrollment(session, actor, inputs.enrollment_id)
+        elif task_type == "home_chat":
+            _require(inputs.message, "A message is required")
+            _require(inputs.conversation_id, "A conversation is required")
+            if inputs.course_id:
+                raise PlatformError("validation_error", "Home chat takes no course")
+        elif task_type == "course_build":
+            _require(inputs.course_id, "Choose a course")
+            from mytutoros.platform.courses.service import authorize_course_action
+
+            authorize_course_action(session, actor, inputs.course_id, "course.edit")
+        else:
+            raise PlatformError("validation_error")
+        if inputs.block_ids:
+            found = set()
+            if task_type in {"tutor", "learner_chat"} and lesson is not None:
+                found = {UUID(str(block["id"])) for block in lesson["blocks"]}
+            elif task_type in {"outline", "draft_blocks"}:
+                found = {
+                    UUID(str(block["id"])) for item in lesson_list or [] for block in item["blocks"]
+                }
+            if task_type in {"tutor", "learner_chat", "outline", "draft_blocks"} and not (
+                set(inputs.block_ids) <= found
+            ):
+                raise PlatformError("not_found")
+
     def build(self, session, actor, task_type, inputs, limits=None):
+        with actor_resolution_cache(session):
+            return self._build(session, actor, task_type, inputs, limits)
+
+    def _build(self, session, actor, task_type, inputs, limits=None):
         actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
         inputs = TaskInputs.model_validate(inputs)
         if inputs.turn and task_type != "learner_chat":

@@ -6,13 +6,14 @@ answer key. A withdrawn release is skipped, so an old home task still reads.
 """
 
 import asyncio
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 import json
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from mytutoros.platform.agent import adapters, tasks
 from mytutoros.platform.agent.conversations import conversation_messages
@@ -77,6 +78,21 @@ def _enroll_in_new_course(session, actor, markdown_chars, title=None, lesson_tit
     draft = courses.create_course(session, actor, outline)
     release = courses.publish_course(session, actor, UUID(draft["id"]), 1)
     return UUID(learning.enroll(session, actor, release.id, f"enroll-{uuid4()}")["id"])
+
+
+@contextmanager
+def _statements_on(session):
+    seen = []
+    engine = session.get_bind().engine
+
+    def record(_conn, _cursor, statement, _parameters, _context, _executemany):
+        seen.append(" ".join(statement.split()))
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
 
 
 def _keys(value):
@@ -208,16 +224,16 @@ def test_home_context_skips_withdrawn_release(planner_db, monkeypatch):
         f"home-{uuid4()}",
         _Gateway(),
     )
-    # Withdrawal is simulated at the learning service boundary: the release can no longer
-    # be read for this enrollment. A real release cannot be deleted under its enrollment.
-    read_release = learning._release
+    # Withdrawal is simulated at the courses boundary: the release can no longer be
+    # authorized for this enrollment. A real release cannot be deleted under its enrollment.
+    authorize_release = courses._authorize
 
-    def withdrawn(session_, actor_, release):
-        if release == release_id:
+    def withdrawn(session_, actor_, action, record, kind):
+        if record.id == release_id:
             raise PlatformError("not_found")
-        return read_release(session_, actor_, release)
+        return authorize_release(session_, actor_, action, record, kind)
 
-    monkeypatch.setattr(learning, "_release", withdrawn)
+    monkeypatch.setattr(courses, "_authorize", withdrawn)
 
     context, _ = adapters.AgentContextAdapter().build(
         session,
@@ -229,6 +245,38 @@ def test_home_context_skips_withdrawn_release(planner_db, monkeypatch):
     assert context["lessons"] == []
     # The earlier home task still reads, as GET /agent/tasks/{id} does.
     assert tasks.get_task(session, actor, UUID(view["id"]))["id"] == view["id"]
+
+
+def test_home_build_uses_bounded_sql_and_start_does_not_build(planner_db, monkeypatch):
+    session, actor, *_ = _setup(planner_db)
+    for _ in range(2):
+        _enroll_in_new_course(session, actor, markdown_chars=50)
+    inputs = {"message": "What next?", "conversation_id": str(uuid4())}
+
+    builds, checks = [], []
+    real_build = adapters.AgentContextAdapter.build
+    real_check = adapters.AgentContextAdapter.check_access
+
+    def counted_build(self, *args, **kwargs):
+        builds.append(args[2])
+        return real_build(self, *args, **kwargs)
+
+    def counted_check(self, *args, **kwargs):
+        checks.append(args[2])
+        return real_check(self, *args, **kwargs)
+
+    monkeypatch.setattr(adapters.AgentContextAdapter, "build", counted_build)
+    monkeypatch.setattr(adapters.AgentContextAdapter, "check_access", counted_check)
+    tasks.start_task(session, actor, "home_chat", inputs, f"home-{uuid4()}", _Gateway())
+    # start_task validates and authorizes without building the context.
+    assert builds == [] and checks == ["home_chat"]
+
+    with _statements_on(session) as seen:
+        context, _ = adapters.AgentContextAdapter().build(session, actor, "home_chat", inputs)
+    assert len(context["enrollments"]) == 3
+    assert len(seen) <= 12, seen
+    release_reads = [item for item in seen if "FROM platform_course_releases" in item]
+    assert len(release_reads) == 1, seen
 
 
 def test_home_context_fits_cap(planner_db):
