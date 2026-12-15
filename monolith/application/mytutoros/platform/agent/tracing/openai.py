@@ -23,6 +23,7 @@ accounting path; the callback is called after the generation closes and its fail
 so a broken log write cannot fail a turn.
 """
 
+import inspect
 import time
 from typing import Any
 
@@ -192,6 +193,29 @@ class _TracedCompletions:
                 },
             )
             raise
+        if not (hasattr(stream, "__aiter__") or hasattr(stream, "__anext__")):
+            # An adapter that ignored ``stream=True`` and returned a plain response: record the
+            # generation now and hand the response through unchanged for the caller's fallback.
+            counts = _usage(stream)
+            cost_usd = _priced(self._cost, counts)
+            generation.update(
+                output=_output_text(stream),
+                usage=counts,
+                cost_usd=cost_usd,
+                metadata={"tools": len(kwargs.get("tools") or [])},
+            )
+            generation.end()
+            _notify(
+                self._on_call,
+                {
+                    "model": model,
+                    "usage": counts,
+                    "cost_usd": cost_usd,
+                    "duration_ms": _ms(started),
+                    "streamed": False,
+                },
+            )
+            return stream
         return _TracedStream(
             stream,
             generation,
@@ -242,9 +266,14 @@ class _TracedStream:
 
     async def aclose(self):
         try:
-            closer = getattr(self._stream, "aclose", None)
+            # Provider adapters spell it ``close`` (some async, some sync); the OpenAI SDK
+            # stream spells it ``aclose``. Close whichever exists so a cancelled stream
+            # still cancels its producer task.
+            closer = getattr(self._stream, "aclose", None) or getattr(self._stream, "close", None)
             if closer is not None:
-                await closer()
+                result = closer()
+                if inspect.isawaitable(result):
+                    await result
         finally:
             self._close(None)
 

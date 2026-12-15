@@ -172,3 +172,61 @@ def test_a_failing_callback_never_fails_the_call():
 def test_no_run_and_no_callback_returns_the_client_untouched():
     inner, _ = _client()
     assert traced_chat_client(inner, None, "m") is inner
+
+
+def test_a_plain_response_to_a_stream_request_is_returned_unchanged_and_reported_once():
+    seen = []
+    inner, completions = _client()
+    client = traced_chat_client(inner, None, "m", on_call=seen.append)
+    response = asyncio.run(client.chat.completions.create(messages=[], model="m", stream=True))
+    assert completions.calls == 1
+    assert response.choices[0].message.content == "hello"
+    assert len(seen) == 1
+    assert seen[0]["streamed"] is False
+    assert seen[0]["usage"]["total_tokens"] == 150
+
+
+class _CloseOnlyStream:
+    def __init__(self, chunks):
+        self._chunks = list(chunks)
+        self._index = 0
+        self.closed = False
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        if self._index >= len(self._chunks):
+            raise StopAsyncIteration
+        chunk = self._chunks[self._index]
+        self._index += 1
+        return chunk
+
+    async def close(self):
+        self.closed = True
+
+
+class _CloseOnlyCompletions:
+    def __init__(self, stream):
+        self._stream = stream
+
+    async def create(self, **kwargs):
+        return self._stream
+
+
+def test_closing_a_stream_that_only_has_close_closes_it_and_reports_once():
+    seen = []
+    chunks, _ = _stream_chunks()
+    inner_stream = _CloseOnlyStream(chunks)
+    inner = SimpleNamespace(chat=SimpleNamespace(completions=_CloseOnlyCompletions(inner_stream)))
+    client = traced_chat_client(inner, None, "m", on_call=seen.append)
+
+    async def close_early():
+        stream = await client.chat.completions.create(messages=[], stream=True)
+        await stream.__anext__()
+        await stream.aclose()
+
+    asyncio.run(close_early())
+    assert inner_stream.closed is True
+    assert len(seen) == 1
+    assert seen[0]["streamed"] is True

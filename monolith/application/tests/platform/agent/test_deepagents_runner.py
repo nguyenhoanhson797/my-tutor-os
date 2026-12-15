@@ -3,6 +3,7 @@
 import asyncio
 from contextlib import contextmanager, nullcontext
 import json
+import time
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -62,8 +63,108 @@ def reply(content="", calls=(), reasoning=None):
     )
 
 
+def chunk(content=None, *, reasoning=None, tool_calls=None):
+    delta = SimpleNamespace(content=content, tool_calls=tool_calls or None)
+    if reasoning is not None:
+        delta.reasoning_content = reasoning
+    return SimpleNamespace(choices=[SimpleNamespace(delta=delta)], usage=None)
+
+
+def usage_chunk(prompt_tokens=10, completion_tokens=5, total_tokens=15):
+    return SimpleNamespace(
+        choices=[],
+        usage=SimpleNamespace(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+        ),
+    )
+
+
+def tool_delta(index=0, *, call_id=None, name=None, arguments=None):
+    return SimpleNamespace(
+        index=index,
+        id=call_id,
+        function=SimpleNamespace(name=name, arguments=arguments),
+    )
+
+
+class StreamedReply:
+    """A scripted streamed response, with a ``closed`` flag the runner must set on cancel."""
+
+    def __init__(self, chunks=None, *, generator=None):
+        self.chunks = list(chunks or [])
+        self._generator = generator
+        self.closed = False
+        self._active = None
+
+    def __aiter__(self):
+        self._active = self._iterate()
+        return self
+
+    async def __anext__(self):
+        if self._active is None:
+            self._active = self._iterate()
+        return await self._active.__anext__()
+
+    async def _iterate(self):
+        try:
+            if self._generator is not None:
+                async for item in self._generator():
+                    yield item
+            else:
+                for item in self.chunks:
+                    yield item
+        finally:
+            self.closed = True
+
+    async def aclose(self):
+        self.closed = True
+        if self._active is not None:
+            await self._active.aclose()
+
+
+async def _stream_from_reply(response):
+    """Split a plain scripted reply into streaming chunks, preserving its semantics."""
+    message = response.choices[0].message
+    reasoning = getattr(message, "reasoning_content", None) or getattr(message, "reasoning", None)
+    if reasoning:
+        yield chunk(reasoning=reasoning)
+    content = message.content or ""
+    if content:
+        if len(content) > 1:
+            middle = len(content) // 2
+            yield chunk(content[:middle])
+            yield chunk(content[middle:])
+        else:
+            yield chunk(content)
+    for index, call in enumerate(message.tool_calls or []):
+        raw = call.function.arguments or "{}"
+        if len(raw) > 1:
+            middle = len(raw) // 2
+            yield chunk(
+                tool_calls=[
+                    tool_delta(
+                        index,
+                        call_id=call.id,
+                        name=call.function.name,
+                        arguments=raw[:middle],
+                    )
+                ]
+            )
+            yield chunk(tool_calls=[tool_delta(index, arguments=raw[middle:])])
+        else:
+            yield chunk(
+                tool_calls=[
+                    tool_delta(index, call_id=call.id, name=call.function.name, arguments=raw)
+                ]
+            )
+    if getattr(response, "usage", None) is not None:
+        yield SimpleNamespace(choices=[], usage=response.usage)
+
+
 class ScriptedClient:
-    """An OpenAI-shaped client that replays replies and records every request."""
+    """An OpenAI-shaped client that replays replies/streams and records every request."""
 
     def __init__(self, script):
         self.script = list(script)
@@ -72,9 +173,14 @@ class ScriptedClient:
 
     async def _create(self, **kwargs):
         self.requests.append(kwargs)
-        if not self.script:
-            return reply("done")
-        return self.script.pop(0)
+        item = self.script.pop(0) if self.script else reply("done")
+        if not kwargs.get("stream"):
+            return item
+        if isinstance(item, StreamedReply):
+            return item
+        if hasattr(item, "__aiter__"):
+            return item
+        return StreamedReply(generator=lambda item=item: _stream_from_reply(item))
 
     def tool_names(self, role=None):
         names = set()
@@ -119,7 +225,22 @@ def task(task_type="home_chat"):
     }
 
 
-def run(client, tools, budget=None, events=None, task_type="home_chat", record=None, task_id=None):
+def run(
+    client,
+    tools,
+    budget=None,
+    events=None,
+    task_type="home_chat",
+    record=None,
+    task_id=None,
+    emit=None,
+):
+    emit_sink = emit
+    if emit_sink is None and events is not None:
+
+        def emit_sink(kind, payload):
+            events.append((kind, payload))
+
     return asyncio.run(
         run_deepagents_agent(
             task(task_type),
@@ -128,14 +249,16 @@ def run(client, tools, budget=None, events=None, task_type="home_chat", record=N
             client=client,
             session_factory=fake_session_factory,
             context={"message": "What should I study next?"},
-            emit=(lambda kind, payload: events.append((kind, payload)))
-            if events is not None
-            else None,
+            emit=emit_sink,
             record=record,
             task_id=task_id,
             usage=UsageTracker(model="test-model"),
         )
     )
+
+
+def delta_text(events):
+    return "".join(payload["text"] for kind, payload in events if kind == "content_delta")
 
 
 def all_tools():
@@ -716,6 +839,11 @@ class _TraceRecorder:
         self.observations.append(record)
         return _TraceRecorderContext(record)
 
+    def start_observation(self, **kwargs):
+        record = {"kwargs": kwargs, "updates": []}
+        self.observations.append(record)
+        return _TraceRecorderDetached(record)
+
     def create_event(self, **kwargs):
         self.observations.append({"kwargs": {"as_type": "event", **kwargs}, "updates": []})
 
@@ -731,10 +859,24 @@ class _TraceRecorderContext:
         self._record = record
 
     def __enter__(self):
-        return SimpleNamespace(update=lambda **kwargs: self._record["updates"].append(kwargs))
+        return SimpleNamespace(
+            update=lambda **kwargs: self._record["updates"].append(kwargs),
+            end=lambda: None,
+        )
 
     def __exit__(self, *exc):
         return False
+
+
+class _TraceRecorderDetached:
+    def __init__(self, record):
+        self._record = record
+
+    def update(self, **kwargs):
+        self._record["updates"].append(kwargs)
+
+    def end(self):
+        return None
 
 
 def test_a_deepagents_run_records_model_calls_and_tool_spans_under_its_run():
@@ -796,3 +938,301 @@ def test_a_deepagents_run_records_model_calls_and_tool_spans_under_its_run():
     assert len(costs) == len(scripted.requests)
     assert outcome.usage["total_cost_usd"] > 0
     assert sum(costs) == pytest.approx(outcome.usage["total_cost_usd"])
+
+
+# -- item 470: streaming model calls ------------------------------------------------------
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_plain_answer_streams_deltas_and_the_first_delta_arrives_before_the_stream_ends():
+    events = []
+    gate = asyncio.Event()
+    state = {"first_before_end": False}
+
+    def emit(kind, payload):
+        events.append((kind, payload))
+        if kind == "content_delta":
+            gate.set()
+
+    async def slow_tail():
+        yield chunk(content="Hello")
+        try:
+            await asyncio.wait_for(gate.wait(), timeout=1.0)
+            state["first_before_end"] = True
+        except asyncio.TimeoutError:
+            state["first_before_end"] = False
+        yield chunk(content=" world")
+        yield usage_chunk()
+
+    stream = StreamedReply(generator=slow_tail)
+    client = ScriptedClient([stream])
+    outcome = run(client, all_tools(), emit=emit)
+
+    assert outcome.status == "ok", outcome
+    assert outcome.proposal == {"text": "Hello world"}
+    assert state["first_before_end"] is True
+    assert stream.closed is True
+    assert delta_text(events) == "Hello world"
+    assert client.requests[0]["stream"] is True
+    assert client.requests[0]["stream_options"] == {"include_usage": True}
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_streamed_tool_call_assembles_partial_arguments_and_executes():
+    tools = all_tools()
+    lesson = tools[1]
+    events = []
+
+    async def tool_turn():
+        yield chunk(
+            tool_calls=[
+                tool_delta(0, call_id="call_partial", name="lesson_read", arguments='{"lesson')
+            ]
+        )
+        yield chunk(tool_calls=[tool_delta(0, arguments='_id": "abc"}')])
+        yield usage_chunk()
+
+    async def answer_turn():
+        yield chunk(content="Start with ")
+        yield chunk(content="lesson one.")
+        yield usage_chunk()
+
+    client = ScriptedClient(
+        [StreamedReply(generator=tool_turn), StreamedReply(generator=answer_turn)]
+    )
+    outcome = run(client, tools, events=events)
+
+    assert outcome.status == "ok", outcome
+    assert outcome.proposal == {"text": "Start with lesson one."}
+    assert len(lesson.calls) == 1
+    assert lesson.calls[0]["lesson_id"] == "abc"
+    assert delta_text(events) == "Start with lesson one."
+    assert all(request.get("stream") is True for request in client.requests)
+
+
+@pytest.mark.requires_package("deepagents")
+def test_subagent_text_is_not_emitted_as_content_delta():
+    client = ScriptedClient(
+        [
+            reply(calls=[tool_call("task", {"description": "dig", "subagent_type": "researcher"})]),
+            reply("SUBAGENT PRIVATE REPORT"),
+            reply("Parent answer."),
+        ]
+    )
+    events = []
+    outcome = run(client, all_tools(), events=events)
+
+    assert outcome.status == "ok", outcome
+    assert outcome.proposal == {"text": "Parent answer."}
+    assert delta_text(events) == "Parent answer."
+    assert "SUBAGENT PRIVATE REPORT" not in json.dumps(events)
+    assert any(
+        "researcher" in str(request["messages"][0].get("content", "")).lower()
+        for request in client.requests
+    ), "the sub-agent really did make its own streamed model call"
+    assert all(request.get("stream") is True for request in client.requests)
+
+
+@pytest.mark.requires_package("deepagents")
+def test_streamed_usage_is_counted_from_the_final_usage_chunk():
+    client = ScriptedClient([StreamedReply([chunk(content="Answer text"), usage_chunk(12, 8, 20)])])
+    outcome = run(client, all_tools())
+
+    assert outcome.status == "ok", outcome
+    assert outcome.usage["prompt_tokens"] == 12
+    assert outcome.usage["completion_tokens"] == 8
+    assert outcome.usage["total_tokens"] == 20
+    assert outcome.usage["total_calls"] == 1
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_stream_without_a_usage_chunk_uses_the_character_estimate():
+    client = ScriptedClient([StreamedReply([chunk(content="Some text without usage.")])])
+    outcome = run(client, all_tools())
+
+    assert outcome.status == "ok", outcome
+    assert outcome.usage["total_calls"] == 1
+    assert outcome.usage["prompt_tokens"] > 0
+    assert outcome.usage["completion_tokens"] > 0
+    assert outcome.usage["total_tokens"] > 0
+
+
+@pytest.mark.requires_package("deepagents")
+def test_streamed_model_calls_still_record_model_call_events():
+    recorded = []
+    client = ScriptedClient([reply("Hi there.")])
+    outcome = run(
+        client,
+        all_tools(),
+        record=lambda kind, payload: recorded.append((kind, payload)),
+    )
+
+    assert outcome.status == "ok", outcome
+    calls = [payload for kind, payload in recorded if kind == "model.call"]
+    assert len(calls) == len(client.requests) == 1
+    assert calls[0]["streamed"] is True
+    assert calls[0]["tokens_total"] == 15
+    assert client.requests[0]["stream"] is True
+
+
+class LegacyClient:
+    """A client from before streaming: rejects ``stream`` and returns plain responses."""
+
+    def __init__(self, script):
+        self.script = list(script)
+        self.requests = []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    async def _create(self, **kwargs):
+        self.requests.append(kwargs)
+        if kwargs.get("stream"):
+            raise TypeError("create() got an unexpected keyword argument 'stream'")
+        if "stream_options" in kwargs:
+            raise TypeError("create() got an unexpected keyword argument 'stream_options'")
+        if not self.script:
+            return reply("done")
+        return self.script.pop(0)
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_client_that_rejects_stream_falls_back_to_non_streaming():
+    tools = all_tools()
+    lesson = tools[1]
+    client = LegacyClient(
+        [
+            reply(calls=[tool_call("lesson_read", {"lesson_id": "abc"})]),
+            reply("Plain fallback answer."),
+        ]
+    )
+    outcome = run(client, tools)
+
+    assert outcome.status == "ok", outcome
+    assert outcome.proposal == {"text": "Plain fallback answer."}
+    assert lesson.calls[0]["lesson_id"] == "abc"
+    assert client.requests[0]["stream"] is True
+    assert all(
+        "stream" not in request and "stream_options" not in request
+        for request in client.requests[1:]
+    ), "once stream is rejected the run stays on the non-streaming path"
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_client_that_rejects_only_stream_options_still_streams_without_them():
+    class OptionsRejectingClient:
+        def __init__(self):
+            self.requests = []
+            self._streams = [StreamedReply([chunk(content="Streamed "), chunk(content="answer.")])]
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        async def _create(self, **kwargs):
+            self.requests.append(kwargs)
+            if "stream_options" in kwargs:
+                raise ValueError("unknown parameter: stream_options")
+            return self._streams.pop(0)
+
+    client = OptionsRejectingClient()
+    events = []
+    outcome = run(client, all_tools(), events=events)
+
+    assert outcome.status == "ok", outcome
+    assert outcome.proposal == {"text": "Streamed answer."}
+    assert delta_text(events) == "Streamed answer."
+    assert client.requests[0]["stream"] is True
+    assert "stream_options" in client.requests[0]
+    assert client.requests[1]["stream"] is True
+    assert "stream_options" not in client.requests[1]
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_plain_response_returned_for_a_stream_request_still_completes_the_turn():
+    class PlainResponseClient:
+        def __init__(self):
+            self.requests = []
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        async def _create(self, **kwargs):
+            self.requests.append(kwargs)
+            return reply("Plain answer.")
+
+    client = PlainResponseClient()
+    outcome = run(client, all_tools())
+
+    assert outcome.status == "ok", outcome
+    assert outcome.proposal == {"text": "Plain answer."}
+    assert client.requests[0]["stream"] is True
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_mid_stream_timeout_closes_the_provider_iterator_without_hanging():
+    async def stalled_stream():
+        yield chunk(content="partial")
+        await asyncio.Event().wait()
+        yield chunk(content="never")
+
+    stream = StreamedReply(generator=stalled_stream)
+    client = ScriptedClient([stream])
+    events = []
+
+    async def scenario():
+        return await asyncio.wait_for(
+            run_deepagents_agent(
+                task(),
+                all_tools(),
+                Budget(tool_calls=5, seconds=1.0, tokens=100000),
+                client=client,
+                session_factory=fake_session_factory,
+                context={"message": "What should I study next?"},
+                emit=lambda kind, payload: events.append((kind, payload)),
+                usage=UsageTracker(model="test-model"),
+            ),
+            timeout=4.0,
+        )
+
+    started = time.monotonic()
+    outcome = asyncio.run(scenario())
+    elapsed = time.monotonic() - started
+
+    assert outcome.status == "error"
+    assert outcome.code == "budget_exhausted"
+    assert outcome.events == [{"type": "error", "code": "budget_exhausted", "reason": "time"}]
+    assert delta_text(events) == "partial", "the timeout happened mid-stream, after a delta"
+    assert stream.closed is True
+    assert elapsed < 3.0
+
+
+@pytest.mark.requires_package("deepagents")
+def test_cancelling_a_run_mid_stream_closes_the_provider_iterator():
+    async def stalled_stream():
+        yield chunk(content="first")
+        await asyncio.Event().wait()
+        yield chunk(content="never")
+
+    stream = StreamedReply(generator=stalled_stream)
+    client = ScriptedClient([stream])
+
+    async def scenario():
+        first_delta = asyncio.Event()
+
+        def emit(kind, _payload):
+            if kind == "content_delta":
+                first_delta.set()
+
+        handle = asyncio.create_task(
+            run_deepagents_agent(
+                task(),
+                all_tools(),
+                Budget(tool_calls=5, seconds=20, tokens=100000),
+                client=client,
+                session_factory=fake_session_factory,
+                context={"message": "What should I study next?"},
+                emit=emit,
+                usage=UsageTracker(model="test-model"),
+            )
+        )
+        await asyncio.wait_for(first_delta.wait(), timeout=2.0)
+        handle.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await handle
+
+    asyncio.run(scenario())
+    assert stream.closed is True
