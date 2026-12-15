@@ -7,7 +7,7 @@ title: local runtime
 description: Windows local dev stack tooling in monolith/runtime: mtos.ps1 start/restart/status/stop/reset plus helper scripts and compose deps.
 entity: monolith/runtime/mtos.ps1
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # local runtime

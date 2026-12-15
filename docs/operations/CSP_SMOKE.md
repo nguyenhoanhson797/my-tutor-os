@@ -1,6 +1,6 @@
 # CSP browser smoke list
 
-`deploy/scripts/smoke-check.sh` proves that the exact CSP string leaves Caddy on
+`monolith/deploy/scripts/smoke-check.sh` proves that the exact CSP string leaves Caddy on
 `/learn`, a refused `/api/*` path and `/api/v1/health`. It cannot prove the
 policy fits the app: only a browser running the pages can. This is that pass.
 

@@ -7,7 +7,7 @@ title: desktop release
 description: Desktop packaging config, NSIS installer output, checksums and external update feed configuration.
 entity: desktop/electron-builder.yml
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # Desktop release

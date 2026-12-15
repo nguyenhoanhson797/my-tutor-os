@@ -111,6 +111,10 @@ try {
     Check-Equal 'monolith desktop path' 'web' (Get-PathArea 'monolith/desktop/main.js')
     Check-Equal 'legacy desktop path' 'web' (Get-PathArea 'desktop/src/config.js')
     Check-Equal 'docs tree' 'static' (Get-PathArea 'docs/evidence/lesson/after.png')
+    Check-Equal 'map shelf' 'static' (Get-PathArea 'map/objects/product/web-app.md')
+    Check-Equal 'map tool script' 'static' (Get-PathArea 'map/_tools/links.py')
+    Check-Equal 'archive dead material' 'static' (Get-PathArea '_archive/deploy/vn/bootstrap.sh')
+    Check-Equal 'archive image' 'static' (Get-PathArea '_archive/monolith/application/artifacts/notes/design-qa.md')
     Check-Equal 'root Markdown file' 'static' (Get-PathArea 'README.md')
     Check-Equal 'landing HTML' 'static' (Get-PathArea 'landing/index.html')
     Check-Equal 'landing CSS' 'static' (Get-PathArea 'landing/styles.css')
@@ -132,6 +136,11 @@ try {
     $docsOnly = Get-ScopeDecision -Paths @('docs/evidence/x/README.md', 'README.md')
     Check 'docs-only diff skips web' (-not $docsOnly.RunWeb)
     Check 'docs-only diff skips backend' (-not $docsOnly.RunBackend)
+
+    $mapAndArchiveOnly = Get-ScopeDecision -Paths @('map/_tools/links.py', '_archive/README.md', '_archive/deploy/vn/bootstrap.sh')
+    Check 'map+archive-only diff skips web' (-not $mapAndArchiveOnly.RunWeb)
+    Check 'map+archive-only diff skips backend' (-not $mapAndArchiveOnly.RunBackend)
+    Check-Equal 'map+archive-only diff counts' '3 static, 0 web, 0 backend' "$($mapAndArchiveOnly.StaticCount) static, $($mapAndArchiveOnly.WebCount) web, $($mapAndArchiveOnly.BackendCount) backend"
 
     $mixed = Get-ScopeDecision -Paths @('monolith/application/mytutoros/api.py', 'monolith/application/web/app/page.tsx', 'docs/a.md')
     Check 'mixed diff runs web' $mixed.RunWeb

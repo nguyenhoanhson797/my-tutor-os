@@ -6,7 +6,7 @@ description: Build, verify and optionally publish a Windows desktop release from
 consumes: ["../objects/product/desktop-app.md", "../objects/operations/desktop-release.md", "../objects/product/web-app.md", "../objects/product/monolith-application.md"]
 produces: ["../objects/operations/desktop-release.md"]
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # desktop-release

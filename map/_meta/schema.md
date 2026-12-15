@@ -33,7 +33,7 @@ title: ...                  # used by generated _index.md
 description: ...            # one line used by generated _index.md
 entity: path/to/owner       # owning file or module path
 verified: 2026-12-15        # required for status: verified (YYYY-MM-DD)
-commit: ce66dda7            # required for status: verified (short or full commit)
+commit: 082f7c78            # required for status: verified (short or full commit)
 ---
 ```
 
@@ -48,7 +48,7 @@ description: ...
 consumes: ["../objects/...md"]   # inline list of object-card links
 produces: ["../objects/...md"]
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78
 ---
 ```
 

@@ -80,7 +80,7 @@ A diagram is an open item for the dossier (Form 10 requires a personal data flow
 | Agent events | 7 days, except each task's newest event | `platform/agent/events.py` |
 | Learning activity lookback | 120 days (streak calculation); row retention **OPEN** | `platform/learning/activity.py` |
 | Deletion ledger | At least 60 days (`LEDGER_MIN_DAYS = 30 + 30`) | `operations/ledger.py` |
-| Encrypted backups | 30 days | `deploy/scripts/backup.sh`, `BACKUP_RETENTION_DAYS` default 30 |
+| Encrypted backups | 30 days | `monolith/deploy/scripts/backup.sh`, `BACKUP_RETENTION_DAYS` default 30 |
 | Platform `.jsonl` logs | 30 days (only the `platform-*.jsonl` pattern is managed) | `operations/retention.py` |
 | Rate-limit counters (Redis) | Window only (15 min for sign-in, 1 h for sign-up by IP) | `identity/router.py` lines 240-269 |
 | Funnel events | **OPEN**: no rule in code | `platform/funnel/` |
@@ -94,8 +94,8 @@ Measured from the code and deploy config. Items marked **not verified** are clai
 
 | Measure | Evidence | Status |
 |---|---|---|
-| TLS in transit to the public API | `deploy/Caddyfile` (HSTS, `tls` automatic in production); `CADDY_TLS=` empty | Verified in config |
-| Internal network isolation for database, Redis and object storage | `deploy/compose.prod.yaml`: `core` network `internal: true` | Verified in config; the managed profile uses external services instead |
+| TLS in transit to the public API | `monolith/deploy/Caddyfile` (HSTS, `tls` automatic in production); `CADDY_TLS=` empty | Verified in config |
+| Internal network isolation for database, Redis and object storage | `monolith/deploy/compose.prod.yaml`: `core` network `internal: true` | Verified in config; the managed profile uses external services instead |
 | Passwords stored as hashes | `platform_users.password_hash`; `verify_password` | Verified in code (hash algorithm **not** read) |
 | Session tokens stored as SHA-256 digests | `platform_sessions.token_digest`, `digest(token)` | Verified in code |
 | Identity tokens stored as digests | `platform_identity_tokens.token_digest` | Verified in code |
@@ -106,7 +106,7 @@ Measured from the code and deploy config. Items marked **not verified** are clai
 | Rate limits on sign-in, sign-up, verification and recovery | `identity/router.py` `_enforce_limits`; `platform/ratelimit.py` with Redis fail-closed | Verified in code |
 | Malware scan on upload | ClamAV `INSTREAM` (`platform/assets/scanner.py`) | Verified in code and config |
 | Account deletion with a separate ledger | `operations/service.py` `LifecycleCoordinator.delete`; `operations/ledger.py` | Verified in code |
-| Encryption at rest for PostgreSQL and object storage | **Not verified.** The deploy files do not configure disk or bucket encryption. The backup is `age`-encrypted (`deploy/scripts/backup.sh`) | **Not verified**; Decree 356/2025 Article 12(4) requires encryption at rest and in transit for personal data in cloud environments |
+| Encryption at rest for PostgreSQL and object storage | **Not verified.** The deploy files do not configure disk or bucket encryption. The backup is `age`-encrypted (`monolith/deploy/scripts/backup.sh`) | **Not verified**; Decree 356/2025 Article 12(4) requires encryption at rest and in transit for personal data in cloud environments |
 | Multi-factor authentication for operators | **Not present** in `platform/` (search for totp, mfa, passkey returned nothing) | **Gap**. Decree 356/2025 Article 9(3)(b) requires MFA for big-data processing (defined in Article 9(1)); whether this product is that processing is **OPEN** |
 | Monitoring of access to personal data | **Not verified.** Decree 356/2025 Article 9(3)(d) requires it | **Gap** |
 | Periodic security assessment | **Not verified** | **Gap**; Decree 356/2025 Article 12(3)(d) requires a yearly assessment by the cloud provider |
@@ -172,7 +172,7 @@ Scale: likelihood (L) and impact (I) are each Low, Medium or High, as the operat
 
 ## 8. Limits of this draft
 
-1. It is based on the repo at `1f6add51`. Production settings, the real `deploy/.env` and the live cloud state were not read, and they must not be read into this file (AGENTS.md: never print values from `platform.env`).
+1. It is based on the repo at `1f6add51`. Production settings, the real `monolith/deploy/.env` and the live cloud state were not read, and they must not be read into this file (AGENTS.md: never print values from `platform.env`).
 2. Vendor terms (Google, Brevo, Cloudflare, the model provider) were not read. Vendor locations are marked **OPEN**.
 3. No penetration test, vulnerability scan or audit was run.
 4. The statute text is partly from secondary sources (LexData, Luat Vietnam). The article numbers for Law 91/2025 are from LexData's unofficial English summary and must be checked against the Vietnamese text.

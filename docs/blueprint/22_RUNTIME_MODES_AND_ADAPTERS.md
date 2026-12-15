@@ -121,13 +121,13 @@ acceptable.
 
 ### Local data home (2026-11-21)
 
-`deploy/local/home.py` defines a device data home and runs the unchanged services against
+`_archive/deploy/local/home.py` defines a device data home and runs the unchanged services against
 it. One folder holds `home.json` (schema 1), `config/.env`, the two signing keys,
 `data/postgres`, `data/redis`, `data/minio`, and reserved `logs`, `backups` and `exports`
 directories. `init` creates it once and never overwrites a password or key; `status`
 validates the schema and layout; `up`/`down`/`ps`/`logs` drive compose.
 
-This reuses `deploy/selfhost/compose.yaml`: each mutable path is now a `MYTUTOROS_*`
+This reuses `_archive/deploy/selfhost/compose.yaml`: each mutable path is now a `MYTUTOROS_*`
 variable whose default is the previous self-host path, so the self-host profile is
 unchanged and the local launcher only points those variables into the home. The generator
 gained `--env-file` and `--secrets-dir` for the same reason.
@@ -177,7 +177,7 @@ both secrets and learner data.
   PostgreSQL JSONB/LATERAL statement, the outbox uses the SQLite upsert, and grant
   evaluation uses `json_each` instead of the `@>` operator.
 
-`deploy/local/device.py` creates and serves such a home (`init`, `status`, `serve`). It
+`_archive/deploy/local/device.py` creates and serves such a home (`init`, `status`, `serve`). It
 generates the signing key and a BYOK sealing secret once, writes `DATA_HOME=device` into
 `config/.env`, and starts uvicorn against the SQLite file with no Docker, Postgres or Redis.
 
@@ -280,10 +280,10 @@ its schema version and refuses a newer one, but no schema-2 forward migration ex
 
 ### Packaged self-host deployment (2026-11-21)
 
-`deploy/selfhost/compose.yaml` now packages the three repositories: Postgres, Redis and
+`_archive/deploy/selfhost/compose.yaml` now packages the three repositories: Postgres, Redis and
 MinIO; the API; the Agent API and its job worker; and the web standalone image
 (`mytutoros-web/Dockerfile`). Secrets are generated once by
-`deploy/selfhost/generate-secrets.py` into a git-ignored `.env` and two PEM files; the
+`_archive/deploy/selfhost/generate-secrets.py` into a git-ignored `.env` and two PEM files; the
 compose file requires them and fails closed without them.
 
 `docker compose ... build api agent web` and `up -d` both succeed. The containers serve the

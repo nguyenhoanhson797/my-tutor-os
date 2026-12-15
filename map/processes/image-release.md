@@ -6,7 +6,7 @@ description: Tag or dispatch builds production Docker images; published deploy u
 consumes: ["../objects/product/monolith-application.md", "../objects/operations/deploy-stack.md", "../objects/operations/ci-workflows.md"]
 produces: []
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # image-release
@@ -23,13 +23,13 @@ CI's `images` job is build verification only: `docker build` without `-t`, tag o
 
 ## Steps
 
-1. CI build verification triggers only on `workflow_dispatch` or tag refs: `.github/workflows/ci.yml:529-542`.
-2. Build API/worker image: `docker build -f monolith/deploy/Dockerfile.api monolith/application` (`.github/workflows/ci.yml:538-539`); Dockerfile copies locked requirements and fixed product roots (`monolith/deploy/Dockerfile.api:12`, `:26-37`), CMD uvicorn factory (`:56`).
-3. Build web image: `docker build -f monolith/deploy/Dockerfile.web monolith/application` (`.github/workflows/ci.yml:541-542`); Dockerfile copies `web/` and `mytutoros/__version__.py` (`monolith/deploy/Dockerfile.web:31-36`), runtime CMD node (`:57`).
+1. CI build verification triggers only on `workflow_dispatch` or tag refs: `.github/workflows/ci.yml:566-579`.
+2. Build API/worker image: `docker build -f monolith/deploy/Dockerfile.api monolith/application` (`.github/workflows/ci.yml:575-576`); Dockerfile copies locked requirements and fixed product roots (`monolith/deploy/Dockerfile.api:12`, `:26-37`), CMD uvicorn factory (`:56`).
+3. Build web image: `docker build -f monolith/deploy/Dockerfile.web monolith/application` (`.github/workflows/ci.yml:578-579`); Dockerfile copies `web/` and `mytutoros/__version__.py` (`monolith/deploy/Dockerfile.web:31-36`), runtime CMD node (`:57`).
 4. Production deploy path: `monolith/deploy/scripts/deploy.sh <tag>` checks out the tag, sets `APP_TAG`, validates compose config, builds `api minio` and runs the stack (`monolith/deploy/scripts/deploy.sh:1-10`, `:84-101`); compose builds context `../application` with `../deploy/Dockerfile.api` (`monolith/deploy/compose.prod.yaml:64-67`); cloud is API-only and `Dockerfile.web` remains for desktop (`monolith/deploy/IMAGES.md:7-10`).
 5. Dormant nested workflow is not a publish path: `monolith/application/.github/workflows/docker-release.yml:3-18` (not registered; upstream GHCR namespace cannot be written); its tag guard is tested by `monolith/application/tests/test_release_workflow_guards.py:13-22`.
 
-Citations: `.github/workflows/ci.yml:529-542`, `monolith/deploy/Dockerfile.api:12-56`, `monolith/deploy/Dockerfile.web:13-57`, `monolith/deploy/compose.prod.yaml:58-78`, `monolith/deploy/scripts/deploy.sh:84-101`, `monolith/deploy/IMAGES.md:1-10`, `monolith/application/.github/workflows/docker-release.yml:3-18`
+Citations: `.github/workflows/ci.yml:566-579`, `monolith/deploy/Dockerfile.api:12-56`, `monolith/deploy/Dockerfile.web:13-57`, `monolith/deploy/compose.prod.yaml:58-78`, `monolith/deploy/scripts/deploy.sh:84-101`, `monolith/deploy/IMAGES.md:1-10`, `monolith/application/.github/workflows/docker-release.yml:3-18`
 
 ## If you change this
 

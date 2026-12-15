@@ -2,7 +2,7 @@
 
 **Scope:** factory/operations nouns that developers and releases depend on: local runtime,
 pre-merge gate, production deploy stack, CI workflows and desktop release packaging/config.
-All current cards are verified against source at `ce66dda7` on 2026-12-15.
+All current cards are verified against source at `082f7c78a35cabfe23d40d2889c2cab756c7deed` on 2026-12-15.
 
 ## Cards
 

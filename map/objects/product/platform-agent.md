@@ -7,7 +7,7 @@ title: platform agent
 description: Tutor and course-builder agent inside the backend: task queue, engines, tools, policy and limits.
 entity: monolith/application/mytutoros/platform/agent/
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # Platform agent

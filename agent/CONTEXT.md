@@ -19,9 +19,8 @@ lives in `monolith/application/mytutoros/platform/agent/`.
   `python agent/tools/manifest.py --write`, then the test.
 - Manifest scope: paths under `monolith/application/` matching agent words (excluding `web/`
   and `assets/`), plus explicit `EXTRA_GLOBS` (docs/exam, specific contracts/blueprint/
-  operations docs, evals, `monolith/deploy/compose.agent.local.yaml`, and legacy
-  `deploy/selfhost/postgres-init/01-agent-db.sql`). The legacy deploy entry stays until its
-  separate archive phase updates this script and regenerates the manifest.
+  operations docs, evals, `monolith/deploy/compose.agent.local.yaml`). The legacy root
+  `deploy/` tree is archived at `_archive/deploy/` and is not listed.
 - `export.py` builds the self-contained exam export outside the repo and refuses env files,
   key files and secret values.
 - `mytutoros/agents/` and `mytutoros/services/subagent/` are listed as legacy capability code,

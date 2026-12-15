@@ -8,7 +8,7 @@ Sources: `monolith/deploy/compose.market.yaml`, `monolith/deploy/Caddyfile`. The
 
 Markers: **[owner]** means a person with the account, the DNS zone, the GCP project or the PC must run it. Everything else can be run by the operator over SSH.
 
-Values in angle brackets (`<VPS_IP>`, `<GCP_IP>`, `<APP_TAG>`) are placeholders. Never print the contents of `deploy/.env`; check it by checksum or by `docker compose config -q`.
+Values in angle brackets (`<VPS_IP>`, `<GCP_IP>`, `<APP_TAG>`) are placeholders. Never print the contents of `monolith/deploy/.env`; check it by checksum or by `docker compose config -q`.
 
 ## 0. Constants
 
@@ -16,7 +16,7 @@ Values in angle brackets (`<VPS_IP>`, `<GCP_IP>`, `<APP_TAG>`) are placeholders.
 |---|---|
 | DNS TTL | Lower to 300 seconds one day before the switch. |
 | GCP | Stays warm for 30 days after the switch, stopped but not deleted. |
-| Email | Vietnamese SMTP replaces Brevo. Brevo is removed from `deploy/.env`. |
+| Email | Vietnamese SMTP replaces Brevo. Brevo is removed from `monolith/deploy/.env`. |
 | Turnstile | Removed. No secret, signup challenge off. |
 | Google sign-in | Stays. A disclosure is required in the privacy notice. |
 | Agent | Stays off. `PLATFORM_AGENT_ENABLED: "false"` is fixed in compose, and there is no worker service. |
@@ -244,7 +244,7 @@ Goal: stop sending personal data to services outside Vietnam, except Google sign
 Commands:
 
 1. **[owner]** Brevo. Confirm the VPS sends through the Vietnamese SMTP provider. Send one test message to the owner's address by triggering a sign-in e-mail from the desktop client. Then revoke the Brevo API key in the Brevo console and remove the Brevo values from the `.env` (keep a sealed copy until phase 8).
-2. **[owner]** Turnstile. Set `PLATFORM_SIGNUP_MODE=invite_only` and `PLATFORM_SIGNUP_CHALLENGE=off`, with `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `PLATFORM_TURNSTILE_SECRET_KEY` both empty. The API accepts only `off` or `turnstile` for the challenge (`mytutoros/platform/app.py`), so `off` is the value that means no challenge. `deploy.sh` requires a challenge only for `open` sign-up. After `up -d` picks up the env, delete the Turnstile widget in the Cloudflare dashboard.
+2. **[owner]** Turnstile. Set `PLATFORM_SIGNUP_MODE=invite_only` and `PLATFORM_SIGNUP_CHALLENGE=off`, with `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `PLATFORM_TURNSTILE_SECRET_KEY` both empty. The API accepts only `off` or `turnstile` for the challenge (`mytutoros/platform/app.py`), so `off` is the value that means no challenge. `monolith/deploy/scripts/deploy.sh` requires a challenge only for `open` sign-up. After `up -d` picks up the env, delete the Turnstile widget in the Cloudflare dashboard.
 3. Google sign-in. Keep `PLATFORM_GOOGLE_CLIENT_ID` and `PLATFORM_GOOGLE_CLIENT_SECRET`. The OAuth redirect URIs depend on `PUBLIC_HOST`, which does not change, so no console change is needed unless the host changes. Add the disclosure in phase 7.
 4. Images. Do not run `docker compose pull` on the VPS, so no image comes from a foreign registry.
 
@@ -306,7 +306,7 @@ Rollback: none after step 4. That is why the Vietnam-held backup in step 2 must 
 3. **GCP deploy path and volume prefix.** Confirm the GCP deploy path and that the volumes are named `my-tutor-os-prod_<volume>`.
 4. **Redis.** Removed from this stack: sessions live in PostgreSQL and rate limits in `platform_rate_limits`, so there is nothing to copy at cutover.
 5. **Vietnamese SMTP provider.** Which provider, which sending domain, and SPF, DKIM and DMARC records. The provider is needed before phase 3 step 4.
-6. **Turnstile in the CSP: not a finding.** The Caddyfile CSP still names `challenges.cloudflare.com`. A CSP string only permits an origin; it does not contact it, and with the widget keyed off nothing loads from it. `deploy.sh` requires a challenge only for `open` sign-up, and the cloud runs `invite_only`, so Turnstile does not have to stay for the deploy to pass. `verify-no-foreign.sh` checks the effective settings (sign-up mode, challenge and both Turnstile keys), not the CSP text. Removing the origin from the CSP is optional cleanup, and `smoke-check.sh` must then match it.
+6. **Turnstile in the CSP: not a finding.** The Caddyfile CSP still names `challenges.cloudflare.com`. A CSP string only permits an origin; it does not contact it, and with the widget keyed off nothing loads from it. `monolith/deploy/scripts/deploy.sh` requires a challenge only for `open` sign-up, and the cloud runs `invite_only`, so Turnstile does not have to stay for the deploy to pass. `_archive/deploy/vn/verify-no-foreign.sh` checks the effective settings (sign-up mode, challenge and both Turnstile keys), not the CSP text. Removing the origin from the CSP is optional cleanup, and `monolith/deploy/scripts/smoke-check.sh` must then match it.
 7. **Maintenance mode.** Would `PLATFORM_MAINTENANCE: "true"` give a cleaner read-only freeze than stopping `api` in phase 5? Its behavior is not confirmed from the five files.
 8. **Backups.** Destination, schedule and retention in Vietnam, from `monolith/deploy/scripts/backup.sh`.
 9. **VPS size.** The compose file is trimmed for a 1 GB host. Confirm whether the VPS can run the same profile or whether limits should change (not in scope here).

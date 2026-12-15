@@ -74,10 +74,6 @@ staging/
 /SOUL.md
 /data/
 
-# Local device data homes, when someone points --home inside the tree
-/deploy/local/.home/
-/deploy/local/home/
-
 # Legacy child repositories: deleted from this checkout (their GitHub repos remain); ignored so a
 # stray copy from an old clone is never committed here.
 /mytutoros-api/

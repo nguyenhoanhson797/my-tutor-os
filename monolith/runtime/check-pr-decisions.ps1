@@ -774,14 +774,14 @@ function Get-DesktopDecision {
     return [pscustomobject]@{ Run = $false; Matches = @(); Reason = 'no desktop path in the diff' }
 }
 
-# True when the path is static: no gate step builds or tests it. That is the docs tree, any
-# Markdown file, and the top-level landing/ site (plain HTML/CSS for mytutoros.com). landing/
-# is static today; if it ever becomes part of a build, re-classify it (for example into
-# Test-WebPath) instead of widening this no-step class.
+# True when the path is static: no gate step builds or tests it. That is docs/, map/, _archive/,
+# any Markdown file, and landing/ (HTML/CSS for mytutoros.com; re-classify if it ever builds).
 function Test-StaticPath {
     param([Parameter(Mandatory)][string]$Path)
     $p = $Path.Replace('\', '/')
     if ($p.StartsWith('docs/', [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    if ($p.StartsWith('map/', [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    if ($p.StartsWith('_archive/', [StringComparison]::OrdinalIgnoreCase)) { return $true }
     if ($p.StartsWith('landing/', [StringComparison]::OrdinalIgnoreCase)) { return $true }
     return $p.EndsWith('.md', [StringComparison]::OrdinalIgnoreCase)
 }

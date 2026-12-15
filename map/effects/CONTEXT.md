@@ -19,7 +19,7 @@ disagree, fix the card. `path:line` citations live on the cards.
 | `monolith/relay/` | `objects/product/mail-relay.md` | `python -m pytest` in `monolith/relay`; no root CI job today (gap) |
 | `desktop/` | `objects/product/desktop-app.md`, `objects/operations/desktop-release.md`, `processes/desktop-release.md`, `objects/product/web-app.md` | desktop Node/Python suites, `prepare-runtime` import check in `check-pr`, update feed repo, `THIRD_PARTY_NOTICES.md` |
 | `landing/` | `objects/product/landing-site.md`, `objects/operations/deploy-stack.md` | CSP/copy checklist, Caddy mount, `check-pr` treats it static |
-| `agent/` or `agent/tools/manifest.py` | `objects/docs/agent-manifest.md` (stub), `agent/CONTEXT.md` | regenerate `agent/MANIFEST.md` then `python -m pytest -q agent/tests/test_manifest.py`; legacy `deploy/selfhost` entry stays until later archive phase |
+| `agent/` or `agent/tools/manifest.py` | `objects/docs/agent-manifest.md` (stub), `agent/CONTEXT.md` | regenerate `agent/MANIFEST.md` then `python -m pytest -q agent/tests/test_manifest.py`; archived `_archive/deploy/` is not listed |
 | `docs/` | `docs/CONTEXT.md`, `objects/docs/docs-shelves.md` (stub), `objects/docs/contracts-and-catalog.md` (stub) | links gate; A2UI catalog pair; manifest includes selected docs paths; `check-pr` decision test fixtures |
 | `.github/` | `objects/operations/ci-workflows.md`, `processes/ci-checks.md`, `objects/operations/pre-merge-gate.md` | keep `check-pr-decisions.ps1` classification and tests in sync; audit allowlists |
 | `AGENTS.md`, `map/` | `map/AGENTS.md`, `map/CONTEXT.md`, `map/objects/CONTEXT.md` | map links/index CI step; one routing row from root `AGENTS.md` |

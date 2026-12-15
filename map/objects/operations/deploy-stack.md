@@ -7,7 +7,7 @@ title: deploy stack
 description: Production Compose/Caddy/Dockerfiles/scripts in monolith/deploy; cloud is API-only and paths are layout-coupled.
 entity: monolith/deploy/compose.prod.yaml
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # Deploy stack
@@ -32,12 +32,12 @@ Citations: `monolith/deploy/compose.prod.yaml:10`, `monolith/deploy/compose.prod
 - **owns:** production Compose variants, production Dockerfiles, Caddy config, deploy/backup/watchdog/bootstrap scripts, image digest register
 - **owned-by:** repository root (factory, frozen path)
 - **joins:** `monolith-application` (build context), `web-app` (`Dockerfile.web` kept for desktop), `landing-site` (Caddy bind mount), `ci-workflows` (`images` build-only job, manual `deploy-checks.yml`), `desktop-app` (web build), processes `image-release`
-- **looks-like-but-is-not:** legacy root `deploy/` (dead self-host/device files for removed child repos); `monolith/runtime/` local dev Compose (my-tutor-os-local project, dev ports); desktop's private local runtime
+- **looks-like-but-is-not:** archived `_archive/deploy/` (dead legacy root `deploy/` self-host/device files for removed child repos); `monolith/runtime/` local dev Compose (my-tutor-os-local project, dev ports); desktop's private local runtime
 
 ## If you change this
 
 - **Hits:** manual `deploy-checks.yml` (shellcheck, watchdog tests, compose config, Caddy validate); `ci.yml` images job builds both Dockerfiles on tags/dispatch; `deploy.sh` and `IMAGES.md`; relative layout changes if monolith/application or landing paths move; `landing/` changes served through Caddy mount; product `Dockerfile.api` COPY roots and desktop `APP_PATHS` must stay aligned if app roots change.
-- **Does not hit:** local developer stack (`monolith/runtime/compose.yaml`); legacy root `deploy/`; desktop update feed/packaging; `monolith/relay/` image (separate Dockerfile).
+- **Does not hit:** local developer stack (`monolith/runtime/compose.yaml`); archived `_archive/deploy/`; desktop update feed/packaging; `monolith/relay/` image (separate Dockerfile).
 
 ## Surfaces
 

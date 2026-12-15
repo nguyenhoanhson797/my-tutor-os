@@ -2,7 +2,7 @@
 
 Date: 2026-11-30
 Owner: Trust and Safety
-Scope: `monolith/application` (the product), `desktop/`, `monolith/deploy/`, `deploy/`.
+Scope: `monolith/application` (the product), `desktop/`, `monolith/deploy/`, `_archive/deploy/`.
 Base: `origin/main` at `928bb772`.
 Status: inventory and proposal. This PR changes documentation only.
 
@@ -25,7 +25,7 @@ serving courses. The product does not mint, store or verify an RSA key of its ow
 One line: **what breaks is the Teams partner channel's trust in Microsoft's signature,
 not the product.**
 
-The RSA keys the repository generates (two in `deploy/selfhost`, one in `deploy/local`)
+The RSA keys the repository generates (two in `_archive/deploy/selfhost`, one in `_archive/deploy/local`)
 belong to a legacy three-repository stack whose services (`mytutoros-api`,
 `mytutoros-agent`, `mytutoros-web`) are not in this checkout. Nothing in
 `monolith/application` reads them. They are external-deployment tooling, not a live
@@ -49,9 +49,9 @@ is AES-GCM (`platform/agent/keyvault.py:20-21`) and AES for the Weixin channel
 
 | Dependency | Where | Key | What it protects | If RSA-2048 falls | Status |
 | --- | --- | --- | --- | --- | --- |
-| Self-host key generator | `deploy/selfhost/generate-secrets.py:38-41` (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`) | Two RSA-2048 keys: `api_jwt_private_key.pem`, `agent_jwt_private_key.pem` | API user tokens and Agent service tokens in the legacy compose profile. The agent public key is published as `AGENT_PUBLIC_KEYS={"agent-1": "<PEM>"}` (`:81-90`). | Forged user or service tokens in that deployment, if those tokens are the only gate. Not the live product. | Tooling. Its consumer is `deploy/selfhost/compose.yaml:62,116` → `../../mytutoros-api` and `../../mytutoros-agent`, which are absent from this repository. |
-| Device-home key generator | `deploy/local/device.py:93-100` (`rsa.generate_private_key(public_exponent=65537, key_size=2048)`), written at `:133-135`, injected as `JWT_PRIVATE_KEY` at `:164` with `JWT_KEY_ID=device-1` (`:113`) | One RSA-2048 key: `secrets/jwt-private-key.pem` | The same legacy API's user-token signing, running on SQLite without Docker | Forged user tokens in that device deployment. Not the live product. | Tooling. `deploy/local/device.py:41` sets `API_DIR = HUB / "mytutoros-api"`, absent here. `deploy/local/test_device.py:51-53` asserts the key is RSA and at least 2048 bits. |
-| Single-device home (Docker stack) | `deploy/local/home.py:124-134`; asserted by `deploy/local/test_home.py:48-52` | The same two self-host keys, written under `<home>/secrets/` | The same legacy compose stack run from one folder | The same as the self-host row | Tooling for the same absent stack. |
+| Self-host key generator | `_archive/deploy/selfhost/generate-secrets.py:38-41` (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`) | Two RSA-2048 keys: `api_jwt_private_key.pem`, `agent_jwt_private_key.pem` | API user tokens and Agent service tokens in the legacy compose profile. The agent public key is published as `AGENT_PUBLIC_KEYS={"agent-1": "<PEM>"}` (`:81-90`). | Forged user or service tokens in that deployment, if those tokens are the only gate. Not the live product. | Tooling. Its consumer is `_archive/deploy/selfhost/compose.yaml:62,116` → `../../mytutoros-api` and `../../mytutoros-agent`, which are absent from this repository. |
+| Device-home key generator | `_archive/deploy/local/device.py:93-100` (`rsa.generate_private_key(public_exponent=65537, key_size=2048)`), written at `:133-135`, injected as `JWT_PRIVATE_KEY` at `:164` with `JWT_KEY_ID=device-1` (`:113`) | One RSA-2048 key: `secrets/jwt-private-key.pem` | The same legacy API's user-token signing, running on SQLite without Docker | Forged user tokens in that device deployment. Not the live product. | Tooling. `_archive/deploy/local/device.py:41` sets `API_DIR = HUB / "mytutoros-api"`, absent here. `_archive/deploy/local/test_device.py:51-53` asserts the key is RSA and at least 2048 bits. |
+| Single-device home (Docker stack) | `_archive/deploy/local/home.py:124-134`; asserted by `_archive/deploy/local/test_home.py:48-52` | The same two self-host keys, written under `<home>/secrets/` | The same legacy compose stack run from one folder | The same as the self-host row | Tooling for the same absent stack. |
 
 `monolith/application` contains zero references to `JWT_PRIVATE_KEY`, `AGENT_PUBLIC_KEYS`
 or `BE_SERVICE_PUBLIC_KEYS`. The live platform issues opaque session tokens, not JWTs
@@ -73,9 +73,9 @@ These files describe RSA designs. None of them is backed by code in this reposit
 | `docs/blueprint/23_MARKETPLACE_CLOUD_AND_IMPORT.md:36,52,133-141` | `entitlement.json` signed RSA-PSS/SHA-256, verified against `MARKETPLACE_PUBLIC_KEY` | No signing or verification code in this repository |
 | private work record: `docs/portfolio/records/contract-tokens.md:10` | RS256 token contract | Record of the legacy design |
 | private work record: `docs/portfolio/evidence/2026-11-21-marketplace-selfhost-installer-verification.json:46-47,58` | RSA-PSS entitlement evidence | Evidence record |
-| `deploy/selfhost/README.md:30-31,41-46` | Tells an operator to generate RSA keys and set `MARKETPLACE_PUBLIC_KEY` | Instructions for the absent stack |
+| `_archive/deploy/selfhost/README.md:30-31,41-46` | Tells an operator to generate RSA keys and set `MARKETPLACE_PUBLIC_KEY` | Instructions for the absent stack |
 
-One config template belongs with these: `deploy/selfhost/.env.example:7-8` ships empty
+One config template belongs with these: `_archive/deploy/selfhost/.env.example:7-8` ships empty
 `AGENT_PUBLIC_KEYS` and `BE_SERVICE_PUBLIC_KEYS` maps.
 
 `MARKETPLACE_PUBLIC_KEY` appears in no code path in `monolith/application` or `desktop/`.
@@ -85,11 +85,11 @@ The import route the self-host README names (`POST /api/v1/imports`) belongs to 
 ### 1.4 Counts
 
 - Live RSA verification paths: **1** (Teams; optional partner channel, Microsoft's key).
-- RSA key generators in this repository: **2** (`deploy/selfhost/generate-secrets.py`,
-  `deploy/local/device.py`), producing **3** keys.
+- RSA key generators in this repository: **2** (`_archive/deploy/selfhost/generate-secrets.py`,
+  `_archive/deploy/local/device.py`), producing **3** keys.
 - Live code consuming a generated key: **0**.
 - Documentation files describing RSA or the generated signing keys: **11** (ten under
-  `docs/`, plus `deploy/selfhost/README.md`), and one config template.
+  `docs/`, plus `_archive/deploy/selfhost/README.md`), and one config template.
 
 ### 1.5 Where the brief was right, and where it was wrong
 
@@ -105,12 +105,12 @@ Right:
 
 Wrong or incomplete:
 
-1. The brief missed a second generator. `deploy/local/device.py:93-100` creates an
+1. The brief missed a second generator. `_archive/deploy/local/device.py:93-100` creates an
    RSA-2048 `jwt-private-key.pem` for the same legacy API's device profile, and
-   `deploy/local/test_device.py:51-53` asserts the key is RSA and at least 2048 bits. That
+   `_archive/deploy/local/test_device.py:51-53` asserts the key is RSA and at least 2048 bits. That
    makes three RSA keys, not two.
 2. The generated keys are not consumed by "the older `mytutoros-api` service" alone. The
-   whole `deploy/selfhost/compose.yaml` and the device launcher (`device.py:41`) target the
+   whole `_archive/deploy/selfhost/compose.yaml` and the device launcher (`device.py:41`) target the
    three legacy repositories (`:62,116`), and none of those directories exists in this
    checkout (`git ls-files mytutoros-api mytutoros-agent mytutoros-web` returns nothing).
    The profiles cannot build from this repository as it stands, so the generators are

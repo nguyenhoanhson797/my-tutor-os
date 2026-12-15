@@ -6,7 +6,7 @@ description: Start, inspect, restart or stop the local Windows developer stack f
 consumes: ["../objects/product/monolith-application.md", "../objects/operations/local-runtime.md"]
 produces: ["../objects/product/backend-api-worker.md", "../objects/product/web-app.md"]
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # local-stack-start

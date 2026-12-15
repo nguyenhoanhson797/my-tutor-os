@@ -6,7 +6,7 @@ description: Check a PR head in an isolated worktree with scoped backend/web/des
 consumes: ["../objects/operations/pre-merge-gate.md", "../objects/product/monolith-application.md", "../objects/product/web-app.md", "../objects/product/desktop-app.md", "../objects/operations/ci-workflows.md"]
 produces: []
 verified: 2026-12-15
-commit: ce66dda7
+commit: 082f7c78a35cabfe23d40d2889c2cab756c7deed
 ---
 
 # pre-merge-gate

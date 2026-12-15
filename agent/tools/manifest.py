@@ -44,7 +44,6 @@ EXTRA_GLOBS = [
     APP + "mytutoros/core/tool_protocol.py",
     APP + "evals/*",
     "monolith/deploy/compose.agent.local.yaml",
-    "deploy/selfhost/postgres-init/01-agent-db.sql",
 ]
 # Never listed: the manifest describes itself through the generator.
 SKIP = {MANIFEST_PATH}
@@ -61,7 +60,7 @@ GROUPS: list[tuple[str, list[str]]] = [
     ("Safety, limits and BYOK", [PA + r"(call_guard|keyvault|network_guard|policy|run_limits|turn_credentials|model_settings|provider|provider_catalog|provider_profiles|sampling|settings_service|usage_service|agent_params|backend_prefs|spend_limits)\.py$"]),
     ("Tracing and evals", [PA + r"(tracing|evals)/", APP + r"evals/"]),
     ("API and SSE", [PA + r"(router|settings_router|events|activity|narration|backends_router|providers_router|skills_router)\.py$"]),
-    ("Composition root and deploy", [APP + r"mytutoros/app/platform_agent\.py$", r"^monolith/deploy/compose\.agent\.local\.yaml$", r"^deploy/selfhost/postgres-init/01-agent-db\.sql$"]),
+    ("Composition root and deploy", [APP + r"mytutoros/app/platform_agent\.py$", r"^monolith/deploy/compose\.agent\.local\.yaml$"]),
     ("Migrations (one Alembic chain: listed, cannot move)", [APP + r"platform_migrations/versions/.*(agent|proposal)"]),
     ("Tests", [APP + r"tests/"]),
     ("Shared runtime (used by the agent and by legacy code)", [APP + r"mytutoros/runtime/agentic/", APP + r"mytutoros/core/tool_protocol\.py$"]),
@@ -228,7 +227,7 @@ def render(files: list[str] | None = None) -> str:
             "- `docs/operations/settings/agent-settings/`: settings screenshots of the web UI.",
             "- `.agents/`, `AGENTS.md` at the repo root, `context-rail/`, `archive/`, `docs/portfolio/`, "
             "`docs/superpowers/`: coding-agent tooling and project history, not the product agent.",
-            "- `desktop/` and the legacy `deploy/` tree: installer and self-host files for the old three-service split.",
+            "- `desktop/` and archived `_archive/deploy/` (former legacy root `deploy/`): installer and dead self-host files for the old three-service split.",
             "- `mytutoros-agent/` (legacy child repo, not tracked here): included by `agent/tools/export.py` as `legacy/`.",
             ""]
     if unassigned:
