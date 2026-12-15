@@ -256,6 +256,9 @@ class WebSourceSyncScheduler:
                 ),
                 timeout=WEB_SYNC_JOB_MAX_SECONDS,
             )
+            # A sync that swallowed the cancellation can still return after the deadline.
+            if _now_ms() >= deadline_ms:
+                raise TimeoutError
             current = await asyncio.to_thread(self.repo.get, key)
             if current is not None and current.cancel_requested:
                 self.repo.mark_cancelled(current)
