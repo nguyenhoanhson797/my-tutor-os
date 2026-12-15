@@ -302,6 +302,7 @@ def _home_context(session, actor, inputs, limits=None):
         )
     ]
     preferences = (profile.preferences or {}) if profile is not None else {}
+    personalization = personalization_on(session, actor)
     context = {
         # Preference keys are free text the learner chose, so the answer-key names are dropped.
         "profile": {
@@ -319,8 +320,8 @@ def _home_context(session, actor, inputs, limits=None):
         "enrollments": enrollments,
         "lessons": lessons,
         "history": history,
-        "memory": recall_facts(session, actor, inputs.message),
-        "personalization": personalization_on(session, actor),
+        "memory": recall_facts(session, actor, inputs.message, personalized=personalization),
+        "personalization": personalization,
         "message": inputs.message,
     }
     return _fit_home_context(context, limits.home_context_max_chars if limits else None)

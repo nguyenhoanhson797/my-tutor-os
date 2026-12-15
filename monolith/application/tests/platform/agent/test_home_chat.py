@@ -276,7 +276,9 @@ def test_home_build_uses_bounded_sql_and_start_does_not_build(planner_db, monkey
     with _statements_on(session) as seen:
         context, _ = adapters.AgentContextAdapter().build(session, actor, "home_chat", inputs)
     assert len(context["enrollments"]) == 3
-    assert len(seen) <= 12, seen
+    assert len(seen) <= 12, [
+        statement.split(" FROM ", 1)[-1].split(" WHERE ", 1)[0] for statement in seen
+    ]
     release_reads = [item for item in seen if "FROM platform_course_releases" in item]
     assert len(release_reads) == 1, seen
 

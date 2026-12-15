@@ -339,7 +339,9 @@ def _recall_tokens(query):
     return tokens or [query.casefold()]
 
 
-def recall_facts(session, actor, query, limit=RECALL_LIMIT, max_chars=RECALL_CHARS):
+def recall_facts(
+    session, actor, query, limit=RECALL_LIMIT, max_chars=RECALL_CHARS, *, personalized=None
+):
     """The few facts relevant to this turn, ranked by full-text match, then recency.
 
     Only the actor's own facts are considered, and only while personalization is on. A turn
@@ -348,7 +350,8 @@ def recall_facts(session, actor, query, limit=RECALL_LIMIT, max_chars=RECALL_CHA
     """
     current(session, actor)
     wanted = " ".join(str(query or "").split())[:RECALL_QUERY_CHARS]
-    if not wanted or not personalization_on(session, actor):
+    enabled = personalization_on(session, actor) if personalized is None else personalized
+    if not wanted or not enabled:
         return []
     try:
         limit = int(limit)

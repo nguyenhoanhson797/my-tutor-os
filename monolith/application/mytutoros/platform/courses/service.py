@@ -590,19 +590,25 @@ def reader_releases(session, actor, release_ids):
 
     with actor_resolution_cache(session):
         actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
-        session.scalars(
-            select(CourseDraft).where(
-                CourseDraft.id.in_({record.course_id for record in records.values()})
-            )
-        ).all()
-        session.scalars(
-            select(Tenant).where(Tenant.id.in_({record.tenant_id for record in records.values()}))
-        ).all()
+        # Strong references keep these rows in the session's weak identity map for every
+        # authorization check in the loop below, so each release never re-fetches them.
+        held = [
+            *session.scalars(
+                select(CourseDraft).where(
+                    CourseDraft.id.in_({record.course_id for record in records.values()})
+                )
+            ).all(),
+            *session.scalars(
+                select(Tenant).where(
+                    Tenant.id.in_({record.tenant_id for record in records.values()})
+                )
+            ).all(),
+        ]
         other_owners = {
             record.owner_id for record in records.values() if record.owner_id != actor.user_id
         }
         if other_owners:
-            session.scalars(select(User).where(User.id.in_(other_owners))).all()
+            held.extend(session.scalars(select(User).where(User.id.in_(other_owners))).all())
         for release_id in ids:
             record = records.get(release_id)
             if record is None:

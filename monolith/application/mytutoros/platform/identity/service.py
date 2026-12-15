@@ -143,7 +143,7 @@ def actor_for_user(session, user_id, tenant_id, session_id):
     memo = session.info.get(_ACTOR_MEMO_KEY)
     key = (user_id, tenant_id, session_id)
     if memo is not None and key in memo:
-        return memo[key]
+        return memo[key][0]
     ledger = session.info.get("deletion_ledger")
     if ledger is not None:
         try:
@@ -172,7 +172,9 @@ def actor_for_user(session, user_id, tenant_id, session_id):
         user.id, tenant_id, session_id, frozenset({membership.role}), frozenset(permissions)
     )
     if memo is not None:
-        memo[key] = actor
+        # The User row is kept strongly too: the session identity map is weak, so an otherwise
+        # unreferenced row would be collected and re-fetched by each later authorization check.
+        memo[key] = (actor, user)
     return actor
 
 
