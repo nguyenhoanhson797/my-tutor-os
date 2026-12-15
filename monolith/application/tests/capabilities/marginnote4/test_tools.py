@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -26,10 +27,21 @@ from mytutoros.capabilities.marginnote4.tools import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _mn4_caller_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # tools._store re-validates the injected path against the caller's
+    # MarginNote4 data dir (item 421); point that dir at the test tmp root
+    # so seeded stores under tmp_path/marginnote4 are legitimate inside paths.
+    fake = SimpleNamespace(user_data_dir=tmp_path)
+    monkeypatch.setattr("mytutoros.services.path_service.get_path_service", lambda: fake)
+
+
 def _seed_store(tmp_path: Path) -> str:
     """Seed a store with test data and return its db_path for tool calls."""
     _clear_store_cache()
-    store = MarginNoteStore(tmp_path / "test.db")
+    db_path = tmp_path / "marginnote4" / "test.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    store = MarginNoteStore(db_path)
     store.ingest(
         SyncBatch(
             device_id="dev1",
@@ -59,7 +71,7 @@ def _seed_store(tmp_path: Path) -> str:
             ],
         )
     )
-    return str(tmp_path / "test.db")
+    return str(db_path)
 
 
 @pytest.mark.asyncio
