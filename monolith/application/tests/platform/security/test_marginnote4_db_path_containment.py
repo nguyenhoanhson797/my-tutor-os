@@ -152,3 +152,103 @@ def test_device_router_refuses_outside_pin_with_403(
         mn4_router._store_for(request)  # noqa: SLF001 - endpoint seam under test
 
     assert excinfo.value.status_code == 403
+
+
+def _seed_mn4_store(db_path: Path) -> None:
+    from mytutoros.capabilities.marginnote4.models import (
+        NOTE,
+        MarginNoteObject,
+        SyncBatch,
+    )
+    from mytutoros.capabilities.marginnote4.store import MarginNoteStore
+
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    MarginNoteStore(db_path).ingest(
+        SyncBatch(
+            device_id="dev1",
+            objects=[
+                MarginNoteObject(
+                    object_id="note1",
+                    object_type=NOTE,
+                    title="Photosynthesis",
+                    content="Plants convert light into chemical energy.",
+                    excerpt="The process by which green plants use sunlight...",
+                    document_id="doc1",
+                    document_title="Biology Textbook",
+                    page=42,
+                    tags=["biology"],
+                    links=[],
+                    device_id="dev1",
+                )
+            ],
+        )
+    )
+
+
+def test_tools_store_refuses_poisoned_db_path_before_opening(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A forged ``_db_path`` reaching ``tools._store`` is refused (item 421).
+
+    Dispatch strips underscore-prefixed model args today, so this is defense
+    in depth at the open seam: the store must never be constructed — no
+    file created outside the caller's MarginNote4 directory.
+    """
+    import asyncio
+
+    from mytutoros.capabilities.marginnote4.tools import (
+        MarginNoteSearchTool,
+        _clear_store_cache,
+        _store,
+    )
+
+    monkeypatch.setattr(
+        "mytutoros.services.path_service.get_path_service", lambda: _fake_paths(tmp_path)
+    )
+    _clear_store_cache()
+    victim_dir = tmp_path / "victim"
+    victim_dir.mkdir()
+    victim = victim_dir / "notes.db"
+
+    assert _store({"_db_path": str(victim)}) is None  # noqa: SLF001 - seam under test
+    assert not victim.exists()
+
+    res = asyncio.run(MarginNoteSearchTool().execute(query="photosynthesis", _db_path=str(victim)))
+    assert res.success is False
+    assert not victim.exists()
+    _clear_store_cache()
+
+
+def test_tools_store_still_opens_inside_and_default_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Binding-validated inside paths and the derived default stay identical."""
+    import asyncio
+    import json
+
+    from mytutoros.capabilities.marginnote4.store import default_db_path
+    from mytutoros.capabilities.marginnote4.tools import (
+        MarginNoteSearchTool,
+        _clear_store_cache,
+        _store,
+    )
+
+    monkeypatch.setattr(
+        "mytutoros.services.path_service.get_path_service", lambda: _fake_paths(tmp_path)
+    )
+    _clear_store_cache()
+    inside = _caller_dir(tmp_path) / "lib.db"
+    _seed_mn4_store(inside)
+    _clear_store_cache()
+
+    opened = _store({"_db_path": str(inside)})  # noqa: SLF001 - seam under test
+    assert opened is not None
+    res = asyncio.run(MarginNoteSearchTool().execute(query="photosynthesis", _db_path=str(inside)))
+    assert res.success
+    assert json.loads(res.content)["count"] == 1
+
+    default = default_db_path("Lib", path_service=_fake_paths(tmp_path))
+    default.parent.mkdir(parents=True, exist_ok=True)
+    _clear_store_cache()
+    assert _store({"_db_path": str(default)}) is not None  # noqa: SLF001 - seam under test
+    _clear_store_cache()
