@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from datetime import timedelta
 import secrets
 from uuid import UUID
@@ -115,7 +116,34 @@ def resolve_actor(session, session_token, active_tenant=None):
     return actor_for_user(session, record.user_id, active_tenant or record.tenant_id, record.id)
 
 
+_ACTOR_MEMO_KEY = "_actor_resolution_memo"
+
+
+@contextmanager
+def actor_resolution_cache(session):
+    """Memoize ``actor_for_user`` for one short read (a context build, a list).
+
+    The scope is the with-block only: the memo lives on ``session.info`` and is removed on
+    exit, so it can never leak across requests, SSE ticks or worker phases. Nested blocks reuse
+    the enclosing memo. A failing resolution is never cached.
+    """
+    existing = session.info.get(_ACTOR_MEMO_KEY)
+    if existing is not None:
+        yield existing
+        return
+    memo = {}
+    session.info[_ACTOR_MEMO_KEY] = memo
+    try:
+        yield memo
+    finally:
+        session.info.pop(_ACTOR_MEMO_KEY, None)
+
+
 def actor_for_user(session, user_id, tenant_id, session_id):
+    memo = session.info.get(_ACTOR_MEMO_KEY)
+    key = (user_id, tenant_id, session_id)
+    if memo is not None and key in memo:
+        return memo[key][0]
     ledger = session.info.get("deletion_ledger")
     if ledger is not None:
         try:
@@ -140,9 +168,14 @@ def actor_for_user(session, user_id, tenant_id, session_id):
     permissions = role_permissions(membership.role)
     if user.is_operator:
         permissions |= OPERATOR_PERMISSIONS
-    return ActorContext(
+    actor = ActorContext(
         user.id, tenant_id, session_id, frozenset({membership.role}), frozenset(permissions)
     )
+    if memo is not None:
+        # The User row is kept strongly too: the session identity map is weak, so an otherwise
+        # unreferenced row would be collected and re-fetched by each later authorization check.
+        memo[key] = (actor, user)
+    return actor
 
 
 def authenticate(session, email, password):

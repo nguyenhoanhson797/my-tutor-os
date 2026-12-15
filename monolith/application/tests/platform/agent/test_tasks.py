@@ -54,6 +54,40 @@ def prepare(db):
     return session, actor, other, inputs, gateway
 
 
+def test_start_never_builds_and_worker_load_builds_context_once(
+    planner_db, pg_factory, monkeypatch
+):
+    session, actor, _, inputs, gateway = prepare(planner_db)
+    registry, ledger = session.info["platform_registry"], session.info["deletion_ledger"]
+    handler = tasks.task_handler(gateway, pg_factory, registry, deletion_ledger=ledger)
+    builds, checks = [], []
+    real_build = AgentContextAdapter.build
+    real_check = AgentContextAdapter.check_access
+
+    def counted_build(self, *args, **kwargs):
+        builds.append(args[2])
+        return real_build(self, *args, **kwargs)
+
+    def counted_check(self, *args, **kwargs):
+        checks.append(args[2])
+        return real_check(self, *args, **kwargs)
+
+    monkeypatch.setattr(AgentContextAdapter, "build", counted_build)
+    monkeypatch.setattr(AgentContextAdapter, "check_access", counted_check)
+    task = tasks.start_task(session, actor, "tutor", inputs, "builds-once", gateway)
+    assert builds == []
+    assert checks and set(checks) == {"tutor"}
+    session.commit()
+    lease = claim_job(session, WorkerScope("test", frozenset({tasks.JOB_KIND})))
+    session.commit()
+    builds.clear()
+    checks.clear()
+    loaded = handler.load(session, lease)
+    assert loaded.task_id == UUID(task["id"])
+    # The worker's load is the one full build of the turn; owned() does not build a second time.
+    assert builds == ["tutor"] and checks == []
+
+
 def test_real_pg_context_denial_projection_and_disabled_provider(planner_db):
     session, actor, other, inputs, _ = prepare(planner_db)
     context, _ = AgentContextAdapter().build(session, actor, "tutor", inputs)

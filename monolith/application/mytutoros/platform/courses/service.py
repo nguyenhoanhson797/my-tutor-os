@@ -570,6 +570,10 @@ def reader_releases(session, actor, release_ids):
     A release the caller may not read is reported in ``unreadable`` instead of aborting the
     batch, so a list endpoint keeps skipping that row exactly as it did per release. The views
     are the same dicts :func:`get_reader_release` builds.
+
+    The shared rows authorization reads (the releases' courses, tenants and non-actor owners)
+    are fetched once for the batch, and the actor is resolved once for the batch under a
+    with-block memo that never outlives this call.
     """
     ids = {UUID(str(release_id)) for release_id in release_ids}
     views, unreadable = {}, set()
@@ -579,19 +583,45 @@ def reader_releases(session, actor, release_ids):
         record.id: record
         for record in session.scalars(select(CourseRelease).where(CourseRelease.id.in_(ids)))
     }
-    for release_id in ids:
-        record = records.get(release_id)
-        if record is None:
-            unreadable.add(release_id)
-            continue
-        try:
-            _authorize(session, actor, "release.read", record, "release")
-        except PlatformError as error:
-            if error.code not in {"not_found", "forbidden"}:
-                raise
-            unreadable.add(release_id)
-            continue
-        views[release_id] = release_view(record)
+    if not records:
+        return views, set(ids)
+    from mytutoros.platform.identity.models import Tenant, User
+    from mytutoros.platform.identity.service import actor_for_user, actor_resolution_cache
+
+    with actor_resolution_cache(session):
+        actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
+        # Strong references keep these rows in the session's weak identity map for every
+        # authorization check in the loop below, so each release never re-fetches them.
+        held = [
+            *session.scalars(
+                select(CourseDraft).where(
+                    CourseDraft.id.in_({record.course_id for record in records.values()})
+                )
+            ).all(),
+            *session.scalars(
+                select(Tenant).where(
+                    Tenant.id.in_({record.tenant_id for record in records.values()})
+                )
+            ).all(),
+        ]
+        other_owners = {
+            record.owner_id for record in records.values() if record.owner_id != actor.user_id
+        }
+        if other_owners:
+            held.extend(session.scalars(select(User).where(User.id.in_(other_owners))).all())
+        for release_id in ids:
+            record = records.get(release_id)
+            if record is None:
+                unreadable.add(release_id)
+                continue
+            try:
+                _authorize(session, actor, "release.read", record, "release")
+            except PlatformError as error:
+                if error.code not in {"not_found", "forbidden"}:
+                    raise
+                unreadable.add(release_id)
+                continue
+            views[release_id] = release_view(record)
     return views, unreadable
 
 
