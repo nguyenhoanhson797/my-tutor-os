@@ -30,9 +30,11 @@ export type LessonMode = "lesson" | "tutor";
 function AgenticLessonStage({
   onSwitchMode,
   settings,
+  mode,
 }: {
   onSwitchMode: (mode: LessonMode, blockId?: string) => void;
   settings: LessonSettingsModel;
+  mode?: LessonMode;
 }) {
   const { t } = useTranslation();
   const { done, total } = useLesson();
@@ -63,7 +65,7 @@ function AgenticLessonStage({
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            <LessonMap />
+            <LessonMap mode={mode} />
           </div>
         </aside>
       ) : (
@@ -133,7 +135,7 @@ function AgenticLessonStage({
         title={t("Lesson context")}
         onClose={() => setSheetOpen(false)}
       >
-        <LessonContextRail />
+        <LessonContextRail mode={mode} />
       </OverlayPanel>
     </div>
   );
@@ -163,6 +165,9 @@ export function LessonExperience({
   const settings = useLessonSettings();
   const [chosen, setChosen] = useState<LessonMode | null>(initialMode ?? null);
   const mode = chosen ?? (settings.status === "loading" ? null : settings.view);
+  // Only an explicit face (in the URL or chosen in the page) is carried on
+  // outline links; the saved view still applies when the learner arrives bare.
+  const linkMode = chosen ?? undefined;
 
   function switchMode(next: LessonMode, blockId?: string) {
     setChosen(next);
@@ -182,9 +187,9 @@ export function LessonExperience({
           </p>
         </div>
       ) : mode === "tutor" ? (
-        <AgenticLessonStage onSwitchMode={switchMode} settings={settings} />
+        <AgenticLessonStage onSwitchMode={switchMode} settings={settings} mode={linkMode} />
       ) : (
-        <LessonLayout onSwitchMode={() => switchMode("tutor")} />
+        <LessonLayout onSwitchMode={() => switchMode("tutor")} mode={linkMode} />
       )}
     </LessonSessionProvider>
   );

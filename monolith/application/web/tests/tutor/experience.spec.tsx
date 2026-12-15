@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
@@ -131,6 +131,50 @@ describe("which view opens", () => {
     expect(await screen.findByRole("button", { name: "Mark lesson read" })).toBeInTheDocument();
     await waitFor(() => expect(backend.state.view).toBe("lesson"));
     expect(window.location.search).toContain("mode=lesson");
+  });
+
+  it("carries an explicit ?mode= on Guided outline links", async () => {
+    mount({ view: "lesson" }, "tutor");
+    await screen.findByRole("log");
+    const links = screen.getAllByRole("link", { name: "Triangles" });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).toHaveAttribute("href", "/learn/courses/e1/lessons/l2?mode=tutor");
+    }
+  });
+
+  it("leaves outline links bare when the saved view supplied the face", async () => {
+    mount({ view: "tutor" });
+    await screen.findByRole("log");
+    const links = screen.getAllByRole("link", { name: "Triangles" });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).toHaveAttribute("href", "/learn/courses/e1/lessons/l2");
+    }
+  });
+
+  it("keeps the explicit mode on outline links after switching in the page", async () => {
+    mount({ view: "lesson" });
+    fireEvent.click(await screen.findByRole("radio", { name: "Guided" }));
+    await screen.findByRole("log");
+    const links = screen.getAllByRole("link", { name: "Triangles" });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).toHaveAttribute("href", "/learn/courses/e1/lessons/l2?mode=tutor");
+    }
+  });
+
+  it("carries an explicit ?mode=lesson on Read outline links", async () => {
+    mount({ view: "tutor" }, "lesson");
+    await screen.findByRole("button", { name: "Mark lesson read" });
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Show lesson outline" }));
+    const outline = document.getElementById("lesson-outline") as HTMLElement;
+    expect(outline).not.toBeNull();
+    expect(within(outline).getByRole("link", { name: "Triangles" })).toHaveAttribute(
+      "href",
+      "/learn/courses/e1/lessons/l2?mode=lesson",
+    );
   });
 
   it("draws neither view while the saved choice loads", async () => {

@@ -115,7 +115,12 @@ export function OutlineRow({
       {body}
     </button>
   ) : (
-    <div aria-label={ariaLabel} aria-expanded={ariaExpanded} className={classes}>
+    <div
+      aria-current={ariaCurrent}
+      aria-label={ariaLabel}
+      aria-expanded={ariaExpanded}
+      className={classes}
+    >
       {body}
     </div>
   );

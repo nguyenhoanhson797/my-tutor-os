@@ -102,7 +102,7 @@ describe("OutlineRow", () => {
     render(
       <ul>
         <li>
-          <OutlineRow current marker={<span>1</span>}>
+          <OutlineRow current ariaCurrent="true" marker={<span>1</span>}>
             <button type="button">Intro</button>
           </OutlineRow>
         </li>
@@ -113,6 +113,7 @@ describe("OutlineRow", () => {
     expect(row?.className).toContain("bg-accent");
     // The row itself is not focusable; the authoring row's title is.
     expect(row?.tagName).toBe("DIV");
+    expect(row).toHaveAttribute("aria-current", "true");
   });
 
   it("carries the same row classes at every density", () => {

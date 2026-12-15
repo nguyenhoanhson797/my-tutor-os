@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import {
@@ -46,6 +46,7 @@ function lessonHref(enrollmentId: string, lessonId: string): string {
 export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
   const { t } = useTranslation();
   const menuButton = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const {
     enrollmentId,
     data,
@@ -70,6 +71,36 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
   function openFromMenu(toggle: () => void) {
     menuButton.current?.focus();
     toggle();
+  }
+
+  // Items are dispatched from the menu's onClick (pointer and Enter, via
+  // antd), and Space is handled here because rc-menu's menu item only binds
+  // Enter. Each label marks its action so Space finds the item's key without
+  // depending on the menu's internal ids.
+  function runCompactAction(key: string) {
+    if (key === "outline") openFromMenu(toggleOutline);
+    else if (key === "tutor") openFromMenu(toggleChat);
+    else if (key === "focus") openFromMenu(toggleFocus);
+  }
+
+  function onCompactMenuKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    const item = (event.target as HTMLElement | null)?.closest?.('[role="menuitem"]');
+    if (!item || item.getAttribute("aria-disabled") === "true") return;
+    const action = item.querySelector<HTMLElement>("[data-compact-action]")?.dataset.compactAction;
+    if (!action) return;
+    if (event.key === "Enter") {
+      // rc-menu already ran menu onClick for Enter. Stop the browser's default
+      // activation so it cannot click the control the action just focused
+      // (Hide lesson outline closes the drawer; More actions reopens the menu).
+      event.preventDefault();
+      setMenuOpen(false);
+      return;
+    }
+    if (event.key !== " " && event.key !== "Spacebar" && event.code !== "Space") return;
+    event.preventDefault();
+    event.stopPropagation();
+    setMenuOpen(false);
+    runCompactAction(action);
   }
 
   const compactItems: MenuProps["items"] = [
@@ -98,28 +129,37 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
     { type: "divider" },
     {
       key: "outline",
-      label: outlineOpen ? t("Hide lesson outline") : t("Show lesson outline"),
+      label: (
+        <span data-compact-action="outline">
+          {outlineOpen ? t("Hide lesson outline") : t("Show lesson outline")}
+        </span>
+      ),
       icon: <PanelLeft size={16} aria-hidden="true" />,
       className: "min-h-10",
-      onClick: () => openFromMenu(toggleOutline),
     },
     {
       key: "tutor",
-      label: chatOpen ? t("Hide tutor") : t("Show tutor"),
+      label: (
+        <span data-compact-action="tutor">
+          {chatOpen ? t("Hide tutor") : t("Show tutor")}
+        </span>
+      ),
       icon: <MessageCircle size={16} aria-hidden="true" />,
       className: "min-h-10",
-      onClick: () => openFromMenu(toggleChat),
     },
     {
       key: "focus",
-      label: focus ? t("Exit focus mode") : t("Focus mode"),
+      label: (
+        <span data-compact-action="focus">
+          {focus ? t("Exit focus mode") : t("Focus mode")}
+        </span>
+      ),
       icon: focus ? (
         <Minimize2 size={16} aria-hidden="true" />
       ) : (
         <Maximize2 size={16} aria-hidden="true" />
       ),
       className: "min-h-10",
-      onClick: () => openFromMenu(toggleFocus),
     },
   ];
 
@@ -273,7 +313,13 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
           </div>
 
           <Dropdown
-            menu={{ items: compactItems }}
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            menu={{
+              items: compactItems,
+              onClick: ({ key }) => runCompactAction(key),
+              onKeyDown: onCompactMenuKeyDown,
+            }}
             trigger={["click"]}
             placement="bottomRight"
           >

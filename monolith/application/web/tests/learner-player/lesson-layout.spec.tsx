@@ -2,7 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
+import { LessonLayout } from "@/features/player/LessonLayout";
 import { LessonPlayer } from "@/features/player/LessonPlayer";
+import { LessonSessionProvider } from "@/features/player/useLessonSession";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -150,6 +152,25 @@ async function renderPlayer() {
   expect(await screen.findByText("Welcome to React.", { selector: "p" })).toBeInTheDocument();
 }
 
+async function renderPlayerWithMode(mode: "lesson" | "tutor") {
+  render(
+    <LessonSessionProvider enrollmentId="e1" lessonId="l1">
+      <LessonLayout mode={mode} />
+    </LessonSessionProvider>,
+  );
+  expect(await screen.findByText("Welcome to React.", { selector: "p" })).toBeInTheDocument();
+}
+
+function pressMenuItem(item: HTMLElement, key: "Enter" | "Space") {
+  const isEnter = key === "Enter";
+  return fireEvent.keyDown(item, {
+    key: isEnter ? "Enter" : " ",
+    code: isEnter ? "Enter" : "Space",
+    keyCode: isEnter ? 13 : 32,
+    which: isEnter ? 13 : 32,
+  });
+}
+
 function outlinePanel() {
   return document.getElementById("lesson-outline");
 }
@@ -236,6 +257,23 @@ describe("lesson player at 1440 and above", () => {
     expect(within(nav).getByRole("link", { name: "Build a form" })).toHaveAttribute(
       "href",
       "/learn/courses/e1/lessons/l3",
+    );
+    expect(outline.getByRole("link", { name: "Course map" })).toHaveClass(
+      "min-h-control",
+      "lg:min-h-0",
+    );
+  });
+
+  it("carries an explicit view mode on outline lesson links", async () => {
+    await renderPlayerWithMode("lesson");
+    const outline = within(outlinePanel() as HTMLElement);
+    expect(outline.getByRole("link", { name: "State Management" })).toHaveAttribute(
+      "href",
+      "/learn/courses/e1/lessons/l2?mode=lesson",
+    );
+    expect(outline.getByRole("link", { name: "Build a form" })).toHaveAttribute(
+      "href",
+      "/learn/courses/e1/lessons/l3?mode=lesson",
     );
   });
 
@@ -547,6 +585,82 @@ describe("lesson player below 1024", () => {
         "false",
       ),
     );
+  });
+
+  it("opens the Read outline drawer from the keyboard with Enter and Space", async () => {
+    await renderPlayer();
+
+    for (const key of ["Enter", "Space"] as const) {
+      fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+      const item = await screen.findByRole("menuitem", { name: "Show lesson outline" });
+      act(() => item.focus());
+      expect(pressMenuItem(item, key)).toBe(false);
+
+      await waitFor(() => expect(outlinePanel()).not.toBeNull());
+      const panel = outlinePanel() as HTMLElement;
+      expect(panel).toHaveAttribute("role", "dialog");
+      expect(panel.contains(document.activeElement)).toBe(true);
+
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape" }));
+      });
+      await waitFor(() => expect(outlinePanel()).toBeNull());
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "More actions" }));
+    }
+  });
+
+  it("runs Show tutor from the keyboard with Enter and Space", async () => {
+    await renderPlayer();
+
+    for (const key of ["Enter", "Space"] as const) {
+      fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+      const item = await screen.findByRole("menuitem", { name: "Show tutor" });
+      act(() => item.focus());
+      expect(pressMenuItem(item, key)).toBe(false);
+
+      await waitFor(() => {
+        expect(chatPanel()).not.toBeNull();
+        expect(chatPanel()).toHaveAttribute("role", "dialog");
+      });
+
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape" }));
+      });
+      await waitFor(() => expect(chatPanel()).toBeNull());
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "More actions" }));
+    }
+  });
+
+  it("runs Focus mode and Exit focus mode from the keyboard with Enter and Space", async () => {
+    await renderPlayer();
+
+    for (const key of ["Enter", "Space"] as const) {
+      fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+      const item = await screen.findByRole("menuitem", { name: "Focus mode" });
+      act(() => item.focus());
+      expect(pressMenuItem(item, key)).toBe(false);
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Focus mode" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+      });
+      expect(outlinePanel()).toBeNull();
+      expect(chatPanel()).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+      const exit = await screen.findByRole("menuitem", { name: "Exit focus mode" });
+      act(() => exit.focus());
+      expect(pressMenuItem(exit, key)).toBe(false);
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Focus mode" })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
+      });
+    }
   });
 
   it("keeps the lesson full width at 390 and closes an open drawer with Escape", async () => {

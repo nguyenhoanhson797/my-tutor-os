@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -137,6 +137,7 @@ export function StudioShell({
   const { t } = useTranslation();
   const router = useRouter();
   const { message } = App.useApp();
+  const menuButton = useRef<HTMLButtonElement>(null);
   const base = `/create/courses/${encodeURIComponent(courseId)}`;
   const nowMinute = useSyncExternalStore(subscribeToMinute, currentMinute, serverMinute);
   const savedMinutes =
@@ -290,7 +291,12 @@ export function StudioShell({
               menu={{
                 items: courseMenu,
                 onClick: ({ key }) => {
-                  if (onOverflowAction?.(key)) return;
+                  if (onOverflowAction?.(key)) {
+                    // A drawer returns focus to the control that opened it; from
+                    // the overflow menu that control is this bar button.
+                    menuButton.current?.focus();
+                    return;
+                  }
                   if (key === "save") void save();
                   else if (key === "undo") onUndo?.();
                   else if (key === "redo") onRedo?.();
@@ -305,6 +311,7 @@ export function StudioShell({
               trigger={["click"]}
             >
               <Button
+                ref={menuButton}
                 type="text"
                 className="min-h-10 min-w-10"
                 aria-label={t("More actions")}

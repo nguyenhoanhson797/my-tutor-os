@@ -74,8 +74,8 @@ export function BuilderTab() {
               onClick={() => setLeftTab(key)}
               className={
                 leftTab === key
-                  ? "-mb-px inline-flex items-center border-b-2 border-brand-text py-1.5 text-xs font-strong text-brand-text"
-                  : "-mb-px inline-flex items-center border-b-2 border-transparent py-1.5 text-xs font-label text-muted-foreground transition-colors hover:text-foreground"
+                  ? "-mb-px inline-flex min-h-control items-center border-b-2 border-brand-text py-1.5 text-xs font-strong text-brand-text lg:min-h-0"
+                  : "-mb-px inline-flex min-h-control items-center border-b-2 border-transparent py-1.5 text-xs font-label text-muted-foreground transition-colors hover:text-foreground lg:min-h-0"
               }
             >
               {t(label)}
@@ -85,6 +85,7 @@ export function BuilderTab() {
         <Button
           type="text"
           size="small"
+          className="min-h-control min-w-control lg:min-h-0 lg:min-w-0"
           aria-label={t("Hide block library")}
           aria-expanded={outlineOpen}
           aria-controls="builder-outline"

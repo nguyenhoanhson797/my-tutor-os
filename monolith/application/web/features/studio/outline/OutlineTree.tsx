@@ -186,7 +186,7 @@ export function OutlineTree() {
         icon={<Plus className="h-4 w-4" aria-hidden="true" />}
         disabled={blocked}
         onClick={addModule}
-        className="mt-2"
+        className="mt-2 min-h-control lg:min-h-0"
       >
         {t("Add module")}
       </Button>

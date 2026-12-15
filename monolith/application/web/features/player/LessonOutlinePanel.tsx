@@ -6,10 +6,17 @@ import { Map as MapIcon, PanelLeftClose } from "lucide-react";
 
 import { Button, LessonOutline } from "@/shared/ui";
 
+import { lessonHref, type LessonLinkMode } from "./lessonLinks";
 import { useLesson } from "./useLessonSession";
 
 /** The player's left panel: the course's modules and lessons, current one marked. */
-export function LessonOutlinePanel({ onClose }: { onClose: () => void }) {
+export function LessonOutlinePanel({
+  onClose,
+  mode,
+}: {
+  onClose: () => void;
+  mode?: LessonLinkMode;
+}) {
   const { t } = useTranslation();
   const { enrollmentId, lessonId, outlineModules } = useLesson();
 
@@ -34,9 +41,7 @@ export function LessonOutlinePanel({ onClose }: { onClose: () => void }) {
           <LessonOutline
             modules={outlineModules}
             selectedLessonId={lessonId}
-            hrefForLesson={id =>
-              `/learn/courses/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(id)}`
-            }
+            hrefForLesson={id => lessonHref(enrollmentId, id, mode)}
             showHeading={false}
           />
         ) : (
@@ -47,7 +52,7 @@ export function LessonOutlinePanel({ onClose }: { onClose: () => void }) {
 
         <Link
           href={`/learn/courses/${encodeURIComponent(enrollmentId)}`}
-          className="mt-4 inline-flex items-center gap-1.5 px-1 text-sm font-label text-brand-text hover:underline"
+          className="mt-4 inline-flex min-h-control items-center gap-1.5 px-1 text-sm font-label text-brand-text hover:underline lg:min-h-0"
         >
           <MapIcon size={15} aria-hidden="true" />
           {t("Course map")}

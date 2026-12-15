@@ -6,13 +6,14 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, PanelLeftOpen, PanelRightOpen } from "lucide-react";
 
 import { Button, InlineAlert, Skeleton } from "@/shared/ui";
+import { useDrawerFocus } from "@/shared/ui/useDrawerFocus";
 
+import { type LessonLinkMode } from "./lessonLinks";
 import { LessonArticle } from "./LessonArticle";
 import { LessonChrome } from "./LessonChrome";
 import { LessonLayoutProvider, useLessonLayout } from "./LessonLayoutContext";
 import { LessonOutlinePanel } from "./LessonOutlinePanel";
 import { TutorDock } from "./TutorDock";
-import { useDrawerFocus } from "./useDrawerFocus";
 import { useLesson } from "./useLessonSession";
 
 const OUTLINE_PANEL =
@@ -64,15 +65,27 @@ function LessonPanel({
  * panels; the lesson column keeps one scroller, so opening or closing a panel
  * never resets the reading position.
  */
-export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
+export function LessonLayout({
+  onSwitchMode,
+  mode,
+}: {
+  onSwitchMode?: () => void;
+  mode?: LessonLinkMode;
+}) {
   return (
     <LessonLayoutProvider>
-      <LessonPlayerFrame onSwitchMode={onSwitchMode} />
+      <LessonPlayerFrame onSwitchMode={onSwitchMode} mode={mode} />
     </LessonLayoutProvider>
   );
 }
 
-function LessonPlayerFrame({ onSwitchMode }: { onSwitchMode?: () => void }) {
+function LessonPlayerFrame({
+  onSwitchMode,
+  mode,
+}: {
+  onSwitchMode?: () => void;
+  mode?: LessonLinkMode;
+}) {
   const { t } = useTranslation();
   const session = useLesson();
   const { outlineOpen, chatOpen, focus, outlineDrawer, chatDrawer, toggleOutline, toggleChat } =
@@ -129,7 +142,7 @@ function LessonPlayerFrame({ onSwitchMode }: { onSwitchMode?: () => void }) {
               drawer={outlineDrawer}
               className={OUTLINE_PANEL}
             >
-              <LessonOutlinePanel onClose={toggleOutline} />
+              <LessonOutlinePanel onClose={toggleOutline} mode={mode} />
             </LessonPanel>
           </>
         ) : !focus ? (
