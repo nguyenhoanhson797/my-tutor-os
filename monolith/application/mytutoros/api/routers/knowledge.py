@@ -13,6 +13,7 @@ import logging
 import mimetypes
 from pathlib import Path
 import shutil
+import time
 import traceback
 from typing import TYPE_CHECKING, Annotated, Any
 from uuid import uuid4
@@ -4764,10 +4765,16 @@ async def sync_github_sources(kb_name: str):
             if not src.get("enabled", True):
                 continue
             try:
+                deadline_ms = int(time.time() * 1000) + (
+                    web_source_scheduler.WEB_SYNC_JOB_MAX_SECONDS * 1000
+                )
                 r = await asyncio.wait_for(
                     sync_source(kb_name=resolved_name, source=src, base_dir=str(kb_base_dir)),
                     timeout=web_source_scheduler.WEB_SYNC_JOB_MAX_SECONDS,
                 )
+                # A sync that swallowed the cancellation can still return after the deadline.
+                if int(time.time() * 1000) >= deadline_ms:
+                    raise TimeoutError
             except TimeoutError:
                 logger.warning(
                     "Manual GitHub source sync exceeded %ss for %s",
@@ -4964,6 +4971,9 @@ async def sync_web_sources(kb_name: str):
         results = []
         for source in enabled:
             try:
+                deadline_ms = int(time.time() * 1000) + (
+                    web_source_scheduler.WEB_SYNC_JOB_MAX_SECONDS * 1000
+                )
                 result = await asyncio.wait_for(
                     sync_source(
                         kb_name=resolved_name,
@@ -4974,6 +4984,9 @@ async def sync_web_sources(kb_name: str):
                     ),
                     timeout=web_source_scheduler.WEB_SYNC_JOB_MAX_SECONDS,
                 )
+                # A sync that swallowed the cancellation can still return after the deadline.
+                if int(time.time() * 1000) >= deadline_ms:
+                    raise TimeoutError
             except TimeoutError:
                 logger.warning(
                     "Manual web source sync exceeded %ss for %s",

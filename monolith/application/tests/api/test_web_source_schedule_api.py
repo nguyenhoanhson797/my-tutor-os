@@ -196,3 +196,104 @@ def test_manual_sync_github_uses_the_job_ceiling(client, monkeypatch: pytest.Mon
     payload = response.json()
     assert payload["results"][0]["ok"] is False
     assert "maximum run time" in (payload["results"][0]["error"] or "")
+
+
+def test_manual_sync_web_does_not_report_success_when_sync_returns_after_deadline(
+    client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test_client, manager = client
+    manager.add_web_source("kb", "https://example.com/docs/")
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_JOB_MAX_SECONDS", 0.05)
+
+    async def swallows_cancel_sync(**_kwargs):
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            return WebSyncResult(ok=True)
+
+    with patch("mytutoros.services.web_source.sync.sync_source", swallows_cancel_sync):
+        response = test_client.post("/api/knowledge-bases/kb/sync-web")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["ok"] is False
+    result = payload["results"][0]
+    assert result["ok"] is False
+    assert result["error"] == "Web synchronization exceeded its maximum run time"
+    assert result["pages_added"] == 0
+    assert result["pages_updated"] == 0
+    assert result["pages_removed"] == 0
+    assert result["pages_unchanged"] == 0
+
+
+def test_manual_sync_github_does_not_report_success_when_sync_returns_after_deadline(
+    client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test_client, manager = client
+    manager.add_github_source("kb", "owner/repo")
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_JOB_MAX_SECONDS", 0.05)
+
+    from mytutoros.services.github_source.sync import SyncResult
+
+    async def swallows_cancel_sync(**_kwargs):
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            return SyncResult(ok=True)
+
+    with patch("mytutoros.services.github_source.sync.sync_source", swallows_cancel_sync):
+        response = test_client.post("/api/knowledge-bases/kb/sync-github")
+
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    assert result["ok"] is False
+    assert result["error"] == "GitHub synchronization exceeded its maximum run time"
+    assert result["skipped"] is False
+    assert result["files_added"] == 0
+    assert result["files_updated"] == 0
+    assert result["files_removed"] == 0
+
+
+def test_manual_sync_web_succeeds_before_the_job_deadline(
+    client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test_client, manager = client
+    manager.add_web_source("kb", "https://example.com/docs/")
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_JOB_MAX_SECONDS", 5)
+
+    async def fast_sync(**_kwargs):
+        return WebSyncResult(ok=True, pages_added=2, pages_updated=1)
+
+    with patch("mytutoros.services.web_source.sync.sync_source", fast_sync):
+        response = test_client.post("/api/knowledge-bases/kb/sync-web")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["ok"] is True
+    result = payload["results"][0]
+    assert result["ok"] is True
+    assert result["error"] is None
+    assert result["pages_added"] == 2
+    assert result["pages_updated"] == 1
+
+
+def test_manual_sync_github_succeeds_before_the_job_deadline(
+    client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test_client, manager = client
+    manager.add_github_source("kb", "owner/repo")
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_JOB_MAX_SECONDS", 5)
+
+    from mytutoros.services.github_source.sync import SyncResult
+
+    async def fast_sync(**_kwargs):
+        return SyncResult(ok=True, files_added=3)
+
+    with patch("mytutoros.services.github_source.sync.sync_source", fast_sync):
+        response = test_client.post("/api/knowledge-bases/kb/sync-github")
+
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    assert result["ok"] is True
+    assert result["error"] is None
+    assert result["files_added"] == 3
