@@ -66,7 +66,7 @@ def test_the_backend_paths_match_what_the_web_app_serves():
     proxy = (WEB / "lib" / "proxy-policy.ts").read_text(encoding="utf-8")
     # Verification: the route exists, is public, and its page reads the token from the same param.
     assert VERIFY_EMAIL_PATH == "/verify-email"
-    assert (WEB / "app" / "(product)" / "verify-email" / "page.tsx").is_file()
+    assert (WEB / "app" / "(public)" / "verify-email" / "page.tsx").is_file()
     assert f'"{VERIFY_EMAIL_PATH}"' in proxy
     page = (WEB / "features" / "platform" / "identity" / "VerifyEmailPage.tsx").read_text(
         encoding="utf-8"
@@ -74,7 +74,7 @@ def test_the_backend_paths_match_what_the_web_app_serves():
     assert f'.get("{VERIFY_EMAIL_TOKEN_PARAM}")' in page
     # Recovery: the page is the sign-in route, which hosts the reset form the mail describes.
     assert SIGN_IN_PATH == "/signin"
-    assert (WEB / "app" / "(product)" / "signin" / "page.tsx").is_file()
+    assert (WEB / "app" / "(public)" / "signin" / "page.tsx").is_file()
     assert f'"{SIGN_IN_PATH}"' in proxy
     auth = (WEB / "features" / "platform" / "identity" / "AuthPage.tsx").read_text(encoding="utf-8")
     for label in ("Forgot password?", "I have a recovery token"):

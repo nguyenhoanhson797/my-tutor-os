@@ -7,9 +7,10 @@ outage retry ladder with bounded retries and a fast, keyboard-reachable connecti
 
 Code commit: **`6db726b0e7c7e6395047e702eb8e99017b908b12`** on
 `nguyenhoanhson797/pr1-bare-public-routes-graceful-gate` (rebased onto `cc2d72bb`), followed by
-the evidence commit in this directory. The production build was made from the identical web tree
-at `4dc4d125` (`git diff 4dc4d125 6db726b0 -- monolith/application/web` is empty). The build log
-in this directory records that successful build.
+the evidence commit and a path-reference fix commit for `tests/platform/identity/test_mail_links.py`
+and the `links.py` comment to the new `(public)` route group. The production build was made from
+the identical web tree at `4dc4d125` (`git diff 4dc4d125 6db726b0 -- monolith/application/web` is
+empty). The build log in this directory records that successful build.
 
 Captured **2026-12-16** on Windows, seed-mocked reads, headless Chromium:
 `browser-evidence.mjs` exited 0 on its second run (`BROWSER_PID=8324`) writing
@@ -184,7 +185,7 @@ by the DOM/overflow probes above, not individually re-inspected by eye.
 | No budget raised, route budgets green | **PASS** | `route_budgets.mjs` constants unchanged; `perf-check.log` all OK (see table). |
 | Design tokens only, no `lib/llm-options` import | **PASS** | Static checks passed (build-tokens `--check`, feature-boundaries, file-size, i18n parity). |
 | No existing assertion weakened | **PASS** | Only added optional-session mocks to 7 auth fixtures; shell hung test now advances timers at 0 then 25,000 ms to match bounded ladder; all other assertions preserved. |
-| No otter / item 469 overlap | **PASS** | Changed files are only under `monolith/application/web` and `docs/evidence/item480-pr1`; none of the item 469 otter files (`LessonChrome.tsx`, `LessonContextRail.tsx`, `LessonLayout.tsx`, `LessonMap.tsx`, `LessonOutlinePanel.tsx`, `lessonLinks.ts`, `StudioShell.tsx`, `BlockCanvas.tsx`, `OutlineRows.tsx`, `OutlineTree.tsx`, `BuilderTab.tsx`, `LessonExperience.tsx`, `shared/ui/OutlineRow.tsx`, `useDrawerFocus.ts`) are touched. |
+| No otter / item 469 overlap | **PASS** | Changed files are only under `monolith/application/web`, `docs/evidence/item480-pr1`, and two path-string references to the moved public route (`tests/platform/identity/test_mail_links.py` and a comment in `mytutoros/platform/identity/links.py`); none of the item 469 otter files (`LessonChrome.tsx`, `LessonContextRail.tsx`, `LessonLayout.tsx`, `LessonMap.tsx`, `LessonOutlinePanel.tsx`, `lessonLinks.ts`, `StudioShell.tsx`, `BlockCanvas.tsx`, `OutlineRows.tsx`, `OutlineTree.tsx`, `BuilderTab.tsx`, `LessonExperience.tsx`, `shared/ui/OutlineRow.tsx`, `useDrawerFocus.ts`) are touched. |
 | PR1 scope only (PR2/PR3 not bundled) | **PASS** | `(product)/layout.tsx` still owns `AntdProvider`; locale `9915` and theme `943` remain in public chunks; `/discover` untouched; full five-item diff stays on WIP branch `8ab328fc`. |
 
 ## Deviations, limits and not verified

@@ -6,7 +6,7 @@ a rename on either side fails a test instead of shipping a dead link.
 
 import urllib.parse
 
-# web/app/(product)/verify-email/page.tsx reads the token from this query parameter.
+# web/app/(public)/verify-email/page.tsx reads the token from this query parameter.
 VERIFY_EMAIL_PATH = "/verify-email"
 VERIFY_EMAIL_TOKEN_PARAM = "token"
 # web/features/platform/identity/AuthPage.tsx: password recovery is a form on the sign-in page.
