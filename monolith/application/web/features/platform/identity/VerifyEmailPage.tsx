@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { BrandLogo, Button } from "@/shared/ui";
 import { errorMessage } from "./auth-errors";
-import { usePlatformSession } from "./SessionProvider";
+import { useOptionalPlatformSession } from "./SessionProvider";
 import { isEmailVerified } from "./verification";
 import { signInHref } from "../shell/routes";
 import { LegalFooter } from "../legal/LegalPage";
@@ -22,7 +22,8 @@ export function VerifyEmailPage() {
   const { t } = useTranslation();
   const token = useSearchParams().get("token") ?? "";
   const router = useRouter();
-  const { session } = usePlatformSession();
+  // Verification renders without SessionProvider; read it when one is mounted.
+  const session = useOptionalPlatformSession()?.session ?? null;
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [resend, setResend] = useState<Resend | null>(null);
   const [sending, setSending] = useState(false);

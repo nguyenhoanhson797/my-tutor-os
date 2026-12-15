@@ -16,6 +16,7 @@ vi.mock("next/navigation", () => ({
 const spies = vi.hoisted(() => ({ accept: vi.fn() }));
 vi.mock("@/features/platform/identity/SessionProvider", () => ({
   usePlatformSession: () => ({ session: null, accept: spies.accept }),
+  useOptionalPlatformSession: () => ({ session: null, accept: spies.accept }),
 }));
 vi.mock("@/shared/api/platform", async importOriginal => {
   const actual = await importOriginal<typeof import("@/shared/api/platform")>();

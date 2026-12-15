@@ -24,9 +24,11 @@ function sessionFailure(cause: unknown) {
 
 // On a cold start the window can paint before the local API has bound its socket: the web server
 // answers while uvicorn is still starting, so the first session read fails with a network error.
-// Retrying on our own heals that race in about a second instead of showing "Unable to connect",
-// and the quieter retries below keep a stack that comes up late recoverable without a click.
-const INITIAL_RETRY_DELAYS_MS = [0, 1000, 2000, 4000, 8000, 10000, 10000];
+// A short, progressively spaced, strictly bounded ladder heals that race without holding the
+// first paint behind a 35-second serial retry budget when the API is genuinely down: the person
+// gets the connection card (with Retry) in under two seconds, and the quiet background retry
+// still picks up a stack that comes up later without a click.
+const INITIAL_RETRY_DELAYS_MS = [0, 400, 1200];
 const BACKGROUND_RETRY_DELAY_MS = 10000;
 
 function retryableFailure(failure: { status: number | null }) {

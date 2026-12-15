@@ -65,13 +65,15 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { t } = useTranslation();
   const { session, loading, error, errorStatus, refresh } = usePlatformSession();
-  // The first data read holds until the session resolves: on a fresh install
-  // the mt_session cookie only exists once /auth/session has answered (the
-  // desktop's local owner is created by that very read), so a request sent
-  // before it is anonymous and refused 401 — the failed first-data call the
-  // clean-machine walk recorded. Signed-in accounts and hosted deployments
-  // read the same context, just after the handshake instead of beside it.
-  const { context: uiContext, error: contextError, refresh: refreshContext } = useUiContext({ enabled: !loading });
+  // The context is only for a signed-in shell. On a fresh install the
+  // mt_session cookie only exists once /auth/session has answered (the
+  // desktop's local owner is created by that very read), so this read starts
+  // after a session resolves; when the session is signed out or failed there
+  // is no context to fetch and a failed gate stays a failed gate (and no
+  // second, pointless failed request is sent during an outage).
+  const { context: uiContext, error: contextError, refresh: refreshContext } = useUiContext({
+    enabled: !loading && !!session?.user,
+  });
   const [actionError, setActionError] = useState<string | null>(null);
   const { language, setLanguage } = useAppShell();
 
