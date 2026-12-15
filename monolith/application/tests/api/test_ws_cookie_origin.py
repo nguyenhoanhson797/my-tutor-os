@@ -10,6 +10,10 @@ allowlist the HTTP CSRF guard uses. Credentials the client presents
 explicitly (Sec-WebSocket-Protocol token, ``?token=``) are not ambient —
 a cross-site page does not know the victim token — and stay exempt.
 Auth-disabled local mode installs no cookie credential and is unaffected.
+
+Venue: moved here from ``tests/multi_user/`` (item 428) - that directory is
+collected by no PR job, so these arms merged on #436 without ever executing
+in CI. ``tests/api`` is collected by the Backend api PR job.
 """
 
 from __future__ import annotations
