@@ -161,7 +161,7 @@ The suite is written to be safe to run and safe to publish:
 4. Add a canary to `must_not_contain` for any injection case.
 5. Run `--dry-run`, then record a run and score it.
 
-## The v2 suite (117 cases) — status
+## The v2 suite (120 cases) — status
 
 The v2 suite lives in `monolith/application/eval_suite/` (ten YAML files, schema 2) and runs with
 `python -m mytutoros.platform.agent.evals.suite`. Each case is labelled **pure** (real code, no
