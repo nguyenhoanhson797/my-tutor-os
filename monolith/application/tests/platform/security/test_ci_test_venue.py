@@ -81,7 +81,11 @@ def _covered_directories_from_text(text: str) -> set[str]:
     """Tests-relative paths a PR job actually runs, from ci.yml *run lines*.
 
     A commented-out or prose mention of a tests path must not mark a directory
-    covered: only non-comment lines carrying a ``pytest`` invocation count.
+    covered: only non-comment lines carrying a ``pytest`` invocation count, plus
+    shard-source lines (item 477): the platform matrix job derives its per-shard
+    file list from the root named on its ``shard_root = Path(...)`` line and runs
+    ``pytest`` over that list in the same step, so naming the root there is the
+    coverage claim, exactly as a pytest line naming the directory is.
     Paths keep their full depth below ``tests/`` (``services/partners``) so a
     bounded job covering one subtree does not mark its whole parent covered;
     a run line naming files contributes their directory.
@@ -89,7 +93,9 @@ def _covered_directories_from_text(text: str) -> set[str]:
     covered: set[str] = set()
     for line in text.splitlines():
         stripped = line.strip()
-        if not stripped or stripped.startswith("#") or "pytest" not in line:
+        is_run_line = "pytest" in line
+        is_shard_source_line = "shard" in line.lower()
+        if not stripped or stripped.startswith("#") or not (is_run_line or is_shard_source_line):
             continue
         for path in re.findall(r"monolith/application/tests/([A-Za-z0-9_/.\-]+)", line):
             path = path.rstrip("/")
@@ -199,3 +205,18 @@ def test_a_real_pytest_run_line_covers_a_directory() -> None:
     # Becoming covered must be earned by a real run line, not a comment.
     text = "run: |\n  pytest -q monolith/application/tests/services\n"
     assert _covered_directories_from_text(text) == {"services"}
+
+
+def test_a_shard_source_line_covers_its_root_directory() -> None:
+    # Item 477: the platform matrix job enumerates its shard files from the
+    # named root in the same step that runs pytest over the generated list.
+    text = (
+        'shard_root = Path("monolith/application/tests/platform")\n'
+        'pytest -q -n auto "${SHARD_FILES[@]}"\n'
+    )
+    assert _covered_directories_from_text(text) == {"platform"}
+
+
+def test_a_shard_word_without_a_tests_path_covers_nothing() -> None:
+    text = 'echo "shard 1 of 6"\npytest -q "${SHARD_FILES[@]}"\n'
+    assert _covered_directories_from_text(text) == set()

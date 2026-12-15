@@ -17,10 +17,22 @@ permissions:
   contents: read
 
 jobs:
+  # Item 477: tests/platform is sharded by file across six matrix jobs (each
+  # file in exactly one shard, balanced by test-function count). The required
+  # "Backend platform tests" context is the backend-gate aggregator below,
+  # which fails if any shard (or the meta/redis side jobs) fails; branch
+  # protection is unchanged and no test is skipped.
   backend:
-    name: Backend platform tests
+    name: Backend platform shard
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      SHARD_INDEX: ${{ matrix.shard }}
+      SHARD_TOTAL: "6"
 
     services:
       postgres:
@@ -57,16 +69,147 @@ jobs:
             monolith/application/requirements.txt
             monolith/application/requirements/*.txt
 
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            monolith/application/requirements/lock.txt
+            monolith/application/requirements/platform-dev.txt
+            monolith/application/requirements/test-tools.txt
+
       - name: Install product dependencies
-        # lock.txt is the manylinux compile of full+platform with hashes, installed exactly as
-        # Dockerfile.api installs it, so a PASS proves the locked versions. The test tools are
-        # exact-pinned in test-tools.txt and platform-dev.txt and install in a second call,
-        # because --require-hashes would demand hashes for them too (item 215).
+        # lock.txt is the manylinux compile of full+platform with hashes (item 215);
+        # uv installs the same hashed wheels (--require-hashes) in parallel, which
+        # cuts the per-job install from ~75s of pip unpacking to seconds; that is
+        # what makes the six-way platform sharding (item 477) a wall win instead
+        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # and platform-dev.txt and install in a second call, because
+        # --require-hashes would demand hashes for them too.
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r monolith/application/requirements/lock.txt
-          pip install -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
-          pip install -e monolith/application --no-deps
+          uv pip install --system --break-system-packages --require-hashes -r monolith/application/requirements/lock.txt
+          uv pip install --system --break-system-packages -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
+          uv pip install --system --break-system-packages -e monolith/application --no-deps
+
+
+      # Lint/format/alembic/manifest/map steps run once in backend-meta (item 477).
+
+      - name: Create runtime state files
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
+          touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
+
+      - name: Select this shard's platform test files
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          shard_root = pathlib.Path("monolith/application/tests/platform")
+          total = int(os.environ["SHARD_TOTAL"])
+          shard = int(os.environ["SHARD_INDEX"])
+          files = sorted(shard_root.rglob("test_*.py"))
+          def weight(path):
+              text = path.read_text(encoding="utf-8", errors="ignore")
+              return max(1, len(re.findall(r"^\s*(?:async\s+)?def test_", text, re.M)))
+          loads = [0] * total
+          buckets = [[] for _ in range(total)]
+          for path in sorted(files, key=lambda p: (-weight(p), str(p))):
+              idx = min(range(total), key=lambda j: loads[j])
+              buckets[idx].append(path)
+              loads[idx] += weight(path)
+          selected = buckets[shard - 1]
+          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "platform-shard.txt"
+          out.write_text("\n".join(str(p) for p in selected) + "\n", encoding="utf-8")
+          print(f"shard {shard}/{total}: {len(selected)} files, weight {loads[shard-1]}")
+          PY
+
+      - name: Run platform tests (this shard)
+        env:
+          PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          # Alembic's env.py requires this even when a test supplies its own connection. Same
+          # throwaway CI database; the migration tests work in isolated schemas.
+          PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          PLATFORM_REDIS_URL: redis://127.0.0.1:6379/0
+          PLATFORM_PUBLIC_BASE_URL: http://localhost:3000
+          PLATFORM_FRONTEND_ORIGINS: http://localhost:3000
+          PLATFORM_INSECURE_LOOPBACK_COOKIES: "true"
+          PLATFORM_SIGNUP_CHALLENGE: "off"
+          PLATFORM_MAINTENANCE: "false"
+          PLATFORM_SIGNING_KEY: ci-signing-key-0123456789abcdef0123456789abcdef
+          PLATFORM_DELETION_LEDGER_PATH: ${{ runner.temp }}/tutor/deletion-ledger.jsonl
+          PLATFORM_STAGED_OBJECTS_PATH: ${{ runner.temp }}/tutor/staged.jsonl
+          # Account lifecycle needs a workspace root, outside the ledger directory.
+          PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
+          PYTHONPATH: monolith/application
+        run: |
+          mapfile -t SHARD_FILES < "$RUNNER_TEMP/platform-shard.txt"
+          echo "shard ${{ matrix.shard }}/6 files: ${#SHARD_FILES[@]}"
+          pytest -q -n auto "${SHARD_FILES[@]}"
+
+      # redis_integration runs in its own backend-redis job (item 477).
+
+  # Item 477 side jobs for the platform shards above: meta runs the lint /
+  # format / alembic-heads / agent-manifest / map steps and the i18n suite
+  # once; redis runs the redis_integration selection on its own. The required
+  # "Backend platform tests" context is backend-gate, which needs all three.
+  backend-meta:
+    name: Backend meta checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: tutor
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mytutoros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tutor -d mytutoros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            monolith/application/requirements.txt
+            monolith/application/requirements/*.txt
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            monolith/application/requirements/lock.txt
+            monolith/application/requirements/platform-dev.txt
+            monolith/application/requirements/test-tools.txt
+
+      - name: Install product dependencies
+        # lock.txt is the manylinux compile of full+platform with hashes (item 215);
+        # uv installs the same hashed wheels (--require-hashes) in parallel, which
+        # cuts the per-job install from ~75s of pip unpacking to seconds; that is
+        # what makes the six-way platform sharding (item 477) a wall win instead
+        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # and platform-dev.txt and install in a second call, because
+        # --require-hashes would demand hashes for them too.
+        run: |
+          uv pip install --system --break-system-packages --require-hashes -r monolith/application/requirements/lock.txt
+          uv pip install --system --break-system-packages -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
+          uv pip install --system --break-system-packages -e monolith/application --no-deps
 
       - name: Lint product code
         run: ruff check monolith/application/mytutoros monolith/application/mytutoros_cli monolith/application/tests/platform
@@ -99,7 +242,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
           touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
 
-      - name: Run platform and i18n tests
+      - name: Run i18n tests
         env:
           PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
           # Alembic's env.py requires this even when a test supplies its own connection. Same
@@ -117,16 +260,74 @@ jobs:
           # Account lifecycle needs a workspace root, outside the ledger directory.
           PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
           PYTHONPATH: monolith/application
-        # tests/i18n runs as its own invocation so the job log carries its
-        # executed count separately (D1 migrate rule (f): the directory is
-        # gated, not just nightly). Its conftest bootstraps main.yaml, so
-        # standalone collection works in this fresh checkout.
-        # -n auto (Option B landing, probe #408 evidence: exact parity
-        # 2333 passed/8 skipped vs serial, job wall 8m35s vs 12m03s serial).
-        # i18n stays serial below; redis_integration is its own step.
         run: |
-          pytest -q -n auto monolith/application/tests/platform
           pytest -q monolith/application/tests/i18n
+
+  backend-redis:
+    name: Backend redis integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: tutor
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mytutoros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tutor -d mytutoros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            monolith/application/requirements.txt
+            monolith/application/requirements/*.txt
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            monolith/application/requirements/lock.txt
+            monolith/application/requirements/platform-dev.txt
+            monolith/application/requirements/test-tools.txt
+
+      - name: Install product dependencies
+        # lock.txt is the manylinux compile of full+platform with hashes (item 215);
+        # uv installs the same hashed wheels (--require-hashes) in parallel, which
+        # cuts the per-job install from ~75s of pip unpacking to seconds; that is
+        # what makes the six-way platform sharding (item 477) a wall win instead
+        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # and platform-dev.txt and install in a second call, because
+        # --require-hashes would demand hashes for them too.
+        run: |
+          uv pip install --system --break-system-packages --require-hashes -r monolith/application/requirements/lock.txt
+          uv pip install --system --break-system-packages -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
+          uv pip install --system --break-system-packages -e monolith/application --no-deps
+
+      - name: Create runtime state files
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
+          touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
 
       - name: Run redis_integration tests
         # The redis_integration marker selection (tests/runtime/coordination) needs a real
@@ -162,6 +363,25 @@ jobs:
             echo "redis_integration tests skipped for the env-unavailable reason above; the Redis service or MYTUTOROS_TEST_REDIS_URL is not executing them"
             exit 1
           fi
+
+  backend-gate:
+    name: Backend platform tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [backend, backend-meta, backend-redis]
+    if: always()
+    steps:
+      - name: Require every shard and side job green
+        run: |
+          results="${{ needs.backend.result }} ${{ needs['backend-meta'].result }} ${{ needs['backend-redis'].result }}"
+          failed=0
+          for result in $results; do
+            if [ "$result" != "success" ]; then
+              echo "a required backend job ended with: $result"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   # Phase 1 of the Backend job split (Option A): tests/api runs as its own
   # job so its wall is measured against the D5 ceiling separately — the
@@ -210,14 +430,27 @@ jobs:
             monolith/application/requirements.txt
             monolith/application/requirements/*.txt
 
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            monolith/application/requirements/lock.txt
+            monolith/application/requirements/platform-dev.txt
+            monolith/application/requirements/test-tools.txt
+
       - name: Install product dependencies
-        # Same installs as the backend job above (locked product deps, then
-        # exact-pinned test tools), so this job proves the same environment.
+        # lock.txt is the manylinux compile of full+platform with hashes (item 215);
+        # uv installs the same hashed wheels (--require-hashes) in parallel, which
+        # cuts the per-job install from ~75s of pip unpacking to seconds; that is
+        # what makes the six-way platform sharding (item 477) a wall win instead
+        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # and platform-dev.txt and install in a second call, because
+        # --require-hashes would demand hashes for them too.
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r monolith/application/requirements/lock.txt
-          pip install -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
-          pip install -e monolith/application --no-deps
+          uv pip install --system --break-system-packages --require-hashes -r monolith/application/requirements/lock.txt
+          uv pip install --system --break-system-packages -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
+          uv pip install --system --break-system-packages -e monolith/application --no-deps
+
 
       - name: Create runtime state files
         run: |
@@ -296,14 +529,27 @@ jobs:
             monolith/application/requirements.txt
             monolith/application/requirements/*.txt
 
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            monolith/application/requirements/lock.txt
+            monolith/application/requirements/platform-dev.txt
+            monolith/application/requirements/test-tools.txt
+
       - name: Install product dependencies
-        # Same installs as the backend job above (locked product deps, then
-        # exact-pinned test tools), so this job proves the same environment.
+        # lock.txt is the manylinux compile of full+platform with hashes (item 215);
+        # uv installs the same hashed wheels (--require-hashes) in parallel, which
+        # cuts the per-job install from ~75s of pip unpacking to seconds; that is
+        # what makes the six-way platform sharding (item 477) a wall win instead
+        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # and platform-dev.txt and install in a second call, because
+        # --require-hashes would demand hashes for them too.
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r monolith/application/requirements/lock.txt
-          pip install -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
-          pip install -e monolith/application --no-deps
+          uv pip install --system --break-system-packages --require-hashes -r monolith/application/requirements/lock.txt
+          uv pip install --system --break-system-packages -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
+          uv pip install --system --break-system-packages -e monolith/application --no-deps
+
 
       - name: Create runtime state files
         run: |
@@ -383,14 +629,27 @@ jobs:
             monolith/application/requirements.txt
             monolith/application/requirements/*.txt
 
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            monolith/application/requirements/lock.txt
+            monolith/application/requirements/platform-dev.txt
+            monolith/application/requirements/test-tools.txt
+
       - name: Install product dependencies
-        # Same installs as the backend jobs above (locked product deps, then
-        # exact-pinned test tools), so this job proves the same environment.
+        # lock.txt is the manylinux compile of full+platform with hashes (item 215);
+        # uv installs the same hashed wheels (--require-hashes) in parallel, which
+        # cuts the per-job install from ~75s of pip unpacking to seconds; that is
+        # what makes the six-way platform sharding (item 477) a wall win instead
+        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # and platform-dev.txt and install in a second call, because
+        # --require-hashes would demand hashes for them too.
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r monolith/application/requirements/lock.txt
-          pip install -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
-          pip install -e monolith/application --no-deps
+          uv pip install --system --break-system-packages --require-hashes -r monolith/application/requirements/lock.txt
+          uv pip install --system --break-system-packages -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
+          uv pip install --system --break-system-packages -e monolith/application --no-deps
+
 
       - name: Create runtime state files
         run: |
@@ -509,8 +768,47 @@ jobs:
         working-directory: monolith/application
         run: python -m mytutoros.platform.agent.evals.suite --only pure --output "$RUNNER_TEMP/eval-pure"
 
-  web:
-    name: Web checks
+  # Item 477: the web gate is split into parallel jobs (vitest matrix shards,
+  # static checks, typecheck, lint, production build + perf). The required
+  # "Web checks" context is the web-gate aggregator below; branch protection
+  # is unchanged and the union of these jobs is exactly the old `npm run check`.
+  # node_modules is cached by package-lock hash so an unchanged lockfile skips
+  # the ~60s npm ci extraction in every shard.
+  web-vitest:
+    name: Web vitest shard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: monolith/application/web/package-lock.json
+
+      - uses: actions/cache@v4
+        id: node-modules-cache
+        with:
+          path: monolith/application/web/node_modules
+          key: ${{ runner.os }}-web-node_modules-${{ hashFiles('monolith/application/web/package-lock.json') }}
+
+      - name: Install frontend dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        working-directory: monolith/application/web
+        run: npm ci --legacy-peer-deps
+
+      - name: Run vitest shard ${{ matrix.shard }}/4
+        working-directory: monolith/application/web
+        run: npm run test:unit -- --shard=${{ matrix.shard }}/4
+
+  web-static:
+    name: Web static checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -523,13 +821,142 @@ jobs:
           cache: npm
           cache-dependency-path: monolith/application/web/package-lock.json
 
+      - uses: actions/cache@v4
+        id: node-modules-cache
+        with:
+          path: monolith/application/web/node_modules
+          key: ${{ runner.os }}-web-node_modules-${{ hashFiles('monolith/application/web/package-lock.json') }}
+
       - name: Install frontend dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
         working-directory: monolith/application/web
         run: npm ci --legacy-peer-deps
 
-      - name: Run the full web gate
+      - name: Run static web checks
         working-directory: monolith/application/web
-        run: npm run check
+        run: |
+          npm run tokens:check
+          npm run contracts:check
+          npm run architecture:check
+          npm run boundaries:check
+          npm run size:check
+          npm run test:node
+          npm run i18n:check
+
+  web-typecheck:
+    name: Web typecheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: monolith/application/web/package-lock.json
+
+      - uses: actions/cache@v4
+        id: node-modules-cache
+        with:
+          path: monolith/application/web/node_modules
+          key: ${{ runner.os }}-web-node_modules-${{ hashFiles('monolith/application/web/package-lock.json') }}
+
+      - name: Install frontend dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        working-directory: monolith/application/web
+        run: npm ci --legacy-peer-deps
+
+      - name: Run typecheck
+        working-directory: monolith/application/web
+        run: npm run typecheck
+
+  web-lint:
+    name: Web lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: monolith/application/web/package-lock.json
+
+      - uses: actions/cache@v4
+        id: node-modules-cache
+        with:
+          path: monolith/application/web/node_modules
+          key: ${{ runner.os }}-web-node_modules-${{ hashFiles('monolith/application/web/package-lock.json') }}
+
+      - name: Install frontend dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        working-directory: monolith/application/web
+        run: npm ci --legacy-peer-deps
+
+      - name: Run lint
+        working-directory: monolith/application/web
+        run: npm run lint
+
+  web-build:
+    name: Web build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: monolith/application/web/package-lock.json
+
+      - uses: actions/cache@v4
+        id: node-modules-cache
+        with:
+          path: monolith/application/web/node_modules
+          key: ${{ runner.os }}-web-node_modules-${{ hashFiles('monolith/application/web/package-lock.json') }}
+
+      - uses: actions/cache@v4
+        with:
+          path: monolith/application/web/.next/cache
+          key: ${{ runner.os }}-next-cache-${{ hashFiles('monolith/application/web/package-lock.json', 'monolith/application/web/next.config.js', 'monolith/application/web/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-next-cache-
+
+      - name: Install frontend dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        working-directory: monolith/application/web
+        run: npm ci --legacy-peer-deps
+
+      - name: Run production build and perf budgets
+        working-directory: monolith/application/web
+        run: |
+          npm run build
+          npm run perf:check
+
+  web-gate:
+    name: Web checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [web-vitest, web-static, web-typecheck, web-lint, web-build]
+    if: always()
+    steps:
+      - name: Require every web job green
+        run: |
+          results="${{ needs['web-vitest'].result }} ${{ needs['web-static'].result }} ${{ needs['web-typecheck'].result }} ${{ needs['web-lint'].result }} ${{ needs['web-build'].result }}"
+          failed=0
+          for result in $results; do
+            if [ "$result" != "success" ]; then
+              echo "a required web job ended with: $result"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   desktop:
     name: Desktop tests (Windows)
