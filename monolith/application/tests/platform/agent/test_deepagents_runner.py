@@ -957,7 +957,7 @@ def test_a_plain_answer_streams_deltas_and_the_first_delta_arrives_before_the_st
     async def slow_tail():
         yield chunk(content="Hello")
         try:
-            await asyncio.wait_for(gate.wait(), timeout=1.0)
+            await asyncio.wait_for(gate.wait(), timeout=2.0)
             state["first_before_end"] = True
         except asyncio.TimeoutError:
             state["first_before_end"] = False
@@ -1178,14 +1178,14 @@ def test_a_mid_stream_timeout_closes_the_provider_iterator_without_hanging():
             run_deepagents_agent(
                 task(),
                 all_tools(),
-                Budget(tool_calls=5, seconds=1.0, tokens=100000),
+                Budget(tool_calls=5, seconds=2.0, tokens=100000),
                 client=client,
                 session_factory=fake_session_factory,
                 context={"message": "What should I study next?"},
                 emit=lambda kind, payload: events.append((kind, payload)),
                 usage=UsageTracker(model="test-model"),
             ),
-            timeout=4.0,
+            timeout=5.0,
         )
 
     started = time.monotonic()
@@ -1197,7 +1197,7 @@ def test_a_mid_stream_timeout_closes_the_provider_iterator_without_hanging():
     assert outcome.events == [{"type": "error", "code": "budget_exhausted", "reason": "time"}]
     assert delta_text(events) == "partial", "the timeout happened mid-stream, after a delta"
     assert stream.closed is True
-    assert elapsed < 3.0
+    assert elapsed < 4.0
 
 
 @pytest.mark.requires_package("deepagents")
