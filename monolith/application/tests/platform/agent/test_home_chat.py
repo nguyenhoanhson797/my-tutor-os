@@ -268,8 +268,10 @@ def test_home_build_uses_bounded_sql_and_start_does_not_build(planner_db, monkey
     monkeypatch.setattr(adapters.AgentContextAdapter, "build", counted_build)
     monkeypatch.setattr(adapters.AgentContextAdapter, "check_access", counted_check)
     tasks.start_task(session, actor, "home_chat", inputs, f"home-{uuid4()}", _Gateway())
-    # start_task validates and authorizes without building the context.
-    assert builds == [] and checks == ["home_chat"]
+    # start_task validates and authorizes without building the context. The direct check plus
+    # the enqueue and view authorizations (both resolve the task through owned()) stay light.
+    assert builds == []
+    assert checks and set(checks) == {"home_chat"}
 
     with _statements_on(session) as seen:
         context, _ = adapters.AgentContextAdapter().build(session, actor, "home_chat", inputs)
