@@ -110,6 +110,34 @@ def test_model_call_payload_copies_the_counters():
     }
 
 
+class _DeepSeekUsage:
+    prompt_tokens = 120
+    completion_tokens = 30
+    total_tokens = 150
+    prompt_tokens_details = None
+    cache_read_input_tokens = None
+    cache_creation_input_tokens = None
+    model_extra = {"prompt_cache_hit_tokens": 60}
+
+
+def test_deepseek_prompt_cache_hit_tokens_map_to_cached_tokens():
+    seen = []
+
+    class _Completions:
+        async def create(self, **kwargs):
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="hello"))],
+                usage=_DeepSeekUsage(),
+            )
+
+    inner = SimpleNamespace(chat=SimpleNamespace(completions=_Completions()))
+    client = traced_chat_client(inner, None, "deepseek-chat", on_call=seen.append)
+    asyncio.run(client.chat.completions.create(messages=[], model="deepseek-chat"))
+    assert seen[0]["usage"]["cached_tokens"] == 60
+    payload = model_call_payload(seen[0])
+    assert payload["tokens_cache_read"] == 60
+
+
 def test_one_plain_call_reports_one_model_call():
     seen = []
     inner, completions = _client()

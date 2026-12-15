@@ -358,6 +358,8 @@ def _usage(response) -> dict[str, Any] | None:
     created = getattr(usage, "cache_creation_input_tokens", None)
     if read is None and isinstance(getattr(usage, "model_extra", None), dict):
         read = usage.model_extra.get("cache_read_input_tokens")
+        if read is None:
+            read = usage.model_extra.get("prompt_cache_hit_tokens")
         created = (
             created if created is not None else usage.model_extra.get("cache_creation_input_tokens")
         )

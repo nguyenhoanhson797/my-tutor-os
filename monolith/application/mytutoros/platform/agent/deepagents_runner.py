@@ -589,7 +589,12 @@ def build_chat_model(
             return {"ls_provider": self.provider, "ls_model_name": self.model_name}
 
         def bind_tools(self, tools, *, tool_choice=None, **kwargs):
-            schemas = [_trim_empty_required(convert_to_openai_tool(tool)) for tool in tools]
+            # Name order makes the tool prefix byte-identical from turn to turn (and between
+            # runs) whatever order the caller lists tools in, which prompt caches match on.
+            schemas = sorted(
+                (_trim_empty_required(convert_to_openai_tool(tool)) for tool in tools),
+                key=lambda schema: str((schema.get("function") or {}).get("name", "")),
+            )
             return self.model_copy(update={"tool_schemas": schemas})
 
         def _generate(self, messages, stop=None, run_manager=None, **kwargs):
@@ -1002,10 +1007,13 @@ def scoped_langchain_tools(
 ) -> list[Any]:
     """The LangChain tools for one agent role: only ``allowed`` internal names, nothing else."""
 
+    ordered = sorted(
+        (tool for tool in tools if tool.name in allowed),
+        key=lambda tool: names.provider(tool.name),
+    )
     return [
         langchain_tool(tool, name=names.provider(tool.name), host=host, calls=calls)
-        for tool in tools
-        if tool.name in allowed
+        for tool in ordered
     ]
 
 

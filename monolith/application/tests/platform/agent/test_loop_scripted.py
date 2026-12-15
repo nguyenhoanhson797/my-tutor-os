@@ -165,6 +165,17 @@ def test_only_allowlisted_tool_schemas_are_offered(monkeypatch):
     assert offered == {"lesson_read", "skill_read", "mode_switch"}
 
 
+def test_tool_schemas_are_ordered_by_name_whatever_the_input_order(monkeypatch):
+    _stub_identity_and_course(monkeypatch)
+    first = ScriptedClient([FINAL_TURN])
+    _run([RecordingTool("outline.read"), RecordingTool("lesson.read")], first)
+    names = [schema["function"]["name"] for schema in first.requests[0]["tools"]]
+    assert names == sorted(names)
+    second = ScriptedClient([FINAL_TURN])
+    _run([RecordingTool("lesson.read"), RecordingTool("outline.read")], second)
+    assert [schema["function"]["name"] for schema in second.requests[0]["tools"]] == names
+
+
 def test_model_supplied_actor_and_course_are_ignored(monkeypatch):
     _stub_identity_and_course(monkeypatch)
     lesson = RecordingTool("lesson.read")
