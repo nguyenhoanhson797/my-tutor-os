@@ -12,6 +12,7 @@ import httpx
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
+from mytutoros.api.utils.http_headers import USER_FILE_CONTENT_SECURITY_POLICY
 from mytutoros.multi_user.paths import current_owner_id
 from mytutoros.services.notebook.service import NotebookCorruptedError
 from mytutoros.video_learning import (
@@ -515,6 +516,37 @@ async def _open_upstream(
     raise TimedMediaError("Video stream returned too many redirects.")
 
 
+def _stream_content_type(upstream_content_type: str | None, mime: str) -> str:
+    """Return a safe media type for proxied stream bytes.
+
+    Preserve a legitimate upstream media type (including parameters such as
+    codecs) only when its essence matches the descriptor-validated type.
+    Otherwise emit the validated type instead of forwarding a mis-typed
+    active-content response (item 416).
+    """
+    if upstream_content_type and (
+        upstream_content_type.split(";", 1)[0].strip().lower() == mime.lower()
+    ):
+        return upstream_content_type
+    return mime
+
+
+def _stream_response_headers(content_type: str) -> dict[str, str]:
+    """Headers shared by successful GET and HEAD stream responses.
+
+    The web client consumes HTML5 playback as a media-element source, so
+    this CSP does not govern the embedding page; it keeps direct navigation
+    to a mis-typed proxied response inert. ``nosniff`` prevents browsers
+    from upgrading the served media type by sniffing the bytes.
+    """
+    return {
+        "Content-Type": content_type,
+        "Accept-Ranges": "bytes",
+        "Content-Security-Policy": USER_FILE_CONTENT_SECURITY_POLICY,
+        "X-Content-Type-Options": "nosniff",
+    }
+
+
 @router.get(
     "/materials/{material_id}/stream/{format_id}",
     operation_id="stream_video_get",
@@ -531,7 +563,8 @@ async def stream_video(material_id: str, format_id: str, request: Request):
         url, mime = await _live_stream_url(material_id, format_id)
         if request.method == "HEAD":
             return Response(
-                status_code=200, headers={"Content-Type": mime, "Accept-Ranges": "bytes"}
+                status_code=200,
+                headers=_stream_response_headers(mime),
             )
         client, response = await _open_upstream(url, mime, range_header)
         if response.status_code not in {200, 206}:
@@ -544,8 +577,9 @@ async def stream_video(material_id: str, format_id: str, request: Request):
                 status_code=502, detail="Upstream video stream returned an invalid status."
             )
         headers = {
-            "Content-Type": response.headers.get("content-type", mime),
-            "Accept-Ranges": "bytes",
+            **_stream_response_headers(
+                _stream_content_type(response.headers.get("content-type"), mime)
+            ),
             "Cache-Control": "no-store",
         }
         for key in ("content-length", "content-range", "etag", "last-modified"):
