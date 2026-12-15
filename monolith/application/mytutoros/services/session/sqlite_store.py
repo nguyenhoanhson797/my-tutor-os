@@ -61,6 +61,10 @@ logger = logging.getLogger(__name__)
 #: Key in ``store_meta`` naming the account that owns this database file.
 _STORE_OWNER_KEY = "owner_id"
 
+# Read scope for auth-on reads with no installed identity (item 426):
+# matches no principal_id, and unlike "" can never silently mean unscoped.
+_ABSENT_IDENTITY_READ_SCOPE = "\x00absent-identity"
+
 
 def _json_dumps(value: Any) -> str:
     # default=str: a single non-serializable object inside an event payload
@@ -323,18 +327,23 @@ class SQLiteSessionStore:
         """Principal scope for turn reads, or ``""`` for an unscoped read.
 
         Request callers are scoped to their own principal so they cannot
-        load a stranger's row or event stream. AUTH-off reads and
-        no-context internal callers (recovery sweeps, lease upkeep) stay
-        unscoped: those are trusted process-internal paths, and every
-        user-facing entry point separately fails closed on an unreadable
-        identity (audit #80).
+        load a stranger's row or event stream. With auth on and no identity
+        installed the scope is the ``_ABSENT_IDENTITY_READ_SCOPE`` sentinel
+        — it matches no row, so a future caller that forgets its row check
+        fails closed instead of inheriting unscoped reads (item 426).
+        ``""`` (unscoped) is reserved for AUTH-off mode and for the
+        explicit trusted-internal marker whose census lives in
+        ``services/session/scope.py``.
         """
-        from mytutoros.multi_user.context import auth_enabled, get_current_user_or_none
+        from mytutoros.multi_user.context import auth_enabled
+        from mytutoros.services.session.scope import (
+            current_principal_id,
+            in_internal_turn_read_scope,
+        )
 
-        if not auth_enabled():
+        if not auth_enabled() or in_internal_turn_read_scope():
             return ""
-        user = get_current_user_or_none()
-        return str(user.id or "") if user is not None else ""
+        return current_principal_id() or _ABSENT_IDENTITY_READ_SCOPE
 
     def _read_owner(self) -> str:
         try:

@@ -317,3 +317,90 @@ def test_ws_route_refuses_a_stranger_turn(tmp_path, as_user, monkeypatch) -> Non
     }
     assert acks == {"cancel-b": False, "reply-b": False, "input-b": False}
     assert all(frame.get("content") != "victim secret" for frame in frames)
+
+
+@pytest.mark.asyncio
+async def test_absent_identity_reads_are_refused_with_auth_on(
+    tmp_path, as_user, monkeypatch
+) -> None:
+    """No installed identity must not silently mean unscoped (item 426).
+
+    A future entry point that forgets its row check and reads the store
+    directly gets no rows when auth is on and nobody is installed — the
+    read scope is a sentinel that matches no principal, never ``""``.
+    """
+    db = tmp_path / "absent.db"
+    with as_user("u_victim"):
+        store = SQLiteSessionStore(db_path=db)
+        _session, finished, live = await _seed(store)
+
+    _auth(monkeypatch, True)
+    # No as_user context: identity is absent, auth is on.
+    assert SQLiteSessionStore._turn_read_owner() != ""
+    assert await store.get_turn(live["id"]) is None
+    assert await store.get_turn(finished["id"]) is None
+    assert await store.get_turn_events(finished["id"]) == []
+    fresh = SQLiteSessionStore(db_path=db)
+    assert await fresh.get_turn(live["id"]) is None
+
+    with as_user("u_victim"):
+        assert (await store.get_turn(live["id"]))["id"] == live["id"]
+
+
+@pytest.mark.asyncio
+async def test_absent_identity_reads_stay_unscoped_with_auth_off(
+    tmp_path, as_user, monkeypatch
+) -> None:
+    _auth(monkeypatch, False)
+    with as_user("u_victim"):
+        store = SQLiteSessionStore(db_path=tmp_path / "absent-off.db")
+        _session, _finished, live = await _seed(store)
+    # Explicit single-user mode: no identity installed, reads still serve.
+    assert SQLiteSessionStore._turn_read_owner() == ""
+    assert (await store.get_turn(live["id"]))["id"] == live["id"]
+
+
+@pytest.mark.asyncio
+async def test_internal_marker_is_the_only_unscoped_path_with_auth_on(
+    tmp_path, as_user, monkeypatch
+) -> None:
+    """Trusted internal callers opt in explicitly; absent identity does not."""
+    from mytutoros.services.session.scope import internal_turn_read_scope
+
+    db = tmp_path / "internal.db"
+    with as_user("u_victim"):
+        store = SQLiteSessionStore(db_path=db)
+        _session, finished, live = await _seed(store)
+
+    _auth(monkeypatch, True)
+    # Still absent identity outside the marker: refused.
+    assert await store.get_turn(live["id"]) is None
+    with internal_turn_read_scope():
+        assert (await store.get_turn(live["id"]))["id"] == live["id"]
+        events = await store.get_turn_events(finished["id"])
+        assert [event["content"] for event in events] == ["victim secret", ""]
+    # Leaving the marker restores the refusal immediately.
+    assert await store.get_turn(live["id"]) is None
+
+
+@pytest.mark.asyncio
+async def test_recovery_service_still_recovers_without_identity(
+    tmp_path, as_user, monkeypatch
+) -> None:
+    """Leader recovery is a trusted internal caller: no identity needed."""
+    from mytutoros.runtime.coordination.recovery import TurnRecoveryService
+
+    with as_user("u_victim"):
+        store = SQLiteSessionStore(db_path=tmp_path / "recovery.db", claim_owner=False)
+        _session, _finished, live = await _seed(store)
+
+    _auth(monkeypatch, True)
+    coordinator = MemoryCoordinator(lease_ttl_seconds=30)
+    service = TurnRecoveryService(coordinator, store)
+    # No lease exists for the live turn and no identity is installed: the
+    # recovery path must still find the row and fail it terminally.
+    assert await service.recover_once() == 1
+
+    with as_user("u_victim"):
+        turn = await store.get_turn(live["id"])
+        assert turn is not None and turn["status"] == "failed"
