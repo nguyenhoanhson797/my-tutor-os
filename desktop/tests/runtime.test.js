@@ -350,6 +350,87 @@ test("a template that cannot be adopted is discarded and a fresh cluster is atte
   );
 });
 
+test("seeding the template cluster does not block the event loop (item 482)", async () => {
+  // Regression: fs.cpSync held the loop for the whole template copy; on a slow disk
+  // that starved the mail inbox's 30s start wait past its deadline although mailpit
+  // was already listening. The async copy must let timers fire throughout.
+  const { runtime, home } = templateRuntime();
+  const template = path.join(home, "..", "runtime", "pgdata-template");
+  for (let d = 0; d < 40; d++) {
+    const dir = path.join(template, `bulk-${d}`);
+    fs.mkdirSync(dir, { recursive: true });
+    for (let f = 0; f < 75; f++) fs.writeFileSync(path.join(dir, `f${f}.dat`), "x".repeat(64));
+  }
+  let ticks = 0;
+  const timer = setInterval(() => ticks++, 5);
+  try {
+    const seeded = await runtime.seedClusterFromTemplate(path.join(home, "pgdata"));
+    assert.equal(seeded, true);
+  } finally {
+    clearInterval(timer);
+  }
+  assert.equal(fs.readFileSync(path.join(home, "pgdata", "template-marker"), "utf8"), "from-template");
+  assert.ok(ticks >= 3, `event loop starved during the copy (ticks=${ticks})`);
+});
+
+test("pure site-packages zip into lib.zip and impure ones stay on disk (item 482)", async () => {
+  const { pathToFileURL } = require("node:url");
+  const prepare = await import(pathToFileURL(path.join(__dirname, "../scripts/prepare-runtime.mjs")).href);
+  const root = tempDir("mtos-zippure-");
+  const site = path.join(root, "python", "Lib", "site-packages");
+  const write = (relative, text = "x") => {
+    const full = path.join(site, relative);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, text);
+  };
+  write("purepkg/__init__.py", "");
+  write("purepkg/mod.py", "VALUE = 1\n");
+  write("purepkg/py.typed", "");
+  write("purepkg/sub/deep.py", "VALUE = 2\n");
+  write("purepkg/types.pyi", "VALUE: int\n");
+  // The template staging run leaves __pycache__ behind; a .pyc must not disqualify the package.
+  write("purepkg/__pycache__/mod.cpython-313.pyc", "bytecode");
+  write("nativepkg/__init__.py", "");
+  write("nativepkg/_speed.pyd", "binary");
+  write("datapkg/__init__.py", "");
+  write("datapkg/schema.json", "{}");
+  write("loose.py", "VALUE = 3\n");
+  write("purepkg-1.0.dist-info/METADATA", "Name: purepkg\n");
+
+  assert.deepEqual(prepare.classifyPurePackage(path.join(site, "purepkg")), { safe: true, files: 6 });
+  assert.equal(prepare.classifyPurePackage(path.join(site, "nativepkg")).safe, false);
+  assert.equal(prepare.classifyPurePackage(path.join(site, "datapkg")).safe, false);
+
+  const result = prepare.zipPureSitePackages(path.join(root, "python"));
+  assert.deepEqual(result.packages, ["purepkg"]);
+  assert.equal(result.files, 6);
+  assert.equal(fs.existsSync(path.join(site, "purepkg")), false, "zipped package removed from disk");
+  assert.ok(fs.existsSync(path.join(site, "nativepkg")), "native package stays unpacked");
+  assert.ok(fs.existsSync(path.join(site, "datapkg")), "data package stays unpacked");
+  assert.ok(fs.existsSync(path.join(site, "loose.py")), "loose modules stay unpacked");
+  const listing = spawnSync(sevenZip.path7za, ["l", path.join(root, "python", "lib.zip")], { encoding: "utf8" });
+  assert.equal(listing.status, 0, listing.stderr);
+  assert.match(listing.stdout, /purepkg\/mod\.py|purepkg\\mod\.py/);
+});
+
+test("the template postgresql.conf stops fighting the start-time overrides (item 482)", async () => {
+  const { pathToFileURL } = require("node:url");
+  const prepare = await import(pathToFileURL(path.join(__dirname, "../scripts/prepare-runtime.mjs")).href);
+  const cleaned = prepare.sanitizeTemplatePostgresqlConf(
+    [
+      "max_connections = 100\t\t# (change requires restart)",
+      "#port = 5432",
+      "listen_addresses = 'localhost'",
+      "shared_buffers = 128MB",
+      "",
+    ].join("\n"),
+  );
+  assert.ok(!/^max_connections\s*=/m.test(cleaned), "max_connections line commented out");
+  assert.ok(!/^listen_addresses\s*=/m.test(cleaned), "listen_addresses line commented out");
+  assert.match(cleaned, /^#port = 5432$/m, "already-commented lines untouched");
+  assert.match(cleaned, /^shared_buffers = 128MB$/m, "unrelated settings untouched");
+});
+
 test("the runtime refuses to start over a port another program holds", async () => {
   const net = require("node:net");
   const ports = portsFrom(await freePorts(5));
