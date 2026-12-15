@@ -1,5 +1,4 @@
 import { ProductAppShell } from "@/features/product-shell/ProductAppShell";
-import { AntdProvider } from "@/shared/antd/AntdProvider";
 
 /**
  * Discover route group (one shell, `.domain-ui-plan/01-scope.md`). Signed-in
@@ -8,9 +7,5 @@ import { AntdProvider } from "@/shared/antd/AntdProvider";
  * chrome is retired; pages here never render shell chrome themselves.
  */
 export default function MarketRouteLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <AntdProvider>
-      <ProductAppShell>{children}</ProductAppShell>
-    </AntdProvider>
-  );
+  return <ProductAppShell>{children}</ProductAppShell>;
 }
