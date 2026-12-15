@@ -466,6 +466,50 @@ jobs:
         run: |
           python -m pytest -q -rs --noconftest monolith/application/tests/platform/security/test_windows_secret_acls.py monolith/application/tests/platform/security/test_marginnote4_db_path_containment.py
 
+  # Pure-only agent eval slice (item 408): the deterministic cases that run real
+  # agent code with no database and no provider model call ($0.00 spend). Path
+  # detection is a step inside this job so the existing required jobs keep their
+  # triggers and wall time untouched. NOT a required check; branch protection is
+  # unchanged. Only agent/eval paths and this workflow trigger the eval step.
+  evals-pure:
+    name: Agent pure evals (non-required)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect agent or eval path changes
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          if git diff --name-only FETCH_HEAD HEAD | grep -Eq '^(monolith/application/mytutoros/platform/agent/|monolith/application/mytutoros/runtime/agentic/|monolith/application/mytutoros/runtime/providers/|monolith/application/mytutoros/core/|monolith/application/eval_suite/|\.github/workflows/ci\.yml)'; then
+            echo "matched=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "matched=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.changes.outputs.matched == 'true'
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: monolith/application/requirements/eval-pure.txt
+
+      - name: Install minimal pure-eval dependencies
+        if: steps.changes.outputs.matched == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r monolith/application/requirements/eval-pure.txt
+
+      - name: Run pure agent eval slice
+        if: steps.changes.outputs.matched == 'true'
+        working-directory: monolith/application
+        run: python -m mytutoros.platform.agent.evals.suite --only pure --output "$RUNNER_TEMP/eval-pure"
+
   web:
     name: Web checks
     runs-on: ubuntu-24.04

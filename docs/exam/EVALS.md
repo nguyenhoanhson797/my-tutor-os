@@ -179,6 +179,34 @@ Run the non-live cases against a throwaway database (never the owner's `my_tutor
 The run writes `<run>.json` (scores, reasons, masked excerpts, no raw answers or keys), a replay for
 live cases, and a self-contained `<run>.html` report (light and dark, no network).
 
+### Pure-only CI slice
+
+The pure slice is currently 25 cases (of 120 in the dataset: 25 pure, 37 scripted, 58 live). It
+runs real agent code but touches no database and makes no provider model call, so it costs
+$0.00. CI runs it in the non-required check **Agent pure evals (non-required)** (`evals-pure`
+job in `.github/workflows/ci.yml`); it is not in branch protection and cannot block a merge. The
+job installs only `monolith/application/requirements/eval-pure.txt` (no PostgreSQL/psycopg,
+Redis, Langfuse, LangGraph/deepagents or LLM SDK) and runs the eval step only when a PR changes
+one of these paths:
+
+- `monolith/application/mytutoros/platform/agent/**`
+- `monolith/application/mytutoros/runtime/agentic/**`
+- `monolith/application/mytutoros/runtime/providers/**`
+- `monolith/application/mytutoros/core/**`
+- `monolith/application/eval_suite/**`
+- `.github/workflows/ci.yml`
+
+Run the same slice locally from `monolith/application` (leave `EVAL_DATABASE_URL` and provider
+keys unset; none are needed):
+
+```
+cd monolith/application
+python -m mytutoros.platform.agent.evals.suite --only pure
+```
+
+It executes 25/25 pure cases, spends $0.00, exits 0, and writes the ignored JSON/HTML report under
+`output/evals/suite/`. In CI the report goes to `$RUNNER_TEMP/eval-pure` instead.
+
 **Status in this PR:** 59 pure and scripted cases executed; 58 pass. The one failure is a real
 finding: a short database password inside a connection string in an error or trace is not masked
 (`sec-db-password-short-01`). The 58 live cases are authored but **not run**: the live executor

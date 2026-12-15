@@ -1,0 +1,16 @@
+# Minimal dependencies for the pure-only agent eval slice in CI (item 408).
+# The pure cases call the real agent gates, redaction, limit and recorder code with
+# no database and no provider model call. They do not need PostgreSQL/psycopg,
+# Redis, Langfuse, LangGraph/deepagents or any LLM SDK; install only this list.
+# Exact pins match requirements/lock.txt so the lane stays cheap and deterministic.
+PyYAML==6.0.4
+SQLAlchemy==2.1.6
+pydantic==2.14.4
+pydantic-settings==2.16.3
+fastapi==0.165.0
+httpx==0.28.1
+aiohttp==3.14.5
+loguru==0.8.0
+jsonschema==4.26.0
+cryptography==50.0.2
+packaging==26.3
