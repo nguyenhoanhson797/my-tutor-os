@@ -163,7 +163,7 @@ async function renderPlayerWithMode(mode: "lesson" | "tutor") {
 
 function pressMenuItem(item: HTMLElement, key: "Enter" | "Space") {
   const isEnter = key === "Enter";
-  fireEvent.keyDown(item, {
+  return fireEvent.keyDown(item, {
     key: isEnter ? "Enter" : " ",
     code: isEnter ? "Enter" : "Space",
     keyCode: isEnter ? 13 : 32,
@@ -594,7 +594,7 @@ describe("lesson player below 1024", () => {
       fireEvent.click(screen.getByRole("button", { name: "More actions" }));
       const item = await screen.findByRole("menuitem", { name: "Show lesson outline" });
       act(() => item.focus());
-      pressMenuItem(item, key);
+      expect(pressMenuItem(item, key)).toBe(false);
 
       await waitFor(() => expect(outlinePanel()).not.toBeNull());
       const panel = outlinePanel() as HTMLElement;
@@ -616,7 +616,7 @@ describe("lesson player below 1024", () => {
       fireEvent.click(screen.getByRole("button", { name: "More actions" }));
       const item = await screen.findByRole("menuitem", { name: "Show tutor" });
       act(() => item.focus());
-      pressMenuItem(item, key);
+      expect(pressMenuItem(item, key)).toBe(false);
 
       await waitFor(() => {
         expect(chatPanel()).not.toBeNull();
@@ -638,7 +638,7 @@ describe("lesson player below 1024", () => {
       fireEvent.click(screen.getByRole("button", { name: "More actions" }));
       const item = await screen.findByRole("menuitem", { name: "Focus mode" });
       act(() => item.focus());
-      pressMenuItem(item, key);
+      expect(pressMenuItem(item, key)).toBe(false);
 
       await waitFor(() => {
         expect(screen.getByRole("button", { name: "Focus mode" })).toHaveAttribute(
@@ -652,7 +652,7 @@ describe("lesson player below 1024", () => {
       fireEvent.click(screen.getByRole("button", { name: "More actions" }));
       const exit = await screen.findByRole("menuitem", { name: "Exit focus mode" });
       act(() => exit.focus());
-      pressMenuItem(exit, key);
+      expect(pressMenuItem(exit, key)).toBe(false);
 
       await waitFor(() => {
         expect(screen.getByRole("button", { name: "Focus mode" })).toHaveAttribute(

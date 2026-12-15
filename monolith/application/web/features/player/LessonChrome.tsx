@@ -84,11 +84,19 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
   }
 
   function onCompactMenuKeyDown(event: React.KeyboardEvent<HTMLElement>) {
-    if (event.key !== " " && event.key !== "Spacebar" && event.code !== "Space") return;
     const item = (event.target as HTMLElement | null)?.closest?.('[role="menuitem"]');
     if (!item || item.getAttribute("aria-disabled") === "true") return;
     const action = item.querySelector<HTMLElement>("[data-compact-action]")?.dataset.compactAction;
     if (!action) return;
+    if (event.key === "Enter") {
+      // rc-menu already ran menu onClick for Enter. Stop the browser's default
+      // activation so it cannot click the control the action just focused
+      // (Hide lesson outline closes the drawer; More actions reopens the menu).
+      event.preventDefault();
+      setMenuOpen(false);
+      return;
+    }
+    if (event.key !== " " && event.key !== "Spacebar" && event.code !== "Space") return;
     event.preventDefault();
     event.stopPropagation();
     setMenuOpen(false);
