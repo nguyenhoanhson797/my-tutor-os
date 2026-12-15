@@ -51,6 +51,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import nullcontext
 import importlib.util
+import inspect
 import json
 import logging
 import os
@@ -59,7 +60,13 @@ from typing import Any
 
 from mytutoros.core.tool_protocol import BaseTool
 from mytutoros.platform.errors import PlatformError
-from mytutoros.runtime.agentic.usage import UsageTracker, usd_for
+from mytutoros.runtime.agentic.tool_call_stream import ToolCallAccumulator
+from mytutoros.runtime.agentic.usage import (
+    UsageTracker,
+    message_content_chars,
+    record_streamed_usage,
+    usd_for,
+)
 
 from . import modes, run_limits, workspace_skills
 from .loop import (
@@ -129,6 +136,113 @@ TODO_STATUS_CHARS = 200
 
 #: The engine every task uses unless the environment names another one.
 DEFAULT_ENGINE = "deepagents"
+#: The top-level agent's name, the one LangGraph reports as ``lc_agent_name`` on parent
+#: model calls. Sub-agent graph names differ; see :func:`_is_subagent_call`.
+PARENT_AGENT_NAME = "mytutoros-platform-agent"
+
+#: Markers a provider uses when it rejects the OpenAI ``stream_options`` parameter.
+_STREAM_UNSUPPORTED_MARKERS = (
+    "streaming is not supported",
+    "stream is not supported",
+    "does not support streaming",
+    "does not support stream",
+    "streaming not supported",
+    "stream not supported",
+    "streaming unsupported",
+    "stream unsupported",
+    "unsupported parameter: stream",
+    "unknown parameter: stream",
+    "unknown parameter 'stream'",
+    'unknown parameter "stream"',
+    "unsupported value: stream",
+)
+
+
+def _rejects_stream(exc: BaseException) -> bool:
+    """Whether a provider/client rejected ``stream`` itself (not ``stream_options``)."""
+    if isinstance(exc, (TypeError, NotImplementedError)):
+        return "stream_options" not in str(exc).lower()
+    try:
+        from mytutoros.services.llm.request_compat import error_text
+
+        text = error_text(exc)
+    except Exception:
+        text = str(exc).lower()
+    if "stream_options" in text or "stream options" in text:
+        return False
+    return any(marker in text for marker in _STREAM_UNSUPPORTED_MARKERS)
+
+
+def _rejects_stream_options(exc: BaseException) -> bool:
+    """Whether a provider rejected only ``stream_options`` and may still stream."""
+    if isinstance(exc, TypeError):
+        return "stream_options" in str(exc).lower()
+    try:
+        from mytutoros.services.llm.request_compat import is_stream_options_unsupported
+
+        return is_stream_options_unsupported(exc)
+    except Exception:
+        return False
+
+
+def _is_stream_response(response: Any) -> bool:
+    """Whether the client returned something that can be read chunk by chunk."""
+    return hasattr(response, "__aiter__") or hasattr(response, "__anext__")
+
+
+async def _close_stream(stream: Any) -> None:
+    """Close a provider stream, whichever close spelling it exposes. Never raises."""
+    if stream is None:
+        return
+    close = getattr(stream, "aclose", None) or getattr(stream, "close", None)
+    if not callable(close):
+        return
+    try:
+        result = close()
+        if inspect.isawaitable(result):
+            await result
+    except Exception:
+        return
+
+
+def _is_subagent_call(metadata: Any) -> bool:
+    """Whether a model call belongs to a deepagents ``task`` sub-agent.
+
+    deepagents runs each sub-agent as a nested LangGraph graph. Its model node reaches
+    the chat model through the ambient LangGraph config, so LangChain puts the call's
+    config metadata on the run manager: a sub-agent carries ``lc_subagent_tool_call_id``
+    (stamped by deepagents' ``task`` tool) and a nested ``langgraph_checkpoint_ns``
+    containing ``|``. The parent's model node has neither. Tags do not distinguish them.
+    Only a call positively identified this way is filtered; a direct call with no
+    metadata is treated as the parent.
+    """
+    if not isinstance(metadata, dict):
+        return False
+    if metadata.get("lc_subagent_tool_call_id"):
+        return True
+    namespace = metadata.get("langgraph_checkpoint_ns")
+    return isinstance(namespace, str) and "|" in namespace
+
+
+def _parse_tool_call_parts(parts: list[dict[str, Any]]) -> tuple[list[dict], list[dict]]:
+    """Turn assembled provider tool-call parts into LangChain calls, exactly as today."""
+    calls: list[dict] = []
+    invalid: list[dict] = []
+    for part in parts:
+        raw = part.get("arguments") or "{}"
+        try:
+            args = json.loads(raw)
+        except ValueError:
+            args = None
+        ident = part.get("id") or None
+        if isinstance(args, dict):
+            calls.append({"name": part.get("name"), "args": args, "id": ident})
+        else:
+            invalid.append(
+                {"name": part.get("name"), "args": raw, "id": ident, "error": "bad json"}
+            )
+    return calls, invalid
+
 
 _SYSTEM_PROMPT = (
     "You are the MyTutorOS course assistant. Use only the tools you are given and only the "
@@ -393,6 +507,9 @@ def build_chat_model(
         #: Delegations in flight, by tool call id: span, context token, start, name, tokens.
         #: Copies made by ``bind_tools`` share this dict, like ``counters``.
         spans: dict[str, Any] = {}
+        #: What this run's client transport accepted: shared like ``counters`` so a client
+        #: that rejects ``stream``/``stream_options`` is not asked again on every model call.
+        transport: dict[str, Any] = {}
 
         @property
         def _llm_type(self) -> str:
@@ -451,7 +568,7 @@ def build_chat_model(
                     # The row is telemetry; the registry entry must still close.
                     pop_delegation(self.master_span, span_id)
 
-        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        def _prepare_request(self, messages):
             self._finish_spans(messages)
             self.counters["model_calls"] = self.counters.get("model_calls", 0) + 1
             # The caps that end a run: model calls, wall clock and tokens, checked before every
@@ -480,38 +597,18 @@ def build_chat_model(
             }
             if self.tool_schemas:
                 request["tools"] = self.tool_schemas
-            response = await self.client.chat.completions.create(**request)
-            choice = response.choices[0].message
-            usage.add_from_response(response)
+            return request
+
+        def _attribute_tokens(self, spent: int) -> None:
             if self.master_span is not None and self.span_sink is not None:
                 # Attribute this call's tokens to the delegation span it ran under. The
                 # registry top is that span even inside the sub-agent's own graph (see
                 # ``_finish_spans``); the initiating master call runs before the push.
                 from mytutoros.platform.agent.events import add_delegation_tokens
 
-                add_delegation_tokens(
-                    self.master_span, int(getattr(response.usage, "total_tokens", 0) or 0)
-                )
-            reasoning = getattr(choice, "reasoning_content", None) or getattr(
-                choice, "reasoning", None
-            )
-            if isinstance(reasoning, str) and reasoning:
-                narrator.text("thinking", reasoning)
-            calls = []
-            invalid = []
-            for call in getattr(choice, "tool_calls", None) or []:
-                function = call.function
-                raw = function.arguments or "{}"
-                try:
-                    args = json.loads(raw)
-                except ValueError:
-                    args = None
-                if isinstance(args, dict):
-                    calls.append({"name": function.name, "args": args, "id": call.id})
-                else:
-                    invalid.append(
-                        {"name": function.name, "args": raw, "id": call.id, "error": "bad json"}
-                    )
+                add_delegation_tokens(self.master_span, int(spent or 0))
+
+        def _finish_tool_calls(self, calls: list[dict]) -> None:
             for call in calls:
                 if call["name"] == PLANNING_TOOL:
                     text, total, done = _todo_summary(call["args"])
@@ -538,11 +635,243 @@ def build_chat_model(
                                 "parent_span_id": str(self.master_span),
                             },
                         )
-            narrator.flush()
-            message = AIMessage(
-                content=choice.content or "", tool_calls=calls, invalid_tool_calls=invalid
+
+        def _record_stream_usage(self, usage_frame, *, input_chars: int, output_chars: int):
+            before = usage.total_tokens
+            if usage_frame is not None:
+                usage.add_from_response(usage_frame)
+            else:
+                # Mirror the tool loop: no usage chunk from the provider falls back to the
+                # shared character estimate so the call still counts once against the caps.
+                record_streamed_usage(
+                    usage, None, input_chars=input_chars, output_chars=output_chars
+                )
+            self._attribute_tokens(usage.total_tokens - before)
+
+        def _handle_plain_response(self, response):
+            choice = response.choices[0].message
+            before = usage.total_tokens
+            usage.add_from_response(response)
+            self._attribute_tokens(usage.total_tokens - before)
+            reasoning = getattr(choice, "reasoning_content", None) or getattr(
+                choice, "reasoning", None
             )
-            return ChatResult(generations=[ChatGeneration(message=message)])
+            if isinstance(reasoning, str) and reasoning:
+                narrator.text("thinking", reasoning)
+            parts = []
+            for call in getattr(choice, "tool_calls", None) or []:
+                function = call.function
+                parts.append(
+                    {
+                        "name": function.name,
+                        "arguments": function.arguments or "{}",
+                        "id": call.id,
+                    }
+                )
+            calls, invalid = _parse_tool_call_parts(parts)
+            self._finish_tool_calls(calls)
+            narrator.flush()
+            return choice.content or "", calls, invalid
+
+        async def _stream_generations(
+            self, messages, stop=None, run_manager=None, out=None, **kwargs
+        ):
+            from langchain_core.messages import AIMessageChunk
+            from langchain_core.outputs import ChatGenerationChunk
+
+            request = self._prepare_request(messages)
+            emit_answers = not _is_subagent_call(getattr(run_manager, "metadata", None))
+
+            async def create_plain():
+                return await self.client.chat.completions.create(**request)
+
+            async def open_stream():
+                if self.transport.get("no_stream"):
+                    return await create_plain()
+                stream_request: dict[str, Any] = {**request, "stream": True}
+                if not self.transport.get("no_stream_options"):
+                    stream_request["stream_options"] = {"include_usage": True}
+                try:
+                    return await self.client.chat.completions.create(**stream_request)
+                except Exception as exc:
+                    if _rejects_stream(exc):
+                        self.transport["no_stream"] = True
+                        return await create_plain()
+                    if not self.transport.get("no_stream_options") and _rejects_stream_options(exc):
+                        self.transport["no_stream_options"] = True
+                        retry = dict(stream_request)
+                        retry.pop("stream_options", None)
+                        try:
+                            return await self.client.chat.completions.create(**retry)
+                        except Exception as retry_exc:
+                            if _rejects_stream(retry_exc):
+                                self.transport["no_stream"] = True
+                                return await create_plain()
+                            raise
+                    raise
+
+            response = await open_stream()
+            if not _is_stream_response(response):
+                # A plain response, or a client that ignored stream=True: today's path.
+                self.transport["no_stream"] = True
+                content, calls, invalid = self._handle_plain_response(response)
+                if out is not None:
+                    out.append(
+                        ChatResult(
+                            generations=[
+                                ChatGeneration(
+                                    message=AIMessage(
+                                        content=content,
+                                        tool_calls=calls,
+                                        invalid_tool_calls=invalid,
+                                    )
+                                )
+                            ]
+                        )
+                    )
+                tc_chunks = []
+                for index, call in enumerate(
+                    getattr(response.choices[0].message, "tool_calls", None) or []
+                ):
+                    function = call.function
+                    tc_chunks.append(
+                        {
+                            "name": function.name,
+                            "args": function.arguments or "{}",
+                            "id": call.id,
+                            "index": index,
+                            "type": "tool_call_chunk",
+                        }
+                    )
+                yield ChatGenerationChunk(
+                    message=AIMessageChunk(content=content, tool_call_chunks=tc_chunks)
+                )
+                return
+
+            stream = response
+            exhausted = False
+            usage_frame = None
+            content_acc: list[str] = []
+            output_chars = 0
+            input_chars = sum(
+                message_content_chars(message) for message in request.get("messages") or []
+            )
+            tc_acc = ToolCallAccumulator()
+            first_answer_chunk = True
+            yielded = False
+            try:
+                iterator = stream.__aiter__()
+                while True:
+                    try:
+                        chunk = await iterator.__anext__()
+                    except StopAsyncIteration:
+                        exhausted = True
+                        break
+                    usage_obj = getattr(chunk, "usage", None)
+                    if usage_obj is not None:
+                        usage_frame = usage_obj
+                    choices = getattr(chunk, "choices", None) or []
+                    if not choices:
+                        continue
+                    choice = choices[0]
+                    delta = getattr(choice, "delta", None)
+                    if delta is None:
+                        continue
+                    reasoning = getattr(delta, "reasoning_content", None) or getattr(
+                        delta, "reasoning", None
+                    )
+                    if isinstance(reasoning, str) and reasoning:
+                        output_chars += len(reasoning)
+                        narrator.text("thinking", reasoning)
+                    content = getattr(delta, "content", None)
+                    if isinstance(content, str) and content:
+                        content_acc.append(content)
+                        output_chars += len(content)
+                        if emit_answers:
+                            narrator.text("content_delta", content)
+                            if first_answer_chunk:
+                                # TTFT: the first answer chunk leaves at once; later chunks
+                                # use the narrator's batching (0.15 s / 400 chars) to bound
+                                # event and DB writes.
+                                narrator.flush()
+                                first_answer_chunk = False
+                    tc_chunks = []
+                    for tc_delta in getattr(delta, "tool_calls", None) or []:
+                        output_chars += tc_acc.feed(tc_delta)
+                        index = int(getattr(tc_delta, "index", 0) or 0)
+                        function = getattr(tc_delta, "function", None)
+                        tc_chunks.append(
+                            {
+                                "name": getattr(function, "name", None) if function else None,
+                                "args": (
+                                    getattr(function, "arguments", None) if function else None
+                                ),
+                                "id": getattr(tc_delta, "id", None),
+                                "index": index,
+                                "type": "tool_call_chunk",
+                            }
+                        )
+                    if (isinstance(content, str) and content) or tc_chunks:
+                        yielded = True
+                        yield ChatGenerationChunk(
+                            message=AIMessageChunk(
+                                content=content if isinstance(content, str) else "",
+                                tool_call_chunks=tc_chunks,
+                            )
+                        )
+            finally:
+                if not exhausted:
+                    await _close_stream(stream)
+
+            calls, invalid = _parse_tool_call_parts(tc_acc.ordered())
+            self._record_stream_usage(
+                usage_frame, input_chars=input_chars, output_chars=output_chars
+            )
+            self._finish_tool_calls(calls)
+            narrator.flush()
+            content = "".join(content_acc)
+            if out is not None:
+                out.append(
+                    ChatResult(
+                        generations=[
+                            ChatGeneration(
+                                message=AIMessage(
+                                    content=content,
+                                    tool_calls=calls,
+                                    invalid_tool_calls=invalid,
+                                )
+                            )
+                        ]
+                    )
+                )
+            if not yielded:
+                yield ChatGenerationChunk(message=AIMessageChunk(content=""))
+
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            # The graph's model node calls ``ainvoke``; collecting from the same async
+            # stream path guarantees every model call reaches the provider with stream=True.
+            out: list[ChatResult] = []
+            generations = self._stream_generations(
+                messages, stop=stop, run_manager=run_manager, out=out, **kwargs
+            )
+            try:
+                async for _chunk in generations:
+                    pass
+            finally:
+                await generations.aclose()
+            if not out:
+                raise ValueError("No generations found in stream.")
+            return out[0]
+
+        async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+            generations = self._stream_generations(
+                messages, stop=stop, run_manager=run_manager, out=None, **kwargs
+            )
+            try:
+                async for chunk in generations:
+                    yield chunk
+            finally:
+                await generations.aclose()
 
     return PlatformChatModel(
         client=client,
@@ -552,6 +881,7 @@ def build_chat_model(
         provider=provider_key,
         master_span=master_span,
         span_sink=span_sink,
+        transport={},
     )
 
 
@@ -934,7 +1264,7 @@ async def run_deepagents_agent(
             subagents=build_subagents(
                 tools, authorized=authorized, names=names, host=host, calls=calls
             ),
-            name="mytutoros-platform-agent",
+            name=PARENT_AGENT_NAME,
         )
         final = await asyncio.wait_for(
             agent.ainvoke(
