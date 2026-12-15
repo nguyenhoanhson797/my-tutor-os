@@ -334,6 +334,10 @@ class _TraceRun:
         self.generations += 1
         yield SimpleNamespace(update=lambda **_kwargs: None)
 
+    def open_generation(self, *, name, model=None, input=None, metadata=None):
+        self.generations += 1
+        return SimpleNamespace(update=lambda **_kwargs: None, end=lambda: None)
+
     @contextmanager
     def span(self, *, kind, name, input=None, metadata=None):
         self.spans.append((kind, name))
