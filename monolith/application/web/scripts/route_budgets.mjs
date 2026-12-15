@@ -272,11 +272,11 @@ async function main() {
     for (const target of ROUTE_TARGETS) {
       rows.push({ ...target, chunks: await loadRouteChunks(server.baseUrl, target.requestPath) });
     }
-    // Auth uses the root layout but neither utility nor workspace layout, so
-    // it prevents feature shells from being misclassified as the root shell.
-    const authChunks = await loadRouteChunks(server.baseUrl, "/signin");
+    // Every budgeted route group mounts ProductAppShell, so the intersection
+    // across the route rows is the root app shell. Public routes (/signin,
+    // signup, verify, legal) are bare and stay out of this set.
     const appShellChunks = difference(
-      intersection([...rows.map((row) => row.chunks), authChunks]),
+      intersection(rows.map((row) => row.chunks)),
       frameworkChunks,
     );
 

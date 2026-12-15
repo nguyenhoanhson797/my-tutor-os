@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/features/platform/identity/SessionProvider", () => ({
   usePlatformSession: () => ({ session: fixture.session }),
+  useOptionalPlatformSession: () => ({ session: fixture.session }),
 }));
 
 vi.mock("@/shared/api/platform", async importOriginal => {
