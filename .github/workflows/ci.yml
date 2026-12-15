@@ -17,11 +17,12 @@ permissions:
   contents: read
 
 jobs:
-  # Item 477: tests/platform is sharded by file across six matrix jobs (each
-  # file in exactly one shard, balanced by test-function count). The required
-  # "Backend platform tests" context is the backend-gate aggregator below,
-  # which fails if any shard (or the meta/redis side jobs) fails; branch
-  # protection is unchanged and no test is skipped.
+  # Item 477: tests/platform is sharded by nodeid modulo across eight matrix
+  # jobs (every collected test in exactly one shard; interleaving spreads each
+  # file's slow tests across all shards instead of concentrating them). The
+  # required "Backend platform tests" context is the backend-gate aggregator
+  # below, which fails if any shard (or the meta/redis side jobs) fails;
+  # branch protection is unchanged and no test is skipped.
   backend:
     name: Backend platform shard
     runs-on: ubuntu-24.04
@@ -29,10 +30,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       SHARD_INDEX: ${{ matrix.shard }}
-      SHARD_TOTAL: "6"
+      SHARD_TOTAL: "8"
 
     services:
       postgres:
@@ -81,8 +82,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the six-way platform sharding (item 477) a wall win instead
-        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the eight-way platform sharding (item 477) a wall win instead
+        # of eight full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -98,27 +99,37 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
           touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
 
-      - name: Select this shard's platform test files
+      - name: Collect and select this shard's platform tests
+        env:
+          PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          # Alembic's env.py requires this even when a test supplies its own connection. Same
+          # throwaway CI database; the migration tests work in isolated schemas.
+          PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          PLATFORM_REDIS_URL: redis://127.0.0.1:6379/0
+          PLATFORM_PUBLIC_BASE_URL: http://localhost:3000
+          PLATFORM_FRONTEND_ORIGINS: http://localhost:3000
+          PLATFORM_INSECURE_LOOPBACK_COOKIES: "true"
+          PLATFORM_SIGNUP_CHALLENGE: "off"
+          PLATFORM_MAINTENANCE: "false"
+          PLATFORM_SIGNING_KEY: ci-signing-key-0123456789abcdef0123456789abcdef
+          PLATFORM_DELETION_LEDGER_PATH: ${{ runner.temp }}/tutor/deletion-ledger.jsonl
+          PLATFORM_STAGED_OBJECTS_PATH: ${{ runner.temp }}/tutor/staged.jsonl
+          # Account lifecycle needs a workspace root, outside the ledger directory.
+          PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
+          PYTHONPATH: monolith/application
         run: |
+          pytest --collect-only -q monolith/application/tests/platform > "$RUNNER_TEMP/platform-nodeids.txt"
           python3 - <<'PY'
-          import os, pathlib, re
-          shard_root = pathlib.Path("monolith/application/tests/platform")
+          import os, pathlib
           total = int(os.environ["SHARD_TOTAL"])
           shard = int(os.environ["SHARD_INDEX"])
-          files = sorted(shard_root.rglob("test_*.py"))
-          def weight(path):
-              text = path.read_text(encoding="utf-8", errors="ignore")
-              return max(1, len(re.findall(r"^\s*(?:async\s+)?def test_", text, re.M)))
-          loads = [0] * total
-          buckets = [[] for _ in range(total)]
-          for path in sorted(files, key=lambda p: (-weight(p), str(p))):
-              idx = min(range(total), key=lambda j: loads[j])
-              buckets[idx].append(path)
-              loads[idx] += weight(path)
-          selected = buckets[shard - 1]
+          lines = pathlib.Path(os.environ["RUNNER_TEMP"], "platform-nodeids.txt").read_text(encoding="utf-8", errors="ignore").splitlines()
+          nodeids = [ln.strip() for ln in lines if ln.startswith("monolith/application/tests/platform/") and "::" in ln]
+          selected = [n for i, n in enumerate(nodeids) if i % total == shard - 1]
+          assert selected, "empty platform shard selection"
           out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "platform-shard.txt"
-          out.write_text("\n".join(str(p) for p in selected) + "\n", encoding="utf-8")
-          print(f"shard {shard}/{total}: {len(selected)} files, weight {loads[shard-1]}")
+          out.write_text("\n".join(selected) + "\n", encoding="utf-8")
+          print(f"shard {shard}/{total}: {len(selected)} of {len(nodeids)} platform tests")
           PY
 
       - name: Run platform tests (this shard)
@@ -141,7 +152,7 @@ jobs:
           PYTHONPATH: monolith/application
         run: |
           mapfile -t SHARD_FILES < "$RUNNER_TEMP/platform-shard.txt"
-          echo "shard ${{ matrix.shard }}/6 files: ${#SHARD_FILES[@]}"
+          echo "shard ${{ matrix.shard }}/$SHARD_TOTAL tests: ${#SHARD_FILES[@]}"
           pytest -q -n auto "${SHARD_FILES[@]}"
 
       # redis_integration runs in its own backend-redis job (item 477).
@@ -202,8 +213,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the six-way platform sharding (item 477) a wall win instead
-        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the eight-way platform sharding (item 477) a wall win instead
+        # of eight full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -315,8 +326,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the six-way platform sharding (item 477) a wall win instead
-        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the eight-way platform sharding (item 477) a wall win instead
+        # of eight full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -442,8 +453,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the six-way platform sharding (item 477) a wall win instead
-        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the eight-way platform sharding (item 477) a wall win instead
+        # of eight full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -480,7 +491,7 @@ jobs:
         # conftest bootstraps main.yaml, so standalone collection works in
         # this fresh checkout.
         run: |
-          pytest -q monolith/application/tests/api
+          pytest -q -n auto monolith/application/tests/api
 
   # Phase 1 for tests/core inclusion, staged exactly like backend-api
   # above: own job, own invocation, measured against the D5 ceiling
@@ -541,8 +552,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the six-way platform sharding (item 477) a wall win instead
-        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the eight-way platform sharding (item 477) a wall win instead
+        # of eight full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |
@@ -641,8 +652,8 @@ jobs:
         # lock.txt is the manylinux compile of full+platform with hashes (item 215);
         # uv installs the same hashed wheels (--require-hashes) in parallel, which
         # cuts the per-job install from ~75s of pip unpacking to seconds; that is
-        # what makes the six-way platform sharding (item 477) a wall win instead
-        # of six full installs. The test tools are exact-pinned in test-tools.txt
+        # what makes the eight-way platform sharding (item 477) a wall win instead
+        # of eight full installs. The test tools are exact-pinned in test-tools.txt
         # and platform-dev.txt and install in a second call, because
         # --require-hashes would demand hashes for them too.
         run: |

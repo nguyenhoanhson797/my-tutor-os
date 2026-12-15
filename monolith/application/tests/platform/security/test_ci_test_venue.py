@@ -82,10 +82,11 @@ def _covered_directories_from_text(text: str) -> set[str]:
 
     A commented-out or prose mention of a tests path must not mark a directory
     covered: only non-comment lines carrying a ``pytest`` invocation count, plus
-    shard-source lines (item 477): the platform matrix job derives its per-shard
-    file list from the root named on its ``shard_root = Path(...)`` line and runs
-    ``pytest`` over that list in the same step, so naming the root there is the
-    coverage claim, exactly as a pytest line naming the directory is.
+    shard-source lines (item 477): the platform matrix job collects its shard's
+    nodeids from the root named on its shard-selection line and runs ``pytest``
+    over them in a following step, so naming the root there is the coverage
+    claim, exactly as a pytest line naming the directory is. (The collect step's
+    own ``pytest --collect-only .../tests/platform`` line also counts directly.)
     Paths keep their full depth below ``tests/`` (``services/partners``) so a
     bounded job covering one subtree does not mark its whole parent covered;
     a run line naming files contributes their directory.
