@@ -95,6 +95,7 @@ from mytutoros.services.auth import (
 )
 from mytutoros.services.codex_auth.contracts import CodexAuthError
 from mytutoros.services.codex_auth.service import deliver_codex_oauth_callback
+from mytutoros.services.login_throttle import login_throttle
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +130,30 @@ def _trusted_proxy_ips() -> frozenset[str]:
 
 
 TRUSTED_FRONTEND_PROXY_IPS = _trusted_proxy_ips()
+
+
+def _login_source(request: Request) -> str:
+    """Client source for login throttling.
+
+    The peer address, honouring ``X-Forwarded-For`` only when the peer is one
+    of the explicitly trusted proxy IPs above (never blindly): the trusted
+    proxy appends the address it saw, so the last forwarded entry is the real
+    client, mirroring `mytutoros.platform.clientip.client_ip`.
+    """
+    peer = request.client.host if request.client else "unknown"
+    try:
+        peer_ip = str(ipaddress.ip_address(peer))
+    except ValueError:
+        return peer
+    if peer_ip in TRUSTED_FRONTEND_PROXY_IPS:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            candidate = forwarded.split(",")[-1].strip()
+            try:
+                return str(ipaddress.ip_address(candidate))
+            except ValueError:
+                return peer_ip
+    return peer_ip
 
 
 def _cookie_attrs() -> dict:
@@ -1000,15 +1025,30 @@ async def login(body: LoginRequest, request: Request, response: Response) -> dic
     _require_private_frontend(request)
     _no_store(response)
 
+    # Failed-login throttling in the endpoint itself (audit #103), independent
+    # of the opt-in security guard: refused with 429 before any credential
+    # check once the (source, username) pair or the per-source spray budget is
+    # over threshold. Unknown usernames are counted identically.
+    login_source = _login_source(request)
+    retry_after = login_throttle.retry_after(login_source, body.username)
+    if retry_after:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     if POCKETBASE_ENABLED:
         # PocketBase mode: email = username field for backwards-compat with the
         # existing LoginRequest schema; users can pass their email as "username".
         pb_result = authenticate_pb(body.username, body.password)
         if not pb_result:
+            login_throttle.record_failure(login_source, body.username)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Incorrect email or password",
             )
+        login_throttle.record_success(login_source, body.username)
         payload, pb_token = pb_result
         response.set_cookie(value=pb_token, max_age=_COOKIE_MAX_AGE, **_cookie_attrs())
         logger.info(f"User '{payload.username}' logged in via PocketBase (role={payload.role!r})")
@@ -1023,10 +1063,12 @@ async def login(body: LoginRequest, request: Request, response: Response) -> dic
     # Standard JWT + bcrypt mode
     result = authenticate(body.username, body.password)
     if not result:
+        login_throttle.record_failure(login_source, body.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
         )
+    login_throttle.record_success(login_source, body.username)
 
     token = create_token(result.username, result.role, result.user_id)
     response.set_cookie(value=token, max_age=_COOKIE_MAX_AGE, **_cookie_attrs())
