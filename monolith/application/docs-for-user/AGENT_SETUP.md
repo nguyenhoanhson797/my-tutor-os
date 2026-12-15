@@ -277,7 +277,8 @@ based on evidence; there is no need to run every command for every problem.
    a successful CLI turn with a failing Web turn directs attention toward the
    browser/API path, provided both use equivalent settings and context. Use
    `--help`, `plugin info`, and the checked-out code to continue investigating.
-   The root `AGENTS.md` maps the architecture; useful starting points include
+   The root `AGENTS.md` routes the architecture, and `map/AGENTS.md` is the system map;
+   useful starting points include
    `mytutoros_cli/`, `mytutoros/api/`, `mytutoros/runtime/`,
    `mytutoros/capabilities/`, `mytutoros/services/`, and `web/`. Match source to
    the installed version before drawing conclusions.
