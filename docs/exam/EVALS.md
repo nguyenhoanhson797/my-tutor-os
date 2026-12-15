@@ -194,6 +194,7 @@ one of these paths:
 - `monolith/application/mytutoros/runtime/providers/**`
 - `monolith/application/mytutoros/core/**`
 - `monolith/application/eval_suite/**`
+- `monolith/application/requirements/eval-pure.txt`
 - `.github/workflows/ci.yml`
 
 Run the same slice locally from `monolith/application` (leave `EVAL_DATABASE_URL` and provider
@@ -207,11 +208,11 @@ python -m mytutoros.platform.agent.evals.suite --only pure
 It executes 25/25 pure cases, spends $0.00, exits 0, and writes the ignored JSON/HTML report under
 `output/evals/suite/`. In CI the report goes to `$RUNNER_TEMP/eval-pure` instead.
 
-**Status in this PR:** 59 pure and scripted cases executed; 58 pass. The one failure is a real
-finding: a short database password inside a connection string in an error or trace is not masked
-(`sec-db-password-short-01`). The 58 live cases are authored but **not run**: the live executor
-reaches the platform pipeline but fails in the throwaway schema with a database error before a
-turn completes, and the live cost is $0.00 as recorded. Live runs are the next step.
+**Status:** The pure slice passes 25/25 ($0.00 spend, exit 0) and is the only slice CI runs. The
+masking gap this section used to record is fixed, so `sec-db-password-short-01` passes too. The 37
+scripted cases need the throwaway database above and the 58 live cases need a real model under
+`--live` with a positive `--max-cost-usd`, so neither slice runs in CI, and no live pass rate is
+committed on this tree.
 
 Scorers, the scoring rules and the replay format are in the code: `suite/scorers.py`,
 `suite/results.py`. LLM-as-judge is not part of this build; `--judge` is refused.
