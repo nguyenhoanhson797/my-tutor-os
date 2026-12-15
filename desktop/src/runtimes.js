@@ -171,8 +171,43 @@ function busyRuntimeError() {
   );
 }
 
+/**
+ * Recreate a tree by hardlinking every file (same volume: metadata only, no data copied).
+ * A file that cannot be linked (cross-volume, a locked target) is copied instead. Symlinks are
+ * followed to their target. Throws on the first entry that can be neither linked nor copied, so
+ * the caller can fall back to extracting the archive.
+ */
+function linkTree(source, target, top = true) {
+  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+    if (top && entry.name === ".ready") continue; // the caller stamps its own completion marker
+    const from = path.join(source, entry.name);
+    const to = path.join(target, entry.name);
+    const placeFile = file => {
+      try {
+        fs.linkSync(file, to);
+      } catch {
+        fs.copyFileSync(file, to);
+      }
+    };
+    if (entry.isSymbolicLink()) {
+      const real = fs.realpathSync(from);
+      if (fs.statSync(real).isDirectory()) {
+        fs.mkdirSync(to, { recursive: true });
+        linkTree(real, to, false);
+      } else {
+        placeFile(real);
+      }
+    } else if (entry.isDirectory()) {
+      fs.mkdirSync(to, { recursive: true });
+      linkTree(from, to, false);
+    } else {
+      placeFile(from);
+    }
+  }
+}
+
 /** Extract the runtime archive the installer carries into the cache, once per digest. */
-async function extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot, onStatus }) {
+async function extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot, onStatus, seedRoot }) {
   const archive = path.join(bundled, archiveInfo.file);
   const sevenZip = path.join(bundled, "7za.exe");
   const digest = String(archiveInfo.sha256 || "").trim();
@@ -248,6 +283,24 @@ async function extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot
     return (await removeQuietly(target)) || isReady(target);
   };
 
+  /** Best-effort removal of other digests, alternates and stale folders from this cache root. */
+  const cleanupOthers = async publishDir => {
+    try {
+      for (const entry of fs.readdirSync(runtimeDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const full = path.join(runtimeDir, entry.name);
+        if (full === publishDir) continue;
+        const otherDigest = /^[a-f0-9]{64}$/.test(entry.name) && entry.name !== digest;
+        const duplicate = entry.name.startsWith(`${digest}-`);
+        if (otherDigest || duplicate || entry.name.includes(".stale-") || entry.name.startsWith(".tmp-")) {
+          await removeQuietly(full);
+        }
+      }
+    } catch {
+      // The next start will try again.
+    }
+  };
+
   /** Extract into a private folder, mark it complete, then publish it with a single rename. */
   const extractOnce = async publishDir => {
     const staging = path.join(runtimeDir, `.tmp-${digest}-${stamp}`);
@@ -269,27 +322,52 @@ async function extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot
       throw isBusy(error) ? busyRuntimeError() : error;
     }
     // Old versions' runtimes, stale temp folders and duplicate alternates are no longer needed.
-    // Best effort: a held file must not make a successful extraction look like a failure.
+    await cleanupOthers(publishDir);
+  };
+
+  /**
+   * Seed this cache root from an already-extracted copy of the same digest (the installer's
+   * shared cache, item 475): hardlink the tree instead of unpacking the archive again. The seed
+   * tree is only read. Any failure returns null and the caller extracts the archive as before.
+   */
+  const seedFromRoot = async rootArg => {
+    const seedBase = path.resolve(rootArg);
+    if (seedBase === path.resolve(base)) return null;
+    const seedDir = path.join(seedBase, "runtime", digest);
+    if (!isReady(seedDir)) return null;
+    const free = await prepareTarget();
+    const publishDir = free ? target : path.join(runtimeDir, `${digest}-${stamp}`);
+    const staging = path.join(runtimeDir, `.tmp-${digest}-${stamp}`);
+    await removeQuietly(staging);
+    fs.mkdirSync(staging, { recursive: true });
+    onStatus("Preparing the local runtime. This happens once; later starts are faster.");
     try {
-      for (const entry of fs.readdirSync(runtimeDir, { withFileTypes: true })) {
-        if (!entry.isDirectory()) continue;
-        const full = path.join(runtimeDir, entry.name);
-        if (full === publishDir) continue;
-        const otherDigest = /^[a-f0-9]{64}$/.test(entry.name) && entry.name !== digest;
-        const duplicate = entry.name.startsWith(`${digest}-`);
-        if (otherDigest || duplicate || entry.name.includes(".stale-") || entry.name.startsWith(".tmp-")) {
-          await removeQuietly(full);
-        }
-      }
+      linkTree(seedDir, staging);
+      fs.writeFileSync(path.join(staging, ".ready"), `${new Date().toISOString()}\n`, "utf8");
     } catch {
-      // The next start will try again.
+      await removeQuietly(staging);
+      return null;
     }
+    try {
+      await withRetry(() => fs.renameSync(staging, publishDir));
+    } catch {
+      await removeQuietly(staging);
+      return isReady(publishDir) ? publishDir : null;
+    }
+    // Fire-and-forget: deleting a previous digest tree can take as long as extracting one,
+    // and the seeded start must not wait for it. The next start retries what is left.
+    void cleanupOthers(publishDir);
+    return publishDir;
   };
 
   try {
     fs.mkdirSync(runtimeDir, { recursive: true });
     await cleanStale();
     let root = readyRuntime();
+    // An installer-extracted cache hits readyRuntime without ever running extractOnce's
+    // cleanup; sweep other digests best-effort in the background instead of delaying the start.
+    if (root) void cleanupOthers(root);
+    if (!root && seedRoot) root = await seedFromRoot(seedRoot);
     if (!root) {
       const free = await prepareTarget();
       // A folder Windows will not release (a killed 7za, antivirus, or another copy) is left alone:
@@ -322,7 +400,7 @@ async function extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot
  * Resolve the runtime, extracting the bundled archive once into the user's data folder. A loose
  * runtime (a development checkout or MYTUTOROS_RUNTIME_DIR) is used as-is.
  */
-async function ensureRuntime({ resourcesPath = process.resourcesPath, here = __dirname, cacheRoot, onStatus = () => {} } = {}) {
+async function ensureRuntime({ resourcesPath = process.resourcesPath, here = __dirname, cacheRoot, onStatus = () => {}, seedRoot } = {}) {
   const configured = String(process.env.MYTUTOROS_RUNTIME_DIR || "").trim();
   if (configured) return resolveRuntime({ root: configured });
   const bundled = runtimeRoot({ resourcesPath, here });
@@ -332,7 +410,7 @@ async function ensureRuntime({ resourcesPath = process.resourcesPath, here = __d
   // The archive is authoritative. A folder that also holds a python/ tree - an older layout, a
   // partial manual staging, or leftovers in a reused install folder - must not shadow it: that is
   // what made a dirty install target report an incomplete runtime instead of extracting.
-  return extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot, onStatus });
+  return extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot, onStatus, seedRoot });
 }
 
 module.exports = { RuntimeError, ensureRuntime, extractArchive, resolveRuntime, runtimeRoot };

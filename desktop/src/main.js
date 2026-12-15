@@ -428,6 +428,21 @@ function runtimeCacheRoot() {
   });
 }
 
+/**
+ * Where an isolated profile may seed its runtime from (item 475): the default profile's shared
+ * LocalAppData cache, which the installer extracts at install time. The seed tree is only read;
+ * hardlinking into the profile's own tree never writes into the shared one (item 463 isolation).
+ */
+function runtimeSeedRoot() {
+  if (!profileIsExplicit) return undefined;
+  return profileModule.profileRuntimeCacheRoot({
+    explicit: false,
+    homePath,
+    localAppData: process.env.LOCALAPPDATA,
+    userData: app.getPath("userData"),
+  });
+}
+
 async function showFatal(detail) {
   const logs = logsDir();
   const result = await dialog.showMessageBox({
@@ -765,6 +780,7 @@ async function bootstrap() {
       resourcesPath: process.resourcesPath,
       here: __dirname,
       cacheRoot: runtimeCacheRoot(),
+      seedRoot: runtimeSeedRoot(),
       onStatus: text => {
         appendLog(text);
         void setSplashStatus(text);

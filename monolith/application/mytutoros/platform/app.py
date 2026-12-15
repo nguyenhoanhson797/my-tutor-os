@@ -155,10 +155,15 @@ def create_app(
     app.state.session_factory = session_factory or make_session_factory(
         make_engine(settings.database_url)
     )
+    # Startup probes are independent bounded IO checks (database ping, limiter store, ledger
+    # file). They are collected below and run concurrently (item 475); collecting the futures
+    # in probe order keeps the reported failure deterministic (database, limiter, ledger),
+    # exactly as the sequential checks did.
+    probes = []
     if session_factory is None:
         # This engine is ours, so this is the one place that may prove it answers. An injected
         # factory belongs to the caller and is never probed.
-        require_database_ready(app.state.session_factory)
+        probes.append(lambda: require_database_ready(app.state.session_factory))
     if rate_limiter is None and settings.redis_url:
         import redis
 
@@ -172,7 +177,7 @@ def create_app(
             # The profile report proves the URL is configured; this proves Redis answers.
             # Without it a dead Redis leaves a container that looks healthy while every
             # rate-limited route answers 503.
-            rate_limiter.require_ready()
+            probes.append(rate_limiter.require_ready)
     elif rate_limiter is None and settings.profile == PROFILE_FREE:
         from mytutoros.platform.ratelimit_store import PostgresRateLimiter
 
@@ -182,8 +187,25 @@ def create_app(
         # The key hashes are HMACs under a secret derived from the signing key; without it
         # the limiter refuses to start rather than store plain hashes.
         rate_limiter = PostgresRateLimiter(app.state.session_factory, settings.signing_key)
-        rate_limiter.require_ready()
+        probes.append(rate_limiter.require_ready)
     app.state.rate_limiter = rate_limiter
+    from mytutoros.platform.operations.ledger import DeletionLedger
+
+    ledger = DeletionLedger(settings.deletion_ledger_path or "")
+
+    def _ledger_probe():
+        if not settings.deletion_ledger_path:
+            raise RuntimeError("Explicit external deletion ledger path required")
+        ledger.require_ready()
+
+    probes.append(_ledger_probe)
+    if probes:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=len(probes)) as executor:
+            futures = [executor.submit(probe) for probe in probes]
+            for future in futures:
+                future.result()
     if storage is None and settings.asset_storage == "local":
         from mytutoros.platform.assets.storage import LocalStorage
 
@@ -216,13 +238,7 @@ def create_app(
         # it is not an antivirus, and the PR/README say so.
         scanner = LocalScanner(max_bytes=settings.max_asset_bytes)
     app.state.scanner = scanner
-    from mytutoros.platform.operations.ledger import DeletionLedger
     from mytutoros.platform.operations.service import LifecycleCoordinator
-
-    if not settings.deletion_ledger_path:
-        raise RuntimeError("Explicit external deletion ledger path required")
-    ledger = DeletionLedger(settings.deletion_ledger_path)
-    ledger.require_ready()
     from mytutoros.platform.operations.wiring import default_lifecycle_adapters
 
     workspace_adapter, cache_adapter = default_lifecycle_adapters(

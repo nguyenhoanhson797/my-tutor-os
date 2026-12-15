@@ -120,3 +120,36 @@ def test_free_profile_refuses_to_start_when_redis_is_unreachable(tmp_path, monke
     with pytest.raises(ConfigError) as raised:
         _build(tmp_path, "free", monkeypatch, _Unreachable())
     assert "PING" in str(raised.value)
+
+
+def test_missing_ledger_path_still_fails_the_boot_with_the_same_message(tmp_path, monkeypatch):
+    # Item 475 moved the ledger check into the concurrent probe batch; the refusal and its
+    # exact message are unchanged.
+    client = _Answering()
+    monkeypatch.setattr(redis.Redis, "from_url", classmethod(lambda cls, *args, **kwargs: client))
+    monkeypatch.setattr("mytutoros.platform.ratelimit.time.sleep", lambda *_: None)
+    settings = _settings(tmp_path, "free")
+    settings.deletion_ledger_path = ""
+    with pytest.raises(RuntimeError, match="Explicit external deletion ledger path required"):
+        create_app(settings, session_factory=_Session(), storage=_Storage(), email_adapter=_Mail())
+
+
+def test_a_failing_database_probe_still_runs_the_other_probes_and_reports_first(tmp_path, monkeypatch):
+    # Probes run concurrently now: a dead database must not stop the limiter probe from
+    # running, and the database failure is still the one reported (probe order is preserved).
+    client = _Answering()
+    monkeypatch.setattr(redis.Redis, "from_url", classmethod(lambda cls, *args, **kwargs: client))
+    monkeypatch.setattr("mytutoros.platform.ratelimit.time.sleep", lambda *_: None)
+
+    def boom(factory):
+        raise RuntimeError("database probe failed")
+
+    monkeypatch.setattr("mytutoros.platform.app.require_database_ready", boom)
+    settings = _settings(tmp_path, "free")
+    # A configured (never contacted) database URL satisfies the profile report without an
+    # injected factory, so the boot reaches the database probe this test replaces.
+    settings.database_url = "postgresql+psycopg://mtos:test@127.0.0.1:1/mytutoros_desktop"
+    settings.deletion_ledger_path = ""  # the ledger probe would fail too; database still reports first
+    with pytest.raises(RuntimeError, match="database probe failed"):
+        create_app(settings, storage=_Storage(), email_adapter=_Mail())
+    assert client.calls == 1, "the limiter probe ran even though the database probe failed"
