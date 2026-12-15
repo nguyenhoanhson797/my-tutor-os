@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -14,6 +16,7 @@ from mytutoros.services.web_source import scheduler as scheduler_module
 from mytutoros.services.web_source.repository import (
     SQLiteWebSourceSyncRepository,
 )
+from mytutoros.services.web_source.sync import WebSyncResult
 
 
 @pytest.fixture()
@@ -154,3 +157,42 @@ def test_web_source_pairings_api(client) -> None:
     del_res = test_client.delete(f"/api/knowledge-bases/kb/web-source/{source_id}")
     assert del_res.status_code == 200
     assert scheduler_module._scheduler.repo.list_pairings("local-admin", "kb", source_id) == []
+
+
+def test_manual_sync_web_uses_the_job_ceiling(client, monkeypatch: pytest.MonkeyPatch) -> None:
+    test_client, manager = client
+    manager.add_web_source("kb", "https://example.com/docs/")
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_JOB_MAX_SECONDS", 0.05)
+
+    async def hanging_sync(**_kwargs):
+        await asyncio.sleep(2)
+        return WebSyncResult(ok=True)
+
+    with patch("mytutoros.services.web_source.sync.sync_source", hanging_sync):
+        response = test_client.post("/api/knowledge-bases/kb/sync-web")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["ok"] is False
+    assert payload["results"][0]["ok"] is False
+    assert "maximum run time" in (payload["results"][0]["error"] or "")
+
+
+def test_manual_sync_github_uses_the_job_ceiling(client, monkeypatch: pytest.MonkeyPatch) -> None:
+    test_client, manager = client
+    manager.add_github_source("kb", "owner/repo")
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_JOB_MAX_SECONDS", 0.05)
+
+    from mytutoros.services.github_source.sync import SyncResult
+
+    async def hanging_sync(**_kwargs):
+        await asyncio.sleep(2)
+        return SyncResult(ok=True)
+
+    with patch("mytutoros.services.github_source.sync.sync_source", hanging_sync):
+        response = test_client.post("/api/knowledge-bases/kb/sync-github")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["results"][0]["ok"] is False
+    assert "maximum run time" in (payload["results"][0]["error"] or "")

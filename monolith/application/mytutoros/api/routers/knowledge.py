@@ -115,6 +115,7 @@ from mytutoros.services.rag.pipelines.ima.config import (
     get_account_credentials,
 )
 from mytutoros.services.rag.visual_assets import VisualAssetStore
+from mytutoros.services.web_source import scheduler as web_source_scheduler
 from mytutoros.services.web_source.scheduler import get_web_source_sync_scheduler
 from mytutoros.services.workspace.knowledge import workspace_id_for_kb_base_dir
 from mytutoros.utils.document_extractor import (
@@ -4762,7 +4763,30 @@ async def sync_github_sources(kb_name: str):
         for src in sources:
             if not src.get("enabled", True):
                 continue
-            r = await sync_source(kb_name=resolved_name, source=src, base_dir=str(kb_base_dir))
+            try:
+                r = await asyncio.wait_for(
+                    sync_source(kb_name=resolved_name, source=src, base_dir=str(kb_base_dir)),
+                    timeout=web_source_scheduler.WEB_SYNC_JOB_MAX_SECONDS,
+                )
+            except TimeoutError:
+                logger.warning(
+                    "Manual GitHub source sync exceeded %ss for %s",
+                    web_source_scheduler.WEB_SYNC_JOB_MAX_SECONDS,
+                    src.get("repo"),
+                )
+                results.append(
+                    {
+                        "source_id": src.get("id"),
+                        "repo": src.get("repo"),
+                        "ok": False,
+                        "skipped": False,
+                        "files_added": 0,
+                        "files_updated": 0,
+                        "files_removed": 0,
+                        "error": "GitHub synchronization exceeded its maximum run time",
+                    }
+                )
+                continue
             results.append(
                 {
                     "source_id": src.get("id"),
@@ -4939,13 +4963,37 @@ async def sync_web_sources(kb_name: str):
 
         results = []
         for source in enabled:
-            result = await sync_source(
-                kb_name=resolved_name,
-                source=source,
-                base_dir=str(kb_base_dir),
-                max_depth=source.get("max_depth"),
-                max_pages=source.get("max_pages"),
-            )
+            try:
+                result = await asyncio.wait_for(
+                    sync_source(
+                        kb_name=resolved_name,
+                        source=source,
+                        base_dir=str(kb_base_dir),
+                        max_depth=source.get("max_depth"),
+                        max_pages=source.get("max_pages"),
+                    ),
+                    timeout=web_source_scheduler.WEB_SYNC_JOB_MAX_SECONDS,
+                )
+            except TimeoutError:
+                logger.warning(
+                    "Manual web source sync exceeded %ss for %s",
+                    web_source_scheduler.WEB_SYNC_JOB_MAX_SECONDS,
+                    source.get("url"),
+                )
+                results.append(
+                    {
+                        "source_id": source.get("id"),
+                        "url": source.get("url"),
+                        "ok": False,
+                        "page_count": source.get("page_count", 0),
+                        "pages_added": 0,
+                        "pages_updated": 0,
+                        "pages_removed": 0,
+                        "pages_unchanged": 0,
+                        "error": "Web synchronization exceeded its maximum run time",
+                    }
+                )
+                continue
             refreshed = manager.get_web_sources(resolved_name)
             page_count = next(
                 (
