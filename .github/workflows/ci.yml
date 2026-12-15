@@ -327,6 +327,145 @@ jobs:
         run: |
           pytest -q monolith/application/tests/core
 
+  # Bounded services subset (item 403): audit/security arms keep landing in
+  # tests/services/partners and tests/services/workspace, which no PR job ran
+  # (the nightly whole-tree is report-only). This job runs exactly those two
+  # directories — measured in the Dec 2026 nightly at 835 tests / ~28s junit
+  # time, so the job wall is install-dominated and stays well under the
+  # longest PR job; it does not promote the rest of tests/services. The
+  # venue guard in tests/platform/security/test_ci_test_venue.py derives
+  # coverage from the run line below, so the frozen services baseline counts
+  # only the still-uncovered remainder. NOT a required check yet: branch
+  # protection is untouched until this job has green evidence on main.
+  backend-services:
+    name: Backend services tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: tutor
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mytutoros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tutor -d mytutoros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            monolith/application/requirements.txt
+            monolith/application/requirements/*.txt
+
+      - name: Install product dependencies
+        # Same installs as the backend jobs above (locked product deps, then
+        # exact-pinned test tools), so this job proves the same environment.
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes -r monolith/application/requirements/lock.txt
+          pip install -r monolith/application/requirements/platform-dev.txt -r monolith/application/requirements/test-tools.txt
+          pip install -e monolith/application --no-deps
+
+      - name: Create runtime state files
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
+          touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
+
+      - name: Run bounded services tests
+        env:
+          PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          PLATFORM_REDIS_URL: redis://127.0.0.1:6379/0
+          PLATFORM_PUBLIC_BASE_URL: http://localhost:3000
+          PLATFORM_FRONTEND_ORIGINS: http://localhost:3000
+          PLATFORM_INSECURE_LOOPBACK_COOKIES: "true"
+          PLATFORM_SIGNUP_CHALLENGE: "off"
+          PLATFORM_MAINTENANCE: "false"
+          PLATFORM_SIGNING_KEY: ci-signing-key-0123456789abcdef0123456789abcdef
+          PLATFORM_DELETION_LEDGER_PATH: ${{ runner.temp }}/tutor/deletion-ledger.jsonl
+          PLATFORM_STAGED_OBJECTS_PATH: ${{ runner.temp }}/tutor/staged.jsonl
+          PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
+          PYTHONPATH: monolith/application
+        # Own invocation so the job log carries the executed count separately.
+        # --dist loadfile matches the nightly whole-tree conditions this
+        # subset was measured under.
+        # One exclusion, named here not hidden: test_cron_reminder_* fails
+        # pre-existing (nightly 49354776030 and this job's first trials:
+        # "workspace no longer exists"); the nightly still runs it
+        # report-only. Remove this exclusion when it passes nightly; the fix
+        # belongs to the cron/workspace owner, not to this routing change.
+        # (-k by test name: a --deselect nodeid matched nothing under xdist
+        # in trial 2, same count out; the keyword filter is exact here.)
+        run: |
+          pytest -q -n auto --dist loadfile monolith/application/tests/services/partners monolith/application/tests/services/workspace -k 'not test_cron_reminder_runs_in_the_workspace_it_was_scheduled_from'
+
+  # Bounded Windows Python lane (item 403): the ubuntu jobs above collect the
+  # win32 arms in these two files and SKIP them, so Windows-only security
+  # behaviour (secret-file DACLs, audit #69; MarginNote junction containment,
+  # audit #57) was proven only locally. This job runs exactly those two
+  # files on Windows. The lane installs the platform profile deps (the
+  # hashed linux lock does not apply on Windows) and runs with
+  # --noconftest: tests/platform/conftest.py wires PostgreSQL fixtures
+  # neither file uses (both need only tmp_path/monkeypatch), and loading it
+  # would drag the database stack into a lane about OS behaviour.
+  # NOT a required check yet: branch protection is untouched until this
+  # lane has green evidence on main.
+  backend-windows:
+    name: Backend Windows tests
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: monolith/application/requirements/test-tools.txt
+
+      - name: Install platform dependencies and test tools
+        # Pins from requirements/lock.txt for the marginnote router arm's
+        # import chain (fastapi directly; jose/multipart/settings via the
+        # auth router it imports).
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r monolith/application/requirements/platform.txt -r monolith/application/requirements/test-tools.txt
+          pip install fastapi==0.165.0 python-jose==3.5.0 python-multipart==0.0.34 pydantic-settings==2.16.3 httpx==0.28.1
+          pip install -e monolith/application --no-deps
+
+      - name: Run Windows-only backend arms
+        env:
+          PYTHONPATH: monolith/application
+        # -rs names every skip in the log, so a silent all-skip pass is visible.
+        # --noconftest: see the job comment above (no DB fixtures needed).
+        run: |
+          python -m pytest -q -rs --noconftest monolith/application/tests/platform/security/test_windows_secret_acls.py monolith/application/tests/platform/security/test_marginnote4_db_path_containment.py
+
   web:
     name: Web checks
     runs-on: ubuntu-24.04

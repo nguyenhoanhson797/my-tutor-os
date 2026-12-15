@@ -1,7 +1,10 @@
 """No new test file may land in a directory no PR job executes (item 403).
 
 The PR jobs in ``.github/workflows/ci.yml`` run ``tests/platform``,
-``tests/i18n``, ``tests/api`` and ``tests/core``. A test added anywhere else
+``tests/i18n``, ``tests/api``, ``tests/core``, the bounded
+``tests/services/partners`` + ``tests/services/workspace`` subset (item 403),
+and two Windows-arm files under ``tests/platform`` on a Windows lane. A test
+added anywhere else
 earns a green check without running — that is how audit-wave arms in
 ``tests/services``, ``tests/tools``, ``tests/utils`` and two dozen other
 directories merged on five green contexts that never executed them (their
@@ -51,7 +54,11 @@ BASELINE_UNCOVERED: dict[str, int] = {
     "reading": 27,
     "runtime": 36,
     "scripts": 11,
-    "services": 367,  # +2 when #464 (partners exec/creds arms) merged after the freeze
+    # 309 = 367 total services test files minus the bounded PR-covered
+    # subtrees (46 under services/partners + 12 under services/workspace,
+    # item 403); the count below excludes covered subtrees, so new files
+    # anywhere else under services/ still fail this guard.
+    "services": 309,
     "textbook_struct": 1,
     "tools": 26,
     "utils": 8,
@@ -71,22 +78,40 @@ BASELINE_ROOT_TEST_FILES: frozenset[str] = frozenset(
 
 
 def _covered_directories_from_text(text: str) -> set[str]:
-    """Directories a PR job actually runs, from ci.yml *run lines* only.
+    """Tests-relative paths a PR job actually runs, from ci.yml *run lines*.
 
     A commented-out or prose mention of a tests path must not mark a directory
     covered: only non-comment lines carrying a ``pytest`` invocation count.
+    Paths keep their full depth below ``tests/`` (``services/partners``) so a
+    bounded job covering one subtree does not mark its whole parent covered;
+    a run line naming files contributes their directory.
     """
     covered: set[str] = set()
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#") or "pytest" not in line:
             continue
-        covered.update(re.findall(r"monolith/application/tests/([A-Za-z0-9_]+)", line))
+        for path in re.findall(r"monolith/application/tests/([A-Za-z0-9_/.\-]+)", line):
+            path = path.rstrip("/")
+            if path.endswith(".py"):
+                path = path.rsplit("/", 1)[0] if "/" in path else path
+            covered.add(path)
     return covered
 
 
-def _covered_directories() -> set[str]:
+def _covered_paths() -> set[str]:
     return _covered_directories_from_text(CI_YML.read_text(encoding="utf-8"))
+
+
+def _covered_directories() -> set[str]:
+    """Top-level tests directories with any PR-job coverage."""
+    return {path.split("/")[0] for path in _covered_paths()}
+
+
+def _is_covered(relative_posix: str, covered_paths: set[str]) -> bool:
+    return any(
+        relative_posix == path or relative_posix.startswith(path + "/") for path in covered_paths
+    )
 
 
 def _root_test_files() -> set[str]:
@@ -94,11 +119,22 @@ def _root_test_files() -> set[str]:
 
 
 def _test_file_counts() -> dict[str, int]:
+    """Per-top-level-directory counts of test files no PR job runs.
+
+    Files under a covered path (a whole covered directory, or a bounded
+    subtree such as ``services/partners``) are excluded, so the frozen
+    baseline for a partially covered parent counts only its uncovered rest.
+    """
+    covered_paths = _covered_paths()
     counts: dict[str, int] = {}
     for directory in sorted(TESTS_DIR.iterdir()):
         if not directory.is_dir() or directory.name == "__pycache__":
             continue
-        count = len(list(directory.rglob("test_*.py")))
+        count = 0
+        for path in directory.rglob("test_*.py"):
+            relative = path.relative_to(TESTS_DIR).as_posix()
+            if not _is_covered(relative, covered_paths):
+                count += 1
         if count:
             counts[directory.name] = count
     return counts
@@ -107,7 +143,7 @@ def _test_file_counts() -> dict[str, int]:
 def test_no_new_test_files_in_a_directory_no_pr_job_runs() -> None:
     covered = _covered_directories()
     counts = _test_file_counts()
-    uncovered = {name: count for name, count in counts.items() if name not in covered}
+    uncovered = counts
 
     assert uncovered == BASELINE_UNCOVERED, (
         "Test-file inventory in directories no PR job runs has changed.\n"
@@ -128,6 +164,13 @@ def test_the_guard_still_sees_the_four_pr_job_directories() -> None:
     # If ci.yml is restructured so this extraction finds nothing, the guard
     # above would silently freeze the wrong set; pin the known four.
     assert {"api", "core", "i18n", "platform"} <= _covered_directories()
+
+
+def test_the_guard_sees_the_bounded_services_subtrees() -> None:
+    # The bounded services job covers exactly these two subtrees (item 403);
+    # pinning them keeps a ci.yml edit from silently un-covering them while
+    # the services baseline stays at its partially covered count.
+    assert {"services/partners", "services/workspace"} <= _covered_paths()
 
 
 def test_no_new_test_files_at_the_tests_root() -> None:
