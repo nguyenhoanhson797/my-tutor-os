@@ -1077,6 +1077,7 @@ def _resolve_frontend(
     api_base: str,
     auth_enabled: bool,
     dev: bool = False,
+    bind_host: str = "127.0.0.1",
 ) -> FrontendRuntime:
     packaged = _packaged_web_dir()
     node = shutil.which("node")
@@ -1114,8 +1115,22 @@ def _resolve_frontend(
                 [node, str(standalone / "server.js")],
                 standalone,
             )
+        # This Next version's dev server ignores the HOSTNAME env that the
+        # standalone production server binds, so pass the approved bind host
+        # in argv (item 396a); the default stays loopback.
         return FrontendRuntime(
-            "source", [npm, "run", "dev", "--", "--port", str(frontend_port)], source
+            "source",
+            [
+                npm,
+                "run",
+                "dev",
+                "--",
+                "--hostname",
+                bind_host,
+                "--port",
+                str(frontend_port),
+            ],
+            source,
         )
 
     raise SystemExit(
@@ -1163,7 +1178,11 @@ def _local_app_url(value: object, port: int) -> str:
 
 
 def _detect_existing_source_frontend(frontend: FrontendRuntime) -> ExistingFrontendRuntime | None:
-    """Return an already-running Next dev server for this source checkout."""
+    """Return an already-running Next dev server for this source checkout.
+
+    A reused dev frontend keeps the bind it was started with; this launcher
+    does not respawn it under the currently resolved bind host.
+    """
 
     if frontend.kind != "source":
         return None
@@ -1604,6 +1623,7 @@ def start(
         api_base=api_base,
         auth_enabled=auth_enabled,
         dev=dev,
+        bind_host=bind_host,
     )
     existing_frontend = _detect_existing_source_frontend(frontend)
     if existing_frontend is not None and not _http_ready(
@@ -1642,6 +1662,7 @@ def start(
             api_base=api_base,
             auth_enabled=auth_enabled,
             dev=dev,
+            bind_host=bind_host,
         )
 
     frontend_url = (

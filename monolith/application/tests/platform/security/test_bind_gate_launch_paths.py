@@ -20,8 +20,11 @@ after #385 made the backend follow the resolved host, so the web server stayed
 on every interface while the API was loopback-only. The executed tests below
 capture each spawned child's environment and select the frontend child by
 name, pinning its ``HOSTNAME`` to the same resolved host the backend gets.
-Docker/desktop/dev frontends declare their own hosts and are separate
-exposure families.
+The exception is ``--dev`` source frontends (item 396a): this Next version's
+dev server ignores ``HOSTNAME``, so ``_resolve_frontend`` must carry
+``--hostname <bind_host>`` in the child argv instead; a reused dev frontend
+keeps the bind it was started with. Docker/desktop/dev frontends declare
+their own hosts and are separate exposure families.
 
 Enumerated and excluded, with reasons in the PR body: the platform app
 (``mytutoros.app.platform_agent`` / ``monolith/deploy`` images — no
@@ -275,6 +278,56 @@ def test_launcher_frontend_bind_follows_a_specific_non_loopback_host(
         "the frontend must bind exactly the host the gate approved, "
         "not a wildcard that widens the surface"
     )
+
+
+def _dev_frontend_runtime(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, **kwargs: Any) -> Any:
+    """Resolve a dev source frontend with its filesystem seams stubbed."""
+    from mytutoros.runtime import launcher
+
+    source = tmp_path / "web"
+    (source / "node_modules").mkdir(parents=True)
+    monkeypatch.setattr(launcher, "_packaged_web_dir", lambda: None)
+    monkeypatch.setattr(launcher, "_source_web_dir", lambda _home: source)
+    monkeypatch.setattr(launcher.shutil, "which", lambda name: f"/bin/{name}")
+    return launcher._resolve_frontend(
+        tmp_path,
+        3782,
+        api_base="http://localhost:8001",
+        auth_enabled=False,
+        dev=True,
+        **kwargs,
+    )
+
+
+def test_launcher_dev_frontend_hostname_defaults_to_loopback_in_argv(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """next dev ignores HOSTNAME here, so argv must carry the bind (396a)."""
+
+    runtime = _dev_frontend_runtime(monkeypatch, tmp_path)
+
+    assert runtime.kind == "source"
+    assert runtime.command == [
+        "/bin/npm",
+        "run",
+        "dev",
+        "--",
+        "--hostname",
+        "127.0.0.1",
+        "--port",
+        "3782",
+    ]
+    assert "0.0.0.0" not in runtime.command
+
+
+def test_launcher_dev_frontend_hostname_follows_specific_bind_host(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    runtime = _dev_frontend_runtime(monkeypatch, tmp_path, bind_host="192.168.7.10")
+
+    hostname_at = runtime.command.index("--hostname")
+    assert runtime.command[hostname_at + 1] == "192.168.7.10"
+    assert "0.0.0.0" not in runtime.command
 
 
 # ---------------------------------------------------------------------------
