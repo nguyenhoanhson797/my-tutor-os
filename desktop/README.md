@@ -38,6 +38,12 @@ Mailpit 58025 and 51025) and not the legacy desktop's (3010, 8011, 8002). The da
 `my_tutor_os`. Each service gets an explicit environment; nothing from the Windows shell with a
 `PLATFORM_*` name reaches it, and the repository's `platform.env` is never read.
 
+Those are the **default profile's** ports. Each home records its own port set in `home.json`; an
+explicitly isolated profile (`--user-data-dir=...`) is given its own recorded ports instead of the
+fixed ones, so it can run beside the default profile, and it extracts its runtime under its own
+data home (`<home>\runtime\<digest>`) rather than the shared
+`%LOCALAPPDATA%\MyTutorOS\runtime` cache the default profile keeps.
+
 **Redis is not used.** The product's sign-in and agent routes need a rate-limit store, and the
 local profile does not provide Redis. The desktop gives the product's own `RateLimiter` an
 in-process store (`python/mtos_desktop/memory_redis.py`), the same choice the legacy desktop
@@ -203,8 +209,9 @@ no usable secret, and the app proves itself with PKCE, which is already implemen
 
   `prepare-runtime` records it in the runtime `manifest.json`; the app passes it to the API as
   `PLATFORM_GOOGLE_CLIENT_ID`. A build without the file simply has no Google button.
-- The exact redirect URI the flow uses is
-  `http://127.0.0.1:47010/api/v1/auth/google/callback`. Google's desktop-client loopback rule
+- The exact redirect URI the default profile's flow uses is
+  `http://127.0.0.1:47010/api/v1/auth/google/callback` (an isolated profile uses its own recorded
+  web port). Google's desktop-client loopback rule
   accepts any port, and a Desktop-app client has no redirect-URI field in the Cloud console, so
   nothing has to be registered there. If Google ever refuses the path, the same flow works with
   `http://127.0.0.1:47010/`; the API builds the URI from `PLATFORM_PUBLIC_BASE_URL`.

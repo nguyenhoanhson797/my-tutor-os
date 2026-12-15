@@ -90,6 +90,23 @@ let shellPainted = false;
 let shellInFlight = false;
 let sawFirstData = false;
 
+// This home's assigned ports (item 463), set in bootstrap before any session handler, marketplace
+// origin or runtime URL is used. Until then they are the fixed defaults the default profile keeps.
+let activePorts = { ...config.PORTS };
+let activeWebUrl = config.WEB_URL;
+let activeApiUrl = config.API_URL;
+let activeMailUrl = config.MAIL_URL;
+
+function applyActivePorts(ports) {
+  activePorts = { ...ports };
+  const urls = config.urlsForPorts(activePorts);
+  activeWebUrl = urls.webUrl;
+  activeApiUrl = urls.apiUrl;
+  activeMailUrl = urls.mailUrl;
+  // The marketplace registrations captured this array by reference; retarget it in place.
+  marketplaceOrigins.splice(0, marketplaceOrigins.length, activeWebUrl, `http://localhost:${activePorts.web}`);
+}
+
 let trace = new StartupTrace({ log: line => appendLog(line) });
 
 // Registered before the first window exists; the handler repeats the preload's protocol rule.
@@ -335,7 +352,7 @@ async function primeDesktopLocalSession() {
   if (!secrets || !secrets.desktopLocalSecret) return;
   try {
     const response = await session.defaultSession.fetch(
-      `${config.API_URL}/api/v1/auth/session`,
+      `${activeApiUrl}/api/v1/auth/session`,
       { headers: { "x-mytutoros-desktop-secret": secrets.desktopLocalSecret } },
     );
     const setCookies =
@@ -345,7 +362,7 @@ async function primeDesktopLocalSession() {
       const eq = pair.indexOf("=");
       if (eq <= 0) continue;
       await session.defaultSession.cookies.set({
-        url: config.API_URL,
+        url: activeApiUrl,
         name: pair.slice(0, eq).trim(),
         value: pair.slice(eq + 1).trim(),
         path: "/",
@@ -397,10 +414,18 @@ async function openApp(url) {
   }
 }
 
-/** The extracted runtime is local, regenerable and large; keep it out of the roaming profile. */
+/**
+ * The extracted runtime is local, regenerable and large; keep it out of the roaming profile.
+ * An explicitly isolated profile extracts under its own data home (item 463), never into the
+ * default profile's shared LocalAppData runtime tree.
+ */
 function runtimeCacheRoot() {
-  const local = String(process.env.LOCALAPPDATA || "").trim();
-  return local ? path.join(local, "MyTutorOS") : app.getPath("userData");
+  return profileModule.profileRuntimeCacheRoot({
+    explicit: profileIsExplicit,
+    homePath,
+    localAppData: process.env.LOCALAPPDATA,
+    userData: app.getPath("userData"),
+  });
 }
 
 async function showFatal(detail) {
@@ -438,12 +463,11 @@ function stopRuntime() {
 async function startMonolith() {
   stackBusy = true;
   setServiceMenuEnabled();
-  const postgresPort = await homeModule.assignPostgresPort(homePath, { preferred: config.PORTS.postgres });
   runtime = new MonolithRuntime({
     home: homePath,
     secrets,
     paths,
-    ports: { ...config.PORTS, postgres: postgresPort },
+    ports: { ...activePorts },
     version: app.getVersion(),
     onLine: line => {
       appendLog(line);
@@ -453,8 +477,8 @@ async function startMonolith() {
   // The normal launch is the product root. A measurement or support run may point at one of the
   // desktop's own routes (for example the public marketplace) without changing the shipped path.
   const requested = String(process.env.MYTUTOROS_START_URL || "").trim();
-  const startUrl = requested.startsWith(`${config.WEB_URL}/`) ? requested : config.WEB_URL;
-  if (startUrl !== config.WEB_URL) appendLog(`start url (diagnostic): ${startUrl}`);
+  const startUrl = requested.startsWith(`${activeWebUrl}/`) ? requested : activeWebUrl;
+  if (startUrl !== activeWebUrl) appendLog(`start url (diagnostic): ${startUrl}`);
   // Load the product only once the whole stack is up. The web server answers long before the API
   // on a cold first start, so loading on web-ready paints the shell skeleton against a stack whose
   // API refuses connections (the 0.0.9 first-launch bug). up() resolves after api-ready and
@@ -681,10 +705,31 @@ async function bootstrap() {
   // the splash is only revealed if that takes longer than SPLASH_DELAY_MS.
   prepareSplash();
   armSplashTimer();
+  // This home's ports (item 463) are assigned now — after the home exists, before the session
+  // handlers below are registered for one fixed address, and before the runtime extracts — so
+  // every URL, origin and env value from here on names this profile's own stack. A recorded
+  // port held by another program is refused here, by name, before any extraction starts.
+  try {
+    const savedWarm = warmstack.read(homePath);
+    applyActivePorts(
+      await homeModule.assignDesktopPorts(homePath, {
+        preferred: config.PORTS,
+        reservedPorts: config.RESERVED_PORTS,
+        isolated: profileIsExplicit,
+        warm: Boolean(savedWarm && warmstack.sameBoot(savedWarm)),
+      }),
+    );
+    appendLog(
+      `profile ports: web=${activePorts.web} api=${activePorts.api} mailSmtp=${activePorts.mailSmtp} mailHttp=${activePorts.mailHttp} postgres=${activePorts.postgres}`,
+    );
+  } catch (error) {
+    await showFatal(error.message);
+    return;
+  }
   // The page's own data calls are the honest "data is flowing" signal, whether they are a session
   // lookup proxied by the web server or a direct call to the local API.
   session.defaultSession.webRequest.onCompleted(
-    { urls: [`${config.API_URL}/*`, `${config.WEB_URL}/api/*`] },
+    { urls: [`${activeApiUrl}/*`, `${activeWebUrl}/api/*`] },
     details => {
       if (sawFirstData) return;
       if (details.statusCode && details.statusCode < 500) {
@@ -698,7 +743,7 @@ async function bootstrap() {
   // caller. The store value is read lazily: registration precedes
   // ensureSecrets, requests only happen afterwards.
   session.defaultSession.webRequest.onBeforeSendHeaders(
-    { urls: [`${config.API_URL}/*`] },
+    { urls: [`${activeApiUrl}/*`] },
     (details, callback) => {
       if (secrets && secrets.desktopLocalSecret) {
         details.requestHeaders["x-mytutoros-desktop-secret"] = secrets.desktopLocalSecret;
@@ -1281,7 +1326,7 @@ async function showAbout() {
     detail: [
       `Data folder: ${homePath}`,
       `Update feed: ${feedUrl() || "not configured"}`,
-      `Services: ${isStackUp() ? `running at ${config.WEB_URL}` : "stopped"}`,
+      `Services: ${isStackUp() ? `running at ${activeWebUrl}` : "stopped"}`,
       `After this window closes: ${
         settings && settings.keepStackWarm !== false ? "local services stay warm for the next launch" : "local services stop"
       }`,
@@ -1322,7 +1367,7 @@ async function startServicesNow() {
   if (stackBusy || isStackUp()) return;
   try {
     await startMonolithWithRecovery();
-    await openApp(config.WEB_URL);
+    await openApp(activeWebUrl);
   } catch (error) {
     appendLog(`start from the menu failed: ${error.message}`);
     await showFatal(error.message);
@@ -1359,7 +1404,7 @@ function buildMenu() {
         { label: "Open data folder", click: () => shell.openPath(homePath) },
         { label: "Open logs", click: () => shell.openPath(logsDir()) },
         ...(devTools
-          ? [{ label: "Open local mail inbox", click: () => shell.openExternal(config.MAIL_URL) }]
+          ? [{ label: "Open local mail inbox", click: () => shell.openExternal(activeMailUrl) }]
           : []),
       ],
     },
@@ -1486,7 +1531,7 @@ if (process.argv.includes("--smoke-test")) {
     });
 
     app.on("activate", () => {
-      if (appWindow === null && runtime && runtime.running) void openApp(config.WEB_URL);
+      if (appWindow === null && runtime && runtime.running) void openApp(activeWebUrl);
     });
 
     app.on("before-quit", event => {

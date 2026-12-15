@@ -17,8 +17,10 @@ pinned requirements, MSVC runtime, assets and feed config.
 
 ## Rules
 
-- Not a dev stack: no dev server; the app extracts a staged `runtime.7z` on first start into
-  `%LOCALAPPDATA%\MyTutorOS\runtime\<sha256>` and keeps data outside the install folder.
+- Not a dev stack: no dev server; the default profile extracts a staged `runtime.7z` on first
+  start into `%LOCALAPPDATA%\MyTutorOS\runtime\<sha256>`, while an explicitly isolated profile
+  extracts under its own data home and uses its own recorded ports (`home.json`); data stays
+  outside the install folder either way.
 - `prepare-runtime.mjs` resolves repo roots at `:62-66`, stages `APP_PATHS` (`:99`, mirrors
   `monolith/deploy/Dockerfile.api` COPY roots), builds the production web app, checks PE imports
   and stages notices; changing those app roots hits both places.
