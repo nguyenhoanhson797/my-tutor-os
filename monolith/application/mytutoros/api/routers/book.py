@@ -1558,9 +1558,22 @@ async def book_websocket(ws: WebSocket) -> None:
     from mytutoros.book.event_hub import get_book_bus
     from mytutoros.multi_user.context import reset_current_user
     from mytutoros.multi_user.device_credentials import HEARTBEAT_TIMEOUT_SECONDS
+    from mytutoros.multi_user.learning_access import assert_learning_surface
 
     user_token = await ws_require_auth(ws)
     if user_token is ws_auth_failed:
+        return
+
+    # HTTP parity (audit #105): the books module is auth=learning over HTTP,
+    # so every /api/books route hides the surface from accounts whose
+    # learning policy does not expose it. The socket hides it the same way -
+    # assert at handshake, before accept, so a denied account can neither
+    # subscribe nor run create/confirm/compile/regenerate mutations.
+    try:
+        assert_learning_surface("books")
+    except PermissionError:
+        reset_current_user(user_token)
+        await ws.close(code=4403)
         return
 
     await ws.accept()
