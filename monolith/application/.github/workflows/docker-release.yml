@@ -6,9 +6,11 @@ name: Docker Release
 # repo's workflow registry lists only the eight root workflows, and this repo
 # has no releases - so nothing triggers it and nothing may depend on it.
 # Do not move it into the root directory or otherwise register/activate it
-# without an explicit ruling superseding this header. This product's images
-# are built by the root ci.yml "Build release images" job from
-# monolith/deploy/Dockerfile.api + Dockerfile.web (my-tutor-os-prod/* tags);
+# without an explicit ruling superseding this header. The root ci.yml
+# "Build release images" job runs untagged build-verification builds (plain
+# docker build of monolith/deploy/Dockerfile.api + Dockerfile.web - no -t,
+# no tag, no push); the my-tutor-os-prod/* tag namespace belongs to the
+# Compose deploy path in monolith/deploy (IMAGES.md), not to that job.
 # the image named below (ghcr.io/hkuds/deeptutor) is upstream's namespace,
 # which this repo's token cannot write - registering as-is would fail at
 # push on the next published release, after appearing to be the live path.
