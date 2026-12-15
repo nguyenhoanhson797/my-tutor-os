@@ -17,6 +17,7 @@
  */
 
 const fs = require("node:fs");
+const fsp = fs.promises;
 const net = require("node:net");
 const path = require("node:path");
 const { execFile, spawn, spawnSync } = require("node:child_process");
@@ -559,7 +560,12 @@ class MonolithRuntime {
   }
 
   pythonEnvironment(extra = {}) {
-    return pythonEnv({ ...this.env, PYTHONPATH: this.paths.appSrc, ...extra });
+    // Pure-Python site-packages ship zipped as lib.zip beside python.exe (item 482):
+    // thousands of small files became one, which is what an isolated profile pays
+    // to link at first start. Loose runtimes have no lib.zip and keep the old path.
+    const zip = this.paths && this.paths.python ? path.join(path.dirname(this.paths.python), "lib.zip") : "";
+    const pythonPath = zip && fs.existsSync(zip) ? `${this.paths.appSrc}${path.delimiter}${zip}` : this.paths.appSrc;
+    return pythonEnv({ ...this.env, PYTHONPATH: pythonPath, ...extra });
   }
 
   async checkPorts() {
@@ -604,7 +610,11 @@ class MonolithRuntime {
     if (!template || !fs.existsSync(path.join(template, "PG_VERSION"))) return false;
     try {
       this.onLine("preparing the local database from the bundled template");
-      fs.cpSync(template, pgdata, { recursive: true });
+      // Async copy (item 482): cpSync blocked the event loop for the whole copy, and
+      // on a slow disk that starved the mail inbox's 30s start wait past its deadline
+      // even though mailpit was already listening. The awaited copy yields between
+      // files, so concurrent start probes keep their deadlines.
+      await fsp.cp(template, pgdata, { recursive: true });
     } catch {
       fs.rmSync(pgdata, { recursive: true, force: true });
       this.onLine("the bundled database template could not be copied; creating a fresh local database instead");
