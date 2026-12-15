@@ -29,9 +29,15 @@ def set_password(url, role, password):
     from psycopg import sql
 
     with psycopg.connect(url, autocommit=True, connect_timeout=15) as connection:
+        # Client-side literal, never a server parameter: PostgreSQL rejects $n in the
+        # ALTER ROLE ... PASSWORD utility statement ("syntax error at or near $1" on a
+        # real server — the packaged item 475 measurement proved this; the mocked unit
+        # tests alone could not). sql.Literal is rendered into the query text by
+        # psycopg, with quoting/escaping handled by the driver.
         connection.execute(
-            sql.SQL("ALTER ROLE {} PASSWORD %s").format(sql.Identifier(role)),
-            (password,),
+            sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                sql.Identifier(role), sql.Literal(password)
+            )
         )
 
 

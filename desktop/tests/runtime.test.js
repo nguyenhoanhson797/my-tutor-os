@@ -202,6 +202,33 @@ test("a seed root without the ready digest falls back to extracting the archive"
   assert.ok(fs.existsSync(path.join(paths.root, ".ready")));
 });
 
+test("linkTree recreates nested files as hardlinks and stamps no ready marker of its own", async () => {
+  const root = tempDir("mtos-linktree-");
+  const source = path.join(root, "source");
+  const target = path.join(root, "target");
+  fs.mkdirSync(path.join(source, "a", "c"), { recursive: true });
+  fs.writeFileSync(path.join(source, "a", "b.txt"), "one");
+  fs.writeFileSync(path.join(source, "a", "c", "d.txt"), "two");
+  fs.writeFileSync(path.join(source, ".ready"), "source marker");
+
+  await runtimes.linkTree(source, target);
+
+  assert.equal(fs.readFileSync(path.join(target, "a", "b.txt"), "utf8"), "one");
+  assert.equal(fs.readFileSync(path.join(target, "a", "c", "d.txt"), "utf8"), "two");
+  assert.equal(fs.existsSync(path.join(target, ".ready")), false, "the caller owns the ready marker");
+  assert.equal(
+    fs.statSync(path.join(target, "a", "b.txt")).ino,
+    fs.statSync(path.join(source, "a", "b.txt")).ino,
+    "same-volume files are hardlinks, not copies",
+  );
+
+  const emptySource = path.join(root, "empty-source");
+  const emptyTarget = path.join(root, "empty-target");
+  fs.mkdirSync(emptySource, { recursive: true });
+  await runtimes.linkTree(emptySource, emptyTarget);
+  assert.ok(fs.statSync(emptyTarget).isDirectory(), "an empty tree still creates the target");
+});
+
 test("an incomplete runtime is reported in plain words, without a build command", () => {
   const root = tempDir("mtos-runtime-");
   assert.throws(
