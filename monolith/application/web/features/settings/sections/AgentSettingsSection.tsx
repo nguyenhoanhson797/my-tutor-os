@@ -516,6 +516,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
           canEdit={canEdit}
           providerDetail={providerEditor}
           onSettingsSaved={applyLoadedSettings}
+          api={api}
         />
       </div>
 
