@@ -800,6 +800,25 @@ def _resolve_port_conflicts(
             _kill_port_listeners(listeners)
 
 
+_PROBE_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_PROBE_WILDCARD_HOSTS = frozenset({"", "0.0.0.0", "::"})
+
+
+def _readiness_probe_url(bind_host: str, port: int) -> str:
+    """Readiness-probe URL for a child bound to ``bind_host`` (item 396b).
+
+    Loopback and wildcard binds are reachable at 127.0.0.1, so probing stays
+    exactly as before for them. A specific non-wildcard address listens only
+    on itself, so probe that address directly instead of a loopback it never
+    bound.
+    """
+    host = (bind_host or "").strip()
+    if host.lower() in _PROBE_LOOPBACK_HOSTS or host.lower() in _PROBE_WILDCARD_HOSTS:
+        return f"http://127.0.0.1:{port}/"
+    url_host = f"[{host}]" if ":" in host and not host.startswith("[") else host
+    return f"http://{url_host}:{port}/"
+
+
 def _wait_for_http(
     *,
     name: str,
@@ -1796,7 +1815,7 @@ def start(
         processes.append(backend)
         _wait_for_http(
             name=_t("start.backend"),
-            url=f"http://127.0.0.1:{backend_port}/",
+            url=_readiness_probe_url(bind_host, backend_port),
             process=backend,
             timeout=BACKEND_READY_TIMEOUT,
             env_name=BACKEND_READY_TIMEOUT_ENV,
@@ -1822,7 +1841,7 @@ def start(
             processes.append(web)
             _wait_for_http(
                 name=_t("start.frontend"),
-                url=f"http://127.0.0.1:{frontend_port}/",
+                url=_readiness_probe_url(bind_host, frontend_port),
                 process=web,
                 timeout=FRONTEND_READY_TIMEOUT,
                 env_name=FRONTEND_READY_TIMEOUT_ENV,
