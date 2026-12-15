@@ -66,8 +66,8 @@ http://{$PUBLIC_HOST} {
 			# connections to the API so repeat requests skip TCP setup on this hop.
 			transport http {
 				dial_timeout 10s
-				max_idle_conns_per_host 32
-				idle_conn_timeout 2m
+				keepalive 2m
+				keepalive_idle_conns_per_host 32
 			}
 		}
 	}
