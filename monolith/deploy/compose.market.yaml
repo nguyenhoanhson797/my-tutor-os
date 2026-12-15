@@ -12,6 +12,11 @@
 #   - no scan network: it existed only for clamav.
 #
 # Only caddy publishes host ports (80/443). Everything else is internal.
+#
+# Host guardrails (item 476), sized for the 1 GB e2-micro (~250 MB left to the OS):
+# every long-running service gets a memory ceiling and a CPU share, so one container
+# cannot starve the rest into swap. Postgres also runs with 64 MB shared_buffers
+# (half the 128 MB default) and pg_stat_statements preloaded for query timing.
 
 name: my-tutor-os-prod
 
@@ -33,6 +38,8 @@ services:
     <<: [*restart, *security]
     image: caddy:2.10.2-alpine
     logging: *logging
+    mem_limit: 64m
+    cpus: "0.10"
     ports:
       - "80:80"
       - "443:443"
@@ -63,6 +70,8 @@ services:
     image: my-tutor-os-prod/app:${APP_TAG:?Set APP_TAG in deploy/.env}
     pull_policy: never
     logging: *logging
+    mem_limit: 384m
+    cpus: "0.60"
     command:
       - uvicorn
       - mytutoros.app.platform_agent:create_app
@@ -152,6 +161,19 @@ services:
     <<: [*restart, *security]
     image: postgres:16.6-bookworm
     logging: *logging
+    mem_limit: 256m
+    cpus: "0.25"
+    # 64 MB shared_buffers (half the default) leaves the 1 GB host room for the API;
+    # pg_stat_statements (preloaded, track all) makes query timings measurable from
+    # inside the host (CREATE EXTENSION once after the first start that uses this).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
