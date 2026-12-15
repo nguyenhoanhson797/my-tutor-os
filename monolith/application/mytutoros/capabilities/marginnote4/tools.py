@@ -14,11 +14,10 @@ The store path is injected server-side as ``_db_path`` by the capability's
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 from mytutoros.capabilities.marginnote4.models import ALL_TYPES
-from mytutoros.capabilities.marginnote4.store import MarginNoteStore
+from mytutoros.capabilities.marginnote4.store import MarginNoteStore, assert_db_path_allowed
 from mytutoros.core.tool_protocol import BaseTool, ToolDefinition, ToolParameter, ToolResult
 
 MARGINNOTE_TOOL_NAMES: tuple[str, ...] = (
@@ -36,14 +35,23 @@ def _store(kwargs: dict[str, Any]) -> MarginNoteStore | None:
     raw = str(kwargs.get("_db_path") or "").strip()
     if not raw:
         return None
-    root = Path(raw)
-    cached = _STORE_CACHE.get(raw)
+    try:
+        # Defense in depth (item 421): the binding already resolves this
+        # path through resolve_db_path, but _store is the open seam — re-run
+        # containment here so a forged _db_path (e.g. a future dispatch
+        # change letting underscore args through) is refused before any
+        # store is opened or created.
+        root = assert_db_path_allowed(raw)
+    except ValueError:
+        return None
+    key = str(root)
+    cached = _STORE_CACHE.get(key)
     if cached is not None:
         return cached
     if not root.parent.exists():
         return None
     store = MarginNoteStore(root)
-    _STORE_CACHE[raw] = store
+    _STORE_CACHE[key] = store
     return store
 
 

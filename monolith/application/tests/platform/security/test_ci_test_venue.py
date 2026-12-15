@@ -44,7 +44,7 @@ BASELINE_UNCOVERED: dict[str, int] = {
     "knowledge": 23,
     "logging": 7,
     "modules": 6,
-    "multi_user": 43,
+    "multi_user": 42,  # -1 when test_ws_cookie_origin.py moved to tests/api (item 428)
     "notes": 3,
     "partners": 4,
     "plugins": 13,
