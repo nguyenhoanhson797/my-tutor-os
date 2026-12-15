@@ -504,6 +504,63 @@ def test_every_task_type_runs_and_answers(task_type):
 
 
 @pytest.mark.requires_package("deepagents")
+@pytest.mark.parametrize(
+    ("task_type", "max_tokens", "max_chars"),
+    [("home_chat", 1700, 8500), ("learner_chat", 1950, 9500)],
+)
+def test_the_slim_chat_harness_drops_planning_and_delegation_and_fits_the_budget(
+    task_type, max_tokens, max_chars
+):
+    """home_chat and learner_chat get no write_todos, no task tool, and a leaner request."""
+    from mytutoros.platform.agent.tools import build_agent_tools
+
+    tools = build_agent_tools(
+        task_type,
+        context={"message": "What should I study next?"},
+        emit=lambda *args: None,
+        usage=UsageTracker(model="test-model"),
+        max_quiz_blocks=5,
+    )
+    client = ScriptedClient([reply("An answer.")])
+    outcome = run(client, tools, task_type=task_type)
+    assert outcome.status == "ok", outcome
+    request = client.requests[0]
+    offered = {tool["function"]["name"] for tool in request.get("tools") or []}
+    assert "write_todos" not in offered and "task" not in offered
+    assert {"skill_read", "mode_switch"} <= offered
+    system = request["messages"][0]["content"]
+    assert "write_todos" not in system
+    assert "task tool" not in system and "Delegate" not in system
+    # Empty required arrays are not sent; no schema lost a field or constraint.
+    for tool in request.get("tools") or []:
+        assert tool["function"]["parameters"].get("required") != []
+    compact = json.dumps(request, ensure_ascii=False, separators=(",", ":"))
+    assert len(compact) <= max_chars
+    try:
+        import tiktoken
+
+        encoding = tiktoken.get_encoding("cl100k_base")
+    except Exception:
+        encoding = None
+    if encoding is not None:
+        assert len(encoding.encode(compact)) <= max_tokens
+
+
+@pytest.mark.requires_package("deepagents")
+@pytest.mark.parametrize(
+    "task_type",
+    sorted(set(PLATFORM_TOOL_ALLOWLIST) - deepagents_runner.SLIM_CHAT_TASK_TYPES),
+)
+def test_non_chat_tasks_keep_planning_and_delegation(task_type):
+    client = ScriptedClient([reply("ok")])
+    outcome = run(client, all_tools(), task_type=task_type)
+    assert outcome.status == "ok", outcome
+    offered = client.tool_names()
+    assert {"write_todos", "task"} <= offered
+    assert "write_todos" in client.requests[0]["messages"][0]["content"]
+
+
+@pytest.mark.requires_package("deepagents")
 def test_mode_switch_is_validated_by_the_shared_switch_and_changes_what_the_model_sees():
     tools = all_tools()
     client = ScriptedClient(
@@ -584,7 +641,8 @@ def test_plans_reads_a_lesson_and_answers_with_timeline_events():
         ]
     )
     events = []
-    outcome = run(client, tools, events=events)
+    # builder_chat keeps the planning harness; home_chat and learner_chat do not.
+    outcome = run(client, tools, events=events, task_type="builder_chat")
     assert outcome.status == "ok", outcome
     assert outcome.proposal == {"text": "Start with lesson one."}
     assert len(lesson.calls) == 1
@@ -684,7 +742,7 @@ def test_filesystem_and_shell_tools_are_absent_from_every_agent():
             reply("Here is the answer."),
         ]
     )
-    outcome = run(client, tools)
+    outcome = run(client, tools, task_type="builder_chat")
     assert outcome.status == "ok", outcome
     offered = client.tool_names()
     assert not offered & FILESYSTEM_TOOLS
@@ -719,7 +777,7 @@ def test_a_subagent_has_only_read_tools_and_spends_the_parents_budget():
         ]
     )
     budget = Budget(tool_calls=5, seconds=20, tokens=100000)
-    outcome = run(client, tools, budget=budget)
+    outcome = run(client, tools, budget=budget, task_type="builder_chat")
     assert outcome.status == "ok", outcome
     assert len(lesson.calls) == 1
     assert budget.used_tool_calls == 1
@@ -749,6 +807,7 @@ def test_a_delegation_opens_and_closes_a_child_span_under_the_master():
         tools,
         record=lambda kind, payload: recorded.append((kind, payload)),
         task_id=master,
+        task_type="builder_chat",
     )
     assert outcome.status == "ok", outcome
     kinds = [kind for kind, _payload in recorded]
@@ -774,7 +833,12 @@ def test_a_subagent_that_exhausts_the_shared_budget_stops_the_whole_run():
         [reply(calls=[tool_call("task", {"description": "dig", "subagent_type": "researcher"})])]
         + [reply(calls=[tool_call("lesson_read", {"lesson_id": str(n)})]) for n in range(10)]
     )
-    outcome = run(client, tools, budget=Budget(tool_calls=2, seconds=20, tokens=100000))
+    outcome = run(
+        client,
+        tools,
+        budget=Budget(tool_calls=2, seconds=20, tokens=100000),
+        task_type="builder_chat",
+    )
     assert outcome.status == "error" and outcome.code == "budget_exhausted"
 
 
@@ -1020,7 +1084,7 @@ def test_subagent_text_is_not_emitted_as_content_delta():
         ]
     )
     events = []
-    outcome = run(client, all_tools(), events=events)
+    outcome = run(client, all_tools(), events=events, task_type="builder_chat")
 
     assert outcome.status == "ok", outcome
     assert outcome.proposal == {"text": "Parent answer."}
