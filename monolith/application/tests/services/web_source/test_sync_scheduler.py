@@ -266,11 +266,12 @@ async def test_scheduler_stops_a_sync_past_the_job_deadline(
 
 
 @pytest.mark.asyncio
-async def test_lease_renewal_stops_at_the_job_deadline(
+async def test_lease_renewal_happens_before_the_job_deadline_then_stops(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from mytutoros.services.web_source import scheduler as scheduler_module
 
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_LEASE_SECONDS", 600)
     monkeypatch.setattr(scheduler_module, "WEB_SYNC_LEASE_RENEW_SECONDS", 0.02)
     repository = SQLiteWebSourceSyncRepository(tmp_path / "jobs.sqlite")
     scheduler = WebSourceSyncScheduler(repository=repository)
@@ -286,9 +287,33 @@ async def test_lease_renewal_stops_at_the_job_deadline(
     assert before is not None and before.lease_until_ms is not None
 
     owner = asyncio.create_task(asyncio.sleep(60))
+    renewing = asyncio.create_task(
+        scheduler._renew_lease(claimed, owner, int(time.time() * 1000) + 3_600_000)
+    )
+    try:
+        wait_until = time.monotonic() + 5.0
+        while time.monotonic() < wait_until:
+            current = repository.get(key)
+            if (
+                current is not None
+                and current.lease_until_ms is not None
+                and current.lease_until_ms > before.lease_until_ms
+            ):
+                break
+            await asyncio.sleep(0.02)
+        current = repository.get(key)
+        assert current is not None and current.lease_until_ms is not None
+        assert current.lease_until_ms > before.lease_until_ms, (
+            "a lease renewed before the job deadline extends past its previous expiry"
+        )
+        assert not owner.done(), "an unexpired lease keeps its owner running"
+    finally:
+        renewing.cancel()
+        await asyncio.gather(renewing, return_exceptions=True)
+
     try:
         await asyncio.wait_for(scheduler._renew_lease(claimed, owner, int(time.time() * 1000)), 2.0)
-        assert repository.get(key).lease_until_ms == before.lease_until_ms
+        assert repository.get(key).lease_until_ms == current.lease_until_ms
         assert not owner.done(), "the lease loop stops renewing; the deadline joins it"
     finally:
         owner.cancel()
