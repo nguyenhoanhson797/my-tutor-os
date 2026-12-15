@@ -485,7 +485,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_REF"
-          if git diff --name-only FETCH_HEAD HEAD | grep -Eq '^(monolith/application/mytutoros/platform/agent/|monolith/application/mytutoros/runtime/agentic/|monolith/application/mytutoros/runtime/providers/|monolith/application/mytutoros/core/|monolith/application/eval_suite/|\.github/workflows/ci\.yml)'; then
+          if git diff --name-only FETCH_HEAD HEAD | grep -Eq '^(monolith/application/mytutoros/platform/agent/|monolith/application/mytutoros/runtime/agentic/|monolith/application/mytutoros/runtime/providers/|monolith/application/mytutoros/core/|monolith/application/eval_suite/|monolith/application/requirements/eval-pure\.txt|\.github/workflows/ci\.yml)'; then
             echo "matched=true" >> "$GITHUB_OUTPUT"
           else
             echo "matched=false" >> "$GITHUB_OUTPUT"
