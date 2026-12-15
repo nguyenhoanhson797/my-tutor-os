@@ -17,11 +17,14 @@ turn, one ``generation`` per model call with model and usage, tool calls typed `
 left as generic spans.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import wait as futures_wait
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 import logging
 import os
 import sys
+import threading
 from typing import Any, Protocol
 import uuid
 
@@ -358,6 +361,11 @@ class Tracer(Protocol):
 
     def flush(self) -> None: ...
 
+    # Background flush (item 479): the run's final frame and the next claim must not
+    # wait on the exporter's network round trip. ``flush`` stays for callers that
+    # genuinely need the trace landed before they return.
+    def flush_async(self) -> None: ...
+
 
 class NullTracer:
     """The default: nothing leaves the process, and nothing needs a network."""
@@ -369,6 +377,38 @@ class NullTracer:
 
     def flush(self):
         return None
+
+    def flush_async(self):
+        return None
+
+
+#: One background thread drains every flush (item 479). The SDK client is shared per
+#: process, so flushes serialize naturally; queueing them off the job path keeps the
+#: final answer frame and the worker's next claim out of the exporter's latency.
+_FLUSH_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="tracing-flush")
+_FLUSH_FUTURES: set = set()
+_FLUSH_LOCK = threading.Lock()
+#: The export-check thread of the most recently built shared client, joined by tests.
+_EXPORT_CHECK_THREAD: threading.Thread | None = None
+
+
+def _submit_flush(flush):
+    future = _FLUSH_EXECUTOR.submit(flush)
+    with _FLUSH_LOCK:
+        _FLUSH_FUTURES.add(future)
+        _FLUSH_FUTURES.difference_update({item for item in _FLUSH_FUTURES if item.done()})
+
+
+def wait_for_tracer_flush(timeout=10.0) -> bool:
+    """Wait (bounded) for queued background flushes. Used at worker shutdown."""
+    with _FLUSH_LOCK:
+        pending = [item for item in _FLUSH_FUTURES if not item.done()]
+    if not pending:
+        return True
+    futures_wait(pending, timeout=timeout)
+    with _FLUSH_LOCK:
+        _FLUSH_FUTURES.difference_update({item for item in _FLUSH_FUTURES if item.done()})
+    return all(item.done() for item in pending)
 
 
 def tenant_tag(tenant_id) -> str:
@@ -560,6 +600,9 @@ class LangfuseTracer:
     def flush(self):
         return self._call("flush", lambda: self._client.flush())
 
+    def flush_async(self):
+        _submit_flush(self.flush)
+
 
 #: The process's Langfuse client and the config it was built for. The client owns a background
 #: exporter thread and a connection pool; a worker runs many tasks, so it is built once.
@@ -569,12 +612,19 @@ _CLIENT_KEY: tuple[tuple[str, Any], ...] | None = None
 
 def _shared_client(factory, **options):
     """Reuse one client per process unless the deployment config changes."""
-    global _CLIENT, _CLIENT_KEY
+    global _CLIENT, _CLIENT_KEY, _EXPORT_CHECK_THREAD
     key = tuple(sorted(options.items()))
     if _CLIENT is None or _CLIENT_KEY != key:
         _CLIENT = factory(**options)
         _CLIENT_KEY = key
-        _check_export(_CLIENT)
+        # The keys/host answer is a network round trip; on a cold worker it used to
+        # sit inside the first enabled turn. Ask on a side thread instead: the log
+        # line lands seconds later, and a rejected key still surfaces at start-up
+        # rather than vanishing into the SDK's export thread.
+        _EXPORT_CHECK_THREAD = threading.Thread(
+            target=_check_export, args=(_CLIENT,), daemon=True, name="tracing-export-check"
+        )
+        _EXPORT_CHECK_THREAD.start()
     return _CLIENT
 
 

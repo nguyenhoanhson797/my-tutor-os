@@ -481,8 +481,9 @@ def test_stream_frames_tail_the_log_and_close_on_a_terminal_page():
     frames = list(stream_frames(read_page, sleep=waits.append))
 
     assert seen == [0, 1]
-    # One wait while the first page had nothing final, none after the terminal page.
-    assert waits == [STREAM_POLL_SECONDS]
+    # No wait at all: the first page produced an event, so the backlog is drained
+    # immediately (item 479), and the terminal page ends the stream.
+    assert waits == []
     assert frames[0].startswith("id: 1\nevent: status\n")
     assert frames[1].startswith("id: 2\nevent: done\n")
     assert frames[2] == 'event: stream_done\ndata: {"next_seq": 2}\n\n'
@@ -527,6 +528,28 @@ def test_stream_frames_stop_at_the_deadline_without_a_done_marker():
         )
     )
     assert not any("stream_done" in frame for frame in frames)
+
+
+def test_stream_frames_wake_instead_of_sleeping_on_an_idle_page():
+    # Item 479: with a NOTIFY-driven wake, an empty page waits on the wake (bounded
+    # by the poll budget, which stays the revocation re-check cadence), not the clock.
+    waits = []
+    pages = iter([_page(), _page(_event(1, "done"), done=True)])
+
+    frames = list(stream_frames(lambda _cursor: next(pages), wake=waits.append))
+
+    assert waits == [STREAM_POLL_SECONDS]
+    assert frames[0].startswith("id: 1\nevent: done\n")
+    assert frames[1] == 'event: stream_done\ndata: {"next_seq": 1}\n\n'
+
+
+def test_stream_frames_skip_the_wake_after_a_productive_page():
+    waits = []
+    pages = iter([_page(_event(1)), _page(_event(2, "done"), done=True)])
+
+    list(stream_frames(lambda _cursor: next(pages), wake=waits.append))
+
+    assert waits == []
 
 
 def test_stream_frames_refuse_a_negative_cursor():

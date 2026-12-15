@@ -55,3 +55,35 @@ def test_duplicate_rollback_lease_fence_and_deleted_subject(pg_session):
     assert complete_job(session, second, {"id": "result"}).state == "cancelled"
     session.rollback()
     assert session.scalar(select(Job.id)) is None
+
+
+def test_claim_skips_a_retry_exhausted_head_and_claims_the_next(pg_session):
+    # Item 479: a head job that can never run is put terminal and the next candidate
+    # claimed in the same call, instead of costing the worker a sleep plus a full
+    # maintenance pass before the next attempt.
+    session = pg_session
+    user, tenant = signup(session, "jobs2@example.test", "a valid long password", "Jobs Two")
+    _auth, token = create_session(session, user, tenant)
+    actor = resolve_actor(session, token)
+    ref = ResourceRef("course", uuid4(), tenant.id, user.id)
+    registry = session.info["platform_registry"]
+    registry.register_domain(
+        "fixture",
+        APIRouter(),
+        {"course": lambda s, a, i: ResolvedResource(ref, frozenset({"course.edit"}))},
+        {"test": JobHandler("course.edit", None)},
+    )
+    first = enqueue_job(session, actor, "test", ref, "head", {"id": str(ref.id)})
+    second = enqueue_job(session, actor, "test", ref, "next", {"id": str(ref.id)})
+    session.flush()
+    first.created_at = utcnow() - timedelta(minutes=1)
+    first.attempt_count = first.max_attempts
+    session.flush()
+
+    lease = claim_job(session, WorkerScope("test", frozenset({"test"})))
+
+    assert lease is not None
+    assert lease.job_id == second.id
+    exhausted = session.get(Job, first.id)
+    assert exhausted.state == "failed"
+    assert exhausted.error_code == "retry_exhausted"

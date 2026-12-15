@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 
 from mytutoros.platform.context import ResourceRef
@@ -55,6 +55,29 @@ class JobFailed(Exception):
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
+
+
+# A job reaching a terminal state notifies its id here, queued inside the same
+# transaction so delivery happens exactly at commit (item 479). The agent task
+# stream listens on this channel alongside ``mtos_task_events`` so ``stream_done``
+# is pushed promptly instead of waiting out the reader's fallback poll.
+JOB_DONE_NOTIFY_CHANNEL = "mtos_job_done"
+
+
+def notify_job_terminal(session, job_id):
+    """Queue a wake-up for streams waiting on this job's terminal state.
+
+    Queued with ``pg_notify`` inside the caller's transaction: a rollback delivers
+    nothing, a commit delivers within milliseconds. Non-PostgreSQL dialects (local
+    test doubles) skip quietly and their readers keep the poll fallback.
+    """
+    bind = session.get_bind() if hasattr(session, "get_bind") else None
+    if bind is None or bind.dialect.name != "postgresql":
+        return
+    session.execute(
+        text("SELECT pg_notify(:channel, :payload)"),
+        {"channel": JOB_DONE_NOTIFY_CHANNEL, "payload": str(job_id)},
+    )
 
 
 def _resource(job):
@@ -127,24 +150,33 @@ def claim_job(transaction, worker_scope, job_id=None, lease_seconds=60):
         query = query.where(Job.id == job_id)
     if worker_scope.tenant_ids is not None:
         query = query.where(Job.tenant_id.in_(worker_scope.tenant_ids))
-    job = transaction.scalar(
-        query.order_by(Job.created_at).limit(1).with_for_update(skip_locked=True)
-    )
-    if job is None:
-        return None
-    try:
-        actor = _authorize_job(transaction, job)
-    except PlatformError:
-        job.state = "cancelled"
-        job.error_code = "authorization_revoked"
-        return None
-    if job.cancel_requested_at:
-        job.state = "cancelled"
-        return None
-    if job.attempt_count >= job.max_attempts:
-        job.state = "failed"
-        job.error_code = "retry_exhausted"
-        return None
+    # A head job that can never run (access revoked, cancel requested, retries
+    # exhausted) is put terminal and the next candidate is tried in the same call,
+    # instead of making the caller sleep and re-run every pre-claim step first.
+    # Each rejected head leaves ``queued``, so the loop always makes progress.
+    while True:
+        job = transaction.scalar(
+            query.order_by(Job.created_at).limit(1).with_for_update(skip_locked=True)
+        )
+        if job is None:
+            return None
+        try:
+            actor = _authorize_job(transaction, job)
+        except PlatformError:
+            job.state = "cancelled"
+            job.error_code = "authorization_revoked"
+            notify_job_terminal(transaction, job.id)
+            continue
+        if job.cancel_requested_at:
+            job.state = "cancelled"
+            notify_job_terminal(transaction, job.id)
+            continue
+        if job.attempt_count >= job.max_attempts:
+            job.state = "failed"
+            job.error_code = "retry_exhausted"
+            notify_job_terminal(transaction, job.id)
+            continue
+        break
     job.state = "running"
     job.attempt_count += 1
     job.lease_token = uuid4()
@@ -172,11 +204,13 @@ def complete_job(transaction, lease, result_ref=None):
     except PlatformError:
         job.state = "cancelled"
         job.error_code = "authorization_revoked"
+        notify_job_terminal(transaction, job.id)
         return job
     job.state = "cancelled" if job.cancel_requested_at else "succeeded"
     job.result_ref = result_ref if job.state == "succeeded" else None
     job.lease_token = None
     job.lease_expires_at = None
+    notify_job_terminal(transaction, job.id)
     return job
 
 
@@ -195,6 +229,8 @@ def fail_job(transaction, lease, error_code="worker_failed", retry=True):
         job.state = "failed"
     job.lease_token = None
     job.lease_expires_at = None
+    if job.state in {"failed", "cancelled"}:
+        notify_job_terminal(transaction, job.id)
     return job
 
 
@@ -215,6 +251,7 @@ def cancel_job(transaction, actor, job_id):
         job.cancel_requested_at = utcnow()
         if job.state == "queued":
             job.state = "cancelled"
+            notify_job_terminal(transaction, job.id)
     return job
 
 
@@ -242,5 +279,7 @@ def recover_expired_jobs(transaction, now=None):
         job.lease_token = None
         job.lease_expires_at = None
         job.available_at = now
+        if job.state in {"failed", "cancelled"}:
+            notify_job_terminal(transaction, job.id)
         counts[job.state] += 1
     return RecoveryReport(counts["queued"], counts["failed"], counts["cancelled"])
