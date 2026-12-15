@@ -103,13 +103,17 @@ it("moves focus to the heading when the check-email state replaces the form", as
   fillSignUp();
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   const heading = await screen.findByRole("heading", { name: "Check your email" });
-  expect(heading).toHaveFocus();
+  // The heading mounts in the same commit that swaps the form out; the focus
+  // effect runs after that commit, so wait for it instead of asserting in the
+  // findBy tick (item 424: this raced under full-suite load in CI).
+  await waitFor(() => expect(heading).toHaveFocus());
 });
 
-it("moves focus to the heading when recovery replaces the sign-in form", () => {
+it("moves focus to the heading when recovery replaces the sign-in form", async () => {
   render(<AuthPage mode="signin" />);
   fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
-  expect(screen.getByRole("heading", { name: "Recover your account" })).toHaveFocus();
+  const heading = screen.getByRole("heading", { name: "Recover your account" });
+  await waitFor(() => expect(heading).toHaveFocus());
 });
 
 it("describes the submit control with the error a failed request shows", async () => {

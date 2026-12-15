@@ -10,6 +10,7 @@ import {
   agentErrorMessage,
   createAgentSettingsApi,
   type AgentSettings,
+  type AgentSettingsApi,
   type BackendPrefs,
   type ProviderProfile,
   type ProviderProfileInput,
@@ -61,6 +62,7 @@ export default function EnginesWorkspace({
   canEdit,
   providerDetail,
   onSettingsSaved,
+  api: injectedApi,
 }: {
   settings: AgentSettings | null;
   canEdit: boolean;
@@ -68,9 +70,11 @@ export default function EnginesWorkspace({
   providerDetail: ReactNode;
   /** Applies a whole settings payload the workspace fetched (a tutor choice save). */
   onSettingsSaved: (settings: AgentSettings) => void;
+  /** The page passes its API client so tests can supply a deterministic one. */
+  api?: AgentSettingsApi;
 }) {
   const { t } = useTranslation();
-  const api = useMemo(() => createAgentSettingsApi(), []);
+  const api = useMemo(() => injectedApi ?? createAgentSettingsApi(), [injectedApi]);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string>(PROVIDER_ENGINE_ID);
