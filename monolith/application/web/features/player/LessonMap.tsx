@@ -8,6 +8,7 @@ import { ChevronDown, Map as MapIcon } from "lucide-react";
 import { LessonOutline, OutlineProgressMarker } from "@/shared/ui";
 import { cn } from "@/shared/ui/styles";
 
+import { lessonHref, type LessonLinkMode } from "./lessonLinks";
 import { activeGroupKey, buildLessonMap, type LessonMapGroup } from "./lessonMapModel";
 import { useLesson } from "./useLessonSession";
 
@@ -24,7 +25,13 @@ function groupKey(group: LessonMapGroup): string {
  * Groups start collapsed except the one holding the block in view. Rows keep
  * the real completion state: done, in progress, or not started.
  */
-export function LessonMap({ className = "" }: { className?: string }) {
+export function LessonMap({
+  className = "",
+  mode,
+}: {
+  className?: string;
+  mode?: LessonLinkMode;
+}) {
   const { t } = useTranslation();
   const {
     enrollmentId,
@@ -59,9 +66,7 @@ export function LessonMap({ className = "" }: { className?: string }) {
       <LessonOutline
         modules={outlineModules}
         selectedLessonId={lessonId}
-        hrefForLesson={id =>
-          `/learn/courses/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(id)}`
-        }
+        hrefForLesson={id => lessonHref(enrollmentId, id, mode)}
         showHeading={false}
         detailForLesson={id => {
           if (id !== lessonId || groups.length === 0) return null;

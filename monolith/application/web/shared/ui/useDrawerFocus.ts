@@ -43,7 +43,10 @@ export function useDrawerFocus(ref: RefObject<HTMLElement | null>, active: boole
       const first = items[0];
       const last = items[items.length - 1];
       const current = document.activeElement;
-      if (event.shiftKey && (current === first || current === panel)) {
+      if (!panel!.contains(current)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && (current === first || current === panel)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && current === last) {

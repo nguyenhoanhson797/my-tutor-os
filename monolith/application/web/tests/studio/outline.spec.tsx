@@ -27,6 +27,40 @@ describe("OutlineTree", () => {
     expect(screen.getByText("Intro")).toBeInTheDocument();
   });
 
+  it("marks the selected lesson row with aria-current", () => {
+    const content = fixture();
+    renderWorkspace(<OutlineTree />, { content, lessonId: "l2" });
+    const selected = screen.getByRole("button", { name: "Quiz" });
+    expect(selected.closest("[aria-current]")).toHaveAttribute("aria-current", "true");
+    expect(selected.closest("[class*='bg-accent']")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Intro" }).closest("[aria-current]")).toBeNull();
+  });
+
+  it("gives every builder outline control a 40px phone target while staying compact from lg", () => {
+    const content = fixture();
+    renderWorkspace(<OutlineTree />, { content });
+    for (const name of [
+      "Move module Module 1",
+      "Collapse Module 1",
+      "Move lesson Intro",
+      "Add lesson to Module 1",
+      "Delete module Module 1",
+      "Delete lesson Intro",
+    ]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.className).toContain("min-h-10");
+      expect(button.className).toContain("min-w-10");
+      expect(button.className).toContain("lg:min-h-0");
+      expect(button.className).toContain("lg:min-w-0");
+    }
+    for (const name of ["Module 1", "Intro"]) {
+      const title = screen.getByRole("button", { name });
+      expect(title.className).toContain("min-h-10");
+      expect(title.className).toContain("lg:min-h-0");
+    }
+    expect(screen.getByRole("button", { name: "Add module" }).className).toContain("min-h-10");
+  });
+
   it("labels a quiz-only lesson as an assessment", () => {
     const content = fixture();
     renderWorkspace(<OutlineTree />, { content });

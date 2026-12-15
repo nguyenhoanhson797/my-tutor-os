@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { SegmentedControl } from "@/shared/ui/controls";
 
+import { type LessonLinkMode } from "./lessonLinks";
 import { LessonMap } from "./LessonMap";
 import { NotesPanel } from "./NotesPanel";
 
@@ -19,7 +20,13 @@ type RailTab = "outline" | "notes";
  * The outline tab is the same `LessonMap` the Guided face's left column uses,
  * so the drawer and the column never disagree.
  */
-export function LessonContextRail({ className = "" }: { className?: string }) {
+export function LessonContextRail({
+  className = "",
+  mode,
+}: {
+  className?: string;
+  mode?: LessonLinkMode;
+}) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<RailTab>("outline");
 
@@ -36,7 +43,7 @@ export function LessonContextRail({ className = "" }: { className?: string }) {
         ]}
       />
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-0.5">
-        {tab === "outline" ? <LessonMap /> : <NotesPanel />}
+        {tab === "outline" ? <LessonMap mode={mode} /> : <NotesPanel />}
       </div>
     </div>
   );

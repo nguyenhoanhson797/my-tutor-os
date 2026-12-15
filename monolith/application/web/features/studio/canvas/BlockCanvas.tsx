@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -12,6 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Button, Input, Modal } from "@/shared/ui/antd";
 import { EmptyState } from "@/shared/ui";
+import { useDrawerFocus } from "@/shared/ui/useDrawerFocus";
 import { BookOpen, PanelLeftOpen, PanelRightOpen, Plus } from "lucide-react";
 import type { BlockType } from "@/shared/contracts/platform";
 import type { DraftOp } from "../draft/applyOps";
@@ -95,7 +96,11 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
   const { draft, lessonId, blockId, selectBlock, selectedLesson } = useStudio();
   const blocked = draftBlocked(draft.status);
   const dispatch = draft.dispatch;
-  const { outlineOpen, settingsOpen, focus, toggleOutline, toggleSettings } = useBuilderLayout();
+  const { outlineOpen, settingsOpen, focus, wide, toggleOutline, toggleSettings } =
+    useBuilderLayout();
+  const outlineRef = useRef<HTMLElement>(null);
+  const outlineDrawer = Boolean(leftRail) && outlineOpen && !focus && !wide;
+  useDrawerFocus(outlineRef, outlineDrawer);
   const [dragging, setDragging] = useState(false);
   const [videoAt, setVideoAt] = useState<number | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
@@ -242,7 +247,25 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
                 className={`${SCRIM} lg:hidden`}
                 onClick={toggleOutline}
               />
-              <aside id="builder-outline" aria-label={t("Block Library")} className={LEFT_PANEL}>
+              <aside
+                ref={outlineRef}
+                id="builder-outline"
+                aria-label={t("Block Library")}
+                role={outlineDrawer ? "dialog" : undefined}
+                aria-modal={outlineDrawer ? true : undefined}
+                tabIndex={outlineDrawer ? -1 : undefined}
+                onKeyDown={
+                  outlineDrawer
+                    ? event => {
+                        if (event.key !== "Escape") return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        toggleOutline();
+                      }
+                    : undefined
+                }
+                className={LEFT_PANEL}
+              >
                 {leftRail}
               </aside>
             </>

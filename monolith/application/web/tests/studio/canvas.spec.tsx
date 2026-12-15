@@ -2,8 +2,50 @@ import "./setup";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BlockCanvas, paletteDropOp } from "@/features/studio/canvas/BlockCanvas";
-import { block, contentOf, lesson, makeDraft, module, renderWorkspace } from "./helpers";
+import { BuilderLayoutProvider, useBuilderLayout } from "@/features/studio/layout/BuilderLayout";
+import { block, contentOf, lesson, makeDraft, module, renderWorkspace, workspace } from "./helpers";
 import type { AuthorBlock } from "@/shared/contracts/platform";
+
+function stubWide(matches: boolean) {
+  const original = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      ...original(query),
+      matches,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+  return () => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: original,
+    });
+  };
+}
+
+function DrawerHarness() {
+  const { toggleOutline } = useBuilderLayout();
+  return (
+    <>
+      <button type="button" aria-label="More actions" onClick={toggleOutline}>
+        More
+      </button>
+      <BlockCanvas
+        leftRail={
+          <>
+            <button type="button">Drawer first</button>
+            <button type="button">Drawer last</button>
+          </>
+        }
+      />
+    </>
+  );
+}
 
 function fixture() {
   return contentOf([
@@ -158,6 +200,65 @@ describe("BlockCanvas", () => {
     expect(screen.queryByRole("button", { name: "Inspector" })).toBeNull();
     expect(screen.queryByRole("toolbar")).toBeNull();
     expect(screen.queryByText("Lesson body")).toBeNull();
+  });
+
+  it("gives the 390 left drawer a modal focus contract and returns focus to its opener", () => {
+    const restore = stubWide(false);
+    try {
+      const content = fixture();
+      render(
+        <BuilderLayoutProvider userId="u1" active>
+          {workspace(<DrawerHarness />, { content, lessonId: "l1" })}
+        </BuilderLayoutProvider>,
+      );
+      const opener = screen.getByRole("button", { name: "More actions" });
+      opener.focus();
+      fireEvent.click(opener);
+
+      const drawer = document.getElementById("builder-outline") as HTMLElement;
+      expect(drawer).not.toBeNull();
+      expect(drawer).toHaveAttribute("role", "dialog");
+      expect(drawer).toHaveAttribute("aria-modal", "true");
+      expect(drawer).toHaveAttribute("aria-label", "Block Library");
+      expect(drawer).toHaveAttribute("tabindex", "-1");
+      expect(drawer.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).toHaveTextContent("Drawer first");
+
+      const first = screen.getByRole("button", { name: "Drawer first" });
+      const last = screen.getByRole("button", { name: "Drawer last" });
+      first.focus();
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(last);
+      fireEvent.keyDown(last, { key: "Tab" });
+      expect(document.activeElement).toBe(first);
+
+      fireEvent.keyDown(first, { key: "Escape", code: "Escape" });
+      expect(document.getElementById("builder-outline")).toBeNull();
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      restore();
+    }
+  });
+
+  it("keeps the 1440 outline column a plain static column", () => {
+    const restore = stubWide(true);
+    try {
+      render(
+        <BuilderLayoutProvider userId="u1" active>
+          {workspace(<BlockCanvas leftRail={<button type="button">Library control</button>} />, {
+            content: fixture(),
+            lessonId: "l1",
+          })}
+        </BuilderLayoutProvider>,
+      );
+      const column = document.getElementById("builder-outline");
+      expect(column).not.toBeNull();
+      expect(column).not.toHaveAttribute("role");
+      expect(column).not.toHaveAttribute("aria-modal");
+      expect(column).not.toHaveAttribute("tabindex");
+    } finally {
+      restore();
+    }
   });
 
   it("renders 150 blocks without super-linear cost", () => {

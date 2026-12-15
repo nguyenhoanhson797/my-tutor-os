@@ -119,6 +119,23 @@ describe("StudioShell", () => {
     expect(state.push).toHaveBeenCalledWith("/create/courses/c1/builder");
   });
 
+  it("focuses the More actions trigger before an overflow drawer action", async () => {
+    const onOverflowAction = vi.fn(() => true);
+    render(
+      shell({
+        overflowItems: [{ key: "toggle-outline", label: "Show block library" }],
+        onOverflowAction,
+      }),
+    );
+    const more = screen.getByRole("button", { name: "More actions" });
+    await openMenu();
+    const item = screen.getByRole("menuitem", { name: "Show block library" });
+    item.focus();
+    fireEvent.click(item);
+    expect(onOverflowAction).toHaveBeenCalledWith("toggle-outline");
+    expect(document.activeElement).toBe(more);
+  });
+
   it("starts a new course from the overflow menu", async () => {
     render(shell());
     await openMenu();
