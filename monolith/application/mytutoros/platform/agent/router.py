@@ -1,3 +1,4 @@
+import queue
 import threading
 from uuid import UUID
 
@@ -27,8 +28,9 @@ router = APIRouter(tags=["agent"])
 proposals_router = APIRouter(tags=["agent"])
 TASKS_PER_HOUR = 30
 HOUR_SECONDS = 3600
-# Concurrent live streams per user, per process. A tailing reader costs one cursor
-# query per second, so the bound is about not letting one tab farm connections.
+# Concurrent live streams per user, per process. A tailing reader mostly waits on
+# NOTIFY (item 479) and falls back to one cursor query per second, so the bound is
+# about not letting one tab farm connections and listener threads.
 # It is not a cluster-wide limit: each process counts its own streams.
 STREAMS_PER_USER = 4
 _stream_slots = {}
@@ -237,6 +239,60 @@ def activity_session_events(
     )
 
 
+def _stream_wake(request, task_id, job_id):
+    """Wake a stream generator the moment its task log or job state changes.
+
+    Returns ``(wait, close)``: ``wait(seconds)`` blocks until a matching
+    notification arrives or the budget passes (a timeout is a normal fallback
+    tick, so the ownership re-check cadence is preserved), and ``close`` releases
+    the listener connection and thread. When PostgreSQL notifications are
+    unavailable (no server, unreachable DSN, listen refused) the pair degrades to
+    ``(None, noop)`` and the stream polls exactly as before.
+    """
+    try:
+        import psycopg
+        from sqlalchemy.engine import make_url
+
+        url = make_url(request.app.state.settings.database_url)
+        dsn = url.set(drivername="postgresql").render_as_string(hide_password=False)
+        connection = psycopg.connect(dsn, autocommit=True, connect_timeout=5)
+        connection.execute("LISTEN mtos_task_events")
+        connection.execute("LISTEN mtos_job_done")
+    except Exception:
+        return None, lambda: None
+    wakes = queue.Queue(maxsize=1)
+    wanted = {str(task_id), str(job_id)}
+
+    def listen():
+        try:
+            for notify in connection.notifies():
+                if notify.payload in wanted:
+                    try:
+                        wakes.put_nowait(True)
+                    except queue.Full:
+                        pass  # coalesce: one pending wake already means "re-read"
+        except Exception:
+            return
+
+    thread = threading.Thread(target=listen, daemon=True, name="task-stream-listen")
+    thread.start()
+
+    def wait(timeout):
+        try:
+            wakes.get(timeout=timeout)
+        except queue.Empty:
+            pass
+
+    def close():
+        try:
+            connection.close()
+        except Exception:
+            pass
+        thread.join(timeout=1)
+
+    return wait, close
+
+
 @router.get("/agent/tasks/{task_id}/stream")
 def stream(
     task_id: UUID,
@@ -259,7 +315,7 @@ def stream(
     with session_scope(session_factory) as session:
         session.info["platform_registry"] = registry
         actor = _stream_actor(request, session)
-        tasks.owned(session, actor, task_id)
+        owned_row = tasks.owned(session, actor, task_id)
     if not _open_stream_slot(actor.user_id):
         raise PlatformError("rate_limited", "Too many open task streams")
 
@@ -269,13 +325,15 @@ def stream(
             return list_events(tick, actor, task_id, from_seq)
 
     def frames():
+        wait, close_wake = _stream_wake(request, task_id, owned_row.job_id)
         try:
-            yield from stream_frames(read_page, cursor)
+            yield from stream_frames(read_page, cursor, wake=wait)
         except PlatformError:
             # The session or the membership changed under the stream. The client's
             # polling fallback re-reads and gets the same refusal as JSON.
             return
         finally:
+            close_wake()
             _close_stream_slot(actor.user_id)
 
     return StreamingResponse(

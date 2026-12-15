@@ -14,6 +14,7 @@ from sqlalchemy import (
     delete,
     func,
     select,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, aliased, mapped_column
@@ -81,7 +82,13 @@ _LESSON_CODE = "course_build.lesson"
 PAGE_SIZE = 200
 RETENTION = timedelta(days=7)
 # Stream pacing. The page read is a cursor query, not a wait: the stream holds no
-# transaction and no connection between ticks.
+# transaction and no connection between ticks. Appended events notify the task's
+# stream (item 479): ``append_event`` queues this notification inside its own
+# transaction, so PostgreSQL delivers it exactly at commit, and a rollback delivers
+# nothing. The router listens per stream and wakes the generator; the poll interval
+# remains the fallback cadence (and therefore the revocation re-check cadence) when
+# no notification arrives or LISTEN is unavailable.
+TASK_EVENT_NOTIFY_CHANNEL = "mtos_task_events"
 STREAM_POLL_SECONDS = 1.0
 STREAM_HEARTBEAT_SECONDS = 15.0
 # A turn the agent has stopped moving still ends here. The client keeps the seq it
@@ -242,7 +249,25 @@ def append_event(
         )
     )
     session.flush()
+    _notify_task_event(session, task_id)
     return seq
+
+
+def _notify_task_event(session, task_id):
+    """Queue a wake-up for every stream tailing this task, inside the append transaction.
+
+    ``pg_notify`` delivers at commit, so a rolled-back append never wakes a reader
+    into a phantom read, and a committed append wakes it within milliseconds instead
+    of at the next poll tick. Non-PostgreSQL dialects (local test doubles) simply do
+    not notify; their readers keep the poll fallback.
+    """
+    bind = session.get_bind() if hasattr(session, "get_bind") else None
+    if bind is None or bind.dialect.name != "postgresql":
+        return
+    session.execute(
+        text("SELECT pg_notify(:channel, :payload)"),
+        {"channel": TASK_EVENT_NOTIFY_CHANNEL, "payload": str(task_id)},
+    )
 
 
 def model_call_payload(call, *, provider=None, step=None):
@@ -385,12 +410,20 @@ def stream_frames(
     heartbeat_seconds=STREAM_HEARTBEAT_SECONDS,
     sleep=time.sleep,
     monotonic=time.monotonic,
+    wake=None,
 ):
     """Yield SSE frames for one task's log until it is final or ``max_seconds`` pass.
 
     ``read_page(after_seq)`` returns one ``list_events`` page. The caller opens and
     closes that page's transaction, so no transaction or connection is held while
     the stream waits for the next tick.
+
+    ``wake(timeout)``, when given, replaces the sleep between empty pages: it blocks
+    until the ``poll_seconds`` budget passes or a notification says the log (or the
+    job's terminal state) changed, whichever comes first. A timeout is a normal
+    fallback tick, so the per-page ownership re-check still runs at least every
+    ``poll_seconds``. After a productive page the next read is immediate either way:
+    a full backlog page is drained without pacing it.
     """
     if after_seq < 0:
         raise PlatformError("validation_error", "Invalid event cursor")
@@ -414,7 +447,12 @@ def stream_frames(
             last_write = now
         if now - started >= max_seconds:
             return
-        sleep(poll_seconds)
+        if page["events"]:
+            continue
+        if wake is not None:
+            wake(poll_seconds)
+        else:
+            sleep(poll_seconds)
 
 
 def prune_events(session, now=None):

@@ -1686,8 +1686,9 @@ class CourseBuildHandler(PhasedJobHandler):
                         tool_budget=int(loaded.limits.build_lesson_max_tool_calls),
                     )
         finally:
-            # A short-lived unit: flush per build so its trace is visible without the exporter's wait.
-            tracer.flush()
+            # A short-lived unit: flush per build on a background thread (item 479), so
+            # the exporter's round trip never delays the build's recorded outcome.
+            tracer.flush_async()
         output = {
             "course_id": str(loaded.course_id),
             "lessons_total": len(loaded.plan),

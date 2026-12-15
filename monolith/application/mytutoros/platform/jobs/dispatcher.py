@@ -11,6 +11,7 @@ from mytutoros.platform.jobs.service import (
     claim_job,
     complete_job,
     fail_job,
+    notify_job_terminal,
     recover_expired_jobs,
 )
 
@@ -84,9 +85,24 @@ def _mark_cancelled(session, lease, error_code):
     job.result_ref = None
     job.lease_token = None
     job.lease_expires_at = None
+    notify_job_terminal(session, lease.job_id)
 
 
-def run_one(
+def _bind_session(session, registry, deletion_ledger, storage, scanner, staged_objects):
+    session.info.update(
+        platform_registry=registry, platform_storage=storage, platform_scanner=scanner
+    )
+    session.info["deletion_ledger"] = deletion_ledger
+    session.info["platform_staged_objects"] = staged_objects
+
+
+def _resolve_staged_objects(factory, staged_objects):
+    return staged_objects or getattr(factory, "kw", {}).get("info", {}).get(
+        "platform_staged_objects"
+    )
+
+
+def claim_one(
     factory,
     registry,
     worker_scope,
@@ -95,33 +111,47 @@ def run_one(
     storage=None,
     scanner=None,
     staged_objects=None,
+    recover_expired=True,
 ):
-    """Poll PostgreSQL even when Redis notifications are unavailable."""
+    """Claim the next runnable job and return its lease, or ``None`` when idle.
+
+    Split from ``run_one`` (item 479) so a concurrent worker loop can claim in its
+    own thread and execute leases on a bounded pool: claiming stays on the short
+    transaction above, execution never holds it. ``recover_expired`` lets the caller
+    run the expired-lease scan periodically instead of before every claim.
+    """
     if deletion_ledger is None:
         raise RuntimeError("Worker requires external deletion authority")
     deletion_ledger.require_ready()
-    staged_objects = staged_objects or getattr(factory, "kw", {}).get("info", {}).get(
-        "platform_staged_objects"
-    )
+    staged_objects = _resolve_staged_objects(factory, staged_objects)
+    with session_scope(factory) as session:
+        _bind_session(session, registry, deletion_ledger, storage, scanner, staged_objects)
+        if recover_expired:
+            recover_expired_jobs(session)
+        return claim_job(session, worker_scope)
+
+
+def execute_lease(
+    factory,
+    registry,
+    lease,
+    *,
+    deletion_ledger,
+    storage=None,
+    scanner=None,
+    staged_objects=None,
+):
+    """Run one claimed lease to its recorded outcome. Always returns ``True``."""
+    staged_objects = _resolve_staged_objects(factory, staged_objects)
 
     def bind(session):
-        session.info.update(
-            platform_registry=registry, platform_storage=storage, platform_scanner=scanner
-        )
-        session.info["deletion_ledger"] = deletion_ledger
-        session.info["platform_staged_objects"] = staged_objects
+        _bind_session(session, registry, deletion_ledger, storage, scanner, staged_objects)
 
     def cancel_for_revocation(lease):
         with session_scope(factory) as session:
             bind(session)
             _mark_cancelled(session, lease, AUTHORIZATION_REVOKED)
 
-    with session_scope(factory) as session:
-        bind(session)
-        recover_expired_jobs(session)
-        lease = claim_job(session, worker_scope)
-    if lease is None:
-        return False
     failure = None
     try:
         handler = registry.job_handlers[lease.kind].handler
@@ -198,3 +228,38 @@ def run_one(
                     type(recording).__qualname__,
                 )
     return True
+
+
+def run_one(
+    factory,
+    registry,
+    worker_scope,
+    *,
+    deletion_ledger,
+    storage=None,
+    scanner=None,
+    staged_objects=None,
+    recover_expired=True,
+):
+    """Claim one job and run it inline. ``False`` means the queue was idle."""
+    lease = claim_one(
+        factory,
+        registry,
+        worker_scope,
+        deletion_ledger=deletion_ledger,
+        storage=storage,
+        scanner=scanner,
+        staged_objects=staged_objects,
+        recover_expired=recover_expired,
+    )
+    if lease is None:
+        return False
+    return execute_lease(
+        factory,
+        registry,
+        lease,
+        deletion_ledger=deletion_ledger,
+        storage=storage,
+        scanner=scanner,
+        staged_objects=staged_objects,
+    )

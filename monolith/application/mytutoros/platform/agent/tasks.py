@@ -1349,9 +1349,10 @@ class AgentTaskHandler(PhasedJobHandler):
                     budget=budget,
                 )
         finally:
-            # Flush per run: a task is a short-lived unit and the exporter's own interval is not
-            # good enough when the point is to see a trace now. A no-op tracer ignores it.
-            tracer.flush()
+            # Flush per run on a background thread (item 479): the exporter's network
+            # round trip used to delay the final content frame and this worker's next
+            # claim. The worker drains queued flushes at shutdown instead.
+            tracer.flush_async()
         if outcome.status != "ok":
             code = outcome.code or "provider_unavailable"
             payload = {"code": code}

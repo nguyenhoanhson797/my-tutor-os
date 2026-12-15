@@ -17,6 +17,15 @@ def fresh_shared_client(monkeypatch):
     """Each test builds its own client: the module keeps one per process."""
     monkeypatch.setattr(tracing, "_CLIENT", None)
     monkeypatch.setattr(tracing, "_CLIENT_KEY", None)
+    monkeypatch.setattr(tracing, "_EXPORT_CHECK_THREAD", None)
+
+
+def _join_export_check():
+    # Item 479: the check runs on a side thread so a cold worker's first turn never
+    # waits on it; tests join that thread instead of racing the log.
+    thread = tracing._EXPORT_CHECK_THREAD
+    if thread is not None:
+        thread.join(timeout=5)
 
 
 class _Client:
@@ -33,6 +42,7 @@ class _Client:
 def _build(client, caplog, level=logging.INFO):
     with caplog.at_level(level, logger="mytutoros.platform.agent.tracing"):
         built = _shared_client(lambda **_options: client, public_key="pk-test")
+        _join_export_check()
     return built, [r for r in caplog.records if r.name == "mytutoros.platform.agent.tracing"]
 
 
@@ -70,4 +80,5 @@ def test_the_check_runs_once_per_built_client(caplog):
     client = Counting()
     _shared_client(lambda **_options: client, public_key="pk-test")
     _shared_client(lambda **_options: client, public_key="pk-test")
+    _join_export_check()
     assert len(calls) == 1
