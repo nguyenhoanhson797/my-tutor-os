@@ -298,6 +298,113 @@ def test_launcher_dev_frontend_hostname_follows_specific_bind_host(
 
 
 # ---------------------------------------------------------------------------
+# Launcher readiness probe host (item 396b)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "bind_host,expected",
+    [
+        ("127.0.0.1", "http://127.0.0.1:8001/"),
+        ("localhost", "http://127.0.0.1:8001/"),
+        ("::1", "http://127.0.0.1:8001/"),
+        ("0.0.0.0", "http://127.0.0.1:8001/"),
+        ("::", "http://127.0.0.1:8001/"),
+        ("", "http://127.0.0.1:8001/"),
+        ("192.168.7.10", "http://192.168.7.10:8001/"),
+        ("2001:db8::5", "http://[2001:db8::5]:8001/"),
+    ],
+)
+def test_readiness_probe_url_follows_bind_host(bind_host: str, expected: str) -> None:
+    """Loopback/wildcard probe at 127.0.0.1 as today; specific binds probe at
+    the bind address itself, where the child is actually listening."""
+    from mytutoros.runtime import launcher
+
+    assert launcher._readiness_probe_url(bind_host, 8001) == expected
+
+
+def _captured_first_probe_url(monkeypatch: pytest.MonkeyPatch, home: Path) -> dict[str, Any]:
+    """Run start() to the first readiness probe and capture its URL."""
+    from mytutoros.runtime import launcher
+    from mytutoros.services import config as services_config
+    from mytutoros.services import setup as services_setup
+
+    captured: dict[str, Any] = {}
+    frontend = SimpleNamespace(
+        kind="bundled",
+        command=[sys.executable, "-c", "pass"],
+        cwd=str(home),
+        url="http://localhost:3782",
+        pid=None,
+        port=3782,
+    )
+    monkeypatch.setattr(launcher, "_resolve_frontend", lambda *_a, **_kw: frontend)
+    monkeypatch.setattr(launcher, "_detect_existing_source_frontend", lambda _f: None)
+    monkeypatch.setattr(
+        launcher,
+        "_resolve_port_conflicts",
+        lambda **kw: (kw["backend_port"], kw["frontend_port"]),
+    )
+    monkeypatch.setattr(launcher, "_install_signal_handlers", lambda *_a, **_kw: None)
+    monkeypatch.setattr(services_setup, "init_user_directories", lambda _home: None)
+    monkeypatch.setattr(services_config, "ensure_runtime_settings_files", lambda: None)
+    monkeypatch.setattr(
+        services_config,
+        "load_launch_settings",
+        lambda _home: SimpleNamespace(backend_port=8001, frontend_port=3782, settings_dir=home),
+    )
+    monkeypatch.setattr(services_config, "load_system_settings", lambda: {})
+    monkeypatch.setattr(services_config, "export_runtime_settings_to_env", lambda **_kw: {})
+    monkeypatch.setattr(services_config, "get_ws_max_size", lambda: 16 * 1024 * 1024)
+    monkeypatch.setattr(
+        services_config,
+        "get_runtime_settings_service",
+        lambda: SimpleNamespace(settings_derived_keys=lambda: []),
+    )
+
+    def _fake_spawn(_cmd: list[str], *, cwd: str, env: dict[str, str], name: str) -> Any:
+        fake_process = SimpleNamespace(poll=lambda: 0, pid=999999)
+        return launcher.ManagedProcess(name=name, process=fake_process, pgid=None)
+
+    def _capture_probe(**kwargs: Any) -> None:
+        captured.update(kwargs)
+        raise _SpawnSentinel
+
+    monkeypatch.setattr(launcher, "_spawn", _fake_spawn)
+    monkeypatch.setattr(launcher, "_wait_for_http", _capture_probe)
+
+    with pytest.raises(_SpawnSentinel):
+        launcher.start(home=home, open_browser=False)
+    return captured
+
+
+def test_launcher_backend_probe_targets_specific_bind_host(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("MYTUTOROS_BIND_HOST", "192.168.7.10")
+    _set_launcher_auth(monkeypatch, True)
+
+    captured = _captured_first_probe_url(monkeypatch, tmp_path / "home")
+
+    assert captured["url"] == "http://192.168.7.10:8001/", (
+        "a specific non-wildcard bind is not listening on 127.0.0.1; "
+        "the readiness probe must dial the approved bind address"
+    )
+
+
+def test_launcher_backend_probe_stays_loopback_for_wildcard_bind(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("MYTUTOROS_BIND_HOST", "0.0.0.0")
+    monkeypatch.setenv(ACK_ENV, "1")
+    _set_launcher_auth(monkeypatch, False)
+
+    captured = _captured_first_probe_url(monkeypatch, tmp_path / "home")
+
+    assert captured["url"] == "http://127.0.0.1:8001/"
+
+
+# ---------------------------------------------------------------------------
 # mytutoros serve (CLI)
 # ---------------------------------------------------------------------------
 
