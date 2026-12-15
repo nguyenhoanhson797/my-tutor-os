@@ -367,6 +367,10 @@ class _TraceTracer:
     def flush(self):
         self.flushed += 1
 
+    def flush_async(self):
+        # Delegate synchronously: this double pins the flush count after the run.
+        self.flush()
+
 
 class _ScriptGateway:
     """What the build's handler reads from its gateway: a scripted model client and no secrets."""
