@@ -185,60 +185,62 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
     expect(screen.queryByText("Home")).toBeNull();
     expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
+    const fetchMock = vi.mocked(globalThis.fetch);
+    const paths = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(paths.filter(url => url.includes("/auth/session"))).toHaveLength(1);
+    expect(paths.filter(url => url.includes("/ui/context"))).toHaveLength(1);
   });
 
   it("lands on the fail-closed card when the ui/context read hangs", async () => {
     // The read that paints the rail has the same hung-read budget as the
     // session: an API that accepts but never answers aborts at 20 seconds, and
     // the shell fails closed with its retry card instead of holding a skeleton
-    // forever or guessing a nav.
-    vi.stubGlobal("AbortSignal", {
-      timeout: (ms: number) => {
-        const controller = new AbortController();
-        setTimeout(() => controller.abort(new DOMException("The operation was aborted due to timeout.", "TimeoutError")), ms);
-        return controller.signal;
-      },
+    // forever or guessing a nav. It reads the context once: no serial retry ladder.
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/ui/context")) {
+        const signal = init?.signal;
+        return new Promise<Response>((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        });
+      }
+      if (url.includes("/auth/session")) {
+        // A bare response wrapped in a promise, not a real Response: undici's
+        // body reader never settles under vitest's fake timers, and the
+        // session must resolve so the shell reaches its signed-in state.
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => currentSession,
+          headers: new Headers({ "Content-Type": "application/json" }),
+        } as unknown as Response);
+      }
+      return new Response("{}", { status: 404 });
     });
     vi.stubGlobal(
-      "fetch",
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (url.includes("/ui/context")) {
-          const signal = init?.signal;
-          return new Promise<Response>((_resolve, reject) => {
-            signal?.addEventListener("abort", () => reject(signal.reason));
-          });
-        }
-        if (url.includes("/auth/session")) {
-          // A bare response wrapped in a promise, not a real Response: undici's
-          // body reader never settles under vitest's fake timers, and the
-          // session must resolve so the shell reaches its signed-in state.
-          return Promise.resolve({
-            ok: true,
-            status: 200,
-            json: async () => currentSession,
-            headers: new Headers({ "Content-Type": "application/json" }),
-          } as unknown as Response);
-        }
-        return new Response("{}", { status: 404 });
-      }),
+      "AbortSignal",
+      {
+        timeout: (ms: number) => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(new DOMException("The operation was aborted due to timeout.", "TimeoutError")), ms);
+          return controller.signal;
+        },
+      },
     );
+    vi.stubGlobal("fetch", fetchMock);
     vi.useFakeTimers();
     try {
       render(<ProductAppShell><h1>Home</h1></ProductAppShell>);
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
-      });
-      // The shell now holds the context read until the session resolves, and
-      // that resolution lands after the first window. Give the read its own
-      // 20-second budget, as it gets in the browser.
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
+        await vi.advanceTimersByTimeAsync(25_000);
       });
       expect(screen.getByText("The workspace could not be loaded")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
       expect(screen.queryByText("Home")).toBeNull();
       expect(state.replace).not.toHaveBeenCalled();
+      const urls = fetchMock.mock.calls.map(([input]) => String(input));
+      expect(urls.filter(url => url.includes("/auth/session"))).toHaveLength(1);
+      expect(urls.filter(url => url.includes("/ui/context"))).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }
@@ -256,6 +258,9 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     render(<ProductAppShell><h1>Home</h1></ProductAppShell>);
     await waitFor(() => expect(state.replace).toHaveBeenCalled(), { timeout: 8000 });
     expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
+    const fetchMock = vi.mocked(globalThis.fetch);
+    const paths = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(paths.some(url => url.includes("/ui/context"))).toBe(false);
   });
 
   it("browses the Marketplace signed-out without a context", async () => {

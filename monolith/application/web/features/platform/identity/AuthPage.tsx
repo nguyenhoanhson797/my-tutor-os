@@ -4,11 +4,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { loadSession, platformFetch } from "@/shared/api/platform";
-import { BrandLogo, Button, Field } from "@/shared/ui";
-import { Input } from "@/shared/ui/antd";
+import { loadSession, platformFetch, setSession } from "@/shared/api/platform";
+import { BrandLogo, Button, Field, fieldClass } from "@/shared/ui";
 import type { SessionView } from "@/shared/contracts/platform";
-import { usePlatformSession } from "./SessionProvider";
+import * as SessionIdentity from "./SessionProvider";
 import { TurnstileWidget } from "./TurnstileWidget";
 import { authErrorMessage, errorMessage } from "./auth-errors";
 import { rememberSignupEmail, takeSignupEmail } from "./signup-handoff";
@@ -26,10 +25,22 @@ function errorText(
   return errorMessage(cause, fallback, t);
 }
 
+/**
+ * Public auth pages render without SessionProvider (their route group is bare).
+ * When a provider is present (tests, or a future composed layout) the page still
+ * reads the session so a signed-in visitor is redirected away from the form.
+ */
+function useOptionalIdentitySession() {
+  const read = SessionIdentity.useOptionalPlatformSession ?? SessionIdentity.usePlatformSession;
+  return read();
+}
+
 export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { session, accept } = usePlatformSession();
+  const sessionState = useOptionalIdentitySession();
+  const session = sessionState?.session ?? null;
+  const accept = sessionState?.accept ?? ((value: SessionView) => setSession(value));
   const urlError = useSearchParams().get("error");
   const nextParam = useSearchParams().get("next");
   // The `connect` intent: an account-only surface sent the desktop's signed-in
@@ -241,16 +252,30 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
           >
             {signup && !recovery ? (
               <Field label={t("Display name")}>
-                <Input name="display_name" autoComplete="name" required maxLength={120} disabled={busy} />
+                <input
+                  className={fieldClass("md")}
+                  name="display_name"
+                  autoComplete="name"
+                  required
+                  maxLength={120}
+                  disabled={busy}
+                />
               </Field>
             ) : null}
             {reset ? (
               <Field label={t("Recovery token")}>
-                <Input name="token" autoComplete="off" required disabled={busy} />
+                <input
+                  className={fieldClass("md")}
+                  name="token"
+                  autoComplete="off"
+                  required
+                  disabled={busy}
+                />
               </Field>
             ) : (
               <Field label={t("Email")}>
-                <Input
+                <input
+                  className={fieldClass("md")}
                   name="email"
                   type="email"
                   autoComplete="email"
@@ -267,8 +292,10 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 label={t("Password")}
                 hint={signup && !recovery ? t("Use at least 12 characters.") : undefined}
               >
-                <Input.Password
+                <input
+                  className={fieldClass("md")}
                   name="password"
+                  type="password"
                   autoComplete={signup || reset ? "new-password" : "current-password"}
                   required
                   minLength={signup || reset ? 12 : undefined}

@@ -12,10 +12,9 @@ import ThemeScript from "@/shared/app/ThemeScript";
 import ToastViewport from "@/shared/app/ToastViewport";
 import ExternalDropGuard from "@/shared/app/ExternalDropGuard";
 import { ExternalLinks } from "@/shared/app/ExternalLinks";
-import MotionProvider from "@/shared/app/MotionProvider";
 import SettingsReturnTracker from "@/features/settings/components/SettingsReturnTracker";
 import { AppShellProvider } from "@/context/AppShellContext";
-import { ThemeProvider } from "@/shared/design";
+import { ThemeProvider } from "@/shared/design/ThemeProvider";
 import { I18nClientBridge } from "@/i18n/I18nClientBridge";
 
 // Inter is the product typeface: neutral, high legibility at the 13-15px UI
@@ -118,12 +117,10 @@ export default function RootLayout({
         <AppShellProvider>
           <ThemeProvider>
             <SettingsReturnTracker />
-            <MotionProvider>
-              <I18nClientBridge>
-                {children}
-                <ExternalLinks />
-              </I18nClientBridge>
-            </MotionProvider>
+            <I18nClientBridge>
+              {children}
+              <ExternalLinks />
+            </I18nClientBridge>
           </ThemeProvider>
           <ToastViewport />
           <ExternalDropGuard />

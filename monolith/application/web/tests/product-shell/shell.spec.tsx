@@ -177,25 +177,38 @@ describe("ProductAppShell", () => {
   });
 
   it("keeps the gate and offers retry when the API is down, never bouncing to sign-in", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new TypeError("Failed to fetch");
-      }),
-    );
-    // A cold start retries the first read for its whole budget before the card is painted, so the
-    // gate never flashes at a stack that is still binding. Here the API never comes back, and the
-    // clock is advanced instead of waiting: after the budget the person still gets the card and a
-    // retry button, and the shell never bounces to sign-in.
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    // The initial ladder is short and strictly bounded: a few progressively spaced
+    // attempts, then the connection card with Retry in under two seconds instead of a
+    // 35-second serial budget. No ui/context read is attempted for a failed session.
     vi.useFakeTimers();
     try {
-      renderShell();
+      render(
+        <ProductAppShell>
+          <p>Page content</p>
+        </ProductAppShell>,
+      );
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(40_000);
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(screen.queryByText("Unable to connect")).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
       });
       expect(screen.getByText("Unable to connect")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
       expect(fixture.replace).not.toHaveBeenCalled();
+      const urls = fetchMock.mock.calls.map(([input]) => String(input));
+      expect(urls.filter(url => url.includes("/auth/session"))).toHaveLength(4);
+      expect(urls.some(url => url.includes("/ui/context"))).toBe(false);
+      // The quiet background retry is still a single delayed read, not a tight loop.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9_000);
+      });
+      expect(fetchMock.mock.calls).toHaveLength(4);
     } finally {
       vi.useRealTimers();
     }
@@ -204,10 +217,10 @@ describe("ProductAppShell", () => {
   it("lands on the connection card when the session read hangs, never bouncing to sign-in", async () => {
     // A local API that accepts the connection but never answers would leave the
     // first session read pending forever: no retry fires and no card appears.
-    // The hung-read budget aborts it, the provider spends its retry budget, and
-    // when the API still never answers the person gets the connection card with
-    // the real reason. AbortSignal.timeout is driven by the event loop's real
-    // clock, so the spec drives the abort itself through the same faked timers
+    // The hung-read budget aborts it, the provider spends its short bounded retry
+    // budget, and when the API still never answers the person gets the connection
+    // card with the real reason. AbortSignal.timeout is driven by the event loop's
+    // real clock, so the spec drives the abort itself through the same faked timers
     // the retry delays use.
     vi.stubGlobal("AbortSignal", {
       timeout: (ms: number) => {
@@ -232,9 +245,15 @@ describe("ProductAppShell", () => {
     );
     vi.useFakeTimers();
     try {
-      renderShell();
+      render(
+        <ProductAppShell>
+          <p>Page content</p>
+        </ProductAppShell>,
+      );
+      // Four bounded attempts: each hung read aborts at 20 s, with the 400 ms and 1.2 s
+      // retry delays between them (81.6 s total), then the card appears.
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(210_000);
+        await vi.advanceTimersByTimeAsync(82_000);
       });
       expect(screen.getByText("Unable to connect")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
@@ -303,6 +322,8 @@ describe("ProductAppShell", () => {
     renderShell();
     await waitFor(() => expect(fixture.replace).toHaveBeenCalledWith("/signin?next=%2Flearn%2Ftoday"));
     expect(screen.queryByText("Page content")).not.toBeInTheDocument();
+    // A signed-out session never triggers a ui/context read.
+    expect(calls.some(call => call.url.includes("/ui/context"))).toBe(false);
   });
 
   it("keeps the shell and the session when a child request answers 401", async () => {

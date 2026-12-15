@@ -1,0 +1,16 @@
+{
+  "Redis": "Redis",
+  "Leader": "Leader",
+  "Worker ID": "Worker ID",
+  "Redis URL": "Redis URL",
+  "Calendar and agenda for your accepted plans.": "Calendar and agenda for your accepted plans.",
+  "Drag a plan item to another day to reschedule it.": "Drag a plan item to another day to reschedule it.",
+  "Streak history, topic mastery and completions from your own records.": "Streak history, topic mastery and completions from your own records.",
+  "The proposal could not be accepted.": "The proposal could not be accepted.",
+  "The schedule could not be updated.": "The schedule could not be updated.",
+  "Topic levels come from graded attempts only.": "Topic levels come from graded attempts only.",
+  "Your goals and the topics your graded work shows.": "Your goals and the topics your graded work shows.",
+  "Your goals could not be loaded.": "Your goals could not be loaded.",
+  "Your plans could not be loaded.": "Your plans could not be loaded.",
+  "Your topic map could not be loaded.": "Your topic map could not be loaded."
+}

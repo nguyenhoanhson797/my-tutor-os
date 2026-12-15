@@ -17,8 +17,20 @@ function compact(source: string): { output: string; resources: unknown } {
   return { output, resources: JSON.parse(JSON.stringify(context.module.exports)) };
 }
 
-test("compact English resources preserve every translation and remove duplicate copy", () => {
+test("compact English resources preserve every translation", () => {
   const source = readFileSync(path.join(process.cwd(), "locales/en/app.json"), "utf8");
+  const result = compact(source);
+  assert.deepEqual(result.resources, JSON.parse(source));
+});
+
+test("compact loader removes duplicate copy for identity entries", () => {
+  const source = JSON.stringify(
+    Object.fromEntries([
+      ...Array.from({ length: 200 }, (_, index) => [`Identity key ${index}`, `Identity key ${index}`]),
+      ["Greeting", "Hello"],
+      ["Template", "Hello {{name}}"],
+    ]),
+  );
   const result = compact(source);
   assert.deepEqual(result.resources, JSON.parse(source));
   assert.ok(result.output.length < JSON.stringify(JSON.parse(source)).length * 0.65);

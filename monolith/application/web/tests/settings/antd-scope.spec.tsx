@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AntdProvider } from "@/shared/antd/AntdProvider";
 import { Switch } from "@/shared/ui/antd";
@@ -13,11 +13,11 @@ function injectedStyles(): string {
     .toLowerCase();
 }
 
-// Settings now lives inside the product shell's AntdProvider. Without that
-// composition antd paints its own default blue on every kit Switch and Select
-// in every theme — the failure the old local SettingsAntdScope guarded against.
+// Daily routes render the antd-free compat controls, which take their colours
+// from design tokens. The real AntdProvider stays for heavy admin surfaces and
+// these probes; it must still bridge the active theme's brand to real antd.
 describe("settings antd scope", () => {
-  it("gives an antd Switch the active theme's brand instead of antd's default blue", () => {
+  it("gives a real antd Switch the active theme's brand instead of antd's default blue", () => {
     render(
       <AntdProvider>
         <Switch checked aria-label="Probe" />
@@ -30,12 +30,22 @@ describe("settings antd scope", () => {
     expect(primary?.[1]).toBe(ROLES.brand.toLowerCase());
   });
 
-  it("composes the shell's AntdProvider around the settings routes", () => {
+  it("renders the settings compat Switch with design tokens instead of antd", () => {
+    const { container } = render(<Switch checked aria-label="Probe" />);
+    const control = screen.getByRole("switch", { name: "Probe" });
+    expect(control).toBeChecked();
+    expect(control).toHaveClass("ant-switch-checked", "bg-primary");
+    expect(container.querySelector(".ant-switch-handle")).toHaveClass("bg-card");
+    expect(document.querySelectorAll("style")).toHaveLength(0);
+  });
+
+  it("does not compose AntdProvider around the settings routes", () => {
     const layout = readFileSync(
       path.resolve(process.cwd(), "app/(settings)/layout.tsx"),
       "utf8",
     );
-    expect(layout).toMatch(/<AntdProvider>\s*<ProductAppShell>/);
+    expect(layout).not.toContain("AntdProvider");
+    expect(layout).toContain("<ProductAppShell>");
     const shell = readFileSync(
       path.resolve(process.cwd(), "features/settings/components/SettingsMain.tsx"),
       "utf8",

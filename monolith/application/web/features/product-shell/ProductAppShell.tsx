@@ -1,13 +1,19 @@
 "use client";
 
 import "@/features/platform/shell/theme.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { useAppShell } from "@/context/AppShellContext";
-import { platformFetch, setSession } from "@/shared/api/platform";
+import {
+  getSession,
+  loadSession,
+  platformFetch,
+  setSession,
+  subscribeSession,
+} from "@/shared/api/platform";
 import type { SessionView } from "@/shared/contracts/platform";
 import { SessionProvider, usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import { UnverifiedEmailBanner } from "@/features/platform/identity/UnverifiedEmailBanner";
@@ -23,6 +29,9 @@ import { AppShell } from "@/features/app-shell/AppShell";
 import { AgentActivityProvider } from "@/shared/agent-activity/AgentActivityProvider";
 import { createHttpActivityAdapter } from "@/shared/agent-activity/httpAdapter";
 import { Button, InlineAlert } from "@/shared/ui";
+// The antd-free controls bridge is part of the shared product shell graph so every
+// budgeted route loads the same compat chunks (never antd) with the shell.
+import "@/shared/ui/antd";
 import { ShellSkeleton } from "./ShellSkeleton";
 
 // Sign-in, sign-up, email verification and the legal pages render without the
@@ -65,13 +74,15 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { t } = useTranslation();
   const { session, loading, error, errorStatus, refresh } = usePlatformSession();
-  // The first data read holds until the session resolves: on a fresh install
-  // the mt_session cookie only exists once /auth/session has answered (the
-  // desktop's local owner is created by that very read), so a request sent
-  // before it is anonymous and refused 401 — the failed first-data call the
-  // clean-machine walk recorded. Signed-in accounts and hosted deployments
-  // read the same context, just after the handshake instead of beside it.
-  const { context: uiContext, error: contextError, refresh: refreshContext } = useUiContext({ enabled: !loading });
+  // The context is only for a signed-in shell. On a fresh install the
+  // mt_session cookie only exists once /auth/session has answered (the
+  // desktop's local owner is created by that very read), so this read starts
+  // after a session resolves; when the session is signed out or failed there
+  // is no context to fetch and a failed gate stays a failed gate (and no
+  // second, pointless failed request is sent during an outage).
+  const { context: uiContext, error: contextError, refresh: refreshContext } = useUiContext({
+    enabled: !loading && !!session?.user,
+  });
   const [actionError, setActionError] = useState<string | null>(null);
   const { language, setLanguage } = useAppShell();
 
@@ -287,6 +298,43 @@ export function ProductAppShell({ children }: { children: React.ReactNode }) {
           <ProductGate>{children}</ProductGate>
         </ActivityShell>
       </SessionProvider>
+    </div>
+  );
+}
+
+/**
+ * The public Marketplace shell. A signed-out visitor paints the anonymous
+ * catalog chrome immediately - no SessionProvider, no gate to wait on, no
+ * skeleton - while one quiet session read in the background upgrades a
+ * signed-in visitor to the product shell. A failed read leaves the catalog up.
+ */
+export function DiscoverShell({ children }: { children: React.ReactNode }) {
+  const session = useSyncExternalStore(subscribeSession, getSession, () => null);
+  const signedIn = !!session?.user;
+
+  useEffect(() => {
+    if (signedIn) return;
+    void loadSession().catch(() => undefined);
+  }, [signedIn]);
+
+  if (signedIn) return <ProductAppShell>{children}</ProductAppShell>;
+  return <AnonymousMarketShell>{children}</AnonymousMarketShell>;
+}
+
+function AnonymousMarketShell({ children }: { children: React.ReactNode }) {
+  const { language, setLanguage } = useAppShell();
+  const nav = useMemo(() => anonymousNav(), []);
+  return (
+    <div className="mt-product">
+      <AppShell
+        userName=""
+        nav={nav}
+        language={language}
+        onLanguageChange={setLanguage}
+        onSignOut={() => undefined}
+      >
+        {children}
+      </AppShell>
     </div>
   );
 }

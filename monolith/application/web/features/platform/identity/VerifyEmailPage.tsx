@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { BrandLogo, Button } from "@/shared/ui";
 import { errorMessage } from "./auth-errors";
-import { usePlatformSession } from "./SessionProvider";
+import * as SessionIdentity from "./SessionProvider";
 import { isEmailVerified } from "./verification";
 import { signInHref } from "../shell/routes";
 import { LegalFooter } from "../legal/LegalPage";
@@ -16,13 +16,19 @@ import styles from "./identity.module.css";
 type Outcome = { state: "done" } | { state: "failed"; message: string };
 type Resend = { ok: boolean; message: string };
 
+/** Verification renders without SessionProvider; read it when one is mounted. */
+function useOptionalIdentitySession() {
+  const read = SessionIdentity.useOptionalPlatformSession ?? SessionIdentity.usePlatformSession;
+  return read();
+}
+
 // Confirms the one-time verification token from the emailed link. A dead or incomplete link is not
 // a dead end: the page offers the way out (sign in, or a fresh link when the visitor already is).
 export function VerifyEmailPage() {
   const { t } = useTranslation();
   const token = useSearchParams().get("token") ?? "";
   const router = useRouter();
-  const { session } = usePlatformSession();
+  const session = useOptionalIdentitySession()?.session ?? null;
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [resend, setResend] = useState<Resend | null>(null);
   const [sending, setSending] = useState(false);

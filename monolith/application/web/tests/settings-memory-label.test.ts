@@ -3,16 +3,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
+import { loadLocaleBundle } from "./helpers/locale-files";
+
 const readWebFile = (...parts: string[]) =>
   readFileSync(path.join(process.cwd(), ...parts), "utf8");
 
 test("runtime RAM and long-term memory use distinct Chinese labels", () => {
   const usage = readWebFile("features", "settings", "components", "MemoryUsageItem.tsx");
-  // The settings catalog lives in settings.json; the runtime merges it into app.
-  const zh = {
-    ...(JSON.parse(readWebFile("locales", "zh", "app.json")) as Record<string, string>),
-    ...(JSON.parse(readWebFile("locales", "zh", "settings.json")) as Record<string, string>),
-  };
+  // The runtime merges the core settings catalog and surface catalogs into app.
+  const zh = loadLocaleBundle(process.cwd(), "zh");
 
   assert.match(usage, /t\("System memory"\)/);
   assert.doesNotMatch(usage, /t\("Memory"\)/);

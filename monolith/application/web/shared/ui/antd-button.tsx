@@ -1,9 +1,30 @@
 "use client";
 
-import { forwardRef } from "react";
-import type { ButtonProps as AntdButtonProps } from "antd";
+import { forwardRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
 import { Button as KitButton, type ButtonSize, type ButtonVariant } from "./Button";
+
+export interface ButtonProps {
+  type?: "primary" | "default" | "dashed" | "text" | "link" | "button" | "submit" | "reset";
+  danger?: boolean;
+  ghost?: boolean;
+  variant?: string;
+  size?: "small" | "middle" | "large" | "sm" | "md" | "lg";
+  loading?: boolean | { delay?: number; icon?: ReactNode };
+  href?: string;
+  target?: string;
+  rel?: string;
+  download?: boolean | string;
+  block?: boolean;
+  icon?: ReactNode;
+  htmlType?: "button" | "submit" | "reset";
+  disabled?: boolean;
+  onClick?: (event: ReactMouseEvent<HTMLElement>) => void;
+  className?: string;
+  style?: CSSProperties;
+  children?: ReactNode;
+  [key: string]: unknown;
+}
 
 /**
  * Compatibility bridge for files that still import the antd Button name. It renders the kit Button,
@@ -16,7 +37,7 @@ function variantFor({
   ghost,
   variant,
 }: {
-  type: AntdButtonProps["type"];
+  type: ButtonProps["type"];
   danger?: boolean;
   ghost?: boolean;
   variant?: string;
@@ -47,19 +68,20 @@ function variantFor({
   }
 }
 
-function kitSize(size: AntdButtonProps["size"]): ButtonSize {
-  if (size === "small") return "sm";
-  if (size === "large") return "lg";
+function kitSize(size: ButtonProps["size"]): ButtonSize {
+  if (size === "small" || size === "sm") return "sm";
+  if (size === "large" || size === "lg") return "lg";
   return "md";
 }
 
-export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, AntdButtonProps>(
+export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(
   function Button({ type, danger, ghost, variant, size, loading, ...props }, ref) {
     const rawType = type as string | undefined;
     const nativeType =
       rawType === "button" || rawType === "submit" || rawType === "reset"
         ? (rawType as "button" | "submit" | "reset")
         : undefined;
+    const rest = props as unknown as import("react").ComponentProps<typeof KitButton>;
     return (
       <KitButton
         ref={ref}
@@ -68,7 +90,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, AntdButt
         type={nativeType}
         // antd allows `{ delay, icon }`; the kit only needs the pending state and draws its spinner.
         loading={typeof loading === "boolean" ? loading : Boolean(loading)}
-        {...props}
+        {...rest}
       />
     );
   },

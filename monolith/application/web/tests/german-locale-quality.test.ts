@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
+import { loadLocaleBundle } from "./helpers/locale-files";
+
 function findGermanCatalog(): string {
   let dir = __dirname;
   for (let i = 0; i < 8; i++) {
@@ -13,9 +15,9 @@ function findGermanCatalog(): string {
   throw new Error("could not locate locales/de/app.json");
 }
 
-const catalog = JSON.parse(
-  fs.readFileSync(findGermanCatalog(), "utf8"),
-) as Record<string, string>;
+const germanFile = findGermanCatalog();
+const WEB_ROOT = path.dirname(path.dirname(path.dirname(germanFile)));
+const catalog = loadLocaleBundle(WEB_ROOT, "de");
 
 test("German activity labels describe actions in progress", () => {
   assert.equal(catalog["Reading skill"], "Skill wird gelesen");

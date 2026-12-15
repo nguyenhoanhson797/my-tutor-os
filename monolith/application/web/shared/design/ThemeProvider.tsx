@@ -25,7 +25,7 @@ import {
 } from "@/shared/design/theme";
 
 import { DEFAULT_THEME_ID, THEMES, type ThemeDefinition } from "./generated/tokens";
-import { getThemeDefinition } from "./runtime";
+import { getThemeDefinition } from "./runtime-core";
 import type { ResolvedMode } from "./theme-types";
 
 interface ThemeContextValue {

@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
+import { loadLocaleBundle } from "./helpers/locale-files";
+
 import {
   PENDING_SETTINGS_ACCESS,
   settingsAccessFromAuthStatus,
@@ -139,14 +141,8 @@ test("learner and guardian sections follow the resolved account type", () => {
 
 test("guardian management copy is localized", () => {
   // Guardian copy moved to the settings catalog; read the runtime union.
-  const en = {
-    ...(JSON.parse(readWebFile("locales", "en", "app.json")) as Record<string, string>),
-    ...(JSON.parse(readWebFile("locales", "en", "settings.json")) as Record<string, string>),
-  };
-  const zh = {
-    ...(JSON.parse(readWebFile("locales", "zh", "app.json")) as Record<string, string>),
-    ...(JSON.parse(readWebFile("locales", "zh", "settings.json")) as Record<string, string>),
-  };
+  const en = loadLocaleBundle(process.cwd(), "en");
+  const zh = loadLocaleBundle(process.cwd(), "zh");
   for (const key of [
     "Guardian management",
     "Approved materials",

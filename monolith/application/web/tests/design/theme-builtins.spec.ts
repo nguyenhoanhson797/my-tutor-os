@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 
 import { ANTD_THEMES } from "@/shared/design/generated/antd-themes";
 import {
-  BUILTIN_THEME_SOURCES,
   DEFAULT_THEME_ID,
   FONT_VARS,
   THEMES,
 } from "@/shared/design/generated/tokens";
+import { BUILTIN_THEME_SOURCES } from "@/shared/design/generated/theme-sources";
 import {
   BUILTIN_THEME_ERRORS,
   loadBuiltinThemes,

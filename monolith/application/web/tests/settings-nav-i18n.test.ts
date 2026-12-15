@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 
 import { SETTINGS_PAGE_TEXT } from "../features/settings/navigation/settings-registry";
+import { loadLocaleBundle } from "./helpers/locale-files";
 import { SETTINGS_PAGE_GROUPS } from "../features/settings/navigation/settings-pages";
 
 const LOCALES = ["en", "zh", "fr", "de", "uk", "pl", "vi"];
@@ -40,8 +39,7 @@ function railKeys(): string[] {
 }
 
 function load(locale: string): Record<string, string> {
-  const file = path.join(process.cwd(), "locales", locale, "settings.json");
-  return JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, string>;
+  return loadLocaleBundle(process.cwd(), locale);
 }
 
 test("the rail text catalog covers every page that can appear in the rail", () => {
@@ -57,11 +55,11 @@ test("every rail string exists and is non-empty in all seven catalogs", () => {
     for (const key of keys) {
       assert.ok(
         Object.hasOwn(entries, key),
-        `${locale}/settings.json is missing ${key}`,
+        `${locale} settings catalog is missing ${key}`,
       );
       assert.ok(
         String(entries[key]).trim().length > 0,
-        `${locale}/settings.json has an empty ${key}`,
+        `${locale} settings catalog has an empty ${key}`,
       );
     }
   }

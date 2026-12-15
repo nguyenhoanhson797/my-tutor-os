@@ -1,0 +1,15 @@
+{
+  "Modules": "Modules",
+  "GitHub": "GitHub",
+  "Docling": "Docling",
+  "LiteParse": "LiteParse",
+  "PyMuPDF4LLM": "PyMuPDF4LLM",
+  "Tika": "Tika",
+  "markitdown": "markitdown",
+  "youtube-transcript-api": "youtube-transcript-api",
+  "TTFT": "TTFT",
+  "TPS": "TPS",
+  "Stop MyTutorOS before changing modules. Removing a module keeps your data.": "Stop MyTutorOS before changing modules. Removing a module keeps your data.",
+  "https://api.example.com/v1": "https://api.example.com/v1",
+  "USD": "USD"
+}
