@@ -185,7 +185,7 @@ describe("tutor transcript shell", () => {
     expect(within(sheet).getByRole("navigation", { name: "Course outline" })).toBeInTheDocument();
     expect(within(sheet).getByRole("link", { name: "Triangles" })).toHaveAttribute(
       "href",
-      "/learn/courses/e1/lessons/l2",
+      "/learn/courses/e1/lessons/l2?mode=tutor",
     );
     expect(within(sheet).getByText("Two angles add to 90 degrees.")).toBeInTheDocument();
 
