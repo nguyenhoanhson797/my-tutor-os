@@ -33,8 +33,43 @@ class UsageTracker:
         # Prompt-cache counters, a subset of ``prompt_tokens``; zero when the provider reports none.
         self.cache_read_tokens: int = 0
         self.cache_creation_tokens: int = 0
+        # Per-agent split, keyed ``main:<mode>`` / ``sub:<slug>``. Empty on the legacy paths,
+        # which keep the exact usage-map shape they had before item 77 slice C.
+        self.by_agent: dict[str, dict[str, Any]] = {}
+        self._agent_models: dict[str, str] = {}
 
-    def add_from_response(self, response_or_usage: Any) -> None:
+    def _record_agent(
+        self, agent_key: str | None, model: str | None, counts: dict[str, int]
+    ) -> None:
+        if not agent_key:
+            return
+        entry = self.by_agent.setdefault(
+            agent_key,
+            {
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+                "total_calls": 0,
+                "cache_read_tokens": 0,
+                "cache_creation_tokens": 0,
+            },
+        )
+        entry["prompt_tokens"] += int(counts.get("prompt_tokens") or 0)
+        entry["completion_tokens"] += int(counts.get("completion_tokens") or 0)
+        entry["total_tokens"] += int(counts.get("total_tokens") or 0)
+        entry["cache_read_tokens"] += int(counts.get("cache_read_tokens") or 0)
+        entry["cache_creation_tokens"] += int(counts.get("cache_creation_tokens") or 0)
+        entry["total_calls"] += 1
+        if model:
+            self._agent_models[agent_key] = model
+
+    def add_from_response(
+        self,
+        response_or_usage: Any,
+        *,
+        agent_key: str | None = None,
+        model: str | None = None,
+    ) -> None:
         counts = usage_breakdown(getattr(response_or_usage, "usage", None) or response_or_usage)
         if not counts:
             return
@@ -44,14 +79,41 @@ class UsageTracker:
         self.completion_tokens += counts["completion_tokens"]
         self.total_tokens += counts["total_tokens"]
         self.calls += 1
+        self._record_agent(
+            agent_key,
+            model,
+            {
+                "prompt_tokens": counts["prompt_tokens"],
+                "completion_tokens": counts["completion_tokens"],
+                "total_tokens": counts["total_tokens"],
+                "cache_read_tokens": counts.get("cache_read_input_tokens", 0),
+                "cache_creation_tokens": counts.get("cache_creation_input_tokens", 0),
+            },
+        )
 
-    def add_estimated(self, *, input_chars: int, output_chars: int) -> None:
+    def add_estimated(
+        self,
+        *,
+        input_chars: int,
+        output_chars: int,
+        agent_key: str | None = None,
+        model: str | None = None,
+    ) -> None:
         est_input = int(input_chars / 3.5)
         est_output = int(output_chars / 3.5)
         self.prompt_tokens += est_input
         self.completion_tokens += est_output
         self.total_tokens += est_input + est_output
         self.calls += 1
+        self._record_agent(
+            agent_key,
+            model,
+            {
+                "prompt_tokens": est_input,
+                "completion_tokens": est_output,
+                "total_tokens": est_input + est_output,
+            },
+        )
 
     def add_usage(
         self,
@@ -101,6 +163,32 @@ class UsageTracker:
             summary["cache_read_tokens"] = self.cache_read_tokens
         if self.cache_creation_tokens:
             summary["cache_creation_tokens"] = self.cache_creation_tokens
+        if self.by_agent:
+            agents: dict[str, dict[str, Any]] = {}
+            total_cost = 0.0
+            for key, data in sorted(self.by_agent.items()):
+                cost = usd_for(
+                    self._agent_models.get(key) or self.model,
+                    prompt_tokens=data["prompt_tokens"],
+                    completion_tokens=data["completion_tokens"],
+                )
+                entry = {
+                    "total_cost_usd": cost,
+                    "total_tokens": data["total_tokens"],
+                    "total_calls": data["total_calls"],
+                    "prompt_tokens": data["prompt_tokens"],
+                    "completion_tokens": data["completion_tokens"],
+                }
+                if data.get("cache_read_tokens"):
+                    entry["cache_read_tokens"] = data["cache_read_tokens"]
+                if data.get("cache_creation_tokens"):
+                    entry["cache_creation_tokens"] = data["cache_creation_tokens"]
+                agents[key] = entry
+                total_cost += cost
+            summary["by_agent"] = agents
+            # With a per-agent split the run total is the sum of its parts, so the
+            # breakdown always reconciles with the row's usage map.
+            summary["total_cost_usd"] = total_cost
         return summary
 
 
@@ -145,6 +233,8 @@ def record_streamed_usage(
     *,
     input_chars: int = 0,
     output_chars: int = 0,
+    agent_key: str | None = None,
+    model: str | None = None,
 ) -> None:
     """Record one completed stream's usage exactly once.
 
@@ -160,8 +250,13 @@ def record_streamed_usage(
         return
     try:
         if usage_frame is not None:
-            tracker.add_from_response(usage_frame)
+            tracker.add_from_response(usage_frame, agent_key=agent_key, model=model)
         elif input_chars or output_chars:
-            tracker.add_estimated(input_chars=input_chars, output_chars=output_chars)
+            tracker.add_estimated(
+                input_chars=input_chars,
+                output_chars=output_chars,
+                agent_key=agent_key,
+                model=model,
+            )
     except Exception:
         logger.debug("stream usage recording failed", exc_info=True)

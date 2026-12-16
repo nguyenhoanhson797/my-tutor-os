@@ -215,13 +215,28 @@ CACHE_READ_PRICE_RATIO = 0.1
 CACHE_WRITE_PRICE_RATIO = 1.25
 
 
+def _priced_counters(counts, price_in, price_out):
+    prompt = counts.get("prompt_tokens", 0)
+    read = min(counts.get("cache_read_tokens", 0) or 0, prompt)
+    written = min(counts.get("cache_creation_tokens", 0) or 0, prompt - read)
+    # Cache reads and writes are part of the prompt but priced differently (Anthropic's list
+    # ratios); a run that reports none is priced exactly as before.
+    input_cost = (
+        (prompt - read - written) * price_in
+        + read * price_in * CACHE_READ_PRICE_RATIO
+        + written * price_in * CACHE_WRITE_PRICE_RATIO
+    )
+    return (input_cost + counts.get("completion_tokens", 0) * price_out) / 1_000_000
+
+
 def platform_priced(usage):
     """Price usage at the configured rate; fall back only for an uncapped estimate.
 
     Only absent usage is returned untouched. ``price_source`` records whether the number came from
     the configured rate or the documented fallback, so a report can flag an estimate. A capped
     turn never reaches this point without a configured price: ``require_price_when_capped``
-    refuses it at start.
+    refuses it at start. When a per-agent breakdown is present, each part is priced at the same
+    rate so the breakdown reconciles with the total.
     """
     if usage is None:
         return usage
@@ -233,18 +248,22 @@ def platform_priced(usage):
             DEFAULT_LLM_PRICE_IN_PER_MTOK,
             DEFAULT_LLM_PRICE_OUT_PER_MTOK,
         )
-    prompt = usage.get("prompt_tokens", 0)
-    read = min(usage.get("cache_read_tokens", 0) or 0, prompt)
-    written = min(usage.get("cache_creation_tokens", 0) or 0, prompt - read)
-    # Cache reads and writes are part of the prompt but priced differently (Anthropic's list
-    # ratios); a run that reports none is priced exactly as before.
-    input_cost = (
-        (prompt - read - written) * price_in
-        + read * price_in * CACHE_READ_PRICE_RATIO
-        + written * price_in * CACHE_WRITE_PRICE_RATIO
-    )
-    cost = (input_cost + usage.get("completion_tokens", 0) * price_out) / 1_000_000
-    return {**usage, "total_cost_usd": cost, "price_source": source}
+    cost = _priced_counters(usage, price_in, price_out)
+    priced = {**usage, "total_cost_usd": cost, "price_source": source}
+    by_agent = usage.get("by_agent")
+    if isinstance(by_agent, dict) and by_agent:
+        priced_agents: dict = {}
+        agent_total = 0.0
+        for key, entry in by_agent.items():
+            if not isinstance(entry, dict):
+                continue
+            agent_cost = _priced_counters(entry, price_in, price_out)
+            priced_agents[key] = {**entry, "total_cost_usd": agent_cost}
+            agent_total += agent_cost
+        if priced_agents:
+            priced["by_agent"] = priced_agents
+            priced["total_cost_usd"] = agent_total
+    return priced
 
 
 def restricted_capability(complete, policy):

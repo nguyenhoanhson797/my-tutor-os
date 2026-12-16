@@ -30,13 +30,17 @@ from typing import Any
 GENERATION_NAME = "generate-response"
 
 
-def traced_chat_client(client, run, model=None, cost=None, on_call=None):
-    """The same client, opening a generation per ``chat.completions.create`` call."""
+def traced_chat_client(client, run, model=None, cost=None, on_call=None, metadata=None):
+    """The same client, opening a generation per ``chat.completions.create`` call.
+
+    ``metadata`` (for example ``{"agent": "main:chat", "mode": "chat"}``) is added to every
+    generation and to the activity-log call dict; with no metadata the call shape is unchanged.
+    """
     if client is None:
         return client
     if run is None and on_call is None:
         return client
-    return _TracedClient(client, run, model, cost, on_call)
+    return _TracedClient(client, run, model, cost, on_call, metadata)
 
 
 def _priced(cost, counts):
@@ -81,17 +85,19 @@ def traced_completion(complete, run, model=None):
 
 
 class _TracedClient:
-    def __init__(self, inner, run, model, cost=None, on_call=None):
+    def __init__(self, inner, run, model, cost=None, on_call=None, metadata=None):
         self._inner = inner
-        self.chat = _TracedChat(inner.chat, run, model, cost, on_call)
+        self.chat = _TracedChat(inner.chat, run, model, cost, on_call, metadata)
 
     def __getattr__(self, name):  # anything else the loop may touch
         return getattr(self._inner, name)
 
 
 class _TracedChat:
-    def __init__(self, inner, run, model, cost=None, on_call=None):
-        self.completions = _TracedCompletions(inner.completions, run, model, cost, on_call)
+    def __init__(self, inner, run, model, cost=None, on_call=None, metadata=None):
+        self.completions = _TracedCompletions(
+            inner.completions, run, model, cost, on_call, metadata
+        )
 
 
 class _NullGeneration:
@@ -127,12 +133,19 @@ def _open_generation(run, **kwargs):
 
 
 class _TracedCompletions:
-    def __init__(self, inner, run, model, cost=None, on_call=None):
+    def __init__(self, inner, run, model, cost=None, on_call=None, metadata=None):
         self._inner = inner
         self._run = run
         self._model = model
         self._cost = cost
         self._on_call = on_call
+        self._metadata = dict(metadata or {})
+
+    def _generation_metadata(self, extra=None):
+        return {**self._metadata, **(extra or {})}
+
+    def _call_metadata(self):
+        return dict(self._metadata)
 
     async def create(self, **kwargs):
         model = kwargs.get("model") or self._model
@@ -152,7 +165,7 @@ class _TracedCompletions:
                 output=_output_text(response),
                 usage=counts,
                 cost_usd=cost_usd,
-                metadata={"tools": len(kwargs.get("tools") or [])},
+                metadata=self._generation_metadata({"tools": len(kwargs.get("tools") or [])}),
             )
             _notify(
                 self._on_call,
@@ -162,6 +175,7 @@ class _TracedCompletions:
                     "cost_usd": cost_usd,
                     "duration_ms": _ms(started),
                     "streamed": False,
+                    **self._call_metadata(),
                 },
             )
             return response
@@ -190,6 +204,7 @@ class _TracedCompletions:
                     "duration_ms": _ms(started),
                     "streamed": True,
                     "error": type(exc).__name__,
+                    **self._call_metadata(),
                 },
             )
             raise
@@ -202,7 +217,7 @@ class _TracedCompletions:
                 output=_output_text(stream),
                 usage=counts,
                 cost_usd=cost_usd,
-                metadata={"tools": len(kwargs.get("tools") or [])},
+                metadata=self._generation_metadata({"tools": len(kwargs.get("tools") or [])}),
             )
             generation.end()
             _notify(
@@ -213,6 +228,7 @@ class _TracedCompletions:
                     "cost_usd": cost_usd,
                     "duration_ms": _ms(started),
                     "streamed": False,
+                    **self._call_metadata(),
                 },
             )
             return stream
@@ -224,6 +240,7 @@ class _TracedCompletions:
             tools=len(kwargs.get("tools") or []),
             cost=self._cost,
             on_call=self._on_call,
+            metadata=self._call_metadata(),
         )
 
 
@@ -235,7 +252,16 @@ class _TracedStream:
     """
 
     def __init__(
-        self, stream, generation, *, model=None, started=None, tools: int, cost=None, on_call=None
+        self,
+        stream,
+        generation,
+        *,
+        model=None,
+        started=None,
+        tools: int,
+        cost=None,
+        on_call=None,
+        metadata=None,
     ):
         self._stream = stream
         self._generation = generation
@@ -244,6 +270,7 @@ class _TracedStream:
         self._tools = tools
         self._cost = cost
         self._on_call = on_call
+        self._metadata = dict(metadata or {})
         self._text: list[str] = []
         self._tool_names: dict[int, str] = {}
         self._usage: dict[str, Any] | None = None
@@ -304,6 +331,7 @@ class _TracedStream:
         self._closed = True
         text = "".join(self._text)
         metadata = {
+            **self._metadata,
             "tools": self._tools,
             "tool_calls": [self._tool_names[i] for i in sorted(self._tool_names)],
         }
@@ -326,6 +354,7 @@ class _TracedStream:
             "duration_ms": _ms(self._started),
             "streamed": True,
             "tool_calls": metadata["tool_calls"],
+            **self._metadata,
         }
         if exc is not None:
             call["error"] = type(exc).__name__
