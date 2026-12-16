@@ -1,0 +1,1530 @@
+{
+  "serverPid": 25556,
+  "port": 56946,
+  "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or real owner data contacted.",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "scenarios": {
+    "modern": {
+      "bootstrap": "modern",
+      "today": "modern"
+    },
+    "aggregate-fallback": {
+      "bootstrap": "modern",
+      "today": "missing"
+    },
+    "bootstrap-404": {
+      "bootstrap": "missing",
+      "today": "modern"
+    },
+    "bootstrap-null-context": {
+      "bootstrap": "null-context",
+      "today": "modern"
+    }
+  },
+  "results": {
+    "desktop": {
+      "modern": {
+        "scenario": "modern",
+        "route": "/learn/today",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "viewportName": "desktop",
+        "screenshot": "screenshots/modern-1440.png",
+        "status": 200,
+        "contentMs": 809,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasBriefing": true,
+        "h1": [
+          "My tutor"
+        ],
+        "bodyHasCourseTitle": true,
+        "bodyHasStreak": true,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "fallbackPanelCalls": {
+          "/api/v1/me/streak": 0,
+          "/api/v1/plans/today": 0,
+          "/api/v1/mastery/topics": 0,
+          "/api/v1/goals": 0,
+          "/api/v1/recommendations": 0,
+          "/api/v1/courses/accessible": 0,
+          "/api/v1/learning-profile": 1,
+          "/api/v1/catalog/listings": 0,
+          "/api/v1/enrollments": 0
+        },
+        "dashboardOnlyFallbackCalls": 0,
+        "sharedLearningProfileReads": 1,
+        "releaseReadCount": 0,
+        "releaseReads": [],
+        "noReleaseReads": true,
+        "allApiCalls": {
+          "GET /api/v1/agent/home/conversations?limit=20": 1,
+          "GET /api/v1/agent/models": 1,
+          "GET /api/v1/agent/settings": 1,
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/learning-profile": 1,
+          "GET /api/v1/me/today": 1,
+          "GET /api/v1/memory/preferences": 1,
+          "GET /api/v1/notifications?limit=50": 1,
+          "GET /api/v1/notifications/unread-count": 1,
+          "GET /api/v1/onboarding": 1,
+          "GET /api/v1/ui/bootstrap": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 530
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/today",
+            "path": "/api/v1/me/today",
+            "tMs": 652
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/onboarding",
+            "path": "/api/v1/onboarding",
+            "tMs": 658
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/memory/preferences",
+            "path": "/api/v1/memory/preferences",
+            "tMs": 660
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/home/conversations",
+            "path": "/api/v1/agent/home/conversations?limit=20",
+            "tMs": 661
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/models",
+            "path": "/api/v1/agent/models",
+            "tMs": 663
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/settings",
+            "path": "/api/v1/agent/settings",
+            "tMs": 664
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications",
+            "path": "/api/v1/notifications?limit=50",
+            "tMs": 664
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications/unread-count",
+            "path": "/api/v1/notifications/unread-count",
+            "tMs": 665
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 666
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/learning-profile",
+            "path": "/api/v1/learning-profile",
+            "tMs": 667
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "aggregate-fallback": {
+        "scenario": "aggregate-fallback",
+        "route": "/learn/today",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "viewportName": "desktop",
+        "screenshot": "screenshots/aggregate-fallback-1440.png",
+        "status": 200,
+        "contentMs": 684,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasBriefing": true,
+        "h1": [
+          "My tutor"
+        ],
+        "bodyHasCourseTitle": true,
+        "bodyHasStreak": true,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "fallbackPanelCalls": {
+          "/api/v1/me/streak": 1,
+          "/api/v1/plans/today": 1,
+          "/api/v1/mastery/topics": 1,
+          "/api/v1/goals": 1,
+          "/api/v1/recommendations": 1,
+          "/api/v1/courses/accessible": 1,
+          "/api/v1/learning-profile": 1,
+          "/api/v1/catalog/listings": 1,
+          "/api/v1/enrollments": 1
+        },
+        "dashboardOnlyFallbackCalls": 8,
+        "sharedLearningProfileReads": 1,
+        "releaseReadCount": 1,
+        "releaseReads": [
+          "/api/v1/releases/release-1"
+        ],
+        "noReleaseReads": false,
+        "allApiCalls": {
+          "GET /api/v1/agent/home/conversations?limit=20": 1,
+          "GET /api/v1/agent/models": 1,
+          "GET /api/v1/agent/settings": 1,
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/catalog/listings?limit=100": 1,
+          "GET /api/v1/courses/accessible?limit=100": 1,
+          "GET /api/v1/enrollments?summary=true&limit=100": 1,
+          "GET /api/v1/goals?limit=100": 1,
+          "GET /api/v1/learning-profile": 1,
+          "GET /api/v1/mastery/topics": 1,
+          "GET /api/v1/me/streak": 1,
+          "GET /api/v1/me/today": 1,
+          "GET /api/v1/memory/preferences": 1,
+          "GET /api/v1/notifications?limit=50": 1,
+          "GET /api/v1/notifications/unread-count": 1,
+          "GET /api/v1/onboarding": 1,
+          "GET /api/v1/plans/today": 1,
+          "GET /api/v1/recommendations": 1,
+          "GET /api/v1/releases/release-1": 1,
+          "GET /api/v1/ui/bootstrap": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 396
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/today",
+            "path": "/api/v1/me/today",
+            "tMs": 484
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/onboarding",
+            "path": "/api/v1/onboarding",
+            "tMs": 485
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/memory/preferences",
+            "path": "/api/v1/memory/preferences",
+            "tMs": 488
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/home/conversations",
+            "path": "/api/v1/agent/home/conversations?limit=20",
+            "tMs": 489
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/models",
+            "path": "/api/v1/agent/models",
+            "tMs": 490
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/settings",
+            "path": "/api/v1/agent/settings",
+            "tMs": 491
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications",
+            "path": "/api/v1/notifications?limit=50",
+            "tMs": 494
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications/unread-count",
+            "path": "/api/v1/notifications/unread-count",
+            "tMs": 495
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 495
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/learning-profile",
+            "path": "/api/v1/learning-profile",
+            "tMs": 496
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/streak",
+            "path": "/api/v1/me/streak",
+            "tMs": 531
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/plans/today",
+            "path": "/api/v1/plans/today",
+            "tMs": 532
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/mastery/topics",
+            "path": "/api/v1/mastery/topics",
+            "tMs": 533
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/goals",
+            "path": "/api/v1/goals?limit=100",
+            "tMs": 534
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/recommendations",
+            "path": "/api/v1/recommendations",
+            "tMs": 536
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/courses/accessible",
+            "path": "/api/v1/courses/accessible?limit=100",
+            "tMs": 537
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/catalog/listings",
+            "path": "/api/v1/catalog/listings?limit=100",
+            "tMs": 537
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments",
+            "path": "/api/v1/enrollments?summary=true&limit=100",
+            "tMs": 605
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/releases/release-1",
+            "path": "/api/v1/releases/release-1",
+            "tMs": 676
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:56946/api/v1/me/today"
+          }
+        ],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "bootstrap-404": {
+        "scenario": "bootstrap-404",
+        "route": "/learn/today",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "viewportName": "desktop",
+        "screenshot": "screenshots/bootstrap-404-1440.png",
+        "status": 200,
+        "contentMs": 673,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasBriefing": true,
+        "h1": [
+          "My tutor"
+        ],
+        "bodyHasCourseTitle": true,
+        "bodyHasStreak": true,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "fallbackPanelCalls": {
+          "/api/v1/me/streak": 0,
+          "/api/v1/plans/today": 0,
+          "/api/v1/mastery/topics": 0,
+          "/api/v1/goals": 0,
+          "/api/v1/recommendations": 0,
+          "/api/v1/courses/accessible": 0,
+          "/api/v1/learning-profile": 1,
+          "/api/v1/catalog/listings": 0,
+          "/api/v1/enrollments": 0
+        },
+        "dashboardOnlyFallbackCalls": 0,
+        "sharedLearningProfileReads": 1,
+        "releaseReadCount": 0,
+        "releaseReads": [],
+        "noReleaseReads": true,
+        "allApiCalls": {
+          "GET /api/v1/agent/home/conversations?limit=20": 1,
+          "GET /api/v1/agent/models": 1,
+          "GET /api/v1/agent/settings": 1,
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/auth/session": 1,
+          "GET /api/v1/learning-profile": 1,
+          "GET /api/v1/me/today": 1,
+          "GET /api/v1/memory/preferences": 1,
+          "GET /api/v1/notifications?limit=50": 1,
+          "GET /api/v1/notifications/unread-count": 1,
+          "GET /api/v1/onboarding": 1,
+          "GET /api/v1/ui/bootstrap": 1,
+          "GET /api/v1/ui/context": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 401
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/auth/session",
+            "path": "/api/v1/auth/session",
+            "tMs": 412
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/context",
+            "path": "/api/v1/ui/context",
+            "tMs": 444
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/today",
+            "path": "/api/v1/me/today",
+            "tMs": 485
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/onboarding",
+            "path": "/api/v1/onboarding",
+            "tMs": 487
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/memory/preferences",
+            "path": "/api/v1/memory/preferences",
+            "tMs": 487
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/home/conversations",
+            "path": "/api/v1/agent/home/conversations?limit=20",
+            "tMs": 492
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/models",
+            "path": "/api/v1/agent/models",
+            "tMs": 493
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/settings",
+            "path": "/api/v1/agent/settings",
+            "tMs": 494
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications",
+            "path": "/api/v1/notifications?limit=50",
+            "tMs": 494
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications/unread-count",
+            "path": "/api/v1/notifications/unread-count",
+            "tMs": 495
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 495
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/learning-profile",
+            "path": "/api/v1/learning-profile",
+            "tMs": 496
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:56946/api/v1/ui/bootstrap"
+          }
+        ],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "bootstrap-null-context": {
+        "scenario": "bootstrap-null-context",
+        "route": "/learn/today",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "viewportName": "desktop",
+        "screenshot": "screenshots/bootstrap-null-context-1440.png",
+        "status": 200,
+        "contentMs": 613,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasBriefing": true,
+        "h1": [
+          "My tutor"
+        ],
+        "bodyHasCourseTitle": true,
+        "bodyHasStreak": true,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 1,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "fallbackPanelCalls": {
+          "/api/v1/me/streak": 0,
+          "/api/v1/plans/today": 0,
+          "/api/v1/mastery/topics": 0,
+          "/api/v1/goals": 0,
+          "/api/v1/recommendations": 0,
+          "/api/v1/courses/accessible": 0,
+          "/api/v1/learning-profile": 1,
+          "/api/v1/catalog/listings": 0,
+          "/api/v1/enrollments": 0
+        },
+        "dashboardOnlyFallbackCalls": 0,
+        "sharedLearningProfileReads": 1,
+        "releaseReadCount": 0,
+        "releaseReads": [],
+        "noReleaseReads": true,
+        "allApiCalls": {
+          "GET /api/v1/agent/home/conversations?limit=20": 1,
+          "GET /api/v1/agent/models": 1,
+          "GET /api/v1/agent/settings": 1,
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/learning-profile": 1,
+          "GET /api/v1/me/today": 1,
+          "GET /api/v1/memory/preferences": 1,
+          "GET /api/v1/notifications?limit=50": 1,
+          "GET /api/v1/notifications/unread-count": 1,
+          "GET /api/v1/onboarding": 1,
+          "GET /api/v1/ui/bootstrap": 1,
+          "GET /api/v1/ui/context": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 374
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/context",
+            "path": "/api/v1/ui/context",
+            "tMs": 419
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/today",
+            "path": "/api/v1/me/today",
+            "tMs": 457
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/onboarding",
+            "path": "/api/v1/onboarding",
+            "tMs": 459
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/memory/preferences",
+            "path": "/api/v1/memory/preferences",
+            "tMs": 460
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/home/conversations",
+            "path": "/api/v1/agent/home/conversations?limit=20",
+            "tMs": 461
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/models",
+            "path": "/api/v1/agent/models",
+            "tMs": 462
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/settings",
+            "path": "/api/v1/agent/settings",
+            "tMs": 463
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications",
+            "path": "/api/v1/notifications?limit=50",
+            "tMs": 464
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications/unread-count",
+            "path": "/api/v1/notifications/unread-count",
+            "tMs": 465
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 465
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/learning-profile",
+            "path": "/api/v1/learning-profile",
+            "tMs": 466
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    },
+    "mobile": {
+      "modern": {
+        "scenario": "modern",
+        "route": "/learn/today",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "viewportName": "mobile",
+        "screenshot": "screenshots/modern-390.png",
+        "status": 200,
+        "contentMs": 650,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasBriefing": true,
+        "h1": [
+          "My tutor"
+        ],
+        "bodyHasCourseTitle": true,
+        "bodyHasStreak": true,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "fallbackPanelCalls": {
+          "/api/v1/me/streak": 0,
+          "/api/v1/plans/today": 0,
+          "/api/v1/mastery/topics": 0,
+          "/api/v1/goals": 0,
+          "/api/v1/recommendations": 0,
+          "/api/v1/courses/accessible": 0,
+          "/api/v1/learning-profile": 1,
+          "/api/v1/catalog/listings": 0,
+          "/api/v1/enrollments": 0
+        },
+        "dashboardOnlyFallbackCalls": 0,
+        "sharedLearningProfileReads": 1,
+        "releaseReadCount": 0,
+        "releaseReads": [],
+        "noReleaseReads": true,
+        "allApiCalls": {
+          "GET /api/v1/agent/home/conversations?limit=20": 1,
+          "GET /api/v1/agent/models": 1,
+          "GET /api/v1/agent/settings": 1,
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/learning-profile": 1,
+          "GET /api/v1/me/today": 1,
+          "GET /api/v1/memory/preferences": 1,
+          "GET /api/v1/notifications?limit=50": 1,
+          "GET /api/v1/notifications/unread-count": 1,
+          "GET /api/v1/onboarding": 1,
+          "GET /api/v1/ui/bootstrap": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 341
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/today",
+            "path": "/api/v1/me/today",
+            "tMs": 469
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/onboarding",
+            "path": "/api/v1/onboarding",
+            "tMs": 474
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/memory/preferences",
+            "path": "/api/v1/memory/preferences",
+            "tMs": 475
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/home/conversations",
+            "path": "/api/v1/agent/home/conversations?limit=20",
+            "tMs": 476
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/models",
+            "path": "/api/v1/agent/models",
+            "tMs": 478
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/settings",
+            "path": "/api/v1/agent/settings",
+            "tMs": 482
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications",
+            "path": "/api/v1/notifications?limit=50",
+            "tMs": 483
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications/unread-count",
+            "path": "/api/v1/notifications/unread-count",
+            "tMs": 484
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 485
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/learning-profile",
+            "path": "/api/v1/learning-profile",
+            "tMs": 487
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "aggregate-fallback": {
+        "scenario": "aggregate-fallback",
+        "route": "/learn/today",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "viewportName": "mobile",
+        "screenshot": "screenshots/aggregate-fallback-390.png",
+        "status": 200,
+        "contentMs": 629,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasBriefing": true,
+        "h1": [
+          "My tutor"
+        ],
+        "bodyHasCourseTitle": true,
+        "bodyHasStreak": true,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "fallbackPanelCalls": {
+          "/api/v1/me/streak": 1,
+          "/api/v1/plans/today": 1,
+          "/api/v1/mastery/topics": 1,
+          "/api/v1/goals": 1,
+          "/api/v1/recommendations": 1,
+          "/api/v1/courses/accessible": 1,
+          "/api/v1/learning-profile": 1,
+          "/api/v1/catalog/listings": 1,
+          "/api/v1/enrollments": 1
+        },
+        "dashboardOnlyFallbackCalls": 8,
+        "sharedLearningProfileReads": 1,
+        "releaseReadCount": 1,
+        "releaseReads": [
+          "/api/v1/releases/release-1"
+        ],
+        "noReleaseReads": false,
+        "allApiCalls": {
+          "GET /api/v1/agent/home/conversations?limit=20": 1,
+          "GET /api/v1/agent/models": 1,
+          "GET /api/v1/agent/settings": 1,
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/catalog/listings?limit=100": 1,
+          "GET /api/v1/courses/accessible?limit=100": 1,
+          "GET /api/v1/enrollments?summary=true&limit=100": 1,
+          "GET /api/v1/goals?limit=100": 1,
+          "GET /api/v1/learning-profile": 1,
+          "GET /api/v1/mastery/topics": 1,
+          "GET /api/v1/me/streak": 1,
+          "GET /api/v1/me/today": 1,
+          "GET /api/v1/memory/preferences": 1,
+          "GET /api/v1/notifications?limit=50": 1,
+          "GET /api/v1/notifications/unread-count": 1,
+          "GET /api/v1/onboarding": 1,
+          "GET /api/v1/plans/today": 1,
+          "GET /api/v1/recommendations": 1,
+          "GET /api/v1/releases/release-1": 1,
+          "GET /api/v1/ui/bootstrap": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 344
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/today",
+            "path": "/api/v1/me/today",
+            "tMs": 460
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/onboarding",
+            "path": "/api/v1/onboarding",
+            "tMs": 461
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/memory/preferences",
+            "path": "/api/v1/memory/preferences",
+            "tMs": 463
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/home/conversations",
+            "path": "/api/v1/agent/home/conversations?limit=20",
+            "tMs": 464
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/models",
+            "path": "/api/v1/agent/models",
+            "tMs": 465
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/settings",
+            "path": "/api/v1/agent/settings",
+            "tMs": 465
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications",
+            "path": "/api/v1/notifications?limit=50",
+            "tMs": 466
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications/unread-count",
+            "path": "/api/v1/notifications/unread-count",
+            "tMs": 466
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 467
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/learning-profile",
+            "path": "/api/v1/learning-profile",
+            "tMs": 468
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/streak",
+            "path": "/api/v1/me/streak",
+            "tMs": 484
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/plans/today",
+            "path": "/api/v1/plans/today",
+            "tMs": 486
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/mastery/topics",
+            "path": "/api/v1/mastery/topics",
+            "tMs": 488
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/goals",
+            "path": "/api/v1/goals?limit=100",
+            "tMs": 489
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/recommendations",
+            "path": "/api/v1/recommendations",
+            "tMs": 490
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/courses/accessible",
+            "path": "/api/v1/courses/accessible?limit=100",
+            "tMs": 491
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/catalog/listings",
+            "path": "/api/v1/catalog/listings?limit=100",
+            "tMs": 493
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments",
+            "path": "/api/v1/enrollments?summary=true&limit=100",
+            "tMs": 572
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/releases/release-1",
+            "path": "/api/v1/releases/release-1",
+            "tMs": 613
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:56946/api/v1/me/today"
+          }
+        ],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "bootstrap-404": {
+        "scenario": "bootstrap-404",
+        "route": "/learn/today",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "viewportName": "mobile",
+        "screenshot": "screenshots/bootstrap-404-390.png",
+        "status": 200,
+        "contentMs": 561,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasBriefing": true,
+        "h1": [
+          "My tutor"
+        ],
+        "bodyHasCourseTitle": true,
+        "bodyHasStreak": true,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "fallbackPanelCalls": {
+          "/api/v1/me/streak": 0,
+          "/api/v1/plans/today": 0,
+          "/api/v1/mastery/topics": 0,
+          "/api/v1/goals": 0,
+          "/api/v1/recommendations": 0,
+          "/api/v1/courses/accessible": 0,
+          "/api/v1/learning-profile": 1,
+          "/api/v1/catalog/listings": 0,
+          "/api/v1/enrollments": 0
+        },
+        "dashboardOnlyFallbackCalls": 0,
+        "sharedLearningProfileReads": 1,
+        "releaseReadCount": 0,
+        "releaseReads": [],
+        "noReleaseReads": true,
+        "allApiCalls": {
+          "GET /api/v1/agent/home/conversations?limit=20": 1,
+          "GET /api/v1/agent/models": 1,
+          "GET /api/v1/agent/settings": 1,
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/auth/session": 1,
+          "GET /api/v1/learning-profile": 1,
+          "GET /api/v1/me/today": 1,
+          "GET /api/v1/memory/preferences": 1,
+          "GET /api/v1/notifications?limit=50": 1,
+          "GET /api/v1/notifications/unread-count": 1,
+          "GET /api/v1/onboarding": 1,
+          "GET /api/v1/ui/bootstrap": 1,
+          "GET /api/v1/ui/context": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 334
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/auth/session",
+            "path": "/api/v1/auth/session",
+            "tMs": 349
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/context",
+            "path": "/api/v1/ui/context",
+            "tMs": 388
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/today",
+            "path": "/api/v1/me/today",
+            "tMs": 425
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/onboarding",
+            "path": "/api/v1/onboarding",
+            "tMs": 428
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/memory/preferences",
+            "path": "/api/v1/memory/preferences",
+            "tMs": 429
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/home/conversations",
+            "path": "/api/v1/agent/home/conversations?limit=20",
+            "tMs": 430
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/models",
+            "path": "/api/v1/agent/models",
+            "tMs": 431
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/settings",
+            "path": "/api/v1/agent/settings",
+            "tMs": 436
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications",
+            "path": "/api/v1/notifications?limit=50",
+            "tMs": 437
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications/unread-count",
+            "path": "/api/v1/notifications/unread-count",
+            "tMs": 437
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 438
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/learning-profile",
+            "path": "/api/v1/learning-profile",
+            "tMs": 438
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:56946/api/v1/ui/bootstrap"
+          }
+        ],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "bootstrap-null-context": {
+        "scenario": "bootstrap-null-context",
+        "route": "/learn/today",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "viewportName": "mobile",
+        "screenshot": "screenshots/bootstrap-null-context-390.png",
+        "status": 200,
+        "contentMs": 715,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasBriefing": true,
+        "h1": [
+          "My tutor"
+        ],
+        "bodyHasCourseTitle": true,
+        "bodyHasStreak": true,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 1,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "fallbackPanelCalls": {
+          "/api/v1/me/streak": 0,
+          "/api/v1/plans/today": 0,
+          "/api/v1/mastery/topics": 0,
+          "/api/v1/goals": 0,
+          "/api/v1/recommendations": 0,
+          "/api/v1/courses/accessible": 0,
+          "/api/v1/learning-profile": 1,
+          "/api/v1/catalog/listings": 0,
+          "/api/v1/enrollments": 0
+        },
+        "dashboardOnlyFallbackCalls": 0,
+        "sharedLearningProfileReads": 1,
+        "releaseReadCount": 0,
+        "releaseReads": [],
+        "noReleaseReads": true,
+        "allApiCalls": {
+          "GET /api/v1/agent/home/conversations?limit=20": 1,
+          "GET /api/v1/agent/models": 1,
+          "GET /api/v1/agent/settings": 1,
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/learning-profile": 1,
+          "GET /api/v1/me/today": 1,
+          "GET /api/v1/memory/preferences": 1,
+          "GET /api/v1/notifications?limit=50": 1,
+          "GET /api/v1/notifications/unread-count": 1,
+          "GET /api/v1/onboarding": 1,
+          "GET /api/v1/ui/bootstrap": 1,
+          "GET /api/v1/ui/context": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 411
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/context",
+            "path": "/api/v1/ui/context",
+            "tMs": 452
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/me/today",
+            "path": "/api/v1/me/today",
+            "tMs": 520
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/onboarding",
+            "path": "/api/v1/onboarding",
+            "tMs": 521
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/memory/preferences",
+            "path": "/api/v1/memory/preferences",
+            "tMs": 526
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/home/conversations",
+            "path": "/api/v1/agent/home/conversations?limit=20",
+            "tMs": 528
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/models",
+            "path": "/api/v1/agent/models",
+            "tMs": 529
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/settings",
+            "path": "/api/v1/agent/settings",
+            "tMs": 539
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications",
+            "path": "/api/v1/notifications?limit=50",
+            "tMs": 541
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/notifications/unread-count",
+            "path": "/api/v1/notifications/unread-count",
+            "tMs": 543
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 544
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/learning-profile",
+            "path": "/api/v1/learning-profile",
+            "tMs": 545
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    }
+  },
+  "keyboard": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "tabStops": [
+        {
+          "tag": "A",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Skip to content",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "ariaLabel": "MyTutorOS",
+          "text": "",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Activity",
+          "text": "Activity",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "ariaLabel": "Search the marketplace",
+          "text": "",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Account",
+          "text": "ACAccount",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        }
+      ],
+      "searchReached": true,
+      "accountReached": true,
+      "focusVisible": true,
+      "menuVisible": true,
+      "firstFocus": {
+        "tag": "LI",
+        "role": "menuitem",
+        "ariaLabel": null,
+        "text": "Notifications",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none"
+      },
+      "menuClosed": true,
+      "afterEscape": {
+        "tag": "BUTTON",
+        "role": null,
+        "ariaLabel": "Account",
+        "text": "ACAccount",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none"
+      },
+      "menuScreenshot": "screenshots/keyboard-account-menu-1440.png",
+      "composerExists": true,
+      "composerActiveBefore": {
+        "tag": "TEXTAREA",
+        "role": null,
+        "ariaLabel": "Ask your learning agent…",
+        "text": "",
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none"
+      },
+      "composerActiveAfter": {
+        "tag": "TEXTAREA",
+        "role": null,
+        "ariaLabel": "Ask your learning agent…",
+        "text": "",
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none"
+      },
+      "composerFocusKept": true,
+      "pageErrors": [],
+      "unexpectedConsoleErrors": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "tabStops": [
+        {
+          "tag": "A",
+          "role": null,
+          "ariaLabel": null,
+          "text": "Skip to content",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "ariaLabel": "MyTutorOS",
+          "text": "",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Activity",
+          "text": "Activity",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Search",
+          "text": "",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Account",
+          "text": "ACAccount",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        }
+      ],
+      "searchReached": true,
+      "accountReached": true,
+      "focusVisible": true,
+      "menuVisible": true,
+      "firstFocus": {
+        "tag": "LI",
+        "role": "menuitem",
+        "ariaLabel": null,
+        "text": "Notifications",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none"
+      },
+      "menuClosed": true,
+      "afterEscape": {
+        "tag": "BUTTON",
+        "role": null,
+        "ariaLabel": "Account",
+        "text": "ACAccount",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none"
+      },
+      "menuScreenshot": "screenshots/keyboard-account-menu-390.png",
+      "composerExists": true,
+      "composerActiveBefore": {
+        "tag": "TEXTAREA",
+        "role": null,
+        "ariaLabel": "Ask your learning agent…",
+        "text": "",
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none"
+      },
+      "composerActiveAfter": {
+        "tag": "TEXTAREA",
+        "role": null,
+        "ariaLabel": "Ask your learning agent…",
+        "text": "",
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none"
+      },
+      "composerFocusKept": true,
+      "pageErrors": [],
+      "unexpectedConsoleErrors": [],
+      "ok": true
+    }
+  },
+  "failures": []
+}

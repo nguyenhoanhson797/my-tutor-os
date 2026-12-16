@@ -1,0 +1,17 @@
+
+> opentutor-web@1.0.0 test:unit
+> vitest run
+
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/greenling/monolith/application/web
+
+ ❯ tests/design/no-raw-design-classes.spec.ts (122 tests | 1 failed) 122ms
+     × has no raw radius, shadow, palette, white/black, hex/rgb or brand-as-text value outside the escape hatch 28ms
+ ❯ tests/platform/shell-public-pages.spec.tsx (3 tests | 1 failed) 10810ms
+   × sends a signed-out visitor on a protected page to sign in and back to that page 10306ms
+
+ Test Files  2 failed | 227 passed (229)
+      Tests  2 failed | 2528 passed (2530)
+   Start at  16:47:44
+   Duration  421.47s (transform 53.37s, setup 263.14s, import 704.09s, tests 509.39s, environment 1136.21s)
+
