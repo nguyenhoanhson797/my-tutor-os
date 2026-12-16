@@ -1,0 +1,331 @@
+{
+  "baseline": {
+    "note": "Measured on the pre-PR-A production build (dispatch baseline): General settings static extra vs the shell baseline.",
+    "extraRawKb": 836.1,
+    "extraGzipKb": 259.8,
+    "richCodeBlockLazyChunkRawKb": 621.6,
+    "richCodeBlockLazyChunkGzipKb": 222,
+    "generalPageExtraRawKb": 214.5,
+    "generalPageExtraGzipKb": 37.8,
+    "targetExtraRawKb": 100
+  },
+  "measuredAt": "2026-12-16T03:47:21.450Z",
+  "webRoot": "D:/temp/opencode/mtos-474-pra/monolith/application/web",
+  "chunkFileCount": 296,
+  "previewChunks": [
+    {
+      "file": "7777.56886f647080bb89.js",
+      "rawKb": 4.7,
+      "gzipKb": 1.7
+    }
+  ],
+  "previewTotalRawKb": 4.7,
+  "previewTotalGzipKb": 1.7,
+  "themeStyleChunks": {
+    "count": 43,
+    "totalRawKb": 146.5,
+    "totalGzipKb": 41.8,
+    "largestRawKb": 11.9,
+    "files": [
+      {
+        "file": "1461.520b4b00743a46a3.js",
+        "rawKb": 3.5
+      },
+      {
+        "file": "1749.ae95a71cdd5a1624.js",
+        "rawKb": 2
+      },
+      {
+        "file": "1850.f12dc1452fd46239.js",
+        "rawKb": 2.7
+      },
+      {
+        "file": "1906.b08a8dab9281cd72.js",
+        "rawKb": 3.5
+      },
+      {
+        "file": "2037.801ada7dff2ebf8c.js",
+        "rawKb": 2
+      },
+      {
+        "file": "2062.427c3571fd00e764.js",
+        "rawKb": 2.8
+      },
+      {
+        "file": "214.61b001d16b8b596f.js",
+        "rawKb": 2
+      },
+      {
+        "file": "2267.8c6c2dff1191c470.js",
+        "rawKb": 2.7
+      },
+      {
+        "file": "2302.10ec53efd6e21244.js",
+        "rawKb": 1.9
+      },
+      {
+        "file": "238.329630f1d8d856d1.js",
+        "rawKb": 6.8
+      },
+      {
+        "file": "2405.ea43bb49821e222b.js",
+        "rawKb": 2.4
+      },
+      {
+        "file": "2460.d75cac920c72349b.js",
+        "rawKb": 6.8
+      },
+      {
+        "file": "2527.c837a030f261630c.js",
+        "rawKb": 2.6
+      },
+      {
+        "file": "2567.7545ecb537be0175.js",
+        "rawKb": 5.2
+      },
+      {
+        "file": "2710.373a84ba3788d46c.js",
+        "rawKb": 2
+      },
+      {
+        "file": "3147.ab72dbc11335439d.js",
+        "rawKb": 3.5
+      },
+      {
+        "file": "3509.ac3fea8541599693.js",
+        "rawKb": 2.4
+      },
+      {
+        "file": "3598.d2180d5ed82d08be.js",
+        "rawKb": 2.8
+      },
+      {
+        "file": "3869.f052790350fc49f0.js",
+        "rawKb": 10.2
+      },
+      {
+        "file": "3974.3ff16ae5a95dc193.js",
+        "rawKb": 3.2
+      },
+      {
+        "file": "4037.678e6dd41c9972f5.js",
+        "rawKb": 3.3
+      },
+      {
+        "file": "4201.a1d1cb43975a3d22.js",
+        "rawKb": 4
+      },
+      {
+        "file": "4387.35bf8f5c71f181e9.js",
+        "rawKb": 2
+      },
+      {
+        "file": "4696.2110371120ac09c8.js",
+        "rawKb": 1.9
+      },
+      {
+        "file": "4826.32c161157ba1e99e.js",
+        "rawKb": 3.5
+      },
+      {
+        "file": "4958.b7707ae2c6b02d31.js",
+        "rawKb": 3.2
+      },
+      {
+        "file": "5666.65191bafe5b0ffb8.js",
+        "rawKb": 2.6
+      },
+      {
+        "file": "6024.d32d1243ca370dc4.js",
+        "rawKb": 3.5
+      },
+      {
+        "file": "6289.d06355a4b7da54b2.js",
+        "rawKb": 2.7
+      },
+      {
+        "file": "6450.32bc67de6b480e00.js",
+        "rawKb": 3.5
+      },
+      {
+        "file": "6512.d54ebca76751c127.js",
+        "rawKb": 2.3
+      },
+      {
+        "file": "6823.4c17b5ece24dd283.js",
+        "rawKb": 2
+      },
+      {
+        "file": "6883.b2ae2908899bf7bf.js",
+        "rawKb": 3.2
+      },
+      {
+        "file": "7140.4a459bcb309bee11.js",
+        "rawKb": 2
+      },
+      {
+        "file": "7319.ba6bc00c07e0e550.js",
+        "rawKb": 3.1
+      },
+      {
+        "file": "7660.5edc1ed7847946b3.js",
+        "rawKb": 3.3
+      },
+      {
+        "file": "783.af53b76d1bdf91e0.js",
+        "rawKb": 2.4
+      },
+      {
+        "file": "7843.b7e80caecbb03f6f.js",
+        "rawKb": 2
+      },
+      {
+        "file": "8244.a4343a17def37e78.js",
+        "rawKb": 2.3
+      },
+      {
+        "file": "8470.7d2abc4237999118.js",
+        "rawKb": 4
+      },
+      {
+        "file": "8522.3ac0a88c0011943c.js",
+        "rawKb": 11.9
+      },
+      {
+        "file": "8529.507c7e7a0260161e.js",
+        "rawKb": 3.8
+      },
+      {
+        "file": "9123.609e4ae91066f567.js",
+        "rawKb": 2.6
+      }
+    ]
+  },
+  "allChunks": [
+    {
+      "file": "7763.6738c0731786b50c.js",
+      "rawKb": 641.7,
+      "gzipKb": 177.2
+    },
+    {
+      "file": "3a7aa434.66eb183f59fd0a20.js",
+      "rawKb": 634.4,
+      "gzipKb": 136.8
+    },
+    {
+      "file": "5226-edbe0d7f09875792.js",
+      "rawKb": 591,
+      "gzipKb": 179.6
+    },
+    {
+      "file": "1262.383bde23512fef26.js",
+      "rawKb": 557.5,
+      "gzipKb": 156.3
+    },
+    {
+      "file": "8067.697976c0dddfa88a.js",
+      "rawKb": 517.5,
+      "gzipKb": 156.8
+    },
+    {
+      "file": "9068.14b40b61507c5b2d.js",
+      "rawKb": 494,
+      "gzipKb": 155.1
+    },
+    {
+      "file": "7495.a24ec08ec7d93c08.js",
+      "rawKb": 488.4,
+      "gzipKb": 158.2
+    },
+    {
+      "file": "76567b6f.f10e15270bb8b0cf.js",
+      "rawKb": 465.8,
+      "gzipKb": 82.2
+    },
+    {
+      "file": "329.cc4b3ce9251d1834.js",
+      "rawKb": 436.9,
+      "gzipKb": 156.2
+    },
+    {
+      "file": "90542734.5dac4a685b17f9b3.js",
+      "rawKb": 420.1,
+      "gzipKb": 131.6
+    },
+    {
+      "file": "3721.6238776248307e20.js",
+      "rawKb": 344.5,
+      "gzipKb": 109.5
+    },
+    {
+      "file": "9915-01ae0af3aa0789d0.js",
+      "rawKb": 299.7,
+      "gzipKb": 93.2
+    },
+    {
+      "file": "196.20969d00da2ea77f.js",
+      "rawKb": 257.3,
+      "gzipKb": 87.7
+    },
+    {
+      "file": "d3ac728e.e055a95f3ae488aa.js",
+      "rawKb": 257.2,
+      "gzipKb": 75
+    },
+    {
+      "file": "3794-2b9927d1ac7b6f51.js",
+      "rawKb": 236.7,
+      "gzipKb": 65.4
+    },
+    {
+      "file": "bf2ff291.a40a3d97429ec5cb.js",
+      "rawKb": 199,
+      "gzipKb": 20.9
+    },
+    {
+      "file": "4bd1b696-8cd12253b448cc13.js",
+      "rawKb": 199,
+      "gzipKb": 62.6
+    },
+    {
+      "file": "framework-16eb040a850c1f4a.js",
+      "rawKb": 185.2,
+      "gzipKb": 58.5
+    },
+    {
+      "file": "2703.c26e14fdeddcf268.js",
+      "rawKb": 145.1,
+      "gzipKb": 40.1
+    },
+    {
+      "file": "6875.8b17753ede6415dc.js",
+      "rawKb": 141.3,
+      "gzipKb": 39.7
+    },
+    {
+      "file": "main-135a65a650505cfd.js",
+      "rawKb": 129.4,
+      "gzipKb": 38.7
+    },
+    {
+      "file": "943-8253a37408564553.js",
+      "rawKb": 125,
+      "gzipKb": 25
+    },
+    {
+      "file": "6588.aba05f7759df250d.js",
+      "rawKb": 119.4,
+      "gzipKb": 34.6
+    },
+    {
+      "file": "app/(create)/create/courses/[courseId]/[tab]/page-872a78f5d42b01a3.js",
+      "rawKb": 115.9,
+      "gzipKb": 31.4
+    },
+    {
+      "file": "1ba63609.849520e6ba8a9226.js",
+      "rawKb": 113.5,
+      "gzipKb": 29.6
+    }
+  ]
+}
