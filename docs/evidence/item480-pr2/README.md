@@ -1,7 +1,10 @@
 # Item 480 / CTO item 473 - PR2 lazy-gated antd and antd-free everyday shell
 
 Pull request: **https://github.com/nguyenhoanhson797/my-tutor-os/pull/512** (base `main`,
-head `nguyenhoanhson797/item480-pr2-lazy-gated`).
+head `nguyenhoanhson797/item480-pr2-lazy-gated`). It was merged by the repository owner
+(`nguyenhoanhson797`) at `2026-12-16T02:05:43Z` on head
+`21b3725fc25f6a819da3d974d8510db69aec996c`, not by this worker. A follow-up PR on the same
+branch carries the final test-only stabilization (`3d52bb22`) and this evidence commit.
 
 Code commits: **`ccfd7084`** (initial PR2 lazy gate and compat port),
 **`48677202e2dfd67edd0ac6c1e4c9ee80871d049f`** (compat behavior and shell test contracts),
@@ -10,7 +13,7 @@ Code commits: **`ccfd7084`** (initial PR2 lazy gate and compat port),
 and **`3d52bb221660cba343b985f24660ecb802f96cfc`** (test timing stabilization), followed by
 the evidence/README commit. The production build, typecheck, lint, static checks, chunk
 measurement and browser runs were made from the product-code tree at `0e88baf2`; `05e62177`,
-`21b3725f` and `3d52bb22` change tests only. CI on the PR head owns the final gate; `check-pr`
+`21b3725f` and `3d52bb22` change tests only. CI on the PR heads owns the final gate; `check-pr`
 was not run locally.
 
 Captured **2026-12-16** on Windows, production build (`Next.js 16.4.6`, 39/39 pages), seed-mocked
@@ -236,7 +239,7 @@ probes above rather than individually inspected by eye.
 | No new UI strings, no `lib/llm-options` import | **PASS** | `i18n:check` parity/audit passed; no `llm-options` reference in the diff. |
 | New/changed tests cover shell without antd, lazy gate, menu keyboard, budgets | **PASS** | `antd-free-shell.spec.tsx`, `antd-provider-lazy.spec.tsx`, `tabs.spec.tsx`, `antd-mounting.spec.ts`, `route-groups.test.ts`; targeted 26 files / 240 tests passed; full suite 225 files / 2509 tests passed in `logs/vitest-full.log` with one act warning fixed in `agent-settings.spec.tsx` (targeted 33/33 passed); CI 4/4 vitest shards green on the PR head. |
 | Item 469 outline files not touched | **PASS (production files)** | None of `LessonChrome`, `LessonLayout`, `BuilderOutline`, `OutlineRows`, `OutlineRow`, `BlockCanvas`, `LessonOutlinePanel`, `LessonContextRail`, `LessonMap`, `lessonLinks`, `StudioShell`, `OutlineTree`, `BuilderTab`, `LessonExperience`, `useDrawerFocus` changed. `PlannerPage.tsx` changed for dayjs removal but is not on that list; `tests/learner-player/lesson-layout.spec.tsx` (an item 469 test file) got a note-flush `act()` helper only, no assertion changed. |
-| No backend change, no merge, `check-pr` not run | **PASS** | Diff is web-only + `docs/evidence/item480-pr2/`; PR #512 open, unmerged; no local `check-pr` run. |
+| No backend change, no merge by this worker, `check-pr` not run | **PASS** | Diff is web-only + `docs/evidence/item480-pr2/`; no local `check-pr` run. PR #512 was merged externally by the owner (`nguyenhoanhson797`) at `2026-12-16T02:05:43Z`; this worker did not merge it. |
 
 ## Deviations and notes
 
@@ -286,7 +289,8 @@ probes above rather than individually inspected by eye.
 
 ## Not verified / limits
 
-- `check-pr` was not run locally (PR2 instruction); CI on PR #512 is the gate.
+- `check-pr` was not run locally (PR2 instruction); CI on PR #512 (green on `21b3725f`) and
+  on the follow-up PR carrying the last two commits is the gate.
 - Full browser rendering against a real backend/database was not run; all `/api/**` reads were
   Playwright seed-mocked and no owner data or owner Postgres `47432` was touched.
 - A browser visit that actually loads the real antd runtime chunk `196...` was not exercised:
