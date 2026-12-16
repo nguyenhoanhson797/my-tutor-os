@@ -1,5 +1,4 @@
 import { platformFetch } from "@/shared/api/platform";
-import { cachedRead, invalidateCachedReads } from "@/shared/api/reads";
 import type { PageResult } from "@/shared/contracts/platform";
 import type { AccessibleCourse } from "@/shared/contracts/access";
 
@@ -25,12 +24,23 @@ import type {
 // used to refire all nine requests; the shared read-through cache
 // (shared/api/reads.ts) keeps that navigation instant while still re-reading
 // within the minute. Releases are immutable, so they are read once per session.
-function cachedGet<T>(path: string, force = false): Promise<T> {
+// The cache module is loaded lazily so enrollment-only routes (progress,
+// planner) do not pay for it in their initial JS.
+let readsModulePromise: Promise<typeof import("@/shared/api/reads")> | undefined;
+
+function loadReadsModule() {
+  readsModulePromise ??= import("@/shared/api/reads");
+  return readsModulePromise;
+}
+
+async function cachedGet<T>(path: string, force = false): Promise<T> {
+  const { cachedRead } = await loadReadsModule();
   return cachedRead<T>(path, { force });
 }
 
 /** Drop cached reads for one endpoint prefix, e.g. after marking notifications read. */
-export function invalidateLearnerCache(prefix: string) {
+export async function invalidateLearnerCache(prefix: string) {
+  const { invalidateCachedReads } = await loadReadsModule();
   invalidateCachedReads(prefix);
 }
 
@@ -88,10 +98,12 @@ export const fetchNotifications = (limit = 50, force = false) =>
   );
 export const fetchUnreadCount = (force = false) =>
   cachedGet<{ count: number }>("/notifications/unread-count", force);
-export const fetchRelease = (releaseId: string) =>
-  cachedRead<CourseReleaseView>(`/releases/${encodeURIComponent(releaseId)}`, {
+export const fetchRelease = async (releaseId: string) => {
+  const { cachedRead } = await loadReadsModule();
+  return cachedRead<CourseReleaseView>(`/releases/${encodeURIComponent(releaseId)}`, {
     ttlMs: Infinity,
   });
+};
 /** Public catalog ratings, keyed back to a course by release id. */
 export const fetchCatalogRatings = () =>
   cachedGet<{ items: CatalogRatingView[] }>("/catalog/listings?limit=100");
