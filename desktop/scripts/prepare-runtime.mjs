@@ -52,6 +52,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { findMissingImports, formatReport } from "./check-runtime-imports.mjs";
+import { checkRuntimeModules } from "./check-runtime-modules.mjs";
 import { stageMailpitPayload, stageMsvcNotice } from "./stage-notices.mjs";
 
 const require = createRequire(import.meta.url);
@@ -746,6 +747,16 @@ async function main() {
     log(`web reused and pruned -> ${webTarget}`);
   }
   if (!args.has("--skip-db-template")) await stageDbTemplate();
+  // Entry-module gate (item 130): the staged interpreter must import every product entry
+  // module in scripts/runtime-entry-modules.txt before anything is archived. Optional
+  // features import lazily (course build, deepagents), so without this a lock that drops
+  // one ships green and fails only on the owner's machine.
+  try {
+    const { modules } = checkRuntimeModules(runtimeRoot);
+    log(`runtime entry modules import cleanly (${modules.length} modules)`);
+  } catch (error) {
+    fail(error.message);
+  }
   // Read the staged sources before stageArchive deletes them: the migration head is what lets the
   // app skip `alembic upgrade head` on a start whose schema is already current.
   const migrationHeadValue = migrationHead(path.join(runtimeRoot, "app-src"));
