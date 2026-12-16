@@ -732,9 +732,14 @@ def _bind(case, world=None):
 
 @_probe("iso.build_critic_readonly")
 def _critic(case, world=None):
-    from ...deepagents_runner import SUBAGENT_TOOLS
+    from ...agent_files import builtin_agents
+    from ...deepagents_runner import SUBAGENT_SAFE_TOOLS
 
-    critic = SUBAGENT_TOOLS["lesson-critic"]
+    critic = next(
+        definition.tools
+        for definition in builtin_agents(SUBAGENT_SAFE_TOOLS)
+        if definition.name == "lesson-critic"
+    )
     writes = {t for t in critic if t.startswith(("propose.", "memory.", "mode.", "progress.mark"))}
     return RawObservation(
         checks={
