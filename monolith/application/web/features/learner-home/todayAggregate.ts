@@ -41,8 +41,14 @@ import type {
  * `courses`/`profile`/`ratings` degrade to empty as their standalone
  * failures do today. Agent status is deliberately not part of the
  * aggregate — it depends on the conversation's pinned model and carries
- * client-side pending-retry logic. Until the backend route exists it
- * answers 404 and this client falls back to the individual reads below.
+ * client-side pending-retry logic.
+ *
+ * The route is live on main (PR #516, merge c5343a41; per-panel null on
+ * domain failure, always 200, releases batch-resolved and keyed by id).
+ * Against an older server it answers 404, and on any aggregate error or a
+ * body that is not this contract the dashboard falls back to the
+ * individual reads, unchanged; today's expected dashboard count is
+ * therefore 2: the aggregate plus the pin-dependent /agent/status read.
  */
 export interface TodayAggregateView {
   streak: StreakView | null;

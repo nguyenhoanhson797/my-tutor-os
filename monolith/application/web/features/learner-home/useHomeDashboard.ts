@@ -81,8 +81,8 @@ export function useHomeDashboard(
   // be 9+n requests on every mount. The Today aggregate (see todayAggregate)
   // answers them all in one read, releases resolved server-side; a null
   // panel keeps the exact error/empty semantics its individual read had.
-  // Until the backend route exists — or on any aggregate failure — the
-  // individual reads below remain the fallback, unchanged.
+  // The individual reads below remain the fallback for an older server
+  // (aggregate 404) or any aggregate failure, unchanged.
   const applyAggregate = useCallback((aggregate: TodayAggregateView) => {
     setStreak(aggregate.streak ? ready(aggregate.streak) : { status: "error" });
     setPlan(aggregate.plan ? ready(aggregate.plan) : { status: "error" });

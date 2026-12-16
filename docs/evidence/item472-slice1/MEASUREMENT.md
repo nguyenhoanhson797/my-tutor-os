@@ -38,12 +38,16 @@ go. Numbers below marked BEFORE are from the existing audits, not new runs.
   only, context null, no `/ui/context` read). Outage: same bounded ladder
   [0, 400, 1200] on bootstrap, then connection card; no `/ui/context`
   attempt while loading/anonymous/failed.
-- Today dashboard: 1 aggregate request (`GET /me/today`, once the backend
-  route lands) + 1 pin-dependent `/agent/status` = 2, vs 9+n before.
-  Until the backend route exists the client falls back to the individual
-  reads (9+n + at most one 404 per page load) — that fallback count is the
-  honest pre-backend number and must be reported as such, not as the
-  after number.
+- Today dashboard: 1 aggregate request (`GET /me/today`, live on main since
+  PR #516 / merge c5343a41) + 1 pin-dependent `/agent/status` = 2, vs 9+n
+  before. A pin change or a `probe_pending` answer can add agent-status
+  retries by design; those are counted and reported separately, never
+  silently folded into the dashboard claim. The client keeps its
+  shape-validated individual-read fallback for older servers (aggregate
+  404), aggregate errors, and non-contract bodies; with the backend on
+  main the expected measured dashboard count is 2 (3 only if a pin-gated
+  status re-read fires during the measurement window, which the report
+  must state explicitly).
 - Page-level Today reads outside the dashboard (agent home conversations,
   models, settings kind, resumed thread) are unchanged in this slice and
   are counted separately so the dashboard claim stays exact.
@@ -59,11 +63,16 @@ go. Numbers below marked BEFORE are from the existing audits, not new runs.
    with a self-judge README. No real owner data; own PIDs only; RAM gate
    ≥3.0 GB free immediately before install/build/browser/stack stages.
 
-## Backend contract still needed (Today aggregate)
+## Backend status (Today aggregate)
 
-`GET /api/v1/me/today` returning the exact shape documented in
+Landed: `GET /api/v1/me/today` merged to main in PR #516 (merge commit
+c5343a4120620fd03f00855625f31988eace8e2c, pinned head b736f35f) with the
+exact shape documented in
 `monolith/application/web/features/learner-home/todayAggregate.ts`
-(per-panel nulls, releases keyed by id, standalone limits). Not implemented
-in this slice: the route composes nine domains plus per-release resolution,
-which is not a small backend change; the client contract and fallback are
-in place so the backend slice is a drop-in.
+(all 10 keys always present, per-panel null on domain failure, always
+200, releases batch-resolved and keyed by release id, standalone limits,
+agent status excluded). The client in this branch is rebased onto that
+main and wired to the route as its primary source; counts to report from
+the heavy-slot measurement: bootstrap requests replacing the serial
+session+context pair (expected 1 signed-in), and Today dashboard requests
+(expected 2: aggregate + /agent/status; see AFTER above).

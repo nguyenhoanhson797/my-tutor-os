@@ -152,6 +152,8 @@ describe("Today aggregate (item 472 slice 1)", () => {
     // 9 dashboard reads + one release read per enrollment collapsed into the
     // single aggregate; agent status stays its own pin-dependent read.
     expect(new Set(requestedPaths())).toEqual(new Set(["/me/today", "/agent/status"]));
+    // Releases arrive inside the aggregate: no per-enrollment release reads.
+    expect(requestedPaths().some(path => path.startsWith("/releases/"))).toBe(false);
   });
 
   it("falls back to the individual reads when the aggregate route is missing (404)", async () => {
@@ -159,6 +161,26 @@ describe("Today aggregate (item 472 slice 1)", () => {
       if (path.split("?")[0] === "/me/today") {
         throw new PlatformApiError(404, {
           code: "not_found",
+          message: "",
+          details: {},
+          request_id: "",
+        });
+      }
+      return respond(path) as never;
+    });
+    render(<CardsHarness />);
+
+    expect((await screen.findAllByText("React Components")).length).toBeGreaterThan(0);
+    expect(await screen.findByText("Learning streak")).toBeInTheDocument();
+    expect(requestedPaths()).toContain("/me/streak");
+    expect(requestedPaths()).toContain("/releases/r1");
+  });
+
+  it("falls back to the individual reads when the aggregate errors (500)", async () => {
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+      if (path.split("?")[0] === "/me/today") {
+        throw new PlatformApiError(500, {
+          code: "service_unavailable",
           message: "",
           details: {},
           request_id: "",
