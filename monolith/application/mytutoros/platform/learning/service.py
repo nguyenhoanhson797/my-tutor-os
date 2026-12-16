@@ -208,58 +208,67 @@ def _summary(session, actor, row, release=None, last_activity_at=_UNSET):
 
 
 def list_enrollments(session, actor, limit=25, cursor=None, summary=False):
-    from mytutoros.platform.identity.service import actor_for_user
+    from mytutoros.platform.courses.service import reader_releases
+    from mytutoros.platform.identity.service import actor_for_user, actor_resolution_cache
 
-    actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
     if not 1 <= limit <= 100:
         raise PlatformError("validation_error")
-    query = (
-        select(Enrollment)
-        .where(Enrollment.tenant_id == actor.tenant_id, Enrollment.learner_id == actor.user_id)
-        .order_by(Enrollment.id)
-        .limit(limit + 1)
-    )
-    if cursor:
-        try:
-            import base64
+    with actor_resolution_cache(session):
+        actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
+        query = (
+            select(Enrollment)
+            .where(Enrollment.tenant_id == actor.tenant_id, Enrollment.learner_id == actor.user_id)
+            .order_by(Enrollment.id)
+            .limit(limit + 1)
+        )
+        if cursor:
+            try:
+                import base64
 
-            after = UUID(
-                base64.urlsafe_b64decode((cursor + "=" * (-len(cursor) % 4)).encode()).decode()
+                after = UUID(
+                    base64.urlsafe_b64decode((cursor + "=" * (-len(cursor) % 4)).encode()).decode()
+                )
+            except (ValueError, UnicodeError):
+                raise PlatformError("validation_error", "Invalid cursor") from None
+            query = query.where(Enrollment.id > after)
+        rows = list(session.scalars(query))
+        page = rows[:limit]
+        last_seen = {}
+        if summary and page:
+            # One grouped read for the page instead of one max() per enrollment.
+            last_seen = dict(
+                session.execute(
+                    select(LearningActivity.enrollment_id, func.max(LearningActivity.occurred_at))
+                    .where(LearningActivity.enrollment_id.in_([row.id for row in page]))
+                    .group_by(LearningActivity.enrollment_id)
+                ).all()
             )
-        except (ValueError, UnicodeError):
-            raise PlatformError("validation_error", "Invalid cursor") from None
-        query = query.where(Enrollment.id > after)
-    rows = list(session.scalars(query))
-    page = rows[:limit]
-    last_seen = {}
-    if summary and page:
-        # One grouped read for the page instead of one max() per enrollment.
-        last_seen = dict(
-            session.execute(
-                select(LearningActivity.enrollment_id, func.max(LearningActivity.occurred_at))
-                .where(LearningActivity.enrollment_id.in_([row.id for row in page]))
-                .group_by(LearningActivity.enrollment_id)
-            ).all()
+        # One bulk release read authorizes the whole page; unreadable rows are skipped exactly
+        # as the per-row read skipped them, without one query per enrollment.
+        releases, unreadable = (
+            reader_releases(session, actor, {row.release_id for row in page})
+            if page
+            else ({}, set())
         )
-    items = []
-    for row in page:
-        try:
-            release = _release(session, actor, row.release_id)
-        except PlatformError as error:
-            if error.code in {"not_found", "forbidden"}:
+        items = []
+        for row in page:
+            if row.release_id in unreadable:
                 continue
-            raise
-        items.append(
-            enrollment_view(row)
-            | (_summary(session, actor, row, release, last_seen.get(row.id)) if summary else {})
-        )
-    import base64
+            items.append(
+                enrollment_view(row)
+                | (
+                    _summary(session, actor, row, releases[row.release_id], last_seen.get(row.id))
+                    if summary
+                    else {}
+                )
+            )
+        import base64
 
-    next_cursor = (
-        base64.urlsafe_b64encode(str(rows[limit - 1].id).encode()).decode()
-        if len(rows) > limit
-        else None
-    )
+        next_cursor = (
+            base64.urlsafe_b64encode(str(rows[limit - 1].id).encode()).decode()
+            if len(rows) > limit
+            else None
+        )
     return {"items": items, "next_cursor": next_cursor}
 
 
