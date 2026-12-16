@@ -1,0 +1,30 @@
+# Product entry modules the shipped desktop runtime must be able to import.
+# One module per line; blank lines and lines starting with # are ignored.
+# scripts/check-runtime-modules.mjs imports every module below with the staged
+# runtime interpreter (runtime/python/python.exe, app-src on the path) and fails
+# the build on any ModuleNotFoundError/ImportError.
+#
+# The third-party engines and the course-build path are listed themselves, not
+# only through product modules: the product imports them lazily inside
+# functions (course_build imports deepagents only when a build runs), so
+# importing the product alone proved nothing and a runtime without deepagents
+# shipped twice before failing on the owner's machine (item 130).
+
+# Desktop entry points started by the launcher
+mtos_desktop.api
+mtos_desktop.database
+mtos_desktop.template_password
+
+# Product app and worker entries
+mytutoros.app.platform_agent
+mytutoros.platform.worker
+
+# Agent surface, including the optional course-build feature path
+mytutoros.platform.agent.router
+mytutoros.platform.agent.course_build
+mytutoros.platform.agent.deepagents_runner
+mytutoros.platform.agent.langgraph_runner
+
+# Optional engines the product imports lazily (default and opt-in)
+deepagents
+langgraph

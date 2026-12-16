@@ -98,6 +98,19 @@ try {
             finally { Pop-Location }
         }
 
+        # 2b. Entry-module gate (item 130): the staged runtime must import every product entry
+        # module listed in scripts/runtime-entry-modules.txt. Optional features import lazily
+        # (course build, deepagents), so a lock that drops one ships green and fails only on
+        # the owner's machine; this step makes that impossible. It runs on a reused runtime
+        # (-SkipRuntime) too, because the modules are what the installer will carry.
+        Write-Step 'checking the staged runtime imports the product entry modules'
+        Push-Location $desktop
+        try {
+            & node (Join-Path $PSScriptRoot 'check-runtime-modules.mjs')
+            if ($LASTEXITCODE -ne 0) { throw 'the staged runtime cannot import a product entry module (see the check above); the release is blocked' }
+        }
+        finally { Pop-Location }
+
         # 3. Installer: NSIS, unsigned, no publishing by electron-builder itself.
         # The local binary is called directly, not through `npm exec --`: npm 10.9.2 answers flags
         # meant for the package itself (its own --version printed 10.9.2 instead of 26.18.0) and
