@@ -116,6 +116,35 @@ test("a database that can never be reached ends in a plain message with the log 
   assert.equal(calls.helper, 6, "two rounds of three attempts");
 });
 
+test("a timeout names the unresponsive server, not free memory (item 130)", async () => {
+  const { runtime } = makeRuntime({
+    helper: () => ({ code: dbinit.RETRYABLE_EXIT, line: "retryable: connection timed out" }),
+    dbTuning: { attemptsPerRound: 2, freshRounds: 0 },
+  });
+  await assert.rejects(runtime.ensureDatabase(), error => {
+    assert.match(error.message, /did not answer in time/);
+    assert.ok(!/short of free memory/.test(error.message), "no unconditional memory claim");
+    assert.ok(error.message.includes(runtime.logPath("database")));
+    assert.ok(!/password|postgresql:\/\//i.test(error.message), "no raw driver text or URL");
+    return true;
+  });
+});
+
+test("failure causes map helper labels to fixed plain phrases, never raw text", () => {
+  assert.match(dbinit.failureCause("retryable: connection timed out"), /did not answer in time/);
+  assert.match(dbinit.failureCause("retryable: connection refused"), /could not be reached/);
+  assert.match(dbinit.failureCause(WOULDBLOCK), /too busy/);
+  assert.match(dbinit.failureCause("retryable: server busy (SQLSTATE 53300)"), /already fully busy/);
+  assert.match(dbinit.failureCause("failed: database refused (SQLSTATE 28P01)"), /could not be reached/);
+  assert.match(dbinit.failureCause(""), /could not be reached or created/);
+  for (const label of ["retryable: connection timed out", WOULDBLOCK, "failed: database refused (SQLSTATE 28P01)", ""]) {
+    const message = dbinit.plainFailureMessage("C:\\logs\\database.log", label);
+    assert.ok(!/short of free memory/.test(message), label);
+    assert.match(message, /could not prepare its local database/);
+    assert.match(message, /start MyTutorOS again/);
+  }
+});
+
 test("a non-retryable failure is tried once more as a fresh round, then reported plainly", async () => {
   const { runtime, calls } = makeRuntime({
     helper: () => ({ code: 1, line: "failed: database refused (SQLSTATE 28P01)" }),

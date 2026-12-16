@@ -854,7 +854,7 @@ class MonolithRuntime {
       if (status.code === 0 && (this.postgresLogIsRecovering() || dbinit.isRecoveryMessage(outcome.reason))) {
         throw this.recoveringError();
       }
-      throw new RuntimeFailure(dbinit.plainFailureMessage(this.logPath("database")));
+      throw new RuntimeFailure(dbinit.plainFailureMessage(this.logPath("database"), outcome.reason));
     }
   }
 
