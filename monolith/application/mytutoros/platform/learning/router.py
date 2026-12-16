@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from mytutoros.platform.dependencies import get_actor, get_session
 
 from . import activity, service
+from . import today as today_service
 from .schemas import AttemptInput, EnrollInput, NoteInput, ProgressInput, UpgradeInput
 
 router = APIRouter(tags=["learning"])
@@ -13,6 +14,11 @@ router = APIRouter(tags=["learning"])
 @router.get("/me/streak")
 def streak(actor=Depends(get_actor), session=Depends(get_session)):
     return activity.streak(session, actor)
+
+
+@router.get("/me/today")
+def me_today(actor=Depends(get_actor), session=Depends(get_session)):
+    return today_service.today(session, actor)
 
 
 @router.get("/recommendations")
