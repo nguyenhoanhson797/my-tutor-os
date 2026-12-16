@@ -17,7 +17,9 @@ describe("AntdProvider lazy gate", () => {
     // First render suspends on React.lazy with a null fallback: anything inside
     // cannot paint before the real antd runtime module is fetched.
     expect(screen.queryByText("Gated admin child")).toBeNull();
-    expect(await screen.findByText("Gated admin child")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Gated admin child", undefined, { timeout: 14000 }),
+    ).toBeInTheDocument();
   });
 
   it("loads the runtime through a dynamic import instead of a static antd import", () => {

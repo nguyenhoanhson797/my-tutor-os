@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import dayjs,{ type Dayjs } from "dayjs";
 import { CalendarDays, Plus, Target } from "lucide-react";
 import { Button, Calendar, Card, Input, Modal, Select, Skeleton, Tag } from "@/shared/ui/antd";
 import {
@@ -43,14 +42,25 @@ import type {
 
 const quiet = buttonClass({ variant: "secondary", size: "md" });
 
-function dayKey(date: Dayjs): string {
-  return date.format("YYYY-MM-DD");
+function dayKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function dateFromKey(key: string): Date {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year || 1970, (month || 1) - 1, day || 1);
 }
 
 /** Every day from today to the goal date, at the learner's chosen daily capacity. */
 function availabilityFor(goal: GoalView, minutes: number) {
-  const today = dayKey(dayjs());
-  const span = Math.min(Math.max(dayjs(goal.target_date).diff(dayjs(today), "day") + 1, 1), 90);
+  const today = dayKey(new Date());
+  const target = dateFromKey(goal.target_date);
+  const start = dateFromKey(today);
+  const diff = Math.round((target.getTime() - start.getTime()) / 86_400_000);
+  const span = Math.min(Math.max(diff + 1, 1), 90);
   return Array.from({ length: span }, (_, index) => ({
     date: addDays(today, index),
     minutes,
@@ -61,7 +71,7 @@ function emptyGoalForm() {
   return {
     title: "",
     enrollmentId: "",
-    targetDate: dayjs().add(14, "day").format("YYYY-MM-DD"),
+    targetDate: addDays(dayKey(new Date()), 14),
     priority: 1,
   };
 }
@@ -152,7 +162,7 @@ export function PlannerPage() {
   );
   const anchor = useMemo(() => {
     const first = data.flatMap(plan => plan.schedule.items).find(item => item.date);
-    return first ? dayjs(first.date) : dayjs();
+    return first ? dateFromKey(first.date) : new Date();
   }, [data]);
 
   const counts = useMemo(() => {

@@ -37,7 +37,6 @@ export interface InputProps
   status?: "error" | "warning" | "success";
   variant?: "outlined" | "borderless" | "filled" | "underlined";
   bordered?: boolean;
-  [key: string]: unknown;
 }
 
 function clearEvent(onChange: InputProps["onChange"]) {
@@ -179,7 +178,6 @@ export interface TextAreaProps
   showCount?: boolean | { formatter?: (info: { count: number; maxLength?: number }) => ReactNode };
   allowClear?: boolean;
   variant?: string;
-  [key: string]: unknown;
 }
 
 export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea(
@@ -328,7 +326,6 @@ export interface InputNumberProps
   addonAfter?: ReactNode;
   controls?: boolean;
   changeOnWheel?: boolean;
-  [key: string]: unknown;
 }
 
 function toNumberOrNull(value: number | string | null | undefined): number | null {

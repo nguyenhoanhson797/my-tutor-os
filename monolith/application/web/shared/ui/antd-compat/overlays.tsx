@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -32,7 +33,6 @@ interface ConfirmConfig {
   centered?: boolean;
   width?: number | string;
   className?: string;
-  [key: string]: unknown;
 }
 
 interface NoticeApi {
@@ -241,18 +241,17 @@ function createAppApi(registerNode: (node: HTMLElement) => void, t: (key: string
 
 function useAppApi() {
   const { t } = useTranslation();
-  const nodes = useRef<HTMLElement[]>([]);
-  const registerNode = (node: HTMLElement) => {
-    nodes.current.push(node);
-  };
+  const [nodes] = useState<HTMLElement[]>(() => []);
+  const registerNode = useCallback((node: HTMLElement) => {
+    nodes.push(node);
+  }, [nodes]);
   useEffect(() => {
-    const owned = nodes.current;
     return () => {
-      for (const node of owned) node.remove();
-      owned.length = 0;
+      for (const node of nodes) node.remove();
+      nodes.length = 0;
     };
-  }, []);
-  return useMemo(() => createAppApi(registerNode, t), [t]);
+  }, [nodes]);
+  return useMemo(() => createAppApi(registerNode, t), [registerNode, t]);
 }
 
 function AppRoot({ children }: { children?: ReactNode }) {
@@ -267,7 +266,6 @@ export interface ConfigProviderProps {
   componentSize?: string;
   direction?: string;
   children?: ReactNode;
-  [key: string]: unknown;
 }
 
 export function ConfigProvider({ children }: ConfigProviderProps) {
@@ -289,7 +287,6 @@ export interface PopconfirmProps {
   className?: string;
   style?: CSSProperties;
   placement?: string;
-  [key: string]: unknown;
 }
 
 export function Popconfirm({

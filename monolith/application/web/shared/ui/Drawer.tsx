@@ -40,8 +40,15 @@ export function Drawer({
   useEffect(() => {
     const node = dialog.current;
     if (!node) return;
-    if (open && !node.open) node.showModal();
-    if (!open && node.open) node.close();
+    if (open && !node.open) {
+      // jsdom has no modal dialog methods; keep the open attribute in sync so tests can render.
+      if (typeof node.showModal === "function") node.showModal();
+      else node.setAttribute("open", "");
+    }
+    if (!open && node.open) {
+      if (typeof node.close === "function") node.close();
+      else node.removeAttribute("open");
+    }
   }, [open]);
 
   useEffect(() => {

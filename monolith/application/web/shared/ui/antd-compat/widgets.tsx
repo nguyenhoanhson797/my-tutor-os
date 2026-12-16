@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useId,
   useRef,
   useState,
@@ -10,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 
-import dayjs, { type Dayjs } from "dayjs";
 import { useTranslation } from "react-i18next";
 import { cn } from "../styles";
 
@@ -20,7 +18,6 @@ export interface TabItem {
   children?: ReactNode;
   disabled?: boolean;
   icon?: ReactNode;
-  [key: string]: unknown;
 }
 
 export interface TabsProps {
@@ -34,7 +31,6 @@ export interface TabsProps {
   tabBarExtraContent?: ReactNode;
   size?: "small" | "middle" | "large";
   type?: "line" | "card" | "editable-card";
-  [key: string]: unknown;
 }
 
 export function Tabs({
@@ -56,6 +52,12 @@ export function Tabs({
     : fallbackKey;
   const current = activeKey ?? uncontrolledCurrent;
   const destroy = destroyOnHidden || destroyInactiveTabPane;
+  // Like antd, an inactive pane mounts only after it has been visited; once
+  // visited it stays mounted (hidden) unless destroyOnHidden is set.
+  const [visited, setVisited] = useState<Set<string>>(() => new Set([current]));
+  if (!visited.has(current)) {
+    setVisited(new Set(visited).add(current));
+  }
 
   function select(item: TabItem) {
     if (item.disabled) return;
@@ -122,7 +124,7 @@ export function Tabs({
       </div>
       {items.map((item) => {
         const selected = item.key === current;
-        if (!selected && destroy) return null;
+        if (!selected && (destroy || !visited.has(item.key))) return null;
         const tabId = `${prefix}-tab-${item.key}`;
         const panelId = `${prefix}-panel-${item.key}`;
         return (
@@ -156,7 +158,6 @@ export interface RateProps {
   "aria-hidden"?: boolean | "true" | "false";
   tabIndex?: number;
   autoFocus?: boolean;
-  [key: string]: unknown;
 }
 
 export function Rate({
@@ -261,7 +262,6 @@ export interface SegmentedProps {
   style?: CSSProperties;
   "aria-label"?: string;
   size?: "small" | "middle" | "large";
-  [key: string]: unknown;
 }
 
 export function Segmented({
@@ -338,7 +338,6 @@ export function Segmented({
               aria-label={typeof option.label === "string" ? undefined : option.title}
               disabled={option.disabled}
               tabIndex={selected || (!normalized.some((o) => o.value === current) && index === 0) ? 0 : -1}
-              title={option.title}
               data-segmented-index={index}
               className={cn(
                 "ant-segmented-item inline-flex items-center justify-center gap-1 rounded-control px-2 py-1 text-sm",
@@ -366,19 +365,26 @@ interface CalendarCellInfo {
   originNode: ReactNode;
 }
 
+function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function addCalendarDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
 export interface CalendarProps {
-  value?: Dayjs;
-  defaultValue?: Dayjs;
-  defaultValueDate?: Dayjs;
+  value?: Date;
+  defaultValue?: Date;
+  defaultValueDate?: Date;
   fullscreen?: boolean;
-  cellRender?: (date: Dayjs, info: CalendarCellInfo) => ReactNode;
-  onSelect?: (date: Dayjs, info: { source: string }) => void;
-  onPanelChange?: (date: Dayjs) => void;
+  cellRender?: (date: Date, info: CalendarCellInfo) => ReactNode;
+  onSelect?: (date: Date, info: { source: string }) => void;
+  onPanelChange?: (date: Date) => void;
   mode?: string;
   className?: string;
   style?: CSSProperties;
-  headerRender?: (config: { value: Dayjs; onChange: (date: Dayjs) => void }) => ReactNode;
-  [key: string]: unknown;
+  headerRender?: (config: { value: Date; onChange: (date: Date) => void }) => ReactNode;
 }
 
 export function Calendar({
@@ -393,21 +399,16 @@ export function Calendar({
   headerRender,
 }: CalendarProps) {
   const { t } = useTranslation();
-  const initial = (value ?? defaultValue ?? dayjs()).startOf("month");
+  const initial = startOfMonth(value ?? defaultValue ?? new Date());
   const [viewMonth, setViewMonth] = useState(initial);
-
-  useEffect(() => {
-    if (value) setViewMonth(value.startOf("month"));
-  }, [value]);
-
-  const shown = viewMonth.startOf("month");
-  function change(next: Dayjs) {
-    setViewMonth(next.startOf("month"));
+  const shown = startOfMonth(value ?? viewMonth);
+  function change(next: Date) {
+    if (!value) setViewMonth(startOfMonth(next));
     onPanelChange?.(next);
   }
-  const start = shown.startOf("month").startOf("week");
-  const days = Array.from({ length: 42 }, (_, index) => start.add(index, "day"));
-  const weekdays = Array.from({ length: 7 }, (_, index) => start.add(index, "day"));
+  const start = addCalendarDays(shown, -shown.getDay());
+  const days = Array.from({ length: 42 }, (_, index) => addCalendarDays(start, index));
+  const weekdays = days.slice(0, 7);
   const header = headerRender ? (
     headerRender({ value: shown, onChange: change })
   ) : (
@@ -416,16 +417,18 @@ export function Calendar({
         type="button"
         aria-label={t("Previous month")}
         className="rounded-control px-2 py-1 text-sm text-muted-foreground hover:bg-muted"
-        onClick={() => change(shown.subtract(1, "month"))}
+        onClick={() => change(new Date(shown.getFullYear(), shown.getMonth() - 1, 1))}
       >
         ‹
       </button>
-      <span className="text-sm font-strong text-foreground">{shown.format("MMMM YYYY")}</span>
+      <span className="text-sm font-strong text-foreground">
+        {shown.toLocaleDateString("en", { month: "long", year: "numeric" })}
+      </span>
       <button
         type="button"
         aria-label={t("Next month")}
         className="rounded-control px-2 py-1 text-sm text-muted-foreground hover:bg-muted"
-        onClick={() => change(shown.add(1, "month"))}
+        onClick={() => change(new Date(shown.getFullYear(), shown.getMonth() + 1, 1))}
       >
         ›
       </button>
@@ -439,11 +442,11 @@ export function Calendar({
           <tr>
             {weekdays.map((date) => (
               <th
-                key={date.format("ddd")}
+                key={date.getTime()}
                 scope="col"
                 className="py-1 text-size-micro font-label text-muted-foreground"
               >
-                {date.format("dd")}
+                {date.toLocaleDateString("en", { weekday: "short" }).slice(0, 2)}
               </th>
             ))}
           </tr>
@@ -455,17 +458,17 @@ export function Calendar({
                 const originNode = (
                   <div className="ant-picker-cell-inner px-1 py-0.5">
                     <span className="block text-size-micro text-muted-foreground">
-                      {date.date() === 1 || date.day() === 0 || week === 0 ? date.format("D") : date.date()}
+                      {date.getDate()}
                     </span>
                   </div>
                 );
                 const rendered = cellRender
                   ? cellRender(date, { type: "date", originNode })
                   : originNode;
-                const outside = date.month() !== shown.month();
+                const outside = date.getMonth() !== shown.getMonth();
                 return (
                   <td
-                    key={date.format("YYYY-MM-DD")}
+                    key={date.getTime()}
                     className={cn(
                       "ant-picker-cell h-10 align-top",
                       outside && "ant-picker-cell-outside opacity-40",

@@ -28,7 +28,6 @@ export interface SpaceProps extends HTMLAttributes<HTMLDivElement> {
   align?: "start" | "end" | "center" | "baseline";
   wrap?: boolean;
   split?: ReactNode;
-  [key: string]: unknown;
 }
 
 export function Space({
@@ -89,7 +88,6 @@ export interface EmptyProps extends HTMLAttributes<HTMLDivElement> {
   image?: ReactNode;
   imageStyle?: CSSProperties;
   description?: ReactNode;
-  [key: string]: unknown;
 }
 
 function EmptyBase({
@@ -135,7 +133,6 @@ export interface SkeletonProps extends Omit<HTMLAttributes<HTMLDivElement>, "tit
   avatar?: boolean | { size?: number | string; shape?: "circle" | "square" };
   round?: boolean;
   children?: ReactNode;
-  [key: string]: unknown;
 }
 
 export function Skeleton({
@@ -196,7 +193,6 @@ export interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, "title">
   bodyStyle?: CSSProperties;
   headStyle?: CSSProperties;
   cover?: ReactNode;
-  [key: string]: unknown;
 }
 
 export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
@@ -271,7 +267,6 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
   alt?: string;
   draggable?: boolean;
   crossOrigin?: "" | "anonymous" | "use-credentials";
-  [key: string]: unknown;
 }
 
 export function Avatar({
@@ -327,7 +322,6 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   size?: "default" | "small";
   offset?: [number, number];
   title?: string;
-  [key: string]: unknown;
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -403,7 +397,7 @@ export interface TooltipProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
-  [key: string]: unknown;
+  className?: string;
 }
 
 export function Tooltip({
@@ -415,7 +409,7 @@ export function Tooltip({
   open: _open,
   defaultOpen: _defaultOpen,
   onOpenChange: _onOpenChange,
-  ...rest
+  className,
 }: TooltipProps) {
   if (!isValidElement(children)) return <>{children}</>;
   const text =
@@ -437,7 +431,7 @@ export function Tooltip({
     <KitTooltip
       label={text}
       side={side}
-      {...(rest.className ? { className: String(rest.className) } : {})}
+      {...(className ? { className: String(className) } : {})}
     >
       {cloneElement(children as ReactElement<{ "aria-describedby"?: string }>)}
     </KitTooltip>
@@ -462,7 +456,6 @@ export interface DrawerProps extends Omit<HTMLAttributes<HTMLDivElement>, "title
   extra?: ReactNode;
   className?: string;
   children?: ReactNode;
-  [key: string]: unknown;
 }
 
 export function Drawer({

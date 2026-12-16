@@ -56,7 +56,6 @@ export interface SenderProps {
   onBlur?: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onKeyDownCapture?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
-  [key: string]: unknown;
 }
 
 export const Sender = forwardRef<SenderRef, SenderProps>(function Sender(
@@ -123,7 +122,6 @@ export const Sender = forwardRef<SenderRef, SenderProps>(function Sender(
     <button
       type="button"
       aria-label={t("Send")}
-      title={t("Send")}
       disabled={disabled || loading || !current.trim()}
       className="ant-sender-actions-btn inline-flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"
       onClick={submit}
@@ -184,7 +182,6 @@ export interface BubbleRoleConfig {
   classNames?: { content?: string; [key: string]: string | undefined };
   className?: string;
   avatar?: ReactNode;
-  [key: string]: unknown;
 }
 
 export interface BubbleItem {
@@ -195,7 +192,6 @@ export interface BubbleItem {
   variant?: "filled" | "outlined" | "borderless";
   className?: string;
   classNames?: { content?: string; [key: string]: string | undefined };
-  [key: string]: unknown;
 }
 
 export interface BubbleListProps {
@@ -203,7 +199,6 @@ export interface BubbleListProps {
   role?: Record<string, BubbleRoleConfig>;
   className?: string;
   style?: CSSProperties;
-  [key: string]: unknown;
 }
 
 function BubbleList({ items = [], role = {}, className, style }: BubbleListProps) {

@@ -37,7 +37,6 @@ export interface ModalProps {
   zIndex?: number;
   centered?: boolean;
   children?: ReactNode;
-  [key: string]: unknown;
 }
 
 function dialogSize(width: ModalProps["width"]): "sm" | "md" | "lg" | "xl" {

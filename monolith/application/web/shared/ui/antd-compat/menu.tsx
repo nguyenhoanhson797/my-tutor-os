@@ -25,7 +25,6 @@ export interface MenuItem {
   danger?: boolean;
   className?: string;
   onClick?: () => void;
-  [key: string]: unknown;
 }
 
 export interface MenuClickInfo {
@@ -42,7 +41,6 @@ export interface MenuProps {
   triggerSubMenuAction?: "hover" | "click";
   selectable?: boolean;
   selectedKeys?: string[];
-  [key: string]: unknown;
 }
 
 export interface DropdownProps {
@@ -57,7 +55,6 @@ export interface DropdownProps {
   dropdownRender?: (menu: ReactNode) => ReactNode;
   getPopupContainer?: (trigger: HTMLElement | null) => HTMLElement;
   className?: string;
-  [key: string]: unknown;
 }
 
 const MENU_ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"])';
@@ -75,7 +72,7 @@ function enabledItems(root: HTMLElement | null): HTMLElement[] {
 function submenuItems(trigger: HTMLElement): HTMLElement[] {
   const host = trigger.parentElement;
   const nested = host?.querySelector<HTMLElement>(':scope > div > ul[role="menu"]');
-  return enabledItems(nested);
+  return enabledItems(nested ?? null);
 }
 
 function callMenuKeyDown(menu: MenuProps, event: KeyboardEvent<HTMLElement>) {

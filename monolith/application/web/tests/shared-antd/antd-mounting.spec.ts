@@ -82,7 +82,8 @@ describe("antd mounting", () => {
     // The generated antd theme file stays type-only so importing tokens never pulls antd.
     const generated = readFileSync(allowedFiles.values().next().value!, "utf8");
     expect(generated).toMatch(/import type \{ ThemeConfig \} from "antd";/);
-    expect(generated).not.toMatch(REAL_ANTD_RUNTIME);
+    const generatedRuntime = generated.replace(/import\s+type\s+[^;]+;/g, "");
+    expect(generatedRuntime).not.toMatch(REAL_ANTD_RUNTIME);
   });
 
   it("keeps the compat bridge antd-free", () => {

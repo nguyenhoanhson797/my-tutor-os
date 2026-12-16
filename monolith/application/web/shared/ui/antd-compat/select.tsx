@@ -11,22 +11,20 @@ export interface SelectOptionItem<ValueType = unknown> {
   label: ReactNode;
   disabled?: boolean;
   title?: string;
-  [key: string]: unknown;
 }
 
 export interface SelectOptionGroup<ValueType = unknown> {
   label: ReactNode;
   options: SelectOptionItem<ValueType>[];
-  [key: string]: unknown;
 }
 
 export type SelectOptionEntry<ValueType = unknown> =
   | SelectOptionItem<ValueType>
   | SelectOptionGroup<ValueType>;
 
-export interface SelectProps<ValueType = unknown> {
-  options?: SelectOptionEntry<ValueType>[];
-  value?: ValueType | undefined;
+export interface SelectProps<ValueType = string> {
+  options?: SelectOptionEntry<unknown>[];
+  value?: ValueType | null;
   defaultValue?: ValueType;
   onChange?: (
     value: ValueType,
@@ -48,7 +46,7 @@ export interface SelectProps<ValueType = unknown> {
   filterOption?: boolean | ((input: string, option?: SelectOptionItem<ValueType>) => boolean);
   optionFilterProp?: string;
   mode?: "multiple" | "tags";
-  aria-label?: string;
+  "aria-label"?: string;
   id?: string;
   name?: string;
   className?: string;
@@ -62,15 +60,14 @@ export interface SelectProps<ValueType = unknown> {
   status?: string;
   variant?: string;
   children?: ReactNode;
-  [key: string]: unknown;
 }
 
 function isGroup<ValueType>(entry: SelectOptionEntry<ValueType>): entry is SelectOptionGroup<ValueType> {
   return Array.isArray((entry as SelectOptionGroup<ValueType>).options);
 }
 
-function flatten<ValueType>(options: SelectOptionEntry<ValueType>[]): SelectOptionItem<ValueType>[] {
-  const result: SelectOptionItem<ValueType>[] = [];
+function flatten(options: SelectOptionEntry<unknown>[]): SelectOptionItem<unknown>[] {
+  const result: SelectOptionItem<unknown>[] = [];
   for (const entry of options) {
     if (isGroup(entry)) result.push(...entry.options);
     else result.push(entry);
@@ -148,7 +145,7 @@ export function Select<ValueType = string>({
   const flat = useMemo(() => flatten(options), [options]);
   const selectedOptions = selectedValues
     .map(selected => flat.find(option => sameValue(option.value, selected)))
-    .filter((option): option is SelectOptionItem<ValueType> => Boolean(option));
+    .filter((option): option is SelectOptionItem<unknown> => Boolean(option));
 
   function setOpen(next: boolean) {
     if (disabled) return;
@@ -156,29 +153,33 @@ export function Select<ValueType = string>({
     onOpenChange?.(next);
   }
 
-  function optionsFor(values: unknown[]): SelectOptionItem<ValueType>[] {
+  function optionsFor(values: unknown[]): SelectOptionItem<unknown>[] {
     return values
       .map(selected => flat.find(option => sameValue(option.value, selected)))
-      .filter((option): option is SelectOptionItem<ValueType> => Boolean(option));
+      .filter((option): option is SelectOptionItem<unknown> => Boolean(option));
   }
 
-  function choose(option: SelectOptionItem<ValueType>) {
+  function choose(option: SelectOptionItem<unknown>) {
     if (option.disabled) return;
+    const typedOption = option as SelectOptionItem<ValueType>;
     if (multiple) {
       const already = selectedValues.some(selected => sameValue(selected, option.value));
       const next = already
         ? selectedValues.filter(selected => !sameValue(selected, option.value))
         : [...selectedValues, option.value];
       if (value === undefined) setUncontrolledValue(next as unknown as ValueType);
-      if (already) onDeselect?.(option.value, option);
-      else onSelect?.(option.value, option);
-      onChange?.(next as unknown as ValueType, optionsFor(next));
+      if (already) onDeselect?.(option.value as ValueType, typedOption);
+      else onSelect?.(option.value as ValueType, typedOption);
+      onChange?.(
+        next as unknown as ValueType,
+        optionsFor(next) as SelectOptionItem<ValueType>[],
+      );
       setSearch("");
       return;
     }
-    if (value === undefined) setUncontrolledValue(option.value);
-    onChange?.(option.value, option);
-    onSelect?.(option.value, option);
+    if (value === undefined) setUncontrolledValue(option.value as ValueType);
+    onChange?.(option.value as ValueType, typedOption);
+    onSelect?.(option.value as ValueType, typedOption);
     setSearch("");
     setOpen(false);
     inputRef.current?.focus();
@@ -187,14 +188,17 @@ export function Select<ValueType = string>({
   const visibleOptions = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query || filterOption === false) return options;
-    const predicate =
+    const predicate: (input: string, option?: SelectOptionItem<unknown>) => boolean =
       typeof filterOption === "function"
-        ? filterOption
-        : (input: string, option?: SelectOptionItem<ValueType>) => {
-            const key = optionFilterProp && option ? option[optionFilterProp] : option?.label;
+        ? (input, option) => filterOption(input, option as SelectOptionItem<ValueType>)
+        : (input: string, option?: SelectOptionItem<unknown>) => {
+            const key =
+              optionFilterProp && option
+                ? (option as unknown as Record<string, unknown>)[optionFilterProp]
+                : option?.label;
             return String(labelText(key as ReactNode, option?.title) ?? "").toLowerCase().includes(input.toLowerCase());
           };
-    const filterGroup = (entry: SelectOptionEntry<ValueType>): SelectOptionEntry<ValueType> | null => {
+    const filterGroup = (entry: SelectOptionEntry<unknown>): SelectOptionEntry<unknown> | null => {
       if (isGroup(entry)) {
         const children = entry.options.filter(option => !option.disabled && predicate(query, option));
         return children.length ? { ...entry, options: children } : null;
@@ -202,11 +206,11 @@ export function Select<ValueType = string>({
       if (entry.disabled) return null;
       return predicate(query, entry) ? entry : null;
     };
-    return options.map(filterGroup).filter((entry): entry is SelectOptionEntry<ValueType> => Boolean(entry));
+    return options.map(filterGroup).filter((entry): entry is SelectOptionEntry<unknown> => Boolean(entry));
   }, [options, search, filterOption, optionFilterProp]);
 
   const optionIds = useMemo(() => {
-    const ids = new Map<SelectOptionItem<ValueType>, string>();
+    const ids = new Map<SelectOptionItem<unknown>, string>();
     flatten(visibleOptions).forEach((option, index) => {
       ids.set(option, `${listId}-option-${index}`);
     });
@@ -412,7 +416,7 @@ export function Select<ValueType = string>({
   );
 }
 
-function OptionRow<ValueType>({
+function OptionRow({
   option,
   selected,
   multiple,
@@ -420,12 +424,12 @@ function OptionRow<ValueType>({
   id,
   onChoose,
 }: {
-  option: SelectOptionItem<ValueType>;
+  option: SelectOptionItem<unknown>;
   selected: boolean;
   multiple: boolean;
   active: boolean;
   id: string;
-  onChoose: (option: SelectOptionItem<ValueType>) => void;
+  onChoose: (option: SelectOptionItem<unknown>) => void;
 }) {
   const title = labelText(option.label, option.title);
   return (
@@ -434,7 +438,6 @@ function OptionRow<ValueType>({
       role="option"
       aria-selected={selected}
       aria-disabled={option.disabled ? "true" : undefined}
-      title={title}
       className={cn(
         "ant-select-item-option flex cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-1.5 text-sm hover:bg-muted",
         selected && "ant-select-item-option-selected bg-muted font-strong",
@@ -444,7 +447,9 @@ function OptionRow<ValueType>({
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => onChoose(option)}
     >
-      <span className="min-w-0 flex-1 truncate">{option.label}</span>
+      <span className="min-w-0 flex-1 truncate" title={title}>
+        {option.label}
+      </span>
       {selected ? <span aria-hidden="true">✓</span> : multiple ? <span aria-hidden="true" className="size-3 rounded-sm border border-border" /> : null}
     </div>
   );

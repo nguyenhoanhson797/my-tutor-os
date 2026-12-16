@@ -33,7 +33,6 @@ export interface SwitchProps
   checkedChildren?: ReactNode;
   unCheckedChildren?: ReactNode;
   value?: boolean;
-  [key: string]: unknown;
 }
 
 export function Switch({
@@ -92,7 +91,6 @@ export interface CheckboxProps
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
   children?: ReactNode;
   value?: string | number;
-  [key: string]: unknown;
 }
 
 const CheckboxBase = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
@@ -137,14 +135,13 @@ const CheckboxBase = forwardRef<HTMLInputElement, CheckboxProps>(function Checkb
   );
 });
 
-export interface CheckboxGroupProps extends HTMLAttributes<HTMLDivElement> {
+export interface CheckboxGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, "defaultValue" | "onChange"> {
   value?: (string | number)[];
   defaultValue?: (string | number)[];
   onChange?: (values: (string | number)[]) => void;
   options?: { label: ReactNode; value: string | number; disabled?: boolean }[];
   name?: string;
   disabled?: boolean;
-  [key: string]: unknown;
 }
 
 function CheckboxGroup({
@@ -195,11 +192,10 @@ export interface RadioProps
   onChange?: (event: { target: { value: unknown; checked: boolean } }) => void;
   children?: ReactNode;
   value?: string | number | boolean;
-  [key: string]: unknown;
 }
 
 interface RadioGroupContextValue {
-  value?: string | number | boolean;
+  value?: string | number | boolean | null;
   name?: string;
   disabled?: boolean;
   onChange?: (event: { target: { value: unknown; checked: boolean } }) => void;
@@ -253,9 +249,9 @@ const RadioBase = forwardRef<HTMLInputElement, RadioProps>(function Radio(
   );
 });
 
-export interface RadioGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
-  value?: string | number | boolean;
-  defaultValue?: string | number | boolean;
+export interface RadioGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange" | "defaultValue"> {
+  value?: string | number | boolean | null;
+  defaultValue?: string | number | boolean | null;
   onChange?: (event: { target: { value: unknown; checked: boolean } }) => void;
   options?: (string | number | { label: ReactNode; value: string | number | boolean; disabled?: boolean })[];
   name?: string;
@@ -263,7 +259,6 @@ export interface RadioGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, "o
   buttonStyle?: string;
   optionType?: string;
   size?: string;
-  [key: string]: unknown;
 }
 
 function RadioGroup({
@@ -278,7 +273,7 @@ function RadioGroup({
   ...rest
 }: RadioGroupProps) {
   const generated = useId();
-  const [uncontrolled, setUncontrolled] = useState<string | number | boolean | undefined>(defaultValue);
+  const [uncontrolled, setUncontrolled] = useState<string | number | boolean | null | undefined>(defaultValue);
   const current = value !== undefined ? value : uncontrolled;
   const groupName = name ?? generated;
   return (
@@ -323,10 +318,10 @@ function RadioGroup({
 export const Radio = Object.assign(RadioBase, { Group: RadioGroup });
 export interface FormProps extends Omit<ComponentProps<"form">, "onSubmit"> {
   layout?: "horizontal" | "vertical" | "inline";
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   onFinish?: (values?: Record<string, unknown>) => void;
   onFinishFailed?: (info: unknown) => void;
   initialValues?: Record<string, unknown>;
-  [key: string]: unknown;
 }
 
 function FormBase({ layout: _layout, onFinish, onFinishFailed: _onFinishFailed, initialValues: _initialValues, className, onSubmit, children, ...rest }: FormProps) {
@@ -354,7 +349,6 @@ export interface FormItemProps extends Omit<HTMLAttributes<HTMLDivElement>, "tit
   validateStatus?: string;
   name?: string | (string | number)[];
   rules?: unknown[];
-  [key: string]: unknown;
 }
 
 function FormItem({
@@ -395,5 +389,4 @@ export type FormInstance = {
   setFieldsValue?: (values: Record<string, unknown>) => void;
   resetFields?: () => void;
   validateFields?: () => Promise<Record<string, unknown>>;
-  [key: string]: unknown;
 };

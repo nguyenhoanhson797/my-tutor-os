@@ -20,10 +20,10 @@ export interface ButtonProps {
   htmlType?: "button" | "submit" | "reset";
   disabled?: boolean;
   onClick?: (event: ReactMouseEvent<HTMLElement>) => void;
+  onMouseDown?: (event: ReactMouseEvent<HTMLElement>) => void;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
-  [key: string]: unknown;
 }
 
 /**

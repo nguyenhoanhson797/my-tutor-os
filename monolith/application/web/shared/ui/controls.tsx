@@ -11,7 +11,6 @@ export interface SearchFieldProps
   onChange?: (value: string) => void;
   onSearch?: (value: string) => void;
   label: string;
-  [key: string]: unknown;
 }
 
 /** Search input with the shell's search styling. */
