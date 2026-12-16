@@ -199,7 +199,7 @@ def add_provider_model(
     return provider_profiles.add_model(session, actor, _profile_id(profile_id), body.model_dump())
 
 
-@router.patch("/agent/providers/{profile_id}/models/{model_id}")
+@router.patch("/agent/providers/{profile_id}/models/{model_id:path}")
 def update_provider_model(
     profile_id: str,
     model_id: str,
@@ -220,7 +220,7 @@ def update_provider_model(
     )
 
 
-@router.delete("/agent/providers/{profile_id}/models/{model_id}", status_code=204)
+@router.delete("/agent/providers/{profile_id}/models/{model_id:path}", status_code=204)
 def delete_provider_model(
     profile_id: str,
     model_id: str,

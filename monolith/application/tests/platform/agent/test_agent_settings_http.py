@@ -1101,6 +1101,46 @@ def test_provider_kinds_per_model_routes_and_in_use_conflicts(pg_factory, tmp_pa
     )
 
 
+def test_per_model_routes_accept_wire_names_containing_slashes(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path, agent_settings=True)
+    provider_id = _provider(client, headers)
+    wire = "openai/gpt-4.1"
+    added = client.post(
+        f"/api/v1/agent/providers/{provider_id}/models",
+        json={"model_id": wire},
+        headers=headers,
+    )
+    assert added.status_code == 201, added.text
+    patched = client.patch(
+        f"/api/v1/agent/providers/{provider_id}/models/{wire}",
+        json={"display_name": "Routed", "hidden": True},
+        headers=headers,
+    )
+    assert patched.status_code == 200, patched.text
+    entry = next(m for m in patched.json()["models"] if m["model_id"] == wire)
+    assert entry["display_name"] == "Routed" and entry["hidden"] is True
+    assert (
+        client.patch(
+            f"/api/v1/agent/providers/{provider_id}/models/{wire}",
+            json={"display_name": "Again"},
+            headers=headers,
+        ).json()["models"][-1]["display_name"]
+        == "Again"
+    )
+    assert (
+        client.delete(
+            f"/api/v1/agent/providers/{provider_id}/models/{wire}", headers=headers
+        ).status_code
+        == 204
+    )
+    assert wire not in [
+        m["model_id"]
+        for m in client.get("/api/v1/agent/providers", headers=headers).json()["providers"][0][
+            "models"
+        ]
+    ]
+
+
 # -- Live test routes (transport mocked at the probe seam) -------------------------------
 
 
