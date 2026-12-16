@@ -81,14 +81,18 @@ def _profile_id(raw: str) -> UUID:
         raise PlatformError("not_found", "Not found") from None
 
 
-def _require_agent_settings_enabled(request: Request) -> None:
-    """The slice-B per-model/provider-kinds routes dark until the flag flips."""
+def _agent_settings_enabled(request: Request) -> bool:
     settings = getattr(request.app.state, "settings", None)
     if settings is None:
         from mytutoros.platform.config import PlatformSettings
 
         settings = PlatformSettings()
-    if not getattr(settings, "agent_agent_settings_enabled", False):
+    return bool(getattr(settings, "agent_agent_settings_enabled", False))
+
+
+def _require_agent_settings_enabled(request: Request) -> None:
+    """The slice-B per-model/provider-kinds routes dark until the flag flips."""
+    if not _agent_settings_enabled(request):
         raise PlatformError("not_found", "Not found")
 
 
@@ -154,12 +158,18 @@ def update_provider(
 @router.delete("/agent/providers/{profile_id}", status_code=204)
 def delete_provider(
     profile_id: str,
+    request: Request,
     response: Response,
     session=Depends(get_session),
     actor=Depends(require_verified_actor),
 ):
     _no_store(response)
-    provider_profiles.delete_profile(session, actor, _profile_id(profile_id))
+    provider_profiles.delete_profile(
+        session,
+        actor,
+        _profile_id(profile_id),
+        check_bindings=_agent_settings_enabled(request),
+    )
 
 
 @router.put("/agent/providers/{profile_id}/models")

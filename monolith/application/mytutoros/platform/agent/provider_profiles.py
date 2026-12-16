@@ -340,7 +340,7 @@ def update_profile(session, actor, profile_id, body, *, environ=None) -> dict:
     return profile_view(profile, _profile_models(session, profile.id))
 
 
-def delete_profile(session, actor, profile_id) -> None:
+def delete_profile(session, actor, profile_id, *, check_bindings: bool = False) -> None:
     """Delete one profile — refused while the owner's saved tutor choice uses it.
 
     The owner changes the tutor first; there is no auto-reset, per the owner's
@@ -351,23 +351,26 @@ def delete_profile(session, actor, profile_id) -> None:
     profile = _own_profile(session, actor, profile_id)
     # Item 77 slice B: a provider a binding names cannot go - the screen must rebind
     # first. The 409 names the keys; the bindings' RESTRICT foreign key is the backstop.
-    binding_keys = session.scalars(
-        select(AgentBinding.agent_key).where(
-            AgentBinding.tenant_id == actor.tenant_id,
-            AgentBinding.user_id == actor.user_id,
-            AgentBinding.provider_id == profile.id,
-        )
-    ).all()
-    if binding_keys:
-        raise PlatformError(
-            "conflict",
-            "The provider is in use by an agent binding. Rebind or remove it first.",
-            details={
-                "fields": {"profile": "in_use"},
-                "keys": sorted(set(binding_keys)),
-                "reason": "provider_in_use",
-            },
-        )
+    # Flag off leaves this route's behaviour (and old schemas without the binding
+    # table) exactly as on main.
+    if check_bindings:
+        binding_keys = session.scalars(
+            select(AgentBinding.agent_key).where(
+                AgentBinding.tenant_id == actor.tenant_id,
+                AgentBinding.user_id == actor.user_id,
+                AgentBinding.provider_id == profile.id,
+            )
+        ).all()
+        if binding_keys:
+            raise PlatformError(
+                "conflict",
+                "The provider is in use by an agent binding. Rebind or remove it first.",
+                details={
+                    "fields": {"profile": "in_use"},
+                    "keys": sorted(set(binding_keys)),
+                    "reason": "provider_in_use",
+                },
+            )
     referencing = session.scalars(
         select(AgentModelSettings).where(
             AgentModelSettings.tenant_id == actor.tenant_id,
