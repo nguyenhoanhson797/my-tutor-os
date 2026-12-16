@@ -134,6 +134,44 @@ def test_mode_config_lenient_read_degrades_to_defaults():
     assert run_models.clean_mode_config("junk", strict=False)["max_delegations"] == 4
 
 
+def test_params_merge_precedence_and_registry_overrides():
+    dropped: set[str] = set()
+    merged = run_models.merge_params(
+        provider_params={"temperature": 0.1, "top_p": 0.2},
+        model_params={"temperature": 0.2, "max_output_tokens": 500},
+        document_params={"temperature": 0.3},
+        binding_params={"temperature": 0.4, "reasoning_effort": "high"},
+        dropped=dropped,
+    )
+    assert merged == {
+        "temperature": 0.4,
+        "top_p": 0.2,
+        "max_output_tokens": 500,
+        "reasoning_effort": "high",
+    }
+    assert dropped == set()
+
+    removed: set[str] = set()
+    assert (
+        run_models.merge_params(
+            binding_params={"temperature": 0.4}, model_name="kimi-k3", dropped=removed
+        )
+        == {}
+    )
+    assert removed == {"temperature"}
+
+    bad: set[str] = set()
+    assert (
+        run_models.merge_params(
+            provider_params={"api_key": "sneak", "temperature": True},
+            model_params={"top_p": 2, "reasoning_effort": "ultra"},
+            dropped=bad,
+        )
+        == {}
+    )
+    assert bad == {"api_key", "temperature", "top_p", "reasoning_effort"}
+
+
 def test_guideline_cap_and_mode_names():
     assert run_models.clean_guideline("x" * 1400) == "x" * 1400
     with pytest.raises(PlatformError) as refused:
@@ -396,6 +434,106 @@ def test_sub_explicit_binding_wins_and_broken_one_is_omitted(planner_db):
         ("sub:broken-one", "provider_disabled")
     ]
     assert resolved.mode("chat") is not None  # the chat was never blocked
+
+
+def test_sub_document_model_and_params_resolve_through_a_provider_only_binding(planner_db):
+    session, actor, *_ = planner_db
+    profile = _profile(session, actor, models=("model-a", "gpt-4.1"))
+    row = session.scalar(
+        select(ProviderModel).where(
+            ProviderModel.profile_id == profile.id, ProviderModel.model_id == "gpt-4.1"
+        )
+    )
+    row.extra_params = {"temperature": 0.2, "top_p": 0.4}
+    session.flush()
+    _bind(session, actor, "default", profile, "model-a")
+    _bind(session, actor, "sub:fact-check", profile, "", params={"temperature": 0.7})
+    text = (
+        "---\nname: fact-check\ndescription: Checks claims.\ntools: [lesson.read]\n"
+        "model: gpt-4.1\nparams: {temperature: 0.5, top_p: 0.9}\n---\n\nCheck it.\n"
+    )
+    definition = agent_files.parse_agent_text(text, safe_tools=SAFE)
+
+    resolved = run_models.resolve_run_models(
+        session, actor, run_models.RunNeed("chat", (definition,))
+    )
+
+    sub = resolved.subs[0]
+    assert sub.source == "document"
+    assert sub.binding.model == "gpt-4.1"
+    assert sub.binding.params == {"temperature": 0.7, "top_p": 0.9}
+    assert sub.binding.dropped_params == ()
+
+
+def test_unserved_document_model_omits_the_sub_and_does_not_block_chat(planner_db):
+    session, actor, *_ = planner_db
+    profile = _profile(session, actor, models=("model-a",))
+    _bind(session, actor, "default", profile, "model-a")
+    _bind(session, actor, "sub:fact-check", profile, "")
+    text = (
+        "---\nname: fact-check\ndescription: Checks claims.\ntools: [lesson.read]\n"
+        "model: not-served\n---\n\nCheck it.\n"
+    )
+    definition = agent_files.parse_agent_text(text, safe_tools=SAFE)
+
+    resolved = run_models.resolve_run_models(
+        session, actor, run_models.RunNeed("chat", (definition,))
+    )
+
+    assert resolved.subs == ()
+    assert [(item.key, item.reason, item.source) for item in resolved.unavailable_subs] == [
+        ("sub:fact-check", "model_disabled", "document")
+    ]
+    assert resolved.mode("chat") is not None
+
+
+def test_unbound_sub_with_a_wire_model_is_unavailable_until_bound(planner_db):
+    session, actor, *_ = planner_db
+    profile = _profile(session, actor)
+    _bind(session, actor, "default", profile, "model-a")
+    text = (
+        "---\nname: fact-check\ndescription: Checks claims.\ntools: [lesson.read]\n"
+        "model: model-b\n---\n\nCheck it.\n"
+    )
+    definition = agent_files.parse_agent_text(text, safe_tools=SAFE)
+    resolved = run_models.resolve_run_models(
+        session, actor, run_models.RunNeed("chat", (definition,))
+    )
+    assert resolved.subs == ()
+    assert [(item.key, item.reason) for item in resolved.unavailable_subs] == [
+        ("sub:fact-check", "model_disabled")
+    ]
+
+
+def test_provider_only_binding_with_inherited_document_uses_start_model(planner_db):
+    session, actor, *_ = planner_db
+    profile = _profile(session, actor)
+    _bind(session, actor, "main:chat", profile, "model-b")
+    _bind(session, actor, "sub:fact-check", profile, "")
+
+    resolved = run_models.resolve_run_models(
+        session, actor, run_models.RunNeed("chat", (_definition(),))
+    )
+    sub = resolved.subs[0]
+    assert sub.binding.model == "model-b"
+    assert sub.source == "main:chat"
+
+
+def test_explicit_sub_binding_model_wins_over_the_document_model(planner_db):
+    session, actor, *_ = planner_db
+    profile = _profile(session, actor, models=("model-a", "gpt-4.1"))
+    _bind(session, actor, "default", profile, "model-a")
+    _bind(session, actor, "sub:fact-check", profile, "model-a")
+    text = (
+        "---\nname: fact-check\ndescription: Checks claims.\ntools: [lesson.read]\n"
+        "model: gpt-4.1\n---\n\nCheck it.\n"
+    )
+    definition = agent_files.parse_agent_text(text, safe_tools=SAFE)
+    resolved = run_models.resolve_run_models(
+        session, actor, run_models.RunNeed("chat", (definition,))
+    )
+    assert resolved.subs[0].source == "agent"
+    assert resolved.subs[0].binding.model == "model-a"
 
 
 def test_orphan_sub_binding_is_ignored_and_kept(planner_db):
