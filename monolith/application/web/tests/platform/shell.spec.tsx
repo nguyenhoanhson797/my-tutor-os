@@ -43,6 +43,13 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("/ui/bootstrap")) {
+        // Bootstrap carries the context half or omits it (null) exactly when
+        // the standalone read would fail, consuming one queued status.
+        const status = contextStatuses.length ? contextStatuses.shift()! : contextStatus;
+        const body = { session: currentSession, context: status === 200 ? currentContext : null };
+        return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
       if (url.includes("/ui/context")) {
         const status = contextStatuses.length ? contextStatuses.shift()! : contextStatus;
         if (status !== 200) return new Response("{}", { status });
@@ -149,8 +156,9 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     expect(hrefs).not.toContain("/companion");
   });
   it("re-reads the context once after sign-in instead of keeping the signed-out error", async () => {
-    // The shell fetched /ui/context while signed out and got a 401; signing in
-    // navigates client-side, so the shell stays mounted with that stale error.
+    // Bootstrap omitted the context as a signed-out answer; signing in
+    // navigates client-side, so the shell stays mounted and the standalone
+    // context read must recover instead of keeping that first 401.
     contextStatuses = [401, 200];
     render(<ProductAppShell><h1>Home</h1></ProductAppShell>);
     expect(await screen.findByText("Home", {}, { timeout: 5000 })).toBeInTheDocument();
@@ -159,14 +167,14 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
   });
 
   it("heals a first paint that raced the local API instead of showing Unable to connect", async () => {
-    // A cold desktop start can paint the shell before uvicorn binds its socket: the first session
+    // A cold desktop start can paint the shell before uvicorn binds its socket: the first bootstrap
     // read is a network failure. The provider retries on its own, so the card is never painted.
     const realFetch = globalThis.fetch;
     let failures = 1;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input).includes("/auth/session") && failures > 0) {
+        if (String(input).includes("/ui/bootstrap") && failures > 0) {
           failures--;
           throw new TypeError("Failed to fetch");
         }
@@ -187,7 +195,9 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
     const fetchMock = vi.mocked(globalThis.fetch);
     const paths = fetchMock.mock.calls.map(([input]) => String(input));
-    expect(paths.filter(url => url.includes("/auth/session"))).toHaveLength(1);
+    // One bootstrap answer (its context half omitted on the 503), then the
+    // standalone context read owns the failure exactly once: no retry ladder.
+    expect(paths.filter(url => url.includes("/ui/bootstrap"))).toHaveLength(1);
     expect(paths.filter(url => url.includes("/ui/context"))).toHaveLength(1);
   });
 
@@ -204,14 +214,16 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
           signal?.addEventListener("abort", () => reject(signal.reason));
         });
       }
-      if (url.includes("/auth/session")) {
+      if (url.includes("/ui/bootstrap")) {
         // A bare response wrapped in a promise, not a real Response: undici's
-        // body reader never settles under vitest's fake timers, and the
-        // session must resolve so the shell reaches its signed-in state.
+        // body reader never settles under vitest's fake timers, and bootstrap
+        // must resolve (context omitted, as a compile failure answers) so the
+        // shell reaches its signed-in state and the hanging read is the
+        // standalone context read.
         return Promise.resolve({
           ok: true,
           status: 200,
-          json: async () => currentSession,
+          json: async () => ({ session: currentSession, context: null }),
           headers: new Headers({ "Content-Type": "application/json" }),
         } as unknown as Response);
       }
@@ -242,7 +254,7 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
       expect(screen.queryByText("Home")).toBeNull();
       expect(state.replace).not.toHaveBeenCalled();
       const urls = fetchMock.mock.calls.map(([input]) => String(input));
-      expect(urls.filter(url => url.includes("/auth/session"))).toHaveLength(1);
+      expect(urls.filter(url => url.includes("/ui/bootstrap"))).toHaveLength(1);
       expect(urls.filter(url => url.includes("/ui/context"))).toHaveLength(1);
     } finally {
       vi.useRealTimers();

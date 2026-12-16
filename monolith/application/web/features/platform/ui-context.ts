@@ -36,6 +36,19 @@ export function getUiContext(): UiContextView | null {
   return context;
 }
 
+/**
+ * Store a context the bootstrap aggregate already answered (GET /ui/bootstrap),
+ * so the gate paints from it instead of sending the serial second read. The
+ * payload's own TTL governs freshness exactly as for a fetched context; a
+ * bootstrap that omits the context (signed out, or compilation failed)
+ * seeds nothing and the standalone read proceeds as before.
+ */
+export function seedUiContext(value: UiContextView) {
+  context = value;
+  fetchedAt = Date.now();
+  emit();
+}
+
 function getGeneration(): number {
   return generation;
 }

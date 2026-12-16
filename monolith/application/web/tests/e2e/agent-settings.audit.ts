@@ -123,6 +123,7 @@ async function mockAgent(
       });
     }
     if (path === "/api/v1/auth/session") return route.fulfill({ json: session() });
+    if (path === "/api/v1/ui/bootstrap") return route.fulfill({ json: { session: session(), context: uiContext() } });
     if (path === "/api/v1/ui/context") return route.fulfill({ json: uiContext() });
     if (path === "/api/settings" || path === "/api/settings/ui") {
       return route.fulfill({

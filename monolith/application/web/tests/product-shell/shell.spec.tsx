@@ -87,6 +87,7 @@ describe("ProductAppShell", () => {
     context = uiContext();
     calls = [];
     respond = url => {
+      if (url.endsWith("/ui/bootstrap")) return json({ session, context });
       if (url.endsWith("/auth/session")) return json(session);
       if (url.includes("/ui/context")) return json(context);
       return json({});
@@ -141,17 +142,18 @@ describe("ProductAppShell", () => {
 
   it("sends no data read before the session resolves on a fresh install", async () => {
     // 0.0.9 clean-machine walk: the very first data response on a fresh install
-    // was a 401. The desktop's local owner is created by the /auth/session read
+    // was a 401. The desktop's local owner is created by the session read
     // itself and the mt_session cookie rides on that response, so any request
     // sent before it answers is anonymous and refused — the shell must hold its
-    // data reads until the session resolves, then read the context once.
+    // data reads until the gate answers, and that one bootstrap read carries
+    // the context the rail paints from: no serial second read at all.
     session = { ...signed, user: { ...signed.user!, local_owner: true } };
-    let releaseSession: (() => void) | null = null;
+    let releaseBootstrap: (() => void) | null = null;
     let contextReads = 0;
     respond = url => {
-      if (url.endsWith("/auth/session")) {
+      if (url.endsWith("/ui/bootstrap")) {
         return new Promise<Response>(resolve => {
-          releaseSession = () => resolve(json(session));
+          releaseBootstrap = () => resolve(json({ session, context }));
         });
       }
       if (url.includes("/ui/context")) {
@@ -162,18 +164,19 @@ describe("ProductAppShell", () => {
     };
     renderShell();
     // The handshake is still in flight: the skeleton is painted and nothing but
-    // the session read has left the page.
+    // the bootstrap read has left the page.
     expect(screen.getByText("Loading your workspace…")).toBeInTheDocument();
-    expect(calls.map(call => call.url)).toEqual(["/api/v1/auth/session"]);
+    expect(calls.map(call => call.url)).toEqual(["/api/v1/ui/bootstrap"]);
     expect(contextReads).toBe(0);
-    // The session answers, and only then does the first data read fire —
-    // exactly one, and it is the context read the shell paints its rail from.
+    // Bootstrap answers session and context together, and the shell paints:
+    // the standalone context read never fires.
     await act(async () => {
-      releaseSession?.();
+      releaseBootstrap?.();
     });
     expect(await screen.findByText("Page content")).toBeInTheDocument();
-    expect(contextReads).toBe(1);
-    expect(calls[1]?.url).toContain("/ui/context");
+    expect(contextReads).toBe(0);
+    expect(calls.filter(call => call.url.includes("/ui/bootstrap"))).toHaveLength(1);
+    expect(calls.some(call => call.url.includes("/auth/session"))).toBe(false);
   });
 
   it("keeps the gate and offers retry when the API is down, never bouncing to sign-in", async () => {
@@ -182,8 +185,9 @@ describe("ProductAppShell", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     // The initial ladder is short and strictly bounded: a few progressively spaced
-    // attempts, then the connection card with Retry in under two seconds instead of a
-    // 35-second serial budget. No ui/context read is attempted for a failed session.
+    // bootstrap attempts, then the connection card with Retry in under two seconds
+    // instead of a 35-second serial budget. No session or ui/context read is
+    // attempted for a failed gate.
     vi.useFakeTimers();
     try {
       render(
@@ -202,7 +206,8 @@ describe("ProductAppShell", () => {
       expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
       expect(fixture.replace).not.toHaveBeenCalled();
       const urls = fetchMock.mock.calls.map(([input]) => String(input));
-      expect(urls.filter(url => url.includes("/auth/session"))).toHaveLength(4);
+      expect(urls.filter(url => url.includes("/ui/bootstrap"))).toHaveLength(4);
+      expect(urls.some(url => url.includes("/auth/session"))).toBe(false);
       expect(urls.some(url => url.includes("/ui/context"))).toBe(false);
       // The quiet background retry is still a single delayed read, not a tight loop.
       await act(async () => {
@@ -214,9 +219,9 @@ describe("ProductAppShell", () => {
     }
   });
 
-  it("lands on the connection card when the session read hangs, never bouncing to sign-in", async () => {
+  it("lands on the connection card when the bootstrap read hangs, never bouncing to sign-in", async () => {
     // A local API that accepts the connection but never answers would leave the
-    // first session read pending forever: no retry fires and no card appears.
+    // first bootstrap read pending forever: no retry fires and no card appears.
     // The hung-read budget aborts it, the provider spends its short bounded retry
     // budget, and when the API still never answers the person gets the connection
     // card with the real reason. AbortSignal.timeout is driven by the event loop's
@@ -232,7 +237,7 @@ describe("ProductAppShell", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input).includes("/auth/session")) {
+        if (String(input).includes("/ui/bootstrap")) {
           // Never settles on its own; only the abort can end the read, the way
           // a real fetch ends when its signal times out.
           const signal = init?.signal;
@@ -277,6 +282,7 @@ describe("ProductAppShell", () => {
 
   it("opens the notification list from the Account menu and links to all notifications", async () => {
     respond = url => {
+      if (url.endsWith("/ui/bootstrap")) return json({ session, context });
       if (url.endsWith("/auth/session")) return json(session);
       if (url.includes("/ui/context")) return json(context);
       if (url.includes("/notifications/unread-count")) return json({ count: 1 });
@@ -315,6 +321,7 @@ describe("ProductAppShell", () => {
 
   it("sends a signed-out visitor on a protected page to sign in and back to that page", async () => {
     respond = url => {
+      if (url.endsWith("/ui/bootstrap")) return json({ session: anonymous, context: null });
       if (url.endsWith("/auth/session")) return json(anonymous);
       if (url.includes("/ui/context")) return new Response("{}", { status: 401 });
       return json({});
@@ -322,7 +329,10 @@ describe("ProductAppShell", () => {
     renderShell();
     await waitFor(() => expect(fixture.replace).toHaveBeenCalledWith("/signin?next=%2Flearn%2Ftoday"));
     expect(screen.queryByText("Page content")).not.toBeInTheDocument();
-    // A signed-out session never triggers a ui/context read.
+    // One bootstrap answer, no legacy session read, and a signed-out session
+    // never triggers a ui/context read.
+    expect(calls.filter(call => call.url.includes("/ui/bootstrap"))).toHaveLength(1);
+    expect(calls.some(call => call.url.includes("/auth/session"))).toBe(false);
     expect(calls.some(call => call.url.includes("/ui/context"))).toBe(false);
   });
 
@@ -353,6 +363,7 @@ describe("ProductAppShell", () => {
   it("reopens Settings after navigating back without redirecting on a child 401", async () => {
     let settingsReads = 0;
     respond = url => {
+      if (url.endsWith("/ui/bootstrap")) return json({ session, context });
       if (url.endsWith("/auth/session")) return json(session);
       if (url.includes("/ui/context")) return json(context);
       if (url.endsWith("/settings/profile")) {
