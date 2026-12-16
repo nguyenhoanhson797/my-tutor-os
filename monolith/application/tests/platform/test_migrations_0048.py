@@ -73,7 +73,9 @@ def test_0048_creates_constrained_tables_and_downgrades_cleanly(pg_session):
         " (id, tenant_id, user_id, agent_key, provider_id, model, updated_at)"
         " VALUES (:id, :tenant_id, :user_id, :key, :provider_id, 'model-a', now())"
     )
-    connection.execute(binding, {"id": uuid4(), **owner, "key": "default", "provider_id": profile_id})
+    connection.execute(
+        binding, {"id": uuid4(), **owner, "key": "default", "provider_id": profile_id}
+    )
     with pytest.raises(IntegrityError), _attempt(connection):
         connection.execute(
             binding, {"id": uuid4(), **owner, "key": "default", "provider_id": profile_id}
@@ -109,9 +111,7 @@ def test_0048_creates_constrained_tables_and_downgrades_cleanly(pg_session):
         " VALUES (:id, :tenant_id, :user_id, 'doc', 'sha', :name, 'Does things',"
         "  :provider_id, now(), now())"
     )
-    connection.execute(
-        subagent, {"id": uuid4(), **owner, "name": "Helper", "provider_id": None}
-    )
+    connection.execute(subagent, {"id": uuid4(), **owner, "name": "Helper", "provider_id": None})
     with pytest.raises(IntegrityError), _attempt(connection):
         # Uniqueness is case-insensitive on the projected name.
         connection.execute(

@@ -57,62 +57,147 @@ def _label(path: Path) -> str:
     return f"{path.parent.name}/{path.name}"
 
 
-def _fail(path: Path, message: str) -> AgentFileError:
-    return AgentFileError(f"{_label(path)}: {message}")
+def _fail(label: str, message: str) -> AgentFileError:
+    return AgentFileError(f"{label}: {message}")
 
 
-def _mapping(path: Path, value, field: str) -> dict:
+def _mapping(label: str, value, field: str) -> dict:
     if not isinstance(value, dict):
-        raise _fail(path, f"{field} must be a mapping")
+        raise _fail(label, f"{field} must be a mapping")
     for key in value:
         if not isinstance(key, str):
-            raise _fail(path, f"{field} has a non-string key")
+            raise _fail(label, f"{field} has a non-string key")
     return value
 
 
-def _string(path: Path, value, field: str, *, limit: int) -> str:
+def _string(label: str, value, field: str, *, limit: int) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise _fail(path, f"{field} must be a non-empty string")
+        raise _fail(label, f"{field} must be a non-empty string")
     cleaned = value.strip()
     if len(cleaned) > limit:
-        raise _fail(path, f"{field} is longer than {limit} characters")
+        raise _fail(label, f"{field} is longer than {limit} characters")
     return cleaned
 
 
-def _string_list(path: Path, value, field: str, *, limit: int) -> tuple[str, ...]:
+def _string_list(label: str, value, field: str, *, limit: int) -> tuple[str, ...]:
     if value is None:
         return ()
     if not isinstance(value, list):
-        raise _fail(path, f"{field} must be a list")
+        raise _fail(label, f"{field} must be a list")
     if len(value) > limit:
-        raise _fail(path, f"{field} has more than {limit} entries")
+        raise _fail(label, f"{field} has more than {limit} entries")
     out = []
     for item in value:
         if not isinstance(item, str) or not item.strip():
-            raise _fail(path, f"{field} entries must be non-empty strings")
+            raise _fail(label, f"{field} entries must be non-empty strings")
         cleaned = item.strip()
         if cleaned in out:
-            raise _fail(path, f"{field} repeats '{cleaned}'")
+            raise _fail(label, f"{field} repeats '{cleaned}'")
         out.append(cleaned)
     return tuple(out)
 
 
-def _budget(path: Path, value) -> dict[str, int]:
+def _budget(label: str, value) -> dict[str, int]:
     if value is None:
         return {"steps": 0, "tokens": 0}
-    raw = _mapping(path, value, "budget")
+    raw = _mapping(label, value, "budget")
     unknown = set(raw) - BUDGET_FIELDS
     if unknown:
-        raise _fail(path, f"unknown budget field(s): {', '.join(sorted(unknown))}")
+        raise _fail(label, f"unknown budget field(s): {', '.join(sorted(unknown))}")
     out = {}
     for field, ceiling in (("steps", MAX_BUDGET_STEPS), ("tokens", MAX_BUDGET_TOKENS)):
         item = raw.get(field, 0)
         if isinstance(item, bool) or not isinstance(item, int):
-            raise _fail(path, f"budget.{field} must be an integer")
+            raise _fail(label, f"budget.{field} must be an integer")
         if item < 0 or item > ceiling:
-            raise _fail(path, f"budget.{field} must be between 0 and {ceiling}")
+            raise _fail(label, f"budget.{field} must be between 0 and {ceiling}")
         out[field] = item
     return out
+
+
+def _parse(
+    text: str,
+    *,
+    label: str,
+    expected_name: str | None,
+    safe_tools: Iterable[str],
+    known_modes: Iterable[str],
+    source_for_name,
+) -> AgentDefinition:
+    """The one parse both entry points share (item 77): a file and a stored document are
+    validated by exactly the same rules. ``expected_name`` is the directory check for files
+    (and a folder slug check for text); ``None`` skips it because a stored document has no
+    directory, and its name uniqueness is the row's own constraint.
+    """
+    match = _FRONTMATTER.match(text)
+    if match is None:
+        raise _fail(label, "missing YAML frontmatter delimited by --- lines")
+
+    try:
+        raw = yaml.safe_load(match.group(1))
+    except yaml.YAMLError as error:
+        raise _fail(label, f"frontmatter is not valid YAML: {error}") from None
+    front = _mapping(label, raw, "frontmatter")
+
+    unknown = set(front) - FRONTMATTER_FIELDS
+    if unknown:
+        raise _fail(label, f"unknown field(s): {', '.join(sorted(unknown))}")
+
+    name = _string(label, front.get("name"), "name", limit=40)
+    if not _NAME.match(name):
+        raise _fail(label, f"name must match {NAME_PATTERN}")
+    if expected_name is not None and name != expected_name:
+        raise _fail(label, f"name '{name}' does not match its directory '{expected_name}'")
+
+    description = _string(
+        label, front.get("description"), "description", limit=MAX_DESCRIPTION_CHARS
+    )
+
+    safe = frozenset(safe_tools)
+    if "tools" not in front:
+        raise _fail(label, "tools is required")
+    requested = _string_list(label, front["tools"], "tools", limit=MAX_TOOLS)
+    unknown_tools = [tool for tool in requested if tool not in safe]
+    if unknown_tools:
+        raise _fail(label, f"unknown tool(s): {', '.join(unknown_tools)}")
+
+    skills = _string_list(label, front.get("skills"), "skills", limit=MAX_SKILLS)
+    for skill in skills:
+        if not _NAME.match(skill):
+            raise _fail(label, f"skill '{skill}' must match {NAME_PATTERN}")
+
+    known = frozenset(known_modes)
+    chosen = _string_list(label, front.get("modes"), "modes", limit=len(known))
+    if not chosen:
+        chosen = tuple(modes.MODES)
+    unknown_modes = [mode for mode in chosen if mode not in known]
+    if unknown_modes:
+        raise _fail(label, f"unknown mode(s): {', '.join(unknown_modes)}")
+
+    budget = _budget(label, front.get("budget"))
+
+    body = text[match.end() :]
+    if body.startswith("\n"):
+        body = body[1:]
+    if body.endswith("\r\n"):
+        body = body[:-2]
+    elif body.endswith("\n"):
+        body = body[:-1]
+    if not body.strip():
+        raise _fail(label, "body (the prompt) is empty")
+    if len(body) > MAX_PROMPT_CHARS:
+        raise _fail(label, f"body is longer than {MAX_PROMPT_CHARS} characters")
+
+    return AgentDefinition(
+        name=name,
+        description=description,
+        system_prompt=body,
+        tools=frozenset(requested),
+        skills=skills,
+        modes=chosen,
+        budget=budget,
+        source=source_for_name(name),
+    )
 
 
 def parse_agent_file(
@@ -130,75 +215,38 @@ def parse_agent_file(
         text = path.read_text(encoding="utf-8")
     except OSError as error:
         raise AgentFileError(f"{_label(path)}: cannot be read: {error.strerror}") from None
-
-    match = _FRONTMATTER.match(text)
-    if match is None:
-        raise _fail(path, "missing YAML frontmatter delimited by --- lines")
-
-    try:
-        raw = yaml.safe_load(match.group(1))
-    except yaml.YAMLError as error:
-        raise _fail(path, f"frontmatter is not valid YAML: {error}") from None
-    front = _mapping(path, raw, "frontmatter")
-
-    unknown = set(front) - FRONTMATTER_FIELDS
-    if unknown:
-        raise _fail(path, f"unknown field(s): {', '.join(sorted(unknown))}")
-
-    name = _string(path, front.get("name"), "name", limit=40)
-    if not _NAME.match(name):
-        raise _fail(path, f"name must match {NAME_PATTERN}")
-    if name != path.parent.name:
-        raise _fail(path, f"name '{name}' does not match its directory '{path.parent.name}'")
-
-    description = _string(
-        path, front.get("description"), "description", limit=MAX_DESCRIPTION_CHARS
+    return _parse(
+        text,
+        label=_label(path),
+        expected_name=path.parent.name,
+        safe_tools=safe_tools,
+        known_modes=known_modes,
+        source_for_name=lambda _name: path,
     )
 
-    safe = frozenset(safe_tools)
-    if "tools" not in front:
-        raise _fail(path, "tools is required")
-    requested = _string_list(path, front["tools"], "tools", limit=MAX_TOOLS)
-    unknown_tools = [tool for tool in requested if tool not in safe]
-    if unknown_tools:
-        raise _fail(path, f"unknown tool(s): {', '.join(unknown_tools)}")
 
-    skills = _string_list(path, front.get("skills"), "skills", limit=MAX_SKILLS)
-    for skill in skills:
-        if not _NAME.match(skill):
-            raise _fail(path, f"skill '{skill}' must match {NAME_PATTERN}")
+def parse_agent_text(
+    text: str,
+    *,
+    safe_tools: Iterable[str],
+    known_modes: Iterable[str] = modes.MODES,
+    expected_name: str | None = None,
+) -> AgentDefinition:
+    """Parse and validate AGENT.md held as text (a stored user sub-agent document).
 
-    known = frozenset(known_modes)
-    chosen = _string_list(path, front.get("modes"), "modes", limit=len(known))
-    if not chosen:
-        chosen = tuple(modes.MODES)
-    unknown_modes = [mode for mode in chosen if mode not in known]
-    if unknown_modes:
-        raise _fail(path, f"unknown mode(s): {', '.join(unknown_modes)}")
-
-    budget = _budget(path, front.get("budget"))
-
-    body = text[match.end() :]
-    if body.startswith("\n"):
-        body = body[1:]
-    if body.endswith("\r\n"):
-        body = body[:-2]
-    elif body.endswith("\n"):
-        body = body[:-1]
-    if not body.strip():
-        raise _fail(path, "body (the prompt) is empty")
-    if len(body) > MAX_PROMPT_CHARS:
-        raise _fail(path, f"body is longer than {MAX_PROMPT_CHARS} characters")
-
-    return AgentDefinition(
-        name=name,
-        description=description,
-        system_prompt=body,
-        tools=frozenset(requested),
-        skills=skills,
-        modes=chosen,
-        budget=budget,
-        source=path,
+    Same validator as :func:`parse_agent_file`, minus the directory: the document's ``name``
+    is checked against ``expected_name`` only when the caller supplies one (a folder mirror
+    slug, say). The definition's ``source`` is the would-be file path ``<name>/AGENT.md``.
+    """
+    if not isinstance(text, str):
+        raise AgentFileError("AGENT.md: document must be text")
+    return _parse(
+        text,
+        label="AGENT.md",
+        expected_name=expected_name,
+        safe_tools=safe_tools,
+        known_modes=known_modes,
+        source_for_name=lambda name: Path(name) / "AGENT.md",
     )
 
 
@@ -224,4 +272,5 @@ __all__ = [
     "BUILTIN_AGENTS_ROOT",
     "builtin_agents",
     "parse_agent_file",
+    "parse_agent_text",
 ]

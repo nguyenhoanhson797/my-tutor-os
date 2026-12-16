@@ -302,9 +302,7 @@ class AgentBinding(Base):
 
     __tablename__ = "platform_agent_agent_bindings"
     __table_args__ = (
-        UniqueConstraint(
-            "tenant_id", "user_id", "agent_key", name="uq_agent_bindings_owner_key"
-        ),
+        UniqueConstraint("tenant_id", "user_id", "agent_key", name="uq_agent_bindings_owner_key"),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
@@ -328,9 +326,7 @@ class AgentModeSetting(Base):
 
     __tablename__ = "platform_agent_mode_settings"
     __table_args__ = (
-        UniqueConstraint(
-            "tenant_id", "user_id", "mode", name="uq_agent_mode_settings_owner_mode"
-        ),
+        UniqueConstraint("tenant_id", "user_id", "mode", name="uq_agent_mode_settings_owner_mode"),
         CheckConstraint("mode IN ('chat','build','teach')", name="ck_agent_mode_settings_mode"),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

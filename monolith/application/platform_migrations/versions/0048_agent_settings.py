@@ -54,9 +54,7 @@ def upgrade():
             sa.Column("agent_key", sa.String(length=80), nullable=False),
             _fk_profiles("provider_id", nullable=False),
             sa.Column("model", sa.String(length=200), nullable=False),
-            sa.Column(
-                "params", postgresql.JSONB(), nullable=False, server_default=sa.text("'{}'")
-            ),
+            sa.Column("params", postgresql.JSONB(), nullable=False, server_default=sa.text("'{}'")),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
             sa.UniqueConstraint(
                 "tenant_id", "user_id", "agent_key", name="uq_agent_bindings_owner_key"
@@ -72,9 +70,7 @@ def upgrade():
             sa.Column(
                 "guideline", sa.String(length=1400), nullable=False, server_default=sa.text("''")
             ),
-            sa.Column(
-                "config", postgresql.JSONB(), nullable=False, server_default=sa.text("'{}'")
-            ),
+            sa.Column("config", postgresql.JSONB(), nullable=False, server_default=sa.text("'{}'")),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
             sa.UniqueConstraint(
                 "tenant_id", "user_id", "mode", name="uq_agent_mode_settings_owner_mode"
@@ -111,13 +107,9 @@ def upgrade():
                 nullable=False,
                 server_default=sa.text("'{}'::text[]"),
             ),
-            sa.Column(
-                "budget", postgresql.JSONB(), nullable=False, server_default=sa.text("'{}'")
-            ),
+            sa.Column("budget", postgresql.JSONB(), nullable=False, server_default=sa.text("'{}'")),
             _fk_profiles("provider_id", nullable=True),
-            sa.Column(
-                "enabled", sa.Boolean(), nullable=False, server_default=sa.text("true")
-            ),
+            sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("true")),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
             sa.Index(
@@ -137,9 +129,7 @@ def upgrade():
             sa.Column("name", sa.String(length=40), nullable=False),
             sa.Column("description", sa.String(length=120), nullable=False),
             sa.Column("body", sa.String(length=4000), nullable=False),
-            sa.Column(
-                "enabled", sa.Boolean(), nullable=False, server_default=sa.text("true")
-            ),
+            sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("true")),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
             sa.Index(
