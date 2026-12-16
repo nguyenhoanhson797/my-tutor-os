@@ -1,0 +1,3399 @@
+{
+  "serverPid": 5712,
+  "port": 55641,
+  "antdChunkDetection": {
+    "196.20969d00da2ea77f.js": {
+      "bytes": 263519,
+      "markers": [
+        "ant-design"
+      ]
+    }
+  },
+  "antdChunkNames": [
+    "196.20969d00da2ea77f.js"
+  ],
+  "routes": {
+    "/learn/today": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 4847,
+      "htmlDecodedBytes": 26397,
+      "chunkCount": 22,
+      "transferBytes": 424694,
+      "decodedBytes": 1405558,
+      "transferKb": 414.7,
+      "decodedKb": 1372.6,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5665-6e3d6dd484d69c12.js",
+          "name": "5665-6e3d6dd484d69c12.js",
+          "encoding": "gzip",
+          "transferBytes": 2673,
+          "decodedBytes": 7747,
+          "fileBytes": 7747,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5912-881f1ab7ec18b5a5.js",
+          "name": "5912-881f1ab7ec18b5a5.js",
+          "encoding": "gzip",
+          "transferBytes": 16054,
+          "decodedBytes": 50533,
+          "fileBytes": 50533,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(product)/learn/today/page-b97c112d9a018da0.js",
+          "name": "page-b97c112d9a018da0.js",
+          "encoding": "gzip",
+          "transferBytes": 22919,
+          "decodedBytes": 77325,
+          "fileBytes": 77325,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/learn/courses/perf-budget/lessons/perf-lesson": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 7974,
+      "htmlDecodedBytes": 28861,
+      "chunkCount": 25,
+      "transferBytes": 463619,
+      "decodedBytes": 1529220,
+      "transferKb": 452.8,
+      "decodedKb": 1493.4,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3618-128afac37668d094.js",
+          "name": "3618-128afac37668d094.js",
+          "encoding": "gzip",
+          "transferBytes": 6515,
+          "decodedBytes": 20571,
+          "fileBytes": 20571,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/176-3d4af74b7111b961.js",
+          "name": "176-3d4af74b7111b961.js",
+          "encoding": "gzip",
+          "transferBytes": 29485,
+          "decodedBytes": 98208,
+          "fileBytes": 98208,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5665-6e3d6dd484d69c12.js",
+          "name": "5665-6e3d6dd484d69c12.js",
+          "encoding": "gzip",
+          "transferBytes": 2673,
+          "decodedBytes": 7747,
+          "fileBytes": 7747,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1236-993d89f58f8cc7b1.js",
+          "name": "1236-993d89f58f8cc7b1.js",
+          "encoding": "gzip",
+          "transferBytes": 5642,
+          "decodedBytes": 14557,
+          "fileBytes": 14557,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5912-881f1ab7ec18b5a5.js",
+          "name": "5912-881f1ab7ec18b5a5.js",
+          "encoding": "gzip",
+          "transferBytes": 16054,
+          "decodedBytes": 50533,
+          "fileBytes": 50533,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(product)/learn/courses/[enrollmentId]/lessons/[lessonId]/page-193c31349a595e21.js",
+          "name": "page-193c31349a595e21.js",
+          "encoding": "gzip",
+          "transferBytes": 20202,
+          "decodedBytes": 67651,
+          "fileBytes": 67651,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/settings/agents": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 7827,
+      "htmlDecodedBytes": 28750,
+      "chunkCount": 25,
+      "transferBytes": 419867,
+      "decodedBytes": 1382399,
+      "transferKb": 410,
+      "decodedKb": 1350,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3843-fd2d30d193929157.js",
+          "name": "3843-fd2d30d193929157.js",
+          "encoding": "gzip",
+          "transferBytes": 2935,
+          "decodedBytes": 9207,
+          "fileBytes": 9207,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/7333-70995362db0bca28.js",
+          "name": "7333-70995362db0bca28.js",
+          "encoding": "gzip",
+          "transferBytes": 2867,
+          "decodedBytes": 7184,
+          "fileBytes": 7184,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6509-066c60bca1d0c8fa.js",
+          "name": "6509-066c60bca1d0c8fa.js",
+          "encoding": "gzip",
+          "transferBytes": 7033,
+          "decodedBytes": 19149,
+          "fileBytes": 19149,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/8996-09e8c13248166589.js",
+          "name": "8996-09e8c13248166589.js",
+          "encoding": "gzip",
+          "transferBytes": 14063,
+          "decodedBytes": 45328,
+          "fileBytes": 45328,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/settings/layout-ae6f12b2d01d94ea.js",
+          "name": "layout-ae6f12b2d01d94ea.js",
+          "encoding": "gzip",
+          "transferBytes": 6526,
+          "decodedBytes": 20983,
+          "fileBytes": 20983,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/settings/[section]/page-5c6371dd9809bca0.js",
+          "name": "page-5c6371dd9809bca0.js",
+          "encoding": "gzip",
+          "transferBytes": 3395,
+          "decodedBytes": 10595,
+          "fileBytes": 10595,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/discover": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 5010,
+      "htmlDecodedBytes": 28085,
+      "chunkCount": 22,
+      "transferBytes": 397607,
+      "decodedBytes": 1315513,
+      "transferKb": 388.3,
+      "decodedKb": 1284.7,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/2012-00f934362c02da94.js",
+          "name": "2012-00f934362c02da94.js",
+          "encoding": "gzip",
+          "transferBytes": 2933,
+          "decodedBytes": 7421,
+          "fileBytes": 7421,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6271-334671de6189da24.js",
+          "name": "6271-334671de6189da24.js",
+          "encoding": "gzip",
+          "transferBytes": 3906,
+          "decodedBytes": 10455,
+          "fileBytes": 10455,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(market)/discover/page-8d9a626507de01f7.js",
+          "name": "page-8d9a626507de01f7.js",
+          "encoding": "gzip",
+          "transferBytes": 7720,
+          "decodedBytes": 27684,
+          "fileBytes": 27684,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/create/courses/perf-budget/builder": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 9141,
+      "htmlDecodedBytes": 32748,
+      "chunkCount": 32,
+      "transferBytes": 773421,
+      "decodedBytes": 2504621,
+      "transferKb": 755.3,
+      "decodedKb": 2445.9,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(create)/create/courses/[courseId]/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5727-f5709ce63eaf6de7.js",
+          "name": "5727-f5709ce63eaf6de7.js",
+          "encoding": "gzip",
+          "transferBytes": 22877,
+          "decodedBytes": 38899,
+          "fileBytes": 38899,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4390-36617e757b671c11.js",
+          "name": "4390-36617e757b671c11.js",
+          "encoding": "gzip",
+          "transferBytes": 15618,
+          "decodedBytes": 50003,
+          "fileBytes": 50003,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(create)/create/courses/[courseId]/layout-45b0e5298a0e658f.js",
+          "name": "layout-45b0e5298a0e658f.js",
+          "encoding": "gzip",
+          "transferBytes": 7394,
+          "decodedBytes": 20362,
+          "fileBytes": 20362,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/70e0d97a-3b97bcfd91db3463.js",
+          "name": "70e0d97a-3b97bcfd91db3463.js",
+          "encoding": "gzip",
+          "transferBytes": 30933,
+          "decodedBytes": 97224,
+          "fileBytes": 97224,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/54a60aa6-84310bb4f406167e.js",
+          "name": "54a60aa6-84310bb4f406167e.js",
+          "encoding": "gzip",
+          "transferBytes": 28137,
+          "decodedBytes": 90154,
+          "fileBytes": 90154,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/c16f53c3-670b246849905524.js",
+          "name": "c16f53c3-670b246849905524.js",
+          "encoding": "gzip",
+          "transferBytes": 9810,
+          "decodedBytes": 28712,
+          "fileBytes": 28712,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3618-128afac37668d094.js",
+          "name": "3618-128afac37668d094.js",
+          "encoding": "gzip",
+          "transferBytes": 6515,
+          "decodedBytes": 20571,
+          "fileBytes": 20571,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/176-3d4af74b7111b961.js",
+          "name": "176-3d4af74b7111b961.js",
+          "encoding": "gzip",
+          "transferBytes": 29485,
+          "decodedBytes": 98208,
+          "fileBytes": 98208,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/2290-56cea09fe3d9470e.js",
+          "name": "2290-56cea09fe3d9470e.js",
+          "encoding": "gzip",
+          "transferBytes": 13162,
+          "decodedBytes": 39833,
+          "fileBytes": 39833,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/2140-e2423b3a28fb6c2a.js",
+          "name": "2140-e2423b3a28fb6c2a.js",
+          "encoding": "gzip",
+          "transferBytes": 2615,
+          "decodedBytes": 6090,
+          "fileBytes": 6090,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5226-edbe0d7f09875792.js",
+          "name": "5226-edbe0d7f09875792.js",
+          "encoding": "gzip",
+          "transferBytes": 183871,
+          "decodedBytes": 605180,
+          "fileBytes": 605180,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1236-993d89f58f8cc7b1.js",
+          "name": "1236-993d89f58f8cc7b1.js",
+          "encoding": "gzip",
+          "transferBytes": 5642,
+          "decodedBytes": 14557,
+          "fileBytes": 14557,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(create)/create/courses/[courseId]/[tab]/page-5cbb1eef5c6775a5.js",
+          "name": "page-5cbb1eef5c6775a5.js",
+          "encoding": "gzip",
+          "transferBytes": 34314,
+          "decodedBytes": 124875,
+          "fileBytes": 124875,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/learn/courses": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 4781,
+      "htmlDecodedBytes": 26084,
+      "chunkCount": 20,
+      "transferBytes": 394048,
+      "decodedBytes": 1304092,
+      "transferKb": 384.8,
+      "decodedKb": 1273.5,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(product)/learn/courses/page-1943aed29a183937.js",
+          "name": "page-1943aed29a183937.js",
+          "encoding": "gzip",
+          "transferBytes": 11000,
+          "decodedBytes": 34139,
+          "fileBytes": 34139,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/learn/progress": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 4774,
+      "htmlDecodedBytes": 26053,
+      "chunkCount": 20,
+      "transferBytes": 388417,
+      "decodedBytes": 1284867,
+      "transferKb": 379.3,
+      "decodedKb": 1254.8,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(product)/learn/progress/page-82b913781cc68aeb.js",
+          "name": "page-82b913781cc68aeb.js",
+          "encoding": "gzip",
+          "transferBytes": 5369,
+          "decodedBytes": 14914,
+          "fileBytes": 14914,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/learn/planner": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 4803,
+      "htmlDecodedBytes": 26207,
+      "chunkCount": 21,
+      "transferBytes": 404134,
+      "decodedBytes": 1333302,
+      "transferKb": 394.7,
+      "decodedKb": 1302.1,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/2290-56cea09fe3d9470e.js",
+          "name": "2290-56cea09fe3d9470e.js",
+          "encoding": "gzip",
+          "transferBytes": 13162,
+          "decodedBytes": 39833,
+          "fileBytes": 39833,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(product)/learn/planner/page-dfdd53a2501e73bd.js",
+          "name": "page-dfdd53a2501e73bd.js",
+          "encoding": "gzip",
+          "transferBytes": 7924,
+          "decodedBytes": 23516,
+          "fileBytes": 23516,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/settings/general": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 7830,
+      "htmlDecodedBytes": 28753,
+      "chunkCount": 25,
+      "transferBytes": 419867,
+      "decodedBytes": 1382399,
+      "transferKb": 410,
+      "decodedKb": 1350,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3843-fd2d30d193929157.js",
+          "name": "3843-fd2d30d193929157.js",
+          "encoding": "gzip",
+          "transferBytes": 2935,
+          "decodedBytes": 9207,
+          "fileBytes": 9207,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/7333-70995362db0bca28.js",
+          "name": "7333-70995362db0bca28.js",
+          "encoding": "gzip",
+          "transferBytes": 2867,
+          "decodedBytes": 7184,
+          "fileBytes": 7184,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6509-066c60bca1d0c8fa.js",
+          "name": "6509-066c60bca1d0c8fa.js",
+          "encoding": "gzip",
+          "transferBytes": 7033,
+          "decodedBytes": 19149,
+          "fileBytes": 19149,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/8996-09e8c13248166589.js",
+          "name": "8996-09e8c13248166589.js",
+          "encoding": "gzip",
+          "transferBytes": 14063,
+          "decodedBytes": 45328,
+          "fileBytes": 45328,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/settings/layout-ae6f12b2d01d94ea.js",
+          "name": "layout-ae6f12b2d01d94ea.js",
+          "encoding": "gzip",
+          "transferBytes": 6526,
+          "decodedBytes": 20983,
+          "fileBytes": 20983,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/settings/[section]/page-5c6371dd9809bca0.js",
+          "name": "page-5c6371dd9809bca0.js",
+          "encoding": "gzip",
+          "transferBytes": 3395,
+          "decodedBytes": 10595,
+          "fileBytes": 10595,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/create/courses": {
+      "status": 404,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 3548,
+      "htmlDecodedBytes": 13506,
+      "chunkCount": 0,
+      "transferBytes": 0,
+      "decodedBytes": 0,
+      "transferKb": 0,
+      "decodedKb": 0,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": []
+    },
+    "/platform-admin": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 4884,
+      "htmlDecodedBytes": 26311,
+      "chunkCount": 23,
+      "transferBytes": 427582,
+      "decodedBytes": 1411802,
+      "transferKb": 417.6,
+      "decodedKb": 1378.7,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1354-c30c47ab665c9b54.js",
+          "name": "1354-c30c47ab665c9b54.js",
+          "encoding": "gzip",
+          "transferBytes": 3124,
+          "decodedBytes": 9683,
+          "fileBytes": 9683,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4805-deace8c442db36f8.js",
+          "name": "4805-deace8c442db36f8.js",
+          "encoding": "gzip",
+          "transferBytes": 13710,
+          "decodedBytes": 45713,
+          "fileBytes": 45713,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6534-70614bc395969fcd.js",
+          "name": "6534-70614bc395969fcd.js",
+          "encoding": "gzip",
+          "transferBytes": 3390,
+          "decodedBytes": 8225,
+          "fileBytes": 8225,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/4947-d278904b75aa690a.js",
+          "name": "4947-d278904b75aa690a.js",
+          "encoding": "gzip",
+          "transferBytes": 12248,
+          "decodedBytes": 37886,
+          "fileBytes": 37886,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/layout-0d786098aa9a7456.js",
+          "name": "layout-0d786098aa9a7456.js",
+          "encoding": "identity",
+          "transferBytes": 178,
+          "decodedBytes": 178,
+          "fileBytes": 178,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3618-128afac37668d094.js",
+          "name": "3618-128afac37668d094.js",
+          "encoding": "gzip",
+          "transferBytes": 6515,
+          "decodedBytes": 20571,
+          "fileBytes": 20571,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/176-3d4af74b7111b961.js",
+          "name": "176-3d4af74b7111b961.js",
+          "encoding": "gzip",
+          "transferBytes": 29485,
+          "decodedBytes": 98208,
+          "fileBytes": 98208,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/1236-993d89f58f8cc7b1.js",
+          "name": "1236-993d89f58f8cc7b1.js",
+          "encoding": "gzip",
+          "transferBytes": 5642,
+          "decodedBytes": 14557,
+          "fileBytes": 14557,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(platform)/platform-admin/page-a762a4df0ddd7cf8.js",
+          "name": "page-a762a4df0ddd7cf8.js",
+          "encoding": "gzip",
+          "transferBytes": 2892,
+          "decodedBytes": 8513,
+          "fileBytes": 8513,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/admin/users": {
+      "status": 307,
+      "redirectLocation": "/platform-admin",
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 8482,
+      "htmlDecodedBytes": 43155,
+      "chunkCount": 0,
+      "transferBytes": 0,
+      "decodedBytes": 0,
+      "transferKb": 0,
+      "decodedKb": 0,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": []
+    },
+    "/signin": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 3776,
+      "htmlDecodedBytes": 15880,
+      "chunkCount": 18,
+      "transferBytes": 392931,
+      "decodedBytes": 1298938,
+      "transferKb": 383.7,
+      "decodedKb": 1268.5,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3671-bae2bcae067153bf.js",
+          "name": "3671-bae2bcae067153bf.js",
+          "encoding": "gzip",
+          "transferBytes": 34268,
+          "decodedBytes": 110315,
+          "fileBytes": 110315,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6640-12ab0774abcaaffd.js",
+          "name": "6640-12ab0774abcaaffd.js",
+          "encoding": "gzip",
+          "transferBytes": 3325,
+          "decodedBytes": 8021,
+          "fileBytes": 8021,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/2603-da98eb7553c2b012.js",
+          "name": "2603-da98eb7553c2b012.js",
+          "encoding": "gzip",
+          "transferBytes": 4723,
+          "decodedBytes": 12117,
+          "fileBytes": 12117,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(public)/signin/page-e41ccb4e477bbdd9.js",
+          "name": "page-e41ccb4e477bbdd9.js",
+          "encoding": "identity",
+          "transferBytes": 217,
+          "decodedBytes": 217,
+          "fileBytes": 217,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/signup": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 3816,
+      "htmlDecodedBytes": 16096,
+      "chunkCount": 18,
+      "transferBytes": 393132,
+      "decodedBytes": 1299139,
+      "transferKb": 383.9,
+      "decodedKb": 1268.7,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3671-bae2bcae067153bf.js",
+          "name": "3671-bae2bcae067153bf.js",
+          "encoding": "gzip",
+          "transferBytes": 34268,
+          "decodedBytes": 110315,
+          "fileBytes": 110315,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6640-12ab0774abcaaffd.js",
+          "name": "6640-12ab0774abcaaffd.js",
+          "encoding": "gzip",
+          "transferBytes": 3325,
+          "decodedBytes": 8021,
+          "fileBytes": 8021,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/2603-da98eb7553c2b012.js",
+          "name": "2603-da98eb7553c2b012.js",
+          "encoding": "gzip",
+          "transferBytes": 4723,
+          "decodedBytes": 12117,
+          "fileBytes": 12117,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(public)/signup/page-fcabb586fb1753dd.js",
+          "name": "page-fcabb586fb1753dd.js",
+          "encoding": "identity",
+          "transferBytes": 418,
+          "decodedBytes": 418,
+          "fileBytes": 418,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/verify-email": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 3749,
+      "htmlDecodedBytes": 15752,
+      "chunkCount": 17,
+      "transferBytes": 390758,
+      "decodedBytes": 1292586,
+      "transferKb": 381.6,
+      "decodedKb": 1262.3,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3671-bae2bcae067153bf.js",
+          "name": "3671-bae2bcae067153bf.js",
+          "encoding": "gzip",
+          "transferBytes": 34268,
+          "decodedBytes": 110315,
+          "fileBytes": 110315,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/6640-12ab0774abcaaffd.js",
+          "name": "6640-12ab0774abcaaffd.js",
+          "encoding": "gzip",
+          "transferBytes": 3325,
+          "decodedBytes": 8021,
+          "fileBytes": 8021,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(public)/verify-email/page-924f8ac4ffcaa683.js",
+          "name": "page-924f8ac4ffcaa683.js",
+          "encoding": "gzip",
+          "transferBytes": 2767,
+          "decodedBytes": 5982,
+          "fileBytes": 5982,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/privacy": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 7893,
+      "htmlDecodedBytes": 34957,
+      "chunkCount": 16,
+      "transferBytes": 384876,
+      "decodedBytes": 1278793,
+      "transferKb": 375.9,
+      "decodedKb": 1248.8,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3671-bae2bcae067153bf.js",
+          "name": "3671-bae2bcae067153bf.js",
+          "encoding": "gzip",
+          "transferBytes": 34268,
+          "decodedBytes": 110315,
+          "fileBytes": 110315,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(public)/privacy/page-d7df2615150b532a.js",
+          "name": "page-d7df2615150b532a.js",
+          "encoding": "identity",
+          "transferBytes": 210,
+          "decodedBytes": 210,
+          "fileBytes": 210,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/terms": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 6371,
+      "htmlDecodedBytes": 27620,
+      "chunkCount": 16,
+      "transferBytes": 384876,
+      "decodedBytes": 1278793,
+      "transferKb": 375.9,
+      "decodedKb": 1248.8,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3671-bae2bcae067153bf.js",
+          "name": "3671-bae2bcae067153bf.js",
+          "encoding": "gzip",
+          "transferBytes": 34268,
+          "decodedBytes": 110315,
+          "fileBytes": 110315,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(public)/terms/page-d7df2615150b532a.js",
+          "name": "page-d7df2615150b532a.js",
+          "encoding": "identity",
+          "transferBytes": 210,
+          "decodedBytes": 210,
+          "fileBytes": 210,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    },
+    "/licenses": {
+      "status": 200,
+      "redirectLocation": null,
+      "htmlEncoding": "gzip",
+      "htmlTransferBytes": 6096,
+      "htmlDecodedBytes": 29480,
+      "chunkCount": 16,
+      "transferBytes": 387142,
+      "decodedBytes": 1284799,
+      "transferKb": 378.1,
+      "decodedKb": 1254.7,
+      "antdChunkCount": 0,
+      "antdTransferBytes": 0,
+      "antdDecodedBytes": 0,
+      "antdTransferKb": 0,
+      "antdDecodedKb": 0,
+      "antdChunkFiles": [],
+      "chunks": [
+        {
+          "path": "static/chunks/4bd1b696-8cd12253b448cc13.js",
+          "name": "4bd1b696-8cd12253b448cc13.js",
+          "encoding": "gzip",
+          "transferBytes": 64061,
+          "decodedBytes": 203727,
+          "fileBytes": 203727,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3794-2b9927d1ac7b6f51.js",
+          "name": "3794-2b9927d1ac7b6f51.js",
+          "encoding": "gzip",
+          "transferBytes": 66925,
+          "decodedBytes": 242351,
+          "fileBytes": 242351,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/main-app-cf9504df2ed0e691.js",
+          "name": "main-app-cf9504df2ed0e691.js",
+          "encoding": "identity",
+          "transferBytes": 529,
+          "decodedBytes": 529,
+          "fileBytes": 529,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5833-d1862fc3c4e20656.js",
+          "name": "5833-d1862fc3c4e20656.js",
+          "encoding": "gzip",
+          "transferBytes": 28967,
+          "decodedBytes": 88093,
+          "fileBytes": 88093,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/943-8253a37408564553.js",
+          "name": "943-8253a37408564553.js",
+          "encoding": "gzip",
+          "transferBytes": 25565,
+          "decodedBytes": 128008,
+          "fileBytes": 128008,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5425-c9aff76cfe26055b.js",
+          "name": "5425-c9aff76cfe26055b.js",
+          "encoding": "gzip",
+          "transferBytes": 8100,
+          "decodedBytes": 27068,
+          "fileBytes": 27068,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3970-4e0bba0b7b2db86c.js",
+          "name": "3970-4e0bba0b7b2db86c.js",
+          "encoding": "gzip",
+          "transferBytes": 8511,
+          "decodedBytes": 30876,
+          "fileBytes": 30876,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/5964-54655024242fc907.js",
+          "name": "5964-54655024242fc907.js",
+          "encoding": "gzip",
+          "transferBytes": 2716,
+          "decodedBytes": 7221,
+          "fileBytes": 7221,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/9915-01ae0af3aa0789d0.js",
+          "name": "9915-01ae0af3aa0789d0.js",
+          "encoding": "gzip",
+          "transferBytes": 95453,
+          "decodedBytes": 306922,
+          "fileBytes": 306922,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/layout-6543662d908b4c3c.js",
+          "name": "layout-6543662d908b4c3c.js",
+          "encoding": "gzip",
+          "transferBytes": 4005,
+          "decodedBytes": 10434,
+          "fileBytes": 10434,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(settings)/loading-a40da25b6d2015fd.js",
+          "name": "loading-a40da25b6d2015fd.js",
+          "encoding": "identity",
+          "transferBytes": 957,
+          "decodedBytes": 957,
+          "fileBytes": 957,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/error-486d9a7ca4fd61c1.js",
+          "name": "error-486d9a7ca4fd61c1.js",
+          "encoding": "gzip",
+          "transferBytes": 1105,
+          "decodedBytes": 2537,
+          "fileBytes": 2537,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/3671-bae2bcae067153bf.js",
+          "name": "3671-bae2bcae067153bf.js",
+          "encoding": "gzip",
+          "transferBytes": 34268,
+          "decodedBytes": 110315,
+          "fileBytes": 110315,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/app/(public)/licenses/page-da919c14a359096c.js",
+          "name": "page-da919c14a359096c.js",
+          "encoding": "gzip",
+          "transferBytes": 2476,
+          "decodedBytes": 6216,
+          "fileBytes": 6216,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/polyfills-42372ed130431b0a.js",
+          "name": "polyfills-42372ed130431b0a.js",
+          "encoding": "gzip",
+          "transferBytes": 39627,
+          "decodedBytes": 112594,
+          "fileBytes": 112594,
+          "isAntdChunk": false
+        },
+        {
+          "path": "static/chunks/webpack-3e53784758a91030.js",
+          "name": "webpack-3e53784758a91030.js",
+          "encoding": "gzip",
+          "transferBytes": 3877,
+          "decodedBytes": 6951,
+          "fileBytes": 6951,
+          "isAntdChunk": false
+        }
+      ]
+    }
+  }
+}
