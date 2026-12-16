@@ -30,6 +30,7 @@ from . import modes, run_limits, workspace_skills
 from .agent_params import validate_sampling
 from .creation import NOT_A_CREATOR, can_create_course
 from .narration import NarratingBus, Narrator
+from .network_guard import require_safe_endpoint
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
 from .sampling import provider_refusal_event, tolerant_client
 from .tool_names import ToolNames
@@ -680,6 +681,69 @@ def _error_events(error: PlatformError) -> list[dict[str, Any]]:
     return [event]
 
 
+def _completion_kwargs_for(
+    resolved: ResolvedTurn,
+    *,
+    limits: run_limits.Limits | None = None,
+    params: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The request sampling kwargs for one resolved binding.
+
+    Per-binding params replace the platform default temperature and are the only source of
+    ``top_p``/``max_output_tokens``/``reasoning_effort`` overrides; ``max_output_tokens`` may
+    lower the run's cap and never raise it. A BYOK run keeps no default temperature unless
+    the user/agent saved one explicitly. Registry model overrides still apply last inside
+    ``build_completion_kwargs``.
+    """
+    max_tokens = (limits or run_limits.DEFAULTS[run_limits.CHAT]).max_output_tokens
+    sampling = validate_sampling(params)
+    if "max_output_tokens" in sampling:
+        max_tokens = min(max_tokens, sampling["max_output_tokens"])
+    reasoning_effort = sampling.get("reasoning_effort") or resolved.reasoning_effort
+
+    from mytutoros.runtime.agentic.client import build_completion_kwargs
+
+    completion_kwargs = build_completion_kwargs(
+        temperature=sampling.get("temperature", 0.2),
+        model=resolved.model,
+        max_tokens=max_tokens,
+        binding=resolved.binding,
+        reasoning_effort=reasoning_effort,
+        top_p=sampling.get("top_p"),
+    )
+    if resolved.billing == "byok" and "temperature" not in sampling:
+        # A member's own endpoint may reject sampling parameters outright (a bare 400), and a
+        # default is always acceptable. The platform's own provider keeps its tuned value, and an
+        # explicit user value is kept because the user asked for it.
+        completion_kwargs.pop("temperature", None)
+    return completion_kwargs
+
+
+def build_binding_llm(
+    binding,
+    *,
+    limits: run_limits.Limits | None = None,
+):
+    """Build the client for one resolved run-model binding at the client-build seam.
+
+    Every profile provider endpoint is re-checked with ``require_safe_endpoint`` immediately
+    before any client is built (a DNS rebind after the save cannot pass). Profile bindings are
+    the owner's own providers, so they are BYOK. Returns the same
+    ``(client, model, provider_binding, completion_kwargs)`` shape as ``_production_llm``.
+    """
+    if binding.base_url:
+        require_safe_endpoint(binding.base_url)
+    resolved = ResolvedTurn(
+        provider=binding.provider,
+        model=binding.model,
+        base_url=binding.base_url,
+        api_key=binding.api_key,
+        binding="custom",
+        billing="byok",
+    )
+    return _production_llm(resolved, limits=limits, params=binding.params)
+
+
 def _production_llm(
     resolved: ResolvedTurn,
     *,
@@ -699,14 +763,14 @@ def _production_llm(
     ``temperature`` replaces the platform default and, on a BYOK run, is kept only when the user
     set it explicitly; ``max_output_tokens`` may only lower the run's cap.
     """
-    max_tokens = (limits or run_limits.DEFAULTS[run_limits.CHAT]).max_output_tokens
     sampling = validate_sampling(params)
+    effective_reasoning = sampling.get("reasoning_effort") or resolved.reasoning_effort
+    max_tokens = (limits or run_limits.DEFAULTS[run_limits.CHAT]).max_output_tokens
     if "max_output_tokens" in sampling:
         max_tokens = min(max_tokens, sampling["max_output_tokens"])
 
     from mytutoros.runtime.agentic.client import (
         LLMClientConfig,
-        build_completion_kwargs,
         build_openai_client,
         can_use_native_tool_calling,
     )
@@ -717,7 +781,7 @@ def _production_llm(
     base_url = resolved.base_url
     api_version = None
     extra_headers = None
-    reasoning_effort = resolved.reasoning_effort
+    reasoning_effort = effective_reasoning
 
     if not can_use_native_tool_calling(binding=binding, model=model):
         raise PlatformError("provider_unavailable", "The configured model cannot call tools.")
@@ -735,18 +799,7 @@ def _production_llm(
             no_redirect=resolved.billing == "byok",
         )
     )
-    completion_kwargs = build_completion_kwargs(
-        temperature=sampling.get("temperature", 0.2),
-        model=model,
-        max_tokens=max_tokens,
-        binding=binding,
-        reasoning_effort=reasoning_effort,
-    )
-    if resolved.billing == "byok" and "temperature" not in sampling:
-        # A member's own endpoint may reject sampling parameters outright (a bare 400), and a
-        # default is always acceptable. The platform's own provider keeps its tuned value, and an
-        # explicit user value is kept because the user asked for it.
-        completion_kwargs.pop("temperature", None)
+    completion_kwargs = _completion_kwargs_for(resolved, limits=limits, params=params)
     # Any other endpoint that still answers 400 gets one retry without the optional sampling
     # parameters, remembered per endpoint and model so later calls skip the failing shape.
     client = tolerant_client(client, base_url=base_url, model=model, binding=binding)
