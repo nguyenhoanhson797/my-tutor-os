@@ -11,6 +11,7 @@ imports the runner, so the validator can be tested on its own.
 """
 
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from functools import lru_cache
 from pathlib import Path
 import re
@@ -18,15 +19,21 @@ from typing import Iterable, Mapping
 
 import yaml
 
-from . import modes
+from mytutoros.platform.errors import PlatformError
+
+from . import agent_params, modes
 
 BUILTIN_AGENTS_ROOT = Path(__file__).resolve().parent / "agents"
-FRONTMATTER_FIELDS = frozenset({"name", "description", "tools", "skills", "modes", "budget"})
+FRONTMATTER_FIELDS = frozenset(
+    {"name", "description", "model", "params", "tools", "skills", "modes", "budget"}
+)
 BUDGET_FIELDS = frozenset({"steps", "tokens"})
 MAX_DESCRIPTION_CHARS = 200
 MAX_PROMPT_CHARS = 8_000
 MAX_TOOLS = 8
 MAX_SKILLS = 8
+MAX_MODEL_CHARS = 200
+MAX_PARAMS_KEYS = 8
 MAX_BUDGET_STEPS = 1_000
 MAX_BUDGET_TOKENS = 1_000_000
 
@@ -51,6 +58,10 @@ class AgentDefinition:
     modes: tuple[str, ...]
     budget: Mapping[str, int]
     source: Path
+    #: ``inherit`` (the default) or a wire model name served by the sub-agent's binding.
+    model: str = "inherit"
+    #: Validated memo §4.2 sampling parameters declared by the document (never a secret).
+    params: Mapping[str, object] = dataclass_field(default_factory=dict)
 
 
 def _label(path: Path) -> str:
@@ -115,6 +126,35 @@ def _budget(label: str, value) -> dict[str, int]:
     return out
 
 
+def _model(label: str, value) -> str:
+    if value is None:
+        return "inherit"
+    if not isinstance(value, str):
+        raise _fail(label, "model must be a string")
+    cleaned = value.strip()
+    if not cleaned:
+        raise _fail(label, "model must be a non-empty string")
+    if len(cleaned) > MAX_MODEL_CHARS:
+        raise _fail(label, f"model is longer than {MAX_MODEL_CHARS} characters")
+    return "inherit" if cleaned == "inherit" else cleaned
+
+
+def _params(label: str, value) -> dict:
+    if value is None:
+        return {}
+    raw = _mapping(label, value, "params")
+    if len(raw) > MAX_PARAMS_KEYS:
+        raise _fail(label, f"params has more than {MAX_PARAMS_KEYS} keys")
+    try:
+        cleaned = agent_params.validate_sampling(raw)
+    except PlatformError as exc:
+        details = exc.details or {}
+        field_name = str(details.get("field") or "params")
+        reason = str(getattr(exc, "reason_code", "") or "invalid")
+        raise _fail(label, f"params.{field_name}: {reason}") from None
+    return dict(cleaned)
+
+
 def _parse(
     text: str,
     *,
@@ -175,6 +215,8 @@ def _parse(
         raise _fail(label, f"unknown mode(s): {', '.join(unknown_modes)}")
 
     budget = _budget(label, front.get("budget"))
+    model = _model(label, front.get("model"))
+    params = _params(label, front.get("params"))
 
     body = text[match.end() :]
     if body.startswith("\n"):
@@ -197,6 +239,8 @@ def _parse(
         modes=chosen,
         budget=budget,
         source=source_for_name(name),
+        model=model,
+        params=params,
     )
 
 

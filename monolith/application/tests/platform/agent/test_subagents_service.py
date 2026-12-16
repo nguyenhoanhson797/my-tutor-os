@@ -66,12 +66,12 @@ def test_create_stores_the_document_and_its_projection(planner_db):
 
 def test_create_refuses_documents_the_validator_refuses(planner_db):
     session, actor, *_ = planner_db
-    unknown_field = doc().replace("modes:", "model: attacker/x\nmodes:")
+    unknown_field = doc().replace("modes:", "owner: attacker/x\nmodes:")
     refused = _refusal(
         lambda: subagents_service.create_subagent(session, actor, unknown_field, safe_tools=SAFE)
     )
     assert refused.value.details["fields"] == {"source_text": "invalid_agent_file"}
-    assert "model" in refused.value.message
+    assert "owner" in refused.value.message
 
     unknown_tool = doc(tools=("propose.add_block",))
     refused = _refusal(

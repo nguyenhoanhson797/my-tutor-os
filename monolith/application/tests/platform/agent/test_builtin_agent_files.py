@@ -53,6 +53,7 @@ def test_the_files_compile_to_the_golden_definitions():
         assert sorted(definition.tools) == item["tools"]
         assert list(definition.modes) == item["modes"]
         assert dict(definition.budget) == item["budget"]
+        assert definition.model == "inherit" and dict(definition.params) == {}
 
 
 def test_the_effective_tools_match_the_golden_for_every_task_type():

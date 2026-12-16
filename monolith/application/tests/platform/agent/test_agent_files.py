@@ -53,9 +53,47 @@ def test_modes_default_to_all_three(tmp_path):
 
 
 def test_an_unknown_field_is_refused(tmp_path):
-    front = valid_front() + "\nmodel: attacker/model"
-    with pytest.raises(AgentFileError, match="unknown field.*model"):
+    front = valid_front() + "\nowner: attacker/model"
+    with pytest.raises(AgentFileError, match="unknown field.*owner"):
         parse_agent_file(write(tmp_path, "helper", front), safe_tools=SAFE)
+
+
+def test_model_defaults_to_inherit_and_accepts_a_wire_name(tmp_path):
+    parsed = parse_agent_file(write(tmp_path, "helper", valid_front()), safe_tools=SAFE)
+    assert parsed.model == "inherit" and parsed.params == {}
+    explicit = parse_agent_file(
+        write(tmp_path, "explicit", valid_front("explicit") + "\nmodel: inherit"),
+        safe_tools=SAFE,
+    )
+    assert explicit.model == "inherit"
+    wire = parse_agent_file(
+        write(tmp_path, "wire", valid_front("wire") + "\nmodel: gpt-4.1"), safe_tools=SAFE
+    )
+    assert wire.model == "gpt-4.1"
+
+
+@pytest.mark.parametrize(
+    "front,message",
+    [
+        ("model: 42", "model must be a string"),
+        ("model: ''", "model must be a non-empty string"),
+        ("model: " + "x" * 201, "model is longer than 200"),
+        ("params: {api_key: sneak}", "params.api_key"),
+        ("params: {temperature: 3}", "params.temperature"),
+        ("params: {top_p: true}", "params.top_p"),
+        ("params: [1, 2]", "params must be a mapping"),
+        ("params: {a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9}", "more than 8"),
+    ],
+)
+def test_bad_model_or_params_are_refused(tmp_path, front, message):
+    with pytest.raises(AgentFileError, match=message):
+        parse_agent_file(write(tmp_path, "helper", valid_front() + "\n" + front), safe_tools=SAFE)
+
+
+def test_params_are_validated_and_normalized(tmp_path):
+    front = valid_front() + "\nparams: {temperature: 1, top_p: 0.5, max_output_tokens: 100}"
+    parsed = parse_agent_file(write(tmp_path, "helper", front), safe_tools=SAFE)
+    assert parsed.params == {"temperature": 1.0, "top_p": 0.5, "max_output_tokens": 100}
 
 
 def test_an_unknown_tool_is_refused(tmp_path):
@@ -138,8 +176,8 @@ def test_text_expected_name_is_checked_when_given():
 
 
 def test_text_refusals_name_the_document_and_field():
-    text = f"---\n{valid_front()}\nmodel: attacker/model\n---\n\nDo it.\n"
-    with pytest.raises(AgentFileError, match=r"AGENT\.md: unknown field.*model"):
+    text = f"---\n{valid_front()}\nowner: attacker/model\n---\n\nDo it.\n"
+    with pytest.raises(AgentFileError, match=r"AGENT\.md: unknown field.*owner"):
         agent_files.parse_agent_text(text, safe_tools=SAFE)
 
 
