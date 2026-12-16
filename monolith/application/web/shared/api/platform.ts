@@ -26,12 +26,13 @@ export interface PlatformFetchOptions extends Omit<RequestInit, "body"> {
 export const SHELL_READ_TIMEOUT_MS = 20_000;
 let session: SessionView | null = null;
 let pending: Promise<SessionView> | null = null;
+let bootstrapPending: Promise<BootstrapView> | null = null;
 let generation = 0;
 const listeners = new Set<() => void>();
 export function getSession(): SessionView | null { return session; }
 export function subscribeSession(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
-export function setSession(value: SessionView) { generation++; pending = null; session = value; listeners.forEach(listener => listener()); }
-export function invalidateSession() { generation++; pending = null; session = null; listeners.forEach(listener => listener()); }
+export function setSession(value: SessionView) { generation++; pending = null; bootstrapPending = null; session = value; listeners.forEach(listener => listener()); }
+export function invalidateSession() { generation++; pending = null; bootstrapPending = null; session = null; listeners.forEach(listener => listener()); }
 
 function apiPath(path: string) {
   // The guards are about the path: a query value may legitimately carry an
@@ -82,7 +83,6 @@ export function bootstrapUnavailable(cause: unknown): boolean {
   return cause instanceof PlatformApiError && cause.status === 404;
 }
 
-let bootstrapPending: Promise<BootstrapView> | null = null;
 /**
  * The shell gate in one request (GET /ui/bootstrap): answers the session the
  * way loadSession does — same 20-second hung-read budget, same dedupe while
