@@ -458,9 +458,13 @@ def register(
 ):
     # Settings and key routes are registered with the agent domain but live in their own module:
     # they must work while the agent is off, so they never touch the gateway.
-    from . import backends_router, providers_router, settings_router
+    from . import agent_settings_router, backends_router, providers_router, settings_router
 
     settings_router.register(registry)
+    # Per-mode/per-agent settings (item 77 slice B): every route answers 404 while
+    # PLATFORM_AGENT_AGENT_SETTINGS_ENABLED is off, so registering it changes nothing
+    # until the flag flips.
+    agent_settings_router.register(registry)
     # Backend detection is read-only and independent of the agent switch; the route's own
     # PLATFORM_AGENT_BACKENDS_ENABLED flag answers 404 until it is turned on.
     backends_router.register(registry)

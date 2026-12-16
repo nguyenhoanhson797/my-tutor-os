@@ -29,7 +29,7 @@ from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 
 from . import keyvault
-from .models import AgentModelSettings, ProviderModel, ProviderProfile
+from .models import AgentBinding, AgentModelSettings, ProviderModel, ProviderProfile
 from .network_guard import validate_base_url
 
 MAX_NAME_CHARS = 80
@@ -340,7 +340,7 @@ def update_profile(session, actor, profile_id, body, *, environ=None) -> dict:
     return profile_view(profile, _profile_models(session, profile.id))
 
 
-def delete_profile(session, actor, profile_id) -> None:
+def delete_profile(session, actor, profile_id, *, check_bindings: bool = False) -> None:
     """Delete one profile — refused while the owner's saved tutor choice uses it.
 
     The owner changes the tutor first; there is no auto-reset, per the owner's
@@ -349,6 +349,28 @@ def delete_profile(session, actor, profile_id) -> None:
     """
     actor = _actor(actor)
     profile = _own_profile(session, actor, profile_id)
+    # Item 77 slice B: a provider a binding names cannot go - the screen must rebind
+    # first. The 409 names the keys; the bindings' RESTRICT foreign key is the backstop.
+    # Flag off leaves this route's behaviour (and old schemas without the binding
+    # table) exactly as on main.
+    if check_bindings:
+        binding_keys = session.scalars(
+            select(AgentBinding.agent_key).where(
+                AgentBinding.tenant_id == actor.tenant_id,
+                AgentBinding.user_id == actor.user_id,
+                AgentBinding.provider_id == profile.id,
+            )
+        ).all()
+        if binding_keys:
+            raise PlatformError(
+                "conflict",
+                "The provider is in use by an agent binding. Rebind or remove it first.",
+                details={
+                    "fields": {"profile": "in_use"},
+                    "keys": sorted(set(binding_keys)),
+                    "reason": "provider_in_use",
+                },
+            )
     referencing = session.scalars(
         select(AgentModelSettings).where(
             AgentModelSettings.tenant_id == actor.tenant_id,
@@ -473,6 +495,100 @@ def save_models(session, actor, profile_id, models) -> dict:
         changed.append("provider_profile.models.hidden")
     _audit(session, actor, action="profile_updated", changed=tuple(changed))
     return profile_view(profile, _profile_models(session, profile.id))
+
+
+def add_model(session, actor, profile_id, entry) -> dict:
+    """Append one model to a profile (item 77 slice B, memo §10 per-model POST)."""
+    actor = _actor(actor)
+    profile = _own_profile(session, actor, profile_id)
+    cleaned = _clean_model_entry(entry, set())
+    existing = next(
+        (
+            row
+            for row in _profile_models(session, profile.id)
+            if row.model_id.lower() == cleaned["model_id"].lower()
+        ),
+        None,
+    )
+    if existing is not None:
+        raise PlatformError(
+            "validation_error", details={"fields": {"models": "duplicate_model_id"}}
+        )
+    row = ProviderModel(profile_id=profile.id, **cleaned)
+    session.add(row)
+    session.flush()
+    profile.updated_at = utcnow()
+    _audit(session, actor, action="profile_updated", changed=("provider_profile.models",))
+    return profile_view(profile, _profile_models(session, profile.id))
+
+
+def update_model(session, actor, profile_id, model_id, changes) -> dict:
+    """Partially update one listed model; an absent field keeps its stored value."""
+    actor = _actor(actor)
+    profile = _own_profile(session, actor, profile_id)
+    row = session.scalar(
+        select(ProviderModel).where(
+            ProviderModel.profile_id == profile.id,
+            ProviderModel.model_id == str(model_id),
+        )
+    )
+    if row is None:
+        raise PlatformError("not_found", "Not found")
+    current = {
+        "model_id": row.model_id,
+        "display_name": row.display_name,
+        "context_window": row.context_window,
+        "max_output_tokens": row.max_output_tokens,
+        "multimodal": bool(row.multimodal),
+        "favourite": bool(row.favourite),
+        "hidden": bool(row.hidden),
+        "reasoning_effort": row.reasoning_effort,
+        "extra_params": dict(row.extra_params or {}),
+    }
+    cleaned = _clean_model_entry({**current, **dict(changes or {})}, set())
+    for field, value in cleaned.items():
+        setattr(row, field, value)
+    row.updated_at = utcnow()
+    profile.updated_at = utcnow()
+    session.flush()
+    _audit(session, actor, action="profile_updated", changed=("provider_profile.models",))
+    return profile_view(profile, _profile_models(session, profile.id))
+
+
+def delete_model(session, actor, profile_id, model_id) -> None:
+    """Remove one listed model, refused with 409 while a binding names it (slice B)."""
+    actor = _actor(actor)
+    profile = _own_profile(session, actor, profile_id)
+    row = session.scalar(
+        select(ProviderModel).where(
+            ProviderModel.profile_id == profile.id,
+            ProviderModel.model_id == str(model_id),
+        )
+    )
+    if row is None:
+        raise PlatformError("not_found", "Not found")
+    binding_keys = session.scalars(
+        select(AgentBinding.agent_key).where(
+            AgentBinding.tenant_id == actor.tenant_id,
+            AgentBinding.user_id == actor.user_id,
+            AgentBinding.provider_id == profile.id,
+            AgentBinding.model == row.model_id,
+        )
+    ).all()
+    if binding_keys:
+        raise PlatformError(
+            "conflict",
+            "The model is in use by an agent binding. Rebind or remove it first.",
+            details={
+                "fields": {"model": "in_use"},
+                "keys": sorted(set(binding_keys)),
+                "reason": "model_in_use",
+            },
+        )
+    session.delete(row)
+    session.flush()
+    profile.updated_at = utcnow()
+    _audit(session, actor, action="profile_updated", changed=("provider_profile.models",))
 
 
 def save_profile_key(session, actor, profile_id, body, *, environ=None) -> dict:

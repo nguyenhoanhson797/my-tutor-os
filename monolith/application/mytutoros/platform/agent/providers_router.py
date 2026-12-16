@@ -18,7 +18,7 @@ from mytutoros.platform.dependencies import get_session
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.verification import require_verified_actor
 
-from . import provider_profiles
+from . import provider_catalog, provider_profiles
 
 router = APIRouter(tags=["agent-providers"])
 
@@ -50,6 +50,20 @@ class ModelsInput(BaseModel):
     models: list[ModelEntry] = Field(max_length=200)
 
 
+class ModelPatchEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Partial per-model update (item 77 slice B): absent fields keep stored values.
+    # The model id is the path segment and is never renamed through this route.
+    display_name: str | None = Field(default=None, max_length=200)
+    context_window: int | None = None
+    max_output_tokens: int | None = None
+    multimodal: bool | None = None
+    favourite: bool | None = None
+    hidden: bool | None = None
+    reasoning_effort: str | None = None
+    extra_params: dict | None = None
+
+
 class KeyInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     api_key: str = Field(max_length=4000)
@@ -65,6 +79,34 @@ def _profile_id(raw: str) -> UUID:
         return UUID(raw)
     except ValueError:
         raise PlatformError("not_found", "Not found") from None
+
+
+def _agent_settings_enabled(request: Request) -> bool:
+    settings = getattr(request.app.state, "settings", None)
+    if settings is None:
+        from mytutoros.platform.config import PlatformSettings
+
+        settings = PlatformSettings()
+    return bool(getattr(settings, "agent_agent_settings_enabled", False))
+
+
+def _require_agent_settings_enabled(request: Request) -> None:
+    """The slice-B per-model/provider-kinds routes dark until the flag flips."""
+    if not _agent_settings_enabled(request):
+        raise PlatformError("not_found", "Not found")
+
+
+@router.get("/agent/provider-kinds")
+def list_provider_kinds(
+    request: Request,
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    del session, actor  # auth is the dependency's job; the catalog reads no row
+    _no_store(response)
+    _require_agent_settings_enabled(request)
+    return {"kinds": provider_catalog.listing()}
 
 
 @router.get("/agent/providers")
@@ -116,12 +158,18 @@ def update_provider(
 @router.delete("/agent/providers/{profile_id}", status_code=204)
 def delete_provider(
     profile_id: str,
+    request: Request,
     response: Response,
     session=Depends(get_session),
     actor=Depends(require_verified_actor),
 ):
     _no_store(response)
-    provider_profiles.delete_profile(session, actor, _profile_id(profile_id))
+    provider_profiles.delete_profile(
+        session,
+        actor,
+        _profile_id(profile_id),
+        check_bindings=_agent_settings_enabled(request),
+    )
 
 
 @router.put("/agent/providers/{profile_id}/models")
@@ -135,6 +183,55 @@ def save_provider_models(
     _no_store(response)
     entries = [entry.model_dump() for entry in body.models]
     return provider_profiles.save_models(session, actor, _profile_id(profile_id), entries)
+
+
+@router.post("/agent/providers/{profile_id}/models", status_code=201)
+def add_provider_model(
+    profile_id: str,
+    body: ModelEntry,
+    request: Request,
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    _no_store(response)
+    _require_agent_settings_enabled(request)
+    return provider_profiles.add_model(session, actor, _profile_id(profile_id), body.model_dump())
+
+
+@router.patch("/agent/providers/{profile_id}/models/{model_id}")
+def update_provider_model(
+    profile_id: str,
+    model_id: str,
+    body: ModelPatchEntry,
+    request: Request,
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    _no_store(response)
+    _require_agent_settings_enabled(request)
+    return provider_profiles.update_model(
+        session,
+        actor,
+        _profile_id(profile_id),
+        model_id,
+        body.model_dump(exclude_unset=True),
+    )
+
+
+@router.delete("/agent/providers/{profile_id}/models/{model_id}", status_code=204)
+def delete_provider_model(
+    profile_id: str,
+    model_id: str,
+    request: Request,
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    _no_store(response)
+    _require_agent_settings_enabled(request)
+    provider_profiles.delete_model(session, actor, _profile_id(profile_id), model_id)
 
 
 @router.put("/agent/providers/{profile_id}/key")
