@@ -945,7 +945,11 @@ describe("agent home", () => {
     });
     render(<AgentHomePage />);
 
-    const newChat = await screen.findByRole("button", { name: "New chat" });
+    // Wait for the resumed thread to settle on the conversation stage: the
+    // New chat button moves out of the briefing header during that morph, so a
+    // reference captured earlier can be detached before it is clicked.
+    await screen.findByRole("region", { name: "Conversation" });
+    const newChat = screen.getByRole("button", { name: "New chat" });
     await waitFor(() => expect(newChat).toBeEnabled());
     fireEvent.click(newChat);
     const heading = await screen.findByRole("heading", { name: "My tutor" });
