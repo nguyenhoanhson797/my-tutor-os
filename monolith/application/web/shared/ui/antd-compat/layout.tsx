@@ -405,13 +405,21 @@ export function Tooltip({
   placement = "top",
   color: _color,
   children,
-  trigger: _trigger,
+  trigger: triggerProp,
   open: _open,
   defaultOpen: _defaultOpen,
   onOpenChange: _onOpenChange,
   className,
 }: TooltipProps) {
   if (!isValidElement(children)) return <>{children}</>;
+  // antd's Tooltip defaults to hover only; keyboard focus opens it only when
+  // the caller explicitly asks for the "focus" trigger.
+  const triggers = Array.isArray(triggerProp)
+    ? triggerProp
+    : triggerProp
+      ? [triggerProp]
+      : ["hover"];
+  const focusTrigger = triggers.includes("focus");
   const text =
     typeof title === "string"
       ? title
@@ -431,6 +439,7 @@ export function Tooltip({
     <KitTooltip
       label={text}
       side={side}
+      focusTrigger={focusTrigger}
       {...(className ? { className: String(className) } : {})}
     >
       {cloneElement(children as ReactElement<{ "aria-describedby"?: string }>)}
