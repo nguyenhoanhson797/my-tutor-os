@@ -1,30 +1,24 @@
 "use client";
 
-import { AntdRegistry } from "@ant-design/nextjs-registry";
-import { App, ConfigProvider } from "antd";
-import { useMemo, type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 
-import { useTheme } from "@/shared/design/ThemeProvider";
-import { antdThemeFor } from "@/shared/antd/theme";
+const AntdRuntimeProvider = lazy(() =>
+  import("./AntdRuntimeProvider").then(module => ({
+    default: module.AntdRuntimeProvider,
+  })),
+);
 
 /**
- * antd for the product route groups. The ConfigProvider theme follows the
- * active design theme and its resolved mode (light or dark), so antd controls
- * and our CSS-variable surfaces switch together. Styles are emitted inside an
- * antd CSS layer, so unlayered Tailwind utilities win. `App` supplies message
- * and notification hooks.
+ * Lazy gate for the real antd runtime.
+ *
+ * Everyday routes render antd-free compatibility controls and never import this
+ * module. The admin group mounts it; the runtime chunk is fetched only when that
+ * heavy surface actually renders, and children wait until the provider is ready.
  */
 export function AntdProvider({ children }: { children: ReactNode }) {
-  const { themeId, resolvedMode } = useTheme();
-  const config = useMemo(
-    () => antdThemeFor(themeId, resolvedMode),
-    [themeId, resolvedMode],
-  );
   return (
-    <AntdRegistry layer>
-      <ConfigProvider theme={config}>
-        <App>{children}</App>
-      </ConfigProvider>
-    </AntdRegistry>
+    <Suspense fallback={null}>
+      <AntdRuntimeProvider>{children}</AntdRuntimeProvider>
+    </Suspense>
   );
 }

@@ -37,6 +37,8 @@ export interface TooltipProps {
   delay?: number;
   /** Suppress a tooltip while its trigger owns an open popover or menu. */
   suppressed?: boolean;
+  /** Show the tooltip on keyboard focus. antd-style hover-only wrappers pass false. */
+  focusTrigger?: boolean;
   /** Keys that trigger the same action, printed after the label. */
   shortcut?: Shortcut;
 }
@@ -51,6 +53,7 @@ export function Tooltip({
   side = "bottom",
   delay = 180,
   suppressed = false,
+  focusTrigger = true,
   shortcut,
 }: TooltipProps) {
   const id = useId();
@@ -156,6 +159,7 @@ export function Tooltip({
         });
       }}
       onFocusCapture={(event) => {
+        if (!focusTrigger) return;
         if (Wrapper === "li" && isNestedControl(event.target)) {
           hide();
           return;

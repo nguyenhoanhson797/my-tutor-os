@@ -26,7 +26,6 @@ import {
 import { ConfigProvider, Input } from "@/shared/ui/antd";
 import { SearchField, SegmentedControl } from "@/shared/ui/controls";
 import { Select } from "@/shared/ui/Select";
-import { antdThemeFor } from "@/shared/antd/theme";
 import { COMPONENT_REGISTRY } from "@/shared/ui/registry";
 import { themeLabel } from "@/features/design/theme-label";
 import { A2UIOverridesSection } from "@/features/design/A2UIOverridesSection";
@@ -89,7 +88,7 @@ function ThemeFrame({ id, mode, label }: { id: string; mode: ResolvedMode; label
   const vars = themeFrameVars(id, mode);
   if (!definition || !vars) return null;
   return (
-    <ConfigProvider theme={antdThemeFor(id, mode)}>
+    <ConfigProvider>
       <div
         data-theme-frame
         data-theme={id}

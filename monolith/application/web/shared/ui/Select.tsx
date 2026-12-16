@@ -1,14 +1,13 @@
 "use client";
 
-import { Select as AntSelect, ConfigProvider } from "./antd";
+import type { ReactNode } from "react";
 
-import { antdThemeFor } from "@/shared/antd/theme";
-import { useTheme } from "@/shared/design";
+import { Select as CompatSelect } from "./antd-compat/select";
 import { cn } from "./styles";
 
 export interface SelectOption<T extends string> {
   value: T;
-  label: React.ReactNode;
+  label: ReactNode;
   disabled?: boolean;
 }
 
@@ -28,9 +27,8 @@ export function Select<T extends string>({
   className?: string;
   disabled?: boolean;
 }) {
-  const { themeId, resolvedMode } = useTheme();
-  const control = (
-    <AntSelect<T>
+  return (
+    <CompatSelect<T>
       aria-label={label}
       value={value}
       onChange={next => onChange(next)}
@@ -39,8 +37,4 @@ export function Select<T extends string>({
       className={cn(className)}
     />
   );
-  // Surfaces mounted outside AntdProvider would otherwise paint antd's light defaults on a
-  // dark surface. In dark modes this control takes the active theme's dark antd tokens.
-  if (resolvedMode !== "dark") return control;
-  return <ConfigProvider theme={antdThemeFor(themeId, "dark")}>{control}</ConfigProvider>;
 }

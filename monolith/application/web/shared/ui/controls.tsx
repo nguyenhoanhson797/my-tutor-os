@@ -1,14 +1,12 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { Search } from "lucide-react";
-import { Input, Rate, Segmented, ConfigProvider, type InputProps } from "./antd";
 
-import { antdThemeFor } from "@/shared/antd/theme";
-import { useTheme } from "@/shared/design";
 import { cn } from "./styles";
 
-export interface SearchFieldProps extends Omit<InputProps, "onChange" | "value"> {
+export interface SearchFieldProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "type"> {
   value?: string;
   onChange?: (value: string) => void;
   onSearch?: (value: string) => void;
@@ -26,21 +24,26 @@ export function SearchField({
   ...props
 }: SearchFieldProps) {
   return (
-    <Input
-      type="search"
-      aria-label={label}
-      placeholder={placeholder ?? label}
-      value={value}
-      onChange={event => onChange?.(event.target.value)}
-      onPressEnter={event => onSearch?.(event.currentTarget.value)}
-      allowClear
-      prefix={<Search aria-hidden className="h-4 w-4 text-[color:var(--color-text-subtle)]" />}
-      className={cn(
-        "h-control rounded-control border-transparent bg-muted hover:bg-[color-mix(in_srgb,var(--color-surface-muted)_78%,var(--color-border-strong))]",
-        className,
-      )}
-      {...props}
-    />
+    <span className="relative flex w-full items-center">
+      <span className="pointer-events-none absolute left-2.5 inline-flex items-center text-[color:var(--color-text-subtle)]">
+        <Search aria-hidden className="h-4 w-4" />
+      </span>
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={placeholder ?? label}
+        value={value}
+        onChange={event => onChange?.(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === "Enter") onSearch?.(event.currentTarget.value);
+        }}
+        className={cn(
+          "h-control w-full rounded-control border border-transparent bg-muted pl-8 pr-2.5 text-sm text-foreground placeholder:text-muted-foreground hover:bg-[color-mix(in_srgb,var(--color-surface-muted)_78%,var(--color-border-strong))] focus:border-border-strong focus-visible:outline-none",
+          className,
+        )}
+        {...props}
+      />
+    </span>
   );
 }
 
@@ -53,30 +56,44 @@ export interface RatingProps {
 
 /** Read-only star rating with an optional review count. */
 export function Rating({ value, count, showValue = true, className }: RatingProps) {
+  const full = Math.round(value * 2) / 2;
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)}>
-      <Rate
-        disabled
-        allowHalf
-        value={value}
-        className="!text-size-compact [&_.ant-rate-star]:!mr-0.5"
+      <span
+        className="ant-rate inline-flex items-center gap-0.5 text-sm"
         style={{ color: "var(--color-star)" }}
-        aria-hidden
-      />
+        aria-hidden="true"
+      >
+        {Array.from({ length: 5 }, (_, index) => {
+          const star = index + 1;
+          const filled = full >= star;
+          const half = !filled && full >= star - 0.5;
+          return (
+            <span
+              key={star}
+              className={cn(
+                "ant-rate-star",
+                filled ? "ant-rate-star-full" : half ? "ant-rate-star-half" : "ant-rate-star-zero",
+              )}
+            >
+              {filled ? "★" : half ? "⯨" : "☆"}
+            </span>
+          );
+        })}
+      </span>
       {showValue ? (
         <span className="text-xs font-label text-foreground">{value.toFixed(1)}</span>
       ) : null}
       {typeof count === "number" ? (
         <span className="text-xs text-muted-foreground">({count})</span>
       ) : null}
-      <span className="sr-only">{`Rated ${value.toFixed(1)} out of 5`}</span>
     </span>
   );
 }
 
 export interface SegmentedOption<T extends string> {
   value: T;
-  label: React.ReactNode;
+  label: ReactNode;
   disabled?: boolean;
 }
 
@@ -95,24 +112,47 @@ export function SegmentedControl<T extends string>({
   className?: string;
   block?: boolean;
 }) {
-  const { themeId, resolvedMode } = useTheme();
-  // Each control is its own radio group. antd's fallback name is shared in test
-  // environments, where two SegmentedControls on one page would uncheck each other.
   const name = useId();
-  const control = (
-    <Segmented<T>
-      name={name}
+  return (
+    <div
+      role="radiogroup"
       aria-label={label}
-      value={value}
-      onChange={onChange}
-      options={options}
-      block={block}
-      className={cn("rounded-control", className)}
-    />
+      className={cn(
+        "ant-segmented inline-flex items-center rounded-control bg-muted p-0.5",
+        block && "flex w-full",
+        className,
+      )}
+    >
+      <div className={cn("ant-segmented-group inline-flex items-center gap-0.5", block && "flex w-full")}>
+        {options.map(option => {
+          const selected = option.value === value;
+          return (
+            <label
+              key={option.value}
+              className={cn(
+                "ant-segmented-item inline-flex cursor-pointer items-center justify-center gap-1 rounded-control px-2.5 py-1 text-sm transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-ring",
+                selected && "ant-segmented-item-selected",
+                selected
+                  ? "bg-card font-strong text-foreground shadow-control"
+                  : "text-muted-foreground hover:text-foreground",
+                block && "flex-1",
+                option.disabled && "cursor-not-allowed opacity-50",
+              )}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={option.value}
+                checked={selected}
+                disabled={option.disabled}
+                className="sr-only"
+                onChange={() => onChange(option.value)}
+              />
+              <span className="ant-segmented-item-label">{option.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
   );
-  // Surfaces mounted outside AntdProvider would otherwise paint antd's light
-  // defaults on a dark surface. In dark modes this control takes the active
-  // theme's dark antd tokens. Light output is unchanged.
-  if (resolvedMode !== "dark") return control;
-  return <ConfigProvider theme={antdThemeFor(themeId, "dark")}>{control}</ConfigProvider>;
 }

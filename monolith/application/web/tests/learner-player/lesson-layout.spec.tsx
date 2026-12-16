@@ -147,9 +147,19 @@ function stubViewport({ wide, xl }: { wide: boolean; xl: boolean }) {
   });
 }
 
+// The session starts a private-note read when the first block becomes visible.
+// Flush its resolved promise inside act so a fast test cannot finish while the
+// note state update is still pending.
+async function flushPendingNote() {
+  await act(async () => {
+    await Promise.resolve();
+  });
+}
+
 async function renderPlayer() {
   render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
   expect(await screen.findByText("Welcome to React.", { selector: "p" })).toBeInTheDocument();
+  await flushPendingNote();
 }
 
 async function renderPlayerWithMode(mode: "lesson" | "tutor") {
@@ -159,6 +169,7 @@ async function renderPlayerWithMode(mode: "lesson" | "tutor") {
     </LessonSessionProvider>,
   );
   expect(await screen.findByText("Welcome to React.", { selector: "p" })).toBeInTheDocument();
+  await flushPendingNote();
 }
 
 function pressMenuItem(item: HTMLElement, key: "Enter" | "Space") {

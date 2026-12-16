@@ -161,7 +161,7 @@ function SettingsShell({ children }: { children: React.ReactNode }) {
 }
 
 export default function SettingsMain({ children }: { children: React.ReactNode }) {
-  // The product shell's AntdProvider (app/(settings)/layout.tsx) themes the
-  // antd-backed kit controls, so no local scope is needed here.
+  // Everyday routes render the antd-free compat controls, which take their
+  // colours from design tokens, so no local antd scope is needed here.
   return <SettingsShell>{children}</SettingsShell>
 }

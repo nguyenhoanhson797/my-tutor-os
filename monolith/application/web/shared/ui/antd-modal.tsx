@@ -1,7 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
-import type { ModalProps as AntdModalProps } from "antd";
+import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "./Button";
@@ -15,21 +14,29 @@ import { Dialog } from "./Dialog";
  * `footer`, `onOk`, `okButtonProps`, ...) onto it, so a modal has one
  * implementation and one visual contract.
  */
-export interface ModalProps
-  extends Omit<
-    AntdModalProps,
-    "open" | "title" | "footer" | "width" | "onOk" | "onCancel"
-  > {
+export interface ModalProps {
   open?: boolean;
   /** Legacy antd spelling, still used by some call sites. */
   visible?: boolean;
   title?: ReactNode;
-  footer?: ReactNode;
+  footer?: ReactNode | ReactNode[] | null;
   width?: number | string;
   okText?: ReactNode;
   cancelText?: ReactNode;
   onOk?: () => void;
   onCancel?: () => void;
+  confirmLoading?: boolean;
+  maskClosable?: boolean;
+  keyboard?: boolean;
+  okButtonProps?: { disabled?: boolean; loading?: boolean; danger?: boolean; [key: string]: unknown };
+  cancelButtonProps?: { disabled?: boolean; loading?: boolean; [key: string]: unknown };
+  destroyOnHidden?: boolean;
+  destroyOnClose?: boolean;
+  className?: string;
+  style?: CSSProperties;
+  zIndex?: number;
+  centered?: boolean;
+  children?: ReactNode;
 }
 
 function dialogSize(width: ModalProps["width"]): "sm" | "md" | "lg" | "xl" {

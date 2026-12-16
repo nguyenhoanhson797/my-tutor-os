@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { Button } from "antd";
 import { describe, expect, it } from "vitest";
 import { AntdProvider } from "@/shared/antd/AntdProvider";
@@ -12,20 +12,20 @@ function injectedStyles(): string {
 }
 
 describe("AntdProvider", () => {
-  it("renders an antd Button with the default theme's primary colour", () => {
+  it("renders an antd Button with the default theme's primary colour", async () => {
     render(
       <AntdProvider>
         <Button type="primary">Start</Button>
       </AntdProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Start" })).toBeTruthy();
     // The default theme is pop, so ROLES is pop's light set and antd receives its brand.
     expect(ROLES.brand).toBe(THEMES.pop.roles.brand);
-    expect(injectedStyles()).toContain(ROLES.brand.toLowerCase());
+    await waitFor(() => expect(injectedStyles()).toContain(ROLES.brand.toLowerCase()));
   });
 
-  it("emits antd styles inside a CSS layer so Tailwind utilities win", () => {
+  it("emits antd styles inside a CSS layer so Tailwind utilities win", async () => {
     render(
       <AntdProvider>
         <Button type="primary" className="text-white">
@@ -34,6 +34,7 @@ describe("AntdProvider", () => {
       </AntdProvider>,
     );
 
-    expect(injectedStyles()).toMatch(/@layer\s+antd\b/);
+    await screen.findByRole("button", { name: "Start" });
+    await waitFor(() => expect(injectedStyles()).toMatch(/@layer\s+antd\b/));
   });
 });

@@ -37,14 +37,53 @@ test("the (public) layout is a bare main landmark without shell, session or antd
   const layout = readFileSync(path.join(app, "(public)", "layout.tsx"), "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\/\/.*$/gm, "");
+  // Comments explain the bare contract and may name AntdProvider; only code matters.
   assert.doesNotMatch(layout, /ProductAppShell|SessionProvider|AntdProvider/);
   assert.doesNotMatch(layout, /from ["']antd["']/);
   assert.match(layout, /<main[^>]*id="platform-main"/);
 });
 
-test("the (product) layout composes the same shell as the (platform) layout", () => {
-  const layout = readFileSync(path.join(app, "(product)", "layout.tsx"), "utf8");
-  assert.match(layout, /import \{ ProductAppShell \} from "@\/features\/product-shell\/ProductAppShell"/);
+test("every everyday route group composes ProductAppShell without mounting AntdProvider", () => {
+  for (const group of ["(product)", "(platform)", "(market)", "(create)", "(settings)"]) {
+    const layout = readFileSync(path.join(app, group, "layout.tsx"), "utf8");
+    assert.match(
+      layout,
+      /import \{ ProductAppShell \} from "@\/features\/product-shell\/ProductAppShell"/,
+      group,
+    );
+    assert.match(layout, /<ProductAppShell>\{children\}<\/ProductAppShell>/, group);
+    assert.doesNotMatch(layout, /AntdProvider/, group);
+    assert.doesNotMatch(layout, /DiscoverShell/, group);
+  }
+});
+
+test("the (admin) layout keeps mounting the lazy AntdProvider for real antd surfaces", () => {
+  const layout = readFileSync(path.join(app, "(admin)", "layout.tsx"), "utf8");
   assert.match(layout, /import \{ AntdProvider \} from "@\/shared\/antd\/AntdProvider"/);
-  assert.match(layout, /<ProductAppShell>\{children\}<\/ProductAppShell>/);
+  assert.match(layout, /<AntdProvider>/);
+});
+
+test("route budgets stay at the published constants", () => {
+  const source = readFileSync(path.resolve(process.cwd(), "scripts/route_budgets.mjs"), "utf8");
+  const rows = new Map<string, number>();
+  for (const match of source.matchAll(
+    /\{\s*route:\s*"([^"]+)",[^}]*?budgetKb:\s*([0-9_]+)\s*\}/g,
+  )) {
+    rows.set(match[1], Number(match[2].replaceAll("_", "")));
+  }
+  assert.deepEqual(
+    [...rows.entries()],
+    [
+      ["/learn/today", 214],
+      ["/learn/courses/[enrollmentId]/lessons/[lessonId]", 321],
+      ["/settings/[section]", 117],
+      ["/discover", 45],
+      ["/create/courses/[courseId]/[tab]", 1230],
+      ["/learn/courses", 37],
+      ["/learn/progress", 15],
+      ["/learn/planner", 65],
+    ],
+  );
+  const shell = /const ROOT_SHELL_BUDGET_KB\s*=\s*([0-9_]+)\s*;/.exec(source);
+  assert.equal(Number(shell?.[1]?.replaceAll("_", "")), 1369);
 });
