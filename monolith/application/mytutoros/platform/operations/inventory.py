@@ -28,6 +28,13 @@ DIRECT = {
     # The person's own data-subject requests: the dates and type are the account's record of
     # what they asked for. Deleted with the account, after the erasure they may have asked for.
     "platform_rights_requests": "user_id",
+    # Per-user agent keys, mode guidelines/config, sub-agent documents and skills (item 77
+    # slice A). Deleted here, before the person's provider profiles: bindings and sub-agents
+    # reference profiles with RESTRICT, so they must go first.
+    "platform_agent_agent_bindings": "user_id",
+    "platform_agent_mode_settings": "user_id",
+    "platform_agent_subagents": "user_id",
+    "platform_agent_skills": "user_id",
 }
 ENROLLMENT_CHILDREN = (
     "platform_learning_notes",
