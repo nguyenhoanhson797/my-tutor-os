@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { PlatformApiError, bootstrapUnavailable, getSession, invalidateSession, loadBootstrap, loadSession, platformFetch, setSession, subscribeSession, SHELL_READ_TIMEOUT_MS } from "@/shared/api/platform";
+import { PlatformApiError, getSession, invalidateSession, loadSession, platformFetch, setSession, subscribeSession, SHELL_READ_TIMEOUT_MS } from "@/shared/api/platform";
+import { bootstrapUnavailable, loadBootstrap } from "@/shared/api/bootstrap";
 import type { SessionView } from "@/shared/contracts/platform";
 import { seedUiContext } from "@/features/platform/ui-context";
 

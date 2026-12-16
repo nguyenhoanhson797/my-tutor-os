@@ -57,9 +57,7 @@ def _actor_for_session(request, session, record):
         except ValueError as exc:
             raise PlatformError("validation_error") from exc
     try:
-        return actor_for_user(
-            session, record.user_id, active_tenant or record.tenant_id, record.id
-        )
+        return actor_for_user(session, record.user_id, active_tenant or record.tenant_id, record.id)
     except PlatformError as exc:
         # Unknown tenant header: ignore it and compile for the session tenant.
         if exc.code == "not_found" and active_tenant:

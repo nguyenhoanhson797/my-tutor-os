@@ -1,5 +1,4 @@
 import type { SessionView } from "@/shared/contracts/platform";
-import type { UiContextView } from "@/shared/contracts/ui-context";
 export type { SessionView } from "@/shared/contracts/platform";
 
 export interface PlatformErrorPayload { code: string; message: string; details: Record<string, unknown>; request_id: string }
@@ -26,13 +25,13 @@ export interface PlatformFetchOptions extends Omit<RequestInit, "body"> {
 export const SHELL_READ_TIMEOUT_MS = 20_000;
 let session: SessionView | null = null;
 let pending: Promise<SessionView> | null = null;
-let bootstrapPending: Promise<BootstrapView> | null = null;
-let generation = 0;
+/** Bumped on every session replacement/clear, so in-flight gate reads can tell. */
+export let generation = 0;
 const listeners = new Set<() => void>();
 export function getSession(): SessionView | null { return session; }
 export function subscribeSession(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
-export function setSession(value: SessionView) { generation++; pending = null; bootstrapPending = null; session = value; listeners.forEach(listener => listener()); }
-export function invalidateSession() { generation++; pending = null; bootstrapPending = null; session = null; listeners.forEach(listener => listener()); }
+export function setSession(value: SessionView) { generation++; pending = null; session = value; listeners.forEach(listener => listener()); }
+export function invalidateSession() { generation++; pending = null; session = null; listeners.forEach(listener => listener()); }
 
 function apiPath(path: string) {
   // The guards are about the path: a query value may legitimately carry an
@@ -75,45 +74,6 @@ export async function loadSession(force = false): Promise<SessionView> {
   pending = request;
   return request;
 }
-/** One gate read: the session view plus, when signed in, the compiled shell context. */
-export interface BootstrapView { session: SessionView; context: UiContextView | null }
-
-/** True when the server has no bootstrap route yet (an older backend), so callers fall back to the serial session-then-context reads. */
-export function bootstrapUnavailable(cause: unknown): boolean {
-  return cause instanceof PlatformApiError && cause.status === 404;
-}
-
-/**
- * The shell gate in one request (GET /ui/bootstrap): answers the session the
- * way loadSession does — same 20-second hung-read budget, same dedupe while
- * in flight, a 401 still ends the session — and carries the compiled context
- * for a signed-in visitor so the shell need not wait on a second serial read.
- * Like the session read it replaces, it sends no tenant header and needs no
- * CSRF token: it is the handshake that hands out both. A 200 whose body is
- * not a bootstrap view is a broken answer, surfaced as a retryable 502
- * rather than painted as a session.
- */
-export async function loadBootstrap(): Promise<BootstrapView> {
-  if (bootstrapPending) return bootstrapPending;
-  const version = generation;
-  const request = fetch("/api/v1/ui/bootstrap", { credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(SHELL_READ_TIMEOUT_MS) })
-    .then(readResponse<BootstrapView>)
-    .then(value => {
-      const view = value as BootstrapView | null;
-      if (!view || typeof view !== "object" || !("context" in view) || !view.session || typeof view.session !== "object" || !("user" in view.session) || typeof view.session.csrf_token !== "string") {
-        throw new PlatformApiError(502, { code: "service_unavailable", message: "The service could not complete this request.", details: {}, request_id: "" });
-      }
-      if (version === generation) { session = view.session; listeners.forEach(listener => listener()); }
-      return view;
-    }, cause => {
-      if (version === generation && cause instanceof PlatformApiError && cause.status === 401) invalidateSession();
-      throw cause;
-    })
-    .finally(() => { if (version === generation) bootstrapPending = null; });
-  bootstrapPending = request;
-  return request;
-}
-
 export async function platformFetch<T>(path: string, options: PlatformFetchOptions = {}): Promise<T> {
   const url = apiPath(path);
   const { body, revision, idempotencyKey, binary, ...init } = options;

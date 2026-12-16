@@ -24,7 +24,9 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 async function freshModule() {
   vi.resetModules();
-  return await import("@/shared/api/platform");
+  const platform = await import("@/shared/api/platform");
+  const bootstrap = await import("@/shared/api/bootstrap");
+  return { ...platform, ...bootstrap };
 }
 
 beforeEach(() => {
