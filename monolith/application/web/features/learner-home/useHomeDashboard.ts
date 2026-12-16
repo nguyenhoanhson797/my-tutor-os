@@ -21,6 +21,7 @@ import {
 } from "./api";
 import type { ConversationModelChoice } from "./chatTypes";
 import { buildSuggestedRows, type TodayRowModel } from "./dashboard-model";
+import { fetchTodayAggregate, type TodayAggregateView } from "./todayAggregate";
 import { timeZoneOf } from "./time";
 import type {
   EnrollmentSummaryView,
@@ -76,33 +77,74 @@ export function useHomeDashboard(
   const [agentAvailable, setAgentAvailable] = useState<boolean | null>(null);
   const [planVersion, setPlanVersion] = useState(0);
 
-  useEffect(() => {
-    let active = true;
+  // The nine panel reads plus one release read per enrolled course used to
+  // be 9+n requests on every mount. The Today aggregate (see todayAggregate)
+  // answers them all in one read, releases resolved server-side; a null
+  // panel keeps the exact error/empty semantics its individual read had.
+  // Until the backend route exists — or on any aggregate failure — the
+  // individual reads below remain the fallback, unchanged.
+  const applyAggregate = useCallback((aggregate: TodayAggregateView) => {
+    setStreak(aggregate.streak ? ready(aggregate.streak) : { status: "error" });
+    setPlan(aggregate.plan ? ready(aggregate.plan) : { status: "error" });
+    setMastery(aggregate.mastery ? ready(aggregate.mastery) : { status: "error" });
+    setGoals(aggregate.goals ? ready(aggregate.goals.items) : { status: "error" });
+    setRecommendations(
+      aggregate.recommendations ? ready(aggregate.recommendations) : { status: "error" },
+    );
+    setCourses(aggregate.courses ? aggregate.courses.items : null);
+    setProfile(aggregate.profile ?? null);
+    if (aggregate.ratings) {
+      const next: Record<string, { avg: number | null; count: number }> = {};
+      for (const item of aggregate.ratings.items) {
+        if (item.release_id) {
+          next[item.release_id] = { avg: item.rating_avg, count: item.rating_count };
+        }
+      }
+      setRatings(next);
+    }
+    if (!aggregate.enrollments) {
+      setEnrollments({ status: "error" });
+      return;
+    }
+    const items = aggregate.enrollments.items;
+    setEnrollments(ready(items));
+    const releases = Object.entries(aggregate.releases ?? {}).map(([releaseId, release]) => ({
+      releaseId,
+      release,
+    }));
+    setLessonIndex(buildLessonIndex(items, releases));
+    setSuggestedRows(buildSuggestedRows(items, releases));
+  }, []);
+
+  const loadIndividually = useCallback(
+    (isActive: () => boolean) => {
     void settle(fetchStreak()).then(result =>
-      active ? setStreak(result.ok ? ready(result.value) : { status: "error" }) : undefined,
+      isActive() ? setStreak(result.ok ? ready(result.value) : { status: "error" }) : undefined,
     );
     void settle(fetchTodayPlan(planVersion > 0)).then(result =>
-      active ? setPlan(result.ok ? ready(result.value) : { status: "error" }) : undefined,
+      isActive() ? setPlan(result.ok ? ready(result.value) : { status: "error" }) : undefined,
     );
     void settle(fetchMasteryTopics()).then(result =>
-      active ? setMastery(result.ok ? ready(result.value) : { status: "error" }) : undefined,
+      isActive() ? setMastery(result.ok ? ready(result.value) : { status: "error" }) : undefined,
     );
     void settle(fetchGoals()).then(result =>
-      active
+      isActive()
         ? setGoals(result.ok ? ready(result.value.items) : { status: "error" })
         : undefined,
     );
     void settle(fetchRecommendations()).then(result =>
-      active ? setRecommendations(result.ok ? ready(result.value) : { status: "error" }) : undefined,
+      isActive()
+        ? setRecommendations(result.ok ? ready(result.value) : { status: "error" })
+        : undefined,
     );
     void settle(fetchAccessibleCourses()).then(result => {
-      if (active) setCourses(result.ok ? result.value.items : null);
+      if (isActive()) setCourses(result.ok ? result.value.items : null);
     });
     void settle(fetchLearningProfile()).then(result => {
-      if (active) setProfile(result.ok ? result.value : null);
+      if (isActive()) setProfile(result.ok ? result.value : null);
     });
     void settle(fetchCatalogRatings()).then(result => {
-      if (!active || !result.ok) return;
+      if (!isActive() || !result.ok) return;
       const next: Record<string, { avg: number | null; count: number }> = {};
       for (const item of result.value.items) {
         if (item.release_id) {
@@ -112,7 +154,7 @@ export function useHomeDashboard(
       setRatings(next);
     });
     void settle(fetchEnrollmentSummaries()).then(async result => {
-      if (!active) return;
+      if (!isActive()) return;
       if (!result.ok) {
         setEnrollments({ status: "error" });
         return;
@@ -125,15 +167,30 @@ export function useHomeDashboard(
           return { releaseId, release: release.ok ? release.value : null };
         }),
       );
-      if (active) {
+      if (isActive()) {
         setLessonIndex(buildLessonIndex(items, releases));
         setSuggestedRows(buildSuggestedRows(items, releases));
       }
     });
+    },
+    [planVersion],
+  );
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const aggregate = await settle(fetchTodayAggregate());
+      if (!active) return;
+      if (aggregate.ok) {
+        applyAggregate(aggregate.value);
+        return;
+      }
+      loadIndividually(() => active);
+    })();
     return () => {
       active = false;
     };
-  }, [planVersion]);
+  }, [planVersion, applyAggregate, loadIndividually]);
 
   // The composer face is decided by this one read, so it follows the conversation's pin:
   // a pinned model asks status for that profile, and no pin asks as before. A cold provider
