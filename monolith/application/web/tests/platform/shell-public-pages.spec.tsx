@@ -17,7 +17,15 @@ beforeEach(() => {
   invalidateSession();
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify({ csrf_token: "csrf", user: null, tenant: null, memberships: [], permissions: [] }), { status: 200, headers: { "Content-Type": "application/json" } })),
+    vi.fn(async (input: RequestInfo | URL) => {
+      const sessionView = { csrf_token: "csrf", user: null, tenant: null, memberships: [], permissions: [] };
+      // The shell gate reads the bootstrap aggregate first; a signed-out
+      // answer carries the same session view with no context.
+      const body = String(input).includes("/api/v1/ui/bootstrap")
+        ? { session: sessionView, context: null }
+        : sessionView;
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }),
   );
 });
 

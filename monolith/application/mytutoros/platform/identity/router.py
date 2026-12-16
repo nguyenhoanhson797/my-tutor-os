@@ -190,8 +190,15 @@ def _desktop_local_session(request, session):
     return create_session(session, user, tenant)
 
 
-@router.get("/auth/session")
-def current_session(request: Request, response: Response, session=Depends(get_session)):
+def resolve_session_record(request, session):
+    """The session record behind GET /auth/session, creating one when needed.
+
+    Returns ``(record, token)``: the token is the just-created session's
+    credential when this read created it (the caller issues the cookie), or
+    ``None`` when the presented cookie already named a live session. Shared
+    with GET /ui/bootstrap so both reads resolve — and create — the session
+    in exactly the same way, local-owner path included.
+    """
     token = None
     try:
         record = load_session(session, request.cookies.get("mt_session"))
@@ -216,7 +223,11 @@ def current_session(request: Request, response: Response, session=Depends(get_se
                 ),
             )
             record, token = create_session(session)
-    response.headers["Cache-Control"] = "no-store"
+    return record, token
+
+
+def session_view_for_request(request, session, record):
+    """The /auth/session view for ``record``, honoring an X-Tenant-ID selection."""
     if record.user_id and request.headers.get("x-tenant-id"):
         from mytutoros.platform.identity.service import actor_for_user
 
@@ -225,9 +236,15 @@ def current_session(request: Request, response: Response, session=Depends(get_se
         except ValueError as exc:
             raise PlatformError("validation_error") from exc
         actor_for_user(session, record.user_id, selected, record.id)
-        view = session_view(session, AuthSessionView(record, selected))
-    else:
-        view = session_view(session, record)
+        return session_view(session, AuthSessionView(record, selected))
+    return session_view(session, record)
+
+
+@router.get("/auth/session")
+def current_session(request: Request, response: Response, session=Depends(get_session)):
+    record, token = resolve_session_record(request, session)
+    response.headers["Cache-Control"] = "no-store"
+    view = session_view_for_request(request, session, record)
     # The next request may arrive the moment this response lands; commit before it does.
     if token is not None:
         issue_session_cookie(response, request, session, token)

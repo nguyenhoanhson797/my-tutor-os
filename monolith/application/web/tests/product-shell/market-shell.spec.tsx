@@ -42,6 +42,9 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("/ui/bootstrap")) {
+        return new Response(JSON.stringify({ session: currentSession, context: currentContext }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
       if (url.includes("/ui/context") && currentContext) {
         return new Response(JSON.stringify(currentContext), { status: 200, headers: { "Content-Type": "application/json" } });
       }

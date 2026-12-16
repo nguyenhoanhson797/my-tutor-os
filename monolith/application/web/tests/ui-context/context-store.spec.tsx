@@ -5,6 +5,7 @@ import {
   getUiContext,
   invalidateUiContext,
   loadUiContext,
+  seedUiContext,
   subscribeUiContext,
   useUiContext,
 } from "@/features/platform/ui-context";
@@ -66,6 +67,25 @@ describe("loadUiContext — one contract, cached and revalidated", () => {
     vi.stubGlobal("fetch", vi.fn(async () => respond(503, { code: "service_unavailable" })));
     await expect(loadUiContext()).rejects.toBeInstanceOf(UiContextError);
     expect(getUiContext()).toBeNull();
+  });
+
+  it("serves a bootstrap-seeded context without a second read", async () => {
+    const fetchMock = vi.fn(async () => respond(200, context()));
+    vi.stubGlobal("fetch", fetchMock);
+    const seeded = context();
+    seedUiContext(seeded);
+    expect(getUiContext()).toBe(seeded);
+    // The gate hook's load sees the fresh seed inside its TTL and sends nothing.
+    await expect(loadUiContext()).resolves.toBe(seeded);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("notifies subscribers when a bootstrap seed lands", async () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeUiContext(() => seen.push(getUiContext()));
+    seedUiContext(context());
+    unsubscribe();
+    expect(seen).toEqual([expect.objectContaining({ etag: "ctx-test" })]);
   });
 
   it("notifies subscribers when the context lands", async () => {

@@ -1,0 +1,137 @@
+{
+  "serverPid": 25556,
+  "port": 56946,
+  "failures": [],
+  "results": {
+    "desktop": {
+      "modern": {
+        "ok": true,
+        "status": 200,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "dashboardOnlyFallbackCalls": 0,
+        "releaseReadCount": 0,
+        "noReleaseReads": true
+      },
+      "aggregate-fallback": {
+        "ok": true,
+        "status": 200,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "dashboardOnlyFallbackCalls": 8,
+        "releaseReadCount": 1,
+        "noReleaseReads": false
+      },
+      "bootstrap-404": {
+        "ok": true,
+        "status": 200,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "dashboardOnlyFallbackCalls": 0,
+        "releaseReadCount": 0,
+        "noReleaseReads": true
+      },
+      "bootstrap-null-context": {
+        "ok": true,
+        "status": 200,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 1,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "dashboardOnlyFallbackCalls": 0,
+        "releaseReadCount": 0,
+        "noReleaseReads": true
+      }
+    },
+    "mobile": {
+      "modern": {
+        "ok": true,
+        "status": 200,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "dashboardOnlyFallbackCalls": 0,
+        "releaseReadCount": 0,
+        "noReleaseReads": true
+      },
+      "aggregate-fallback": {
+        "ok": true,
+        "status": 200,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "dashboardOnlyFallbackCalls": 8,
+        "releaseReadCount": 1,
+        "noReleaseReads": false
+      },
+      "bootstrap-404": {
+        "ok": true,
+        "status": 200,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "dashboardOnlyFallbackCalls": 0,
+        "releaseReadCount": 0,
+        "noReleaseReads": true
+      },
+      "bootstrap-null-context": {
+        "ok": true,
+        "status": 200,
+        "bootstrapCallCount": 1,
+        "sessionCallCount": 0,
+        "contextCallCount": 1,
+        "todayAggregateCallCount": 1,
+        "agentStatusCallCount": 1,
+        "dashboardAggregateAndAgentStatusCalls": 2,
+        "dashboardOnlyFallbackCalls": 0,
+        "releaseReadCount": 0,
+        "noReleaseReads": true
+      }
+    }
+  },
+  "keyboard": {
+    "desktop": {
+      "ok": true,
+      "searchReached": true,
+      "accountReached": true,
+      "focusVisible": true,
+      "menuVisible": true,
+      "menuClosed": true,
+      "composerExists": true,
+      "composerFocusKept": true
+    },
+    "mobile": {
+      "ok": true,
+      "searchReached": true,
+      "accountReached": true,
+      "focusVisible": true,
+      "menuVisible": true,
+      "menuClosed": true,
+      "composerExists": true,
+      "composerFocusKept": true
+    }
+  }
+}

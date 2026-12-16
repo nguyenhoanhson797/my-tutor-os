@@ -19,6 +19,9 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/invites/{token}"),
     ("GET", "/api/v1/health/integrations"),
     ("GET", "/api/v1/auth/session"),
+    # The shell gate's one-read handshake: like /auth/session it answers 200 to a
+    # signed-out visitor (user null, no context) and issues the session cookie.
+    ("GET", "/api/v1/ui/bootstrap"),
     ("POST", "/api/v1/auth/signup"),
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/logout"),

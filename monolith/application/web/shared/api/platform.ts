@@ -25,7 +25,8 @@ export interface PlatformFetchOptions extends Omit<RequestInit, "body"> {
 export const SHELL_READ_TIMEOUT_MS = 20_000;
 let session: SessionView | null = null;
 let pending: Promise<SessionView> | null = null;
-let generation = 0;
+/** Bumped on every session replacement/clear, so in-flight gate reads can tell. */
+export let generation = 0;
 const listeners = new Set<() => void>();
 export function getSession(): SessionView | null { return session; }
 export function subscribeSession(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }

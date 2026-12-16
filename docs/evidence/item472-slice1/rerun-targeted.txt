@@ -1,0 +1,162 @@
+
+> opentutor-web@1.0.0 test:unit
+> vitest run tests/platform/api-session.spec.ts tests/platform/shell-public-pages.spec.tsx tests/platform/shell.spec.tsx tests/design/no-raw-design-classes.spec.ts --reporter=verbose
+
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/greenling/monolith/application/web
+
+ ✓ tests/platform/api-session.spec.ts > keeps the session when a child endpoint answers 401 96ms
+ ✓ tests/platform/api-session.spec.ts > keeps the session when a conditional read answers 401 2ms
+ ✓ tests/platform/api-session.spec.ts > keeps the session when an event stream answers 401 2ms
+ ✓ tests/platform/api-session.spec.ts > keeps the painted session while a forced read is in flight 2ms
+ ✓ tests/platform/api-session.spec.ts > answers the gate in one bootstrap read and paints its session 2ms
+ ✓ tests/platform/api-session.spec.ts > surfaces a missing bootstrap route as 404 so callers can fall back 1ms
+ ✓ tests/platform/api-session.spec.ts > refuses a bootstrap body that is not a session view 1ms
+ ✓ tests/platform/api-session.spec.ts > marks the visitor signed out when the bootstrap endpoint itself answers 401 1ms
+ ✓ tests/platform/api-session.spec.ts > never strands a stale bootstrap promise after the session is replaced 2ms
+ ✓ tests/platform/api-session.spec.ts > marks the visitor signed out when the session endpoint itself answers 401 1ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > feature code uses theme-owned radius, shadow and colour values > has no raw radius, shadow, palette, white/black, hex/rgb or brand-as-text value outside the escape hatch 4ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > feature code uses theme-owned radius, shadow and colour values > gives every escape-hatch marker a one-line reason 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > escape-hatch marker > reads the reason as the text before a block-comment closer 1ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > escape-hatch marker > treats a marker with only a closer as having no reason 2ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > escape-hatch marker > allows a raw line when the marker with a reason is on the same line 1ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > escape-hatch marker > allows a raw line when the marker with a reason is on the line directly above 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > escape-hatch marker > does not allow a raw line two lines below the marker 1ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > escape-hatch marker > does not let a marker with an empty reason allow the line below it 1ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-primary 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags hover:text-primary 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-primary/80 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-brand 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-brand/50 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-[var(--primary)] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-[color:var(--primary)] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-[var(--color-brand)] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-[color:var(--color-brand)] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags color: var(--primary); 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags color: var(--color-brand); 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags style={{ color: "var(--primary)" }} 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags bg-white 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-white 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-black/70 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags from-white 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags shadow-white 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags accent-black 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags caret-white 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags ring-offset-white 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags hsl(210 40% 50%) 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags hsla(210, 40%, 50%, 0.5) 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags oklch(0.7 0.1 200) 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags oklab(0.7 0.1 0.1) 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags lch(70% 40 200) 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags rounded-xs 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags rounded-t-xs 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags rounded-(--radius) 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags shadow-xs 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags shadow-inner 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags shadow-(--shadow-x) 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags rounded-[10px] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags shadow-[0_1px_2px_black] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags rounded-sm 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags shadow-lg 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags #fff 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags #1a2b3c 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags rgba(0, 0, 0, 0.5) 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-slate-500 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags text-[13px] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags md:text-[12.5px] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags font-medium 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags hover:font-semibold 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags font-bold 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags font-extrabold 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags inline-flex h-9 items-center rounded-control px-4 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags rounded-control min-h-10 w-full 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags h-8 w-full rounded-control 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags w-[320px] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags min-w-[16rem] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags gap-[3px] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags max-h-[calc(100dvh-15rem)] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > flags md:min-h-[240px] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag rounded-control 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag rounded-card 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag rounded-chip 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag rounded-full 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag rounded-panel 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag shadow-card 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag shadow-control 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag shadow-raised 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag shadow-popover 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag box-shadow: var(--shadow-popover); 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag drop-shadow-lg 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-shadow-lg 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag bg-primary 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-brand-text 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-brand-soft-foreground 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-brand-strong 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-brand-hover 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-primary-foreground 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-[var(--color-brand-text)] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-[color:var(--color-brand-foreground)] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag color: var(--color-brand-text); 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag color: var(--color-brand-foreground); 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag border-color: var(--color-brand); 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag accent-color: var(--color-brand); 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag background-color: var(--primary); 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag bg-blackout 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-whiteboard 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-sm 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-size-compact 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-heading-2 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag text-[0.8em] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag font-label 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag font-strong 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag font-heading 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag font-normal 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag font-mono 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag inline-flex h-control items-center rounded-control px-4 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag rounded-control min-h-control-sm 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag flex h-10 w-10 items-center justify-center rounded-full 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag h-9 w-9 shrink-0 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag w-field 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag min-w-task-model 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag size-avatar-md 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag gap-heatmap 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag max-w-[var(--layout-content-feature)] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag max-h-[calc(100dvh-var(--layout-chrome-height))] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag max-w-[38ch] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag max-w-[85%] 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag shape.shadow.control.map((layer) => layer) 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag data-testid="shadow-root" 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag #platform-main { 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag href="#add-course" 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > raw design patterns: tricky strings > does not flag "/market#reviews" 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > CSS declarations: radius and box-shadow > flags literal radius lengths 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > CSS declarations: radius and box-shadow > passes zero, percentages, inherit, none and theme variables 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > CSS declarations: radius and box-shadow > does not read a custom property named radius as a declaration 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > CSS declarations: radius and box-shadow > flags white and black keywords in a box-shadow 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > CSS declarations: radius and box-shadow > passes theme shadows, theme variables inside a box-shadow, and none 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > CSS declarations: radius and box-shadow > gives the value helpers the same answers 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > CSS declarations: radius and box-shadow > detects arbitrary fixed lengths without flagging token references 0ms
+ ✓ tests/design/no-raw-design-classes.spec.ts > CSS declarations: radius and box-shadow > applies the declaration checks to CSS files only 0ms
+ ✓ tests/platform/shell-public-pages.spec.tsx > renders the verification page for a signed-out visitor instead of the sign-in gate 50ms
+ ✓ tests/platform/shell-public-pages.spec.tsx > renders an invitation page for a signed-out visitor instead of the sign-in gate 5ms
+ ✓ tests/platform/shell-public-pages.spec.tsx > sends a signed-out visitor on a protected page to sign in and back to that page 93ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > hides the global top bar and Learn's chrome on the lesson player route 103ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > renders Learn, Marketplace and its sections for a verified creator at /learn/today 186ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > renders the same sections for a learner the server compiled without create 94ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > keeps the operator entry in the Account menu, only for an operator 119ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > renders no Companion row, even when the agent is available 66ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > re-reads the context once after sign-in instead of keeping the signed-out error 46ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > heals a first paint that raced the local API instead of showing Unable to connect 32ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > fails closed when the context cannot be read: error with retry, no nav 32ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > lands on the fail-closed card when the ui/context read hangs 20ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > sends a signed-out visitor on a product route to sign-in 86ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > browses the Marketplace signed-out without a context 22ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > shows the MyTutorOS logo and no placeholder or upstream name 59ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > applies the scoped product theme class to the shell root 37ms
+ ✓ tests/platform/shell.spec.tsx > MyTutorOS product shell — one shell, three destinations > keeps the product theme out of the upstream root layout and inside the product layout 1ms
+
+ Test Files  4 passed (4)
+      Tests  149 passed (149)
+   Start at  17:20:20
+   Duration  65.27s (transform 5.73s, setup 42.80s, import 10.98s, tests 1.20s, environment 186.11s)
+

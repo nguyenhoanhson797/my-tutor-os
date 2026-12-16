@@ -1,0 +1,44 @@
+
+> opentutor-web@1.0.0 test:unit
+> vitest run tests/product-shell/shell.spec.tsx tests/platform/api-session.spec.ts tests/shared-antd/antd-provider-lazy.spec.tsx --reporter=verbose
+
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/greenling/monolith/application/web
+
+ ✓ tests/platform/api-session.spec.ts > keeps the session when a child endpoint answers 401 170ms
+ ✓ tests/platform/api-session.spec.ts > keeps the session when a conditional read answers 401 4ms
+ ✓ tests/platform/api-session.spec.ts > keeps the session when an event stream answers 401 3ms
+ ✓ tests/platform/api-session.spec.ts > keeps the painted session while a forced read is in flight 3ms
+ ✓ tests/platform/api-session.spec.ts > answers the gate in one bootstrap read and paints its session 3ms
+ ✓ tests/platform/api-session.spec.ts > surfaces a missing bootstrap route as 404 so callers can fall back 3ms
+ ✓ tests/platform/api-session.spec.ts > refuses a bootstrap body that is not a session view 3ms
+ ✓ tests/platform/api-session.spec.ts > marks the visitor signed out when the bootstrap endpoint itself answers 401 2ms
+ ✓ tests/platform/api-session.spec.ts > never strands a stale bootstrap promise after the session is replaced 3ms
+ ✓ tests/platform/api-session.spec.ts > marks the visitor signed out when the session endpoint itself answers 401 2ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > renders the page inside the shell for a signed-in learner 483ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > paints the shell frame before the session answers 132ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > sends no data read before the session resolves on a fresh install 120ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > keeps the gate and offers retry when the API is down, never bouncing to sign-in 60ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > lands on the connection card when the bootstrap read hangs, never bouncing to sign-in 42ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > renders a legal page without waiting for the session 20ms
+ ✓ tests/shared-antd/antd-provider-lazy.spec.tsx > AntdProvider lazy gate > renders no children until the lazy antd runtime has resolved 4777ms
+ ✓ tests/shared-antd/antd-provider-lazy.spec.tsx > AntdProvider lazy gate > loads the runtime through a dynamic import instead of a static antd import 4ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > opens the notification list from the Account menu and links to all notifications 646ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > sends a signed-out visitor on a protected page to sign in and back to that page 107ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > keeps the shell and the session when a child request answers 401 118ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > reopens Settings after navigating back without redirecting on a child 401 463ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > navigates to search with the encoded query and ignores an empty query 108ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > signs out from the Account menu and returns to sign-in 156ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > role-based entries — compiled by the server, never derived > hides Admin and the Teaching group from a learner 152ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > role-based entries — compiled by the server, never derived > shows Admin and the Operate entry to a platform operator 191ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > role-based entries — compiled by the server, never derived > gives a compiled creator no Teaching group: authoring is an edit mode, not a menu 89ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > the desktop's local owner — the built-in account that never signed in > shows no Sign out, no Switch workspace and no Sharing to a local owner 216ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > the desktop's local owner — the built-in account that never signed in > keeps Notifications, Settings and Account and data for a local owner 192ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > the desktop's local owner — the built-in account that never signed in > keeps Language and compiled operator entries for a local owner 188ms
+ ✓ tests/product-shell/shell.spec.tsx > ProductAppShell > the desktop's local owner — the built-in account that never signed in > keeps today's full menu for a real account 187ms
+
+ Test Files  3 passed (3)
+      Tests  31 passed (31)
+   Start at  17:48:16
+   Duration  10.44s (transform 2.62s, setup 1.65s, import 3.81s, tests 8.66s, environment 5.27s)
+

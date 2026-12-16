@@ -127,6 +127,27 @@ def test_fresh_install_opens_without_a_cookie_or_password(pg_factory, tmp_path):
         authenticate(session, LOCAL_OWNER_EMAIL, "any password at all")
 
 
+def test_fresh_install_bootstrap_creates_the_owner_and_compiles_context(pg_factory, tmp_path):
+    # The shell's first read on a fresh install is the bootstrap aggregate: it
+    # creates the local owner (the request carries no cookie yet, so the
+    # context must compile from the record this read just created) and answers
+    # session + context together.
+    client = _client(pg_factory, tmp_path, desktop_local_auth=True)
+
+    opened = client.get("/api/v1/ui/bootstrap")
+
+    assert opened.status_code == 200, opened.text
+    body = opened.json()
+    assert body["session"]["user"]["local_owner"] is True
+    assert body["session"]["user"]["email"] is None
+    assert body["context"]["capabilities"]["create"] is True
+    assert body["context"]["tenant"]["id"] == body["session"]["tenant"]["id"]
+    # The cookie issued by bootstrap is the session the next reads ride on.
+    assert client.get("/api/v1/auth/session").json()["user"]["id"] == body["session"]["user"]["id"]
+    users, _, _ = _rows(pg_factory)
+    assert len(users) == 1 and users[0].is_local_owner
+
+
 def test_local_owner_is_created_once_not_per_request(pg_factory, tmp_path):
     first = _client(pg_factory, tmp_path, desktop_local_auth=True)
     second = _client(pg_factory, tmp_path, desktop_local_auth=True)

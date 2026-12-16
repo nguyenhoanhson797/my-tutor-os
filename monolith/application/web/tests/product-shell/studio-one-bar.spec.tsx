@@ -77,6 +77,7 @@ describe("one bar per studio surface", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
+        if (url.endsWith("/ui/bootstrap")) return json({ session: signed, context: uiContext() });
         if (url.endsWith("/auth/session")) return json(signed);
         if (url.includes("/ui/context")) return json(uiContext());
         if (url.endsWith("/courses/c1")) return json(draft);

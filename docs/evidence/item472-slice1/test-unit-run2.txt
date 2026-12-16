@@ -1,0 +1,33 @@
+
+> opentutor-web@1.0.0 test:unit
+> vitest run
+
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/greenling/monolith/application/web
+
+ ❯ tests/shared-antd/antd-provider-lazy.spec.tsx (2 tests | 1 failed) 152422ms
+     × renders no children until the lazy antd runtime has resolved 152397ms
+ ❯ tests/product-shell/shell.spec.tsx (19 tests | 16 failed) 131020ms
+     × sends no data read before the session resolves on a fresh install 31ms
+     × keeps the gate and offers retry when the API is down, never bouncing to sign-in 23ms
+     × lands on the connection card when the bootstrap read hangs, never bouncing to sign-in 40ms
+     × opens the notification list from the Account menu and links to all notifications 10034ms
+     × sends a signed-out visitor on a protected page to sign in and back to that page 10034ms
+     × keeps the shell and the session when a child request answers 401 10031ms
+     × reopens Settings after navigating back without redirecting on a child 401 10027ms
+     × navigates to search with the encoded query and ignores an empty query 10038ms
+     × signs out from the Account menu and returns to sign-in 10040ms
+       × hides Admin and the Teaching group from a learner 10044ms
+       × shows Admin and the Operate entry to a platform operator 10030ms
+       × gives a compiled creator no Teaching group: authoring is an edit mode, not a menu 10023ms
+       × shows no Sign out, no Switch workspace and no Sharing to a local owner 10028ms
+       × keeps Notifications, Settings and Account and data for a local owner 10023ms
+       × keeps Language and compiled operator entries for a local owner 10026ms
+       × keeps today's full menu for a real account 10049ms
+
+ Test Files  2 failed | 220 passed (222)
+      Tests  17 failed | 2321 passed (2338)
+     Errors  7 errors
+   Start at  17:35:18
+   Duration  456.20s (transform 67.26s, setup 243.03s, import 1105.42s, tests 587.75s, environment 664.60s)
+

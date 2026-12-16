@@ -2,7 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { PlatformApiError, getSession, invalidateSession, loadSession, platformFetch, setSession, subscribeSession, SHELL_READ_TIMEOUT_MS } from "@/shared/api/platform";
+import { bootstrapUnavailable, loadBootstrap } from "@/shared/api/bootstrap";
 import type { SessionView } from "@/shared/contracts/platform";
+import { seedUiContext } from "@/features/platform/ui-context";
 
 type SessionState = {
   session: SessionView | null;
@@ -35,6 +37,25 @@ function retryableFailure(failure: { status: number | null }) {
   return failure.status === null || failure.status >= 500;
 }
 
+/**
+ * One gate attempt: the bootstrap aggregate when the server has it, seeding
+ * the shell context it carries so the gate makes one request instead of the
+ * serial session-then-context pair. An older backend answers 404 (no such
+ * route), and only that answer falls back to the legacy session read — the
+ * gate then loads the context standalone exactly as it always has. Every
+ * other failure propagates into the same bounded ladder below.
+ */
+async function attemptLoad(): Promise<SessionView> {
+  try {
+    const boot = await loadBootstrap();
+    if (boot.context) seedUiContext(boot.context);
+    return boot.session;
+  } catch (cause) {
+    if (!bootstrapUnavailable(cause)) throw cause;
+    return loadSession(true);
+  }
+}
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   // The module-level session survives route-group changes. Starting from it
   // keeps the shell painted while a redundant handshake would otherwise flash
@@ -61,7 +82,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     invalidateSession();
     update(null);
     try {
-      const value = await loadSession();
+      const value = await attemptLoad();
       if (current === generation.current) {
         setSession(value);
         update(value);
@@ -99,7 +120,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       stopRetrying();
       retryTimer = setTimeout(() => {
         retryTimer = null;
-        void platformFetch<SessionView>("/auth/session", { signal: AbortSignal.timeout(SHELL_READ_TIMEOUT_MS) })
+        void attemptLoad()
           .then(value => {
             if (active) accept(value);
           })
@@ -121,7 +142,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     async function loadWithRetry() {
       for (let index = 0; ; index++) {
         try {
-          const value = await loadSession(true);
+          const value = await attemptLoad();
           if (!active) return;
           checkedAt.current = Date.now();
           accept(value);
@@ -154,7 +175,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
     void loadWithRetry();
     // Window focus revalidates quietly at most once a minute. A forced refresh
-    // clears the painted session, which would flash the whole shell empty.
+    // clears the painted session, which would flash the whole shell empty. The
+    // recheck stays a session-only read: it must not recompile the painted nav
+    // under the reader; context refresh stays with the gate's own actions.
     const recheck = () => {
       if (Date.now() - checkedAt.current < 60_000) return;
       checkedAt.current = Date.now();

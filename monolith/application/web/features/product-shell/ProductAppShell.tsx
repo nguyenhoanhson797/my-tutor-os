@@ -66,11 +66,15 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const { session, loading, error, errorStatus, refresh } = usePlatformSession();
   // The context is only for a signed-in shell. On a fresh install the
-  // mt_session cookie only exists once /auth/session has answered (the
+  // mt_session cookie only exists once the session read has answered (the
   // desktop's local owner is created by that very read), so this read starts
   // after a session resolves; when the session is signed out or failed there
   // is no context to fetch and a failed gate stays a failed gate (and no
-  // second, pointless failed request is sent during an outage).
+  // second, pointless failed request is sent during an outage). The session
+  // provider's bootstrap read usually answers both halves at once and seeds
+  // this store, so this hook's own request only fires when bootstrap omitted
+  // the context (signed out, older backend, or compilation failed) — the
+  // fail-closed behavior below is unchanged in those cases.
   const { context: uiContext, error: contextError, refresh: refreshContext } = useUiContext({
     enabled: !loading && !!session?.user,
   });
