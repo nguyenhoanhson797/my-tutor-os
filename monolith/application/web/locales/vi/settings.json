@@ -1178,6 +1178,8 @@
   "We couldn't read your saved providers. Reload the page to try again.": "Không đọc được các nhà cung cấp đã lưu. Tải lại trang để thử lại.",
   "e.g. llama3.1:8b": "ví dụ llama3.1:8b",
   "Tutor uses": "Gia sư dùng",
+  "Changed": "Đã thay đổi",
+  "Expert": "Chuyên gia",
   "Change": "Đổi",
   "No provider chosen": "Chưa chọn nhà cung cấp",
   "Tutor uses {{name}} · {{model}}": "Gia sư dùng {{name}} · {{model}}",
