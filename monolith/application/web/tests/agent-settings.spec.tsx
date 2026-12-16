@@ -719,6 +719,9 @@ describe("agent settings page", () => {
         }),
       });
       renderPage(api);
+      // Let the mounted engines workspace finish its initial read inside act
+      // before the validation flow (which completes without awaiting it).
+      await screen.findByRole("heading", { name: "Built-in" });
 
       const key = await screen.findByLabelText(/Paste your OpenAI key/);
       fireEvent.change(key, { target: { value: "sk-test-1234567890abcdef" } });
