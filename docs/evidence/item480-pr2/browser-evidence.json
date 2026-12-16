@@ -1,0 +1,1951 @@
+{
+  "serverPid": 18460,
+  "port": 55779,
+  "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or real owner data contacted.",
+  "antdChunkDetection": {
+    "196.20969d00da2ea77f.js": {
+      "bytes": 263519
+    }
+  },
+  "antdChunkNames": [
+    "196.20969d00da2ea77f.js"
+  ],
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "everydayRoutes": {
+    "desktop": {
+      "/learn/today": {
+        "route": "/learn/today",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/today-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "My tutor"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/me/streak"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/plans/today"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/mastery/topics"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/goals?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/recommendations"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/accessible?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/learning-profile"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/listings?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?summary=true&limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/status"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/onboarding"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/memory/preferences"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/home/conversations?limit=20"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/models"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/settings"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/releases/release-1"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 20,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/learn/courses": {
+        "route": "/learn/courses",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/courses-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/learn/courses",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "My Courses"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?summary=true&limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/accessible?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/learning-profile"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/my-listings?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/course-1/releases?limit=25"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 20,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/learn/progress": {
+        "route": "/learn/progress",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/progress-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/learn/progress",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Progress"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/me/streak"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/mastery/topics"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?summary=true&limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/accessible?limit=100"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 20,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/learn/planner": {
+        "route": "/learn/planner",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/planner-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/learn/planner",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Planner"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/plans?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/goals?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?summary=true&limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/accessible?limit=100"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 22,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/settings/general": {
+        "route": "/settings/general",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/settings-general-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/settings/general",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "General"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/status?dt_workspace="
+          },
+          {
+            "method": "GET",
+            "path": "/api/settings?dt_workspace="
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/ui/preferences"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 28,
+        "antdChunkRequests": [],
+        "consoleErrors": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:55779/api/settings?dt_workspace="
+          }
+        ],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/discover": {
+        "route": "/discover",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/discover-1440.png",
+        "status": 200,
+        "title": "Discover courses | MyTutorOS",
+        "url": "/discover",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Explore courses"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/collections?limit=6"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/listings?sort=newest&limit=4"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/featured?limit=6"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/listings?sort=popular&limit=24"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?limit=100"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 20,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/create/courses/course-1/builder": {
+        "route": "/create/courses/course-1/builder",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/builder-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/builder",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": true,
+        "hasShellTopbar": false,
+        "h1": [
+          "Welcome to algebra"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/courses/course-1/build"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/courses/course-1/build"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/course-1"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 27,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    },
+    "mobile": {
+      "/learn/today": {
+        "route": "/learn/today",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/today-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/learn/today",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "My tutor"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/me/streak"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/plans/today"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/mastery/topics"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/goals?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/recommendations"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/accessible?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/learning-profile"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/listings?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?summary=true&limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/status"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/onboarding"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/memory/preferences"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/home/conversations?limit=20"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/models"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/settings"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/releases/release-1"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 20,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/learn/courses": {
+        "route": "/learn/courses",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/courses-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/learn/courses",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "My Courses"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?summary=true&limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/accessible?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/learning-profile"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/my-listings?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/course-1/releases?limit=25"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 20,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/learn/progress": {
+        "route": "/learn/progress",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/progress-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/learn/progress",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Progress"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/me/streak"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/mastery/topics"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?summary=true&limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/accessible?limit=100"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 20,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/learn/planner": {
+        "route": "/learn/planner",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/planner-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/learn/planner",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Planner"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/plans?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/goals?limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?summary=true&limit=100"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/accessible?limit=100"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 22,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/settings/general": {
+        "route": "/settings/general",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/settings-general-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/settings/general",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "General"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/status?dt_workspace="
+          },
+          {
+            "method": "GET",
+            "path": "/api/settings?dt_workspace="
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/ui/preferences"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 28,
+        "antdChunkRequests": [],
+        "consoleErrors": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:55779/api/settings?dt_workspace="
+          }
+        ],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/discover": {
+        "route": "/discover",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/discover-390.png",
+        "status": 200,
+        "title": "Discover courses | MyTutorOS",
+        "url": "/discover",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": true,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Explore courses"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications?limit=50"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications/unread-count"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/collections?limit=6"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/listings?sort=newest&limit=4"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/featured?limit=6"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/catalog/listings?sort=popular&limit=24"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/enrollments?limit=100"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 20,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/create/courses/course-1/builder": {
+        "route": "/create/courses/course-1/builder",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/builder-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/builder",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": true,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": true,
+        "hasShellTopbar": false,
+        "h1": [
+          "Welcome to algebra"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "otherApiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/courses/course-1/build"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/agent/courses/course-1/build"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/courses/course-1"
+          }
+        ],
+        "unseededCalls": [],
+        "chunkCount": 27,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    }
+  },
+  "publicPages": {
+    "desktop": {
+      "/signin": {
+        "route": "/signin",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/signin",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Welcome back"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/signup": {
+        "route": "/signup",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/signup",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Create your account"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/verify-email": {
+        "route": "/verify-email",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/verify-email",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Verify your email"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/privacy": {
+        "route": "/privacy",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "status": 200,
+        "title": "Privacy Policy | MyTutorOS",
+        "url": "/privacy",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Privacy Policy"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/terms": {
+        "route": "/terms",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "status": 200,
+        "title": "Terms of Service | MyTutorOS",
+        "url": "/terms",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Terms of Service"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/licenses": {
+        "route": "/licenses",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "status": 200,
+        "title": "Third-party licences | MyTutorOS",
+        "url": "/licenses",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Third-party licences"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    },
+    "mobile": {
+      "/signin": {
+        "route": "/signin",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/signin",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Welcome back"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/signup": {
+        "route": "/signup",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/signup",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Create your account"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 1,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/verify-email": {
+        "route": "/verify-email",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/verify-email",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Verify your email"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/privacy": {
+        "route": "/privacy",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "status": 200,
+        "title": "Privacy Policy | MyTutorOS",
+        "url": "/privacy",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Privacy Policy"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/terms": {
+        "route": "/terms",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "status": 200,
+        "title": "Terms of Service | MyTutorOS",
+        "url": "/terms",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Terms of Service"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "/licenses": {
+        "route": "/licenses",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "status": 200,
+        "title": "Third-party licences | MyTutorOS",
+        "url": "/licenses",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "mainTabIndex": "-1",
+        "hasProductShell": false,
+        "hasProductNav": false,
+        "hasSectionNav": false,
+        "hasStudioBar": false,
+        "hasShellTopbar": false,
+        "h1": [
+          "Third-party licences"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "sessionCallCount": 0,
+        "contextCallCount": 0,
+        "antdChunkRequests": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    }
+  },
+  "keyboardSelfTest": {
+    "accountMenu": {
+      "desktop": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "beforeOpen": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Account",
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "ACAccount",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "menuVisibleAfterArrowDown": true,
+        "firstFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Notifications",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "secondFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Settings",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "lastFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Sign out",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "homeFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Notifications",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "typeaheadFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Settings",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "languageFocus": {
+          "tag": "DIV",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "Language›",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "submenuVisible": true,
+        "submenuFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "English",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "backToTrigger": {
+          "tag": "DIV",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "Language›",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "menuVisibleAfterEscape": false,
+        "afterEscape": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Account",
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "ACAccount",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "reopenedWithEnter": true,
+        "triggerExpanded": "true",
+        "closedAgain": true,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "antdChunkRequests": [],
+        "pageErrors": [],
+        "unexpectedConsoleErrors": [],
+        "ok": true
+      },
+      "mobile": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "beforeOpen": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Account",
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "ACAccount",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "menuVisibleAfterArrowDown": true,
+        "firstFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Notifications",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "secondFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Settings",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "lastFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Sign out",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "homeFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Notifications",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "typeaheadFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Settings",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "languageFocus": {
+          "tag": "DIV",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "Language›",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "submenuVisible": true,
+        "submenuFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "English",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "backToTrigger": {
+          "tag": "DIV",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "Language›",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "menuVisibleAfterEscape": false,
+        "afterEscape": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Account",
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "ACAccount",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "reopenedWithEnter": true,
+        "triggerExpanded": "true",
+        "closedAgain": true,
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "antdChunkRequests": [],
+        "pageErrors": [],
+        "unexpectedConsoleErrors": [],
+        "ok": true
+      }
+    },
+    "builderMenu": {
+      "desktop": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "menuItems": [
+          "Course details",
+          "Builder",
+          "Course settings",
+          "Preview lesson",
+          "Undo",
+          "Redo",
+          "Save draft",
+          "Search the marketplace",
+          "Account",
+          "Settings",
+          "Notifications",
+          "Create course"
+        ],
+        "menuVisible": true,
+        "firstFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Course details",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "lastFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Create course",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "homeFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Course details",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "typeaheadFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Preview lesson",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "nextFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Save draft",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "closed": true,
+        "afterEscape": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "More actions",
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        },
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "antdChunkRequests": [],
+        "pageErrors": [],
+        "unexpectedConsoleErrors": [],
+        "ok": true
+      },
+      "mobile": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "menuItems": [
+          "Course details",
+          "Builder",
+          "Course settings",
+          "Preview lesson",
+          "Undo",
+          "Redo",
+          "Save draft",
+          "Show block library",
+          "Show inspector",
+          "Focus mode",
+          "Search the marketplace",
+          "Account",
+          "Settings",
+          "Notifications",
+          "Create course"
+        ],
+        "menuVisible": true,
+        "firstFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Course details",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "lastFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Create course",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "homeFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Course details",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "typeaheadFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Preview lesson",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "nextFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Save draft",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "closed": true,
+        "afterEscape": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "More actions",
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        },
+        "sessionCallCount": 1,
+        "contextCallCount": 1,
+        "antdChunkRequests": [],
+        "pageErrors": [],
+        "unexpectedConsoleErrors": [],
+        "ok": true
+      }
+    }
+  },
+  "anonymousDiscover": {
+    "desktop": {
+      "route": "/discover",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "viewportName": "desktop",
+      "status": 200,
+      "title": "Discover courses | MyTutorOS",
+      "url": "/discover",
+      "mainCount": 1,
+      "mainId": "platform-main",
+      "mainTabIndex": "-1",
+      "hasProductShell": true,
+      "hasProductNav": true,
+      "hasSectionNav": false,
+      "hasStudioBar": false,
+      "hasShellTopbar": false,
+      "h1": [
+        "Explore courses"
+      ],
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "horizontalOverflow": false,
+      "sessionCallCount": 1,
+      "contextCallCount": 0,
+      "antdChunkRequests": [],
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "languageSwitcher": {
+        "visible": true,
+        "menuVisible": true,
+        "firstFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "English",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "lastFocus": {
+          "tag": "LI",
+          "role": "menuitem",
+          "ariaLabel": null,
+          "ariaExpanded": null,
+          "ariaHaspopup": null,
+          "text": "Tiếng Việt",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        "closed": true,
+        "afterEscape": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Language",
+          "ariaExpanded": "false",
+          "ariaHaspopup": "menu",
+          "text": "",
+          "href": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "present"
+        },
+        "ok": true
+      },
+      "ok": true
+    },
+    "mobile": {
+      "route": "/discover",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "viewportName": "mobile",
+      "status": 200,
+      "title": "Discover courses | MyTutorOS",
+      "url": "/discover",
+      "mainCount": 1,
+      "mainId": "platform-main",
+      "mainTabIndex": "-1",
+      "hasProductShell": true,
+      "hasProductNav": true,
+      "hasSectionNav": false,
+      "hasStudioBar": false,
+      "hasShellTopbar": false,
+      "h1": [
+        "Explore courses"
+      ],
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "horizontalOverflow": false,
+      "sessionCallCount": 1,
+      "contextCallCount": 0,
+      "antdChunkRequests": [],
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "languageSwitcher": {
+        "visible": false,
+        "ok": true
+      },
+      "ok": true
+    }
+  },
+  "failures": []
+}
