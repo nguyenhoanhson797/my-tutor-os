@@ -1,5 +1,6 @@
 import type { PageResult } from "@/shared/contracts/platform";
 
+import { platformFetch } from "./platform";
 import {
   cachedRead,
   invalidateCachedReads,
@@ -55,4 +56,20 @@ export function fetchEnrollmentSummaryList<T>(
 /** Enrollment mutations invalidate both the plain list and the summary views. */
 export function invalidateEnrollmentReads() {
   invalidateCachedReads("/enrollments");
+}
+
+/**
+ * Create an enrollment, then invalidate every cached enrollment view so the
+ * next list/summary read on any surface sees the new row.
+ */
+export async function createEnrollment<T extends EnrollmentListRow>(
+  releaseId: string,
+): Promise<T> {
+  const created = await platformFetch<T>("/enrollments", {
+    method: "POST",
+    body: { release_id: releaseId },
+    idempotencyKey: crypto.randomUUID(),
+  });
+  invalidateEnrollmentReads();
+  return created;
 }

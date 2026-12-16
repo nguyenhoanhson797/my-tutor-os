@@ -3,13 +3,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { loadSession, platformFetch } from "@/shared/api/platform";
-import {
-  fetchEnrollmentList,
-  invalidateEnrollmentReads,
-} from "@/shared/api/enrollments";
+import { loadSession } from "@/shared/api/platform";
 
 import type { EnrollmentSummary } from "./types";
+
+// The enrollment reads/writes live behind the shared read cache; loading that
+// module lazily keeps it out of the catalog routes' initial JS (route budgets)
+// while the entry and build-pill surfaces share one cached module instance.
+let enrollmentsModulePromise: Promise<
+  typeof import("@/shared/api/enrollments")
+> | undefined;
+
+function loadEnrollmentsModule() {
+  enrollmentsModulePromise ??= import("@/shared/api/enrollments");
+  return enrollmentsModulePromise;
+}
 
 /** Anything the enrollment POST needs: the catalog listing, or an accessible course card. */
 export interface EnrollableRelease {
@@ -80,7 +88,10 @@ export function useCatalogEnrollments(
   useEffect(() => {
     if (!loadList || sessionStatus !== "signed-in") return;
     let active = true;
-    fetchEnrollmentList<EnrollmentSummary>(100, enrollmentsAttempt > 0)
+    loadEnrollmentsModule()
+      .then(({ fetchEnrollmentList }) =>
+        fetchEnrollmentList<EnrollmentSummary>(100, enrollmentsAttempt > 0),
+      )
       .then(result => {
         if (!active) return;
         setEnrollments(result.items);
@@ -115,17 +126,12 @@ export function useCatalogEnrollments(
       setEnrollingId(listing.id);
       setError("");
       try {
-        const created = await platformFetch<EnrollmentSummary>("/enrollments", {
-          method: "POST",
-          body: { release_id: listing.release_id },
-          idempotencyKey: crypto.randomUUID(),
-        });
+        const { createEnrollment } = await loadEnrollmentsModule();
+        const created = await createEnrollment<EnrollmentSummary>(listing.release_id);
         setEnrollments(previous => [
           ...previous.filter(item => item.release_id !== created.release_id),
           created,
         ]);
-        // A new enrollment changes every list/summary copy other surfaces hold.
-        invalidateEnrollmentReads();
         return created;
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : t("Enrollment failed. Please try again."));

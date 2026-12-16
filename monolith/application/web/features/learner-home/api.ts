@@ -1,6 +1,5 @@
 import { platformFetch } from "@/shared/api/platform";
 import { cachedRead, invalidateCachedReads } from "@/shared/api/reads";
-import { fetchEnrollmentSummaryList } from "@/shared/api/enrollments";
 import type { PageResult } from "@/shared/contracts/platform";
 import type { AccessibleCourse } from "@/shared/contracts/access";
 
@@ -40,8 +39,14 @@ export const page = <T,>(path: string) => platformFetch<PageResult<T>>(path);
 export const fetchStreak = (force = false) => cachedGet<StreakView>("/me/streak", force);
 export const fetchTodayPlan = (force = false) =>
   cachedGet<PlanTodayItem[]>("/plans/today", force);
-export const fetchEnrollmentSummaries = (limit = 100, force = false) =>
-  fetchEnrollmentSummaryList<EnrollmentSummaryView>(limit, force);
+// Loaded lazily: the summary projection (and its plain-list seeding) shares the
+// catalog surfaces' cached module without costing the enrollment-only routes
+// their initial-JS budget.
+export const fetchEnrollmentSummaries = async (limit = 100, force = false) =>
+  (await import("@/shared/api/enrollments")).fetchEnrollmentSummaryList<EnrollmentSummaryView>(
+    limit,
+    force,
+  );
 export const fetchMasteryTopics = (force = false) =>
   cachedGet<MasteryTopicView[]>("/mastery/topics", force);
 export const fetchGoals = (limit = 100, force = false) =>

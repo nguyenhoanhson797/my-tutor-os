@@ -10,9 +10,8 @@ import { getSession, platformFetch } from "./platform";
  */
 const DEFAULT_TTL_MS = 30_000;
 let cacheEnabled = process.env.NODE_ENV !== "test";
-type CacheEntry = { at: number; value: unknown };
-const responseCache = new Map<string, CacheEntry>();
-const inFlight = new Map<string, Promise<unknown>>();
+type CacheEntry = { at: number; value?: unknown; promise?: Promise<unknown> };
+const entries = new Map<string, CacheEntry>();
 
 export interface CachedReadOptions {
   /** Cache lifetime in ms; `Infinity` keeps the value for the session until invalidated. */
@@ -30,47 +29,41 @@ export function cachedRead<T>(
   path: string,
   options: CachedReadOptions = {},
 ): Promise<T> {
-  const { ttlMs = DEFAULT_TTL_MS, force = false } = options;
   if (!cacheEnabled) return platformFetch<T>(path);
   const key = sessionKey(path);
-  if (!force) {
-    const hit = responseCache.get(key);
-    if (hit && (ttlMs === Infinity || Date.now() - hit.at < ttlMs)) {
+  const hit = entries.get(key);
+  if (!options.force && hit) {
+    if (hit.promise) return hit.promise as Promise<T>;
+    if (options.ttlMs === Infinity || Date.now() - hit.at < (options.ttlMs ?? DEFAULT_TTL_MS)) {
       return Promise.resolve(hit.value as T);
     }
-    const running = inFlight.get(key);
-    if (running) return running as Promise<T>;
   }
-  const request = platformFetch<T>(path)
-    .then((value) => {
+  const entry: CacheEntry = { at: Date.now() };
+  entry.promise = platformFetch<T>(path)
+    .then(value => {
       // Only the request still registered for this key may fill the cache;
       // an invalidated or superseded read must not write stale data back.
-      if (inFlight.get(key) === request) {
-        responseCache.set(key, { at: Date.now(), value });
-      }
+      if (entries.get(key) === entry) entries.set(key, { at: Date.now(), value });
       return value;
     })
     .finally(() => {
-      if (inFlight.get(key) === request) inFlight.delete(key);
+      if (entries.get(key) === entry) entries.delete(key);
     });
-  inFlight.set(key, request);
-  return request;
+  entries.set(key, entry);
+  return entry.promise as Promise<T>;
 }
 
 /** Drop cached reads for one endpoint prefix, e.g. after a write or on invalidation. */
 export function invalidateCachedReads(prefix: string) {
-  for (const key of responseCache.keys()) {
-    if (key.includes(prefix)) responseCache.delete(key);
-  }
-  for (const key of inFlight.keys()) {
-    if (key.includes(prefix)) inFlight.delete(key);
+  for (const key of entries.keys()) {
+    if (key.includes(prefix)) entries.delete(key);
   }
 }
 
 /** Seed the read cache from an equivalent read (e.g. a summary projection). */
 export function seedCachedRead<T>(path: string, value: T, at = Date.now()) {
   if (!cacheEnabled) return;
-  responseCache.set(sessionKey(path), { at, value });
+  entries.set(sessionKey(path), { at, value });
 }
 
 /** Turn the shared read cache on/off from cache-focused tests. */
@@ -81,6 +74,5 @@ export function setReadCacheEnabledForTests(enabled: boolean) {
 /** Restore the test default (off) and clear all cached/in-flight entries. */
 export function resetReadCacheForTests() {
   cacheEnabled = process.env.NODE_ENV !== "test";
-  responseCache.clear();
-  inFlight.clear();
+  entries.clear();
 }
