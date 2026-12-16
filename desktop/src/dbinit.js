@@ -112,11 +112,35 @@ async function createWithRetry({ attempt, ensureServer = async () => {}, log = (
   return { ok: false, attempts, reason: lastReason };
 }
 
+/**
+ * The plain-language cause for a failed create, from the helper's sanitised label only
+ * (database.py classify() labels, never the raw driver message). Only fixed phrases are
+ * shown. A timeout means the server did not answer - for example a server left running
+ * from an earlier session that stopped responding - not low memory.
+ */
+function failureCause(reason) {
+  const text = String(reason || "");
+  if (/timed out|timeout expired/i.test(text)) {
+    return "The local database server did not answer in time. It may have been left running from an earlier session but was no longer responding. ";
+  }
+  if (/53300|too many connections/i.test(text)) {
+    return "The local database server was already fully busy. ";
+  }
+  if (/WSAEWOULDBLOCK|non-blocking socket|could not fork|CreateProcess|temporarily unavailable|EAGAIN/i.test(text)) {
+    return "The computer was too busy to start the local database server. ";
+  }
+  if (/refused|ECONNREFUSED/i.test(text)) {
+    return "The local database server could not be reached. ";
+  }
+  return "The local database server could not be reached or created. ";
+}
+
 /** The sentence shown to the owner when the database still cannot be created. */
-function plainFailureMessage(logPath) {
+function plainFailureMessage(logPath, reason) {
   return (
     "MyTutorOS could not prepare its local database. " +
-    "Your computer may be short of free memory. Close other programs, wait a minute, then start MyTutorOS again. " +
+    failureCause(reason) +
+    "Close other programs, wait a minute, then start MyTutorOS again. " +
     `If it keeps happening, send the file ${logPath}.`
   );
 }
@@ -128,5 +152,6 @@ module.exports = {
   isRecoveryMessage,
   isRetryableMessage,
   plainFailureMessage,
+  failureCause,
   backoffDelay,
 };
