@@ -88,7 +88,7 @@ def attempt(
 def attempts(
     enrollment_id: UUID,
     lesson_id: UUID,
-    block_id: UUID,
+    block_id: UUID | None = None,
     limit: int = Query(default=25, ge=1, le=100),
     cursor: str | None = None,
     actor=Depends(get_actor),

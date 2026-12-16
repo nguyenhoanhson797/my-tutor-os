@@ -176,7 +176,11 @@ export function MyCoursesPage() {
   const [creating, setCreating] = useState(false);
   const router = useRouter();
   // Starting a shared course is an enrollment, then the course's own page.
-  const { enroll, enrollingId, error: enrollError } = useCatalogEnrollments();
+  // My courses already reads enrollment summaries; do not add the catalog
+  // hook's plain `/enrollments?limit=100` read on top of it.
+  const { enroll, enrollingId, error: enrollError } = useCatalogEnrollments({
+    loadList: false,
+  });
   const [attempted, setAttempted] = useState<string | null>(null);
 
   async function startCourse(course: AccessibleCourse) {

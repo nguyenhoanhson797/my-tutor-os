@@ -2,13 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-import { platformFetch } from "@/shared/api/platform";
 import { ChromelessActivityButton } from "@/shared/agent-activity/ChromelessActivityButton";
 import type { OpenActivityRequest } from "@/shared/agent-activity/AgentActivityProvider";
-
-interface LatestBuild {
-  build: { id: string } | null;
-}
+import { fetchLatestBuild } from "@/shared/course-build/latestBuild";
 
 /**
  * The studio bar's chromeless activity entry (item 273). The course studio
@@ -31,7 +27,7 @@ export function CourseActivityEntry({ courseId }: { courseId: string }) {
 
   useEffect(() => {
     let live = true;
-    platformFetch<LatestBuild>(`/agent/courses/${encodeURIComponent(courseId)}/build`)
+    fetchLatestBuild(courseId)
       .then(result => {
         if (live) setTaskId(result?.build?.id ?? null);
       })

@@ -351,6 +351,13 @@ def test_delayed_feedback_unlocks_only_after_completion_and_retakes_are_finite(l
         ]
         == "HTTP is a protocol"
     )
+    # The lesson-wide read resolves delayed feedback from each attempt's own block.
+    assert (
+        service.list_attempts(tx, actor, enrollment, lesson)["items"][0]["feedback"][
+            "explanation"
+        ]
+        == "HTTP is a protocol"
+    )
 
 
 def test_attempt_records_cannot_be_mutated(learning_db):
@@ -438,6 +445,22 @@ def test_learning_http_enforces_real_session_csrf_and_history_projection(
         assert history.status_code == 200
         assert "response" not in history.json()["items"][0]
         assert "answer" not in history.text
+        # One lesson-wide read returns the same attempts for every quiz block in
+        # the lesson; an unknown block id still resolves to not found.
+        batched = client.get(
+            f"/api/v1/enrollments/{enrollment}/attempts",
+            params={"lesson_id": str(lesson), "limit": 100},
+            headers={"X-Tenant-ID": str(actor.tenant_id)},
+        )
+        assert batched.status_code == 200, batched.json()
+        assert [item["block_id"] for item in batched.json()["items"]] == [str(block)]
+        assert "answer" not in batched.text
+        missing = client.get(
+            f"/api/v1/enrollments/{enrollment}/attempts",
+            params={"lesson_id": str(lesson), "block_id": str(uuid4())},
+            headers={"X-Tenant-ID": str(actor.tenant_id)},
+        )
+        assert missing.status_code == 404
 
 
 def test_flashcard_practice_is_private_and_validates_release_parentage(learning_db):

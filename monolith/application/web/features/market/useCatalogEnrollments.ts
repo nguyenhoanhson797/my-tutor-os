@@ -4,8 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { loadSession, platformFetch } from "@/shared/api/platform";
+import {
+  fetchEnrollmentList,
+  invalidateEnrollmentReads,
+} from "@/shared/api/enrollments";
 
-import type { EnrollmentSummary, PageResult } from "./types";
+import type { EnrollmentSummary } from "./types";
 
 /** Anything the enrollment POST needs: the catalog listing, or an accessible course card. */
 export interface EnrollableRelease {
@@ -30,13 +34,25 @@ export interface CatalogEnrollments {
   enroll: (listing: EnrollableRelease) => Promise<EnrollmentSummary | null>;
 }
 
+export interface CatalogEnrollmentsOptions {
+  /**
+   * Whether to read `/enrollments?limit=100` for `enrolledByRelease`.
+   * Callers that only enroll (My courses, Start learning after publish) pass
+   * false so they do not add a second enrollment read beside their own data.
+   */
+  loadList?: boolean;
+}
+
 /**
  * Session-scoped enrollment state shared by every public catalog surface.
  * Anonymous visitors are never sent to `/enrollments`; the catalog stays readable
  * without a session. A transient `/enrollments` failure never downgrades a
  * signed-in learner to anonymous sign-up links — it surfaces a retry instead.
  */
-export function useCatalogEnrollments(): CatalogEnrollments {
+export function useCatalogEnrollments(
+  options: CatalogEnrollmentsOptions = {},
+): CatalogEnrollments {
+  const { loadList = true } = options;
   const { t } = useTranslation();
   const [sessionStatus, setSessionStatus] = useState<SessionStatus>("loading");
   const [enrollments, setEnrollments] = useState<EnrollmentSummary[]>([]);
@@ -62,9 +78,9 @@ export function useCatalogEnrollments(): CatalogEnrollments {
   }, []);
 
   useEffect(() => {
-    if (sessionStatus !== "signed-in") return;
+    if (!loadList || sessionStatus !== "signed-in") return;
     let active = true;
-    platformFetch<PageResult<EnrollmentSummary>>("/enrollments?limit=100")
+    fetchEnrollmentList<EnrollmentSummary>(100, enrollmentsAttempt > 0)
       .then(result => {
         if (!active) return;
         setEnrollments(result.items);
@@ -80,7 +96,7 @@ export function useCatalogEnrollments(): CatalogEnrollments {
     return () => {
       active = false;
     };
-  }, [sessionStatus, enrollmentsAttempt, t]);
+  }, [loadList, sessionStatus, enrollmentsAttempt, t]);
 
   const retryEnrollments = useCallback(() => {
     setEnrollmentsError("");
@@ -108,6 +124,8 @@ export function useCatalogEnrollments(): CatalogEnrollments {
           ...previous.filter(item => item.release_id !== created.release_id),
           created,
         ]);
+        // A new enrollment changes every list/summary copy other surfaces hold.
+        invalidateEnrollmentReads();
         return created;
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : t("Enrollment failed. Please try again."));

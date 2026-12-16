@@ -1,4 +1,6 @@
-import { getSession, platformFetch } from "@/shared/api/platform";
+import { platformFetch } from "@/shared/api/platform";
+import { cachedRead, invalidateCachedReads } from "@/shared/api/reads";
+import { fetchEnrollmentSummaryList } from "@/shared/api/enrollments";
 import type { PageResult } from "@/shared/contracts/platform";
 import type { AccessibleCourse } from "@/shared/contracts/access";
 
@@ -21,41 +23,16 @@ import type {
 } from "./types";
 
 // The home mounts nine independent panels. Re-entering it a few seconds later
-// used to refire all nine requests; this short read-through cache keeps that
-// navigation instant while still re-reading within the minute.
-const CACHE_TTL_MS = 30_000;
-// Tests swap the fetch mock per case; a cache shared across mounts would leak
-// one case's data into the next.
-const CACHE_ENABLED = process.env.NODE_ENV !== "test";
-type CacheEntry = { at: number; value: unknown };
-const responseCache = new Map<string, CacheEntry>();
-const inFlight = new Map<string, Promise<unknown>>();
-
+// used to refire all nine requests; the shared read-through cache
+// (shared/api/reads.ts) keeps that navigation instant while still re-reading
+// within the minute. Releases are immutable, so they are read once per session.
 function cachedGet<T>(path: string, force = false): Promise<T> {
-  if (!CACHE_ENABLED) return platformFetch<T>(path);
-  const session = getSession();
-  const key = `${session?.user?.id ?? "anonymous"}:${session?.tenant?.id ?? "none"}:${path}`;
-  const hit = responseCache.get(key);
-  if (!force && hit && Date.now() - hit.at < CACHE_TTL_MS) {
-    return Promise.resolve(hit.value as T);
-  }
-  const running = inFlight.get(key);
-  if (!force && running) return running as Promise<T>;
-  const request = platformFetch<T>(path).then(value => {
-    responseCache.set(key, { at: Date.now(), value });
-    return value;
-  }).finally(() => {
-    if (inFlight.get(key) === request) inFlight.delete(key);
-  });
-  inFlight.set(key, request);
-  return request;
+  return cachedRead<T>(path, { force });
 }
 
 /** Drop cached reads for one endpoint prefix, e.g. after marking notifications read. */
 export function invalidateLearnerCache(prefix: string) {
-  for (const key of responseCache.keys()) {
-    if (key.includes(prefix)) responseCache.delete(key);
-  }
+  invalidateCachedReads(prefix);
 }
 
 export const page = <T,>(path: string) => platformFetch<PageResult<T>>(path);
@@ -64,10 +41,7 @@ export const fetchStreak = (force = false) => cachedGet<StreakView>("/me/streak"
 export const fetchTodayPlan = (force = false) =>
   cachedGet<PlanTodayItem[]>("/plans/today", force);
 export const fetchEnrollmentSummaries = (limit = 100, force = false) =>
-  cachedGet<PageResult<EnrollmentSummaryView>>(
-    `/enrollments?summary=true&limit=${encodeURIComponent(String(limit))}`,
-    force,
-  );
+  fetchEnrollmentSummaryList<EnrollmentSummaryView>(limit, force);
 export const fetchMasteryTopics = (force = false) =>
   cachedGet<MasteryTopicView[]>("/mastery/topics", force);
 export const fetchGoals = (limit = 100, force = false) =>
@@ -110,7 +84,9 @@ export const fetchNotifications = (limit = 50, force = false) =>
 export const fetchUnreadCount = (force = false) =>
   cachedGet<{ count: number }>("/notifications/unread-count", force);
 export const fetchRelease = (releaseId: string) =>
-  cachedGet<CourseReleaseView>(`/releases/${encodeURIComponent(releaseId)}`);
+  cachedRead<CourseReleaseView>(`/releases/${encodeURIComponent(releaseId)}`, {
+    ttlMs: Infinity,
+  });
 /** Public catalog ratings, keyed back to a course by release id. */
 export const fetchCatalogRatings = () =>
   cachedGet<{ items: CatalogRatingView[] }>("/catalog/listings?limit=100");

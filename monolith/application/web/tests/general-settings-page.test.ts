@@ -146,3 +146,47 @@ test("general source contract: the preview card uses design-scale text sizes, no
 
   assert.doesNotMatch(source, /text-\[\d/, "Preview labels must use a token text size");
 });
+
+test("general source contract: the route reads theme labels without the 46-theme code payload", () => {
+  const source = readGeneralPage();
+  const options = fs.readFileSync(
+    path.join(process.cwd(), "features", "settings", "model", "code-block-theme-options.ts"),
+    "utf8",
+  );
+  const styles = fs.readFileSync(
+    path.join(process.cwd(), "features", "settings", "model", "code-block-theme-styles.ts"),
+    "utf8",
+  );
+  const preview = fs.readFileSync(
+    path.join(process.cwd(), "features", "settings", "components", "RichCodeBlock.tsx"),
+    "utf8",
+  );
+
+  // General's static imports never reach the style-bearing registry or Prism.
+  assert.doesNotMatch(source, /from\s+["']@\/features\/settings\/model\/code-block-themes["']/);
+  assert.doesNotMatch(source, /react-syntax-highlighter/);
+  assert.match(source, /from\s+["']@\/features\/settings\/model\/code-block-theme-options["']/);
+  // The metadata module carries no runtime import of the syntax highlighter.
+  assert.doesNotMatch(options, /^import\s+(?!type\b).*react-syntax-highlighter/m);
+  // The preview chunk uses PrismLight (Python is its only registered language)
+  // and loads at most the default style statically; every other theme is split
+  // into its own dynamic import.
+  assert.match(preview, /from\s+["']react-syntax-highlighter\/dist\/esm\/prism-light["']/);
+  assert.doesNotMatch(preview, /from\s+["']react-syntax-highlighter["']/);
+  assert.doesNotMatch(preview, /code-block-themes["']/);
+  const staticStyles = [...styles.matchAll(/^import\s+\w+\s+from\s+["']react-syntax-highlighter\/dist\/esm\/styles\/prism\/[^"']+["']/gm)];
+  assert.equal(staticStyles.length, 1, "Only one Prism style may be imported statically");
+  const dynamicStyles = [...styles.matchAll(/import\(\s*["']react-syntax-highlighter\/dist\/esm\/styles\/prism\/[^"']+["']\s*\)/g)];
+  assert.equal(
+    dynamicStyles.length,
+    CODE_BLOCK_THEME_OPTIONS.length - 1,
+    "Every non-default theme needs its own dynamic style import",
+  );
+  for (const option of CODE_BLOCK_THEME_OPTIONS) {
+    assert.match(
+      styles,
+      new RegExp(`^\\s+${option.id}:\\s`, "m"),
+      `Theme ${option.id} has no lazy style loader`,
+    );
+  }
+});

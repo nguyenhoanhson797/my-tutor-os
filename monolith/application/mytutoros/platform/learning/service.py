@@ -321,21 +321,23 @@ def _attempts(session, row, block_id):
     )
 
 
-def list_attempts(session, actor, enrollment_id, lesson_id, block_id, limit=25, cursor=None):
+def list_attempts(session, actor, enrollment_id, lesson_id, block_id=None, limit=25, cursor=None):
     row = _enrollment(session, actor, enrollment_id)
     lesson = _lesson(session, actor, row, lesson_id)
-    if not any(
+    if block_id is not None and not any(
         str(b["id"]) == str(block_id) and b["type"].startswith("quiz.") for b in lesson["blocks"]
     ):
         raise PlatformError("not_found")
     if not 1 <= limit <= 100:
         raise PlatformError("validation_error")
-    query = (
-        _attempts(session, row, block_id)
-        .where(Attempt.lesson_id == lesson_id)
-        .order_by(Attempt.id)
-        .limit(limit + 1)
+    query = select(Attempt).where(
+        Attempt.enrollment_id == row.id,
+        Attempt.release_id == row.release_id,
+        Attempt.lesson_id == lesson_id,
     )
+    if block_id is not None:
+        query = query.where(Attempt.block_id == block_id)
+    query = query.order_by(Attempt.id).limit(limit + 1)
     import base64
 
     if cursor:
@@ -351,7 +353,7 @@ def list_attempts(session, actor, enrollment_id, lesson_id, block_id, limit=25, 
         feedback = attempt.feedback
         if policy["feedback"] == "after_completion" and str(lesson_id) in row.completed_lesson_ids:
             block = _courses().get_grading_block(
-                session, actor, row.release_id, lesson_id, block_id
+                session, actor, row.release_id, lesson_id, attempt.block_id
             )
             feedback = {
                 "message": "Correct" if attempt.passed else "Incorrect",
