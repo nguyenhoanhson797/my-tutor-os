@@ -353,9 +353,7 @@ def test_delayed_feedback_unlocks_only_after_completion_and_retakes_are_finite(l
     )
     # The lesson-wide read resolves delayed feedback from each attempt's own block.
     assert (
-        service.list_attempts(tx, actor, enrollment, lesson)["items"][0]["feedback"][
-            "explanation"
-        ]
+        service.list_attempts(tx, actor, enrollment, lesson)["items"][0]["feedback"]["explanation"]
         == "HTTP is a protocol"
     )
 
