@@ -349,11 +349,14 @@ describe("lesson player", () => {
 
     expect(await screen.findByText("Correct")).toBeInTheDocument();
     expect(screen.getByText("JSX is a syntax extension.")).toBeInTheDocument();
-    const history = vi
+    const histories = vi
       .mocked(platformFetch)
-      .mock.calls.find(([path]) => String(path).includes("/attempts?"));
-    expect(String(history?.[0])).toContain("lesson_id=l1");
-    expect(String(history?.[0])).toContain("block_id=q1");
+      .mock.calls.filter(([path]) => String(path).includes("/attempts?"));
+    // One lesson-wide read covers every quiz block instead of one per block.
+    expect(histories).toHaveLength(1);
+    expect(String(histories[0]?.[0])).toBe(
+      "/enrollments/e1/attempts?lesson_id=l1&limit=100",
+    );
   });
 
   it("completes a lesson with quiz, flashcard and reflection blocks", async () => {

@@ -366,14 +366,14 @@ describe("the lesson thread", () => {
       expect(backend.state.turns).toHaveLength(1);
     });
 
-    // The requests a lesson opens with, whatever the number of stored turns. Two quiz blocks make the two
-    // attempts reads: one per quiz block, not one per turn. A turn's event log is never read.
+    // The requests a lesson opens with, whatever the number of stored turns. One lesson-wide
+    // attempts read covers both quiz blocks, not one request per quiz block or per turn. A
+    // turn's event log is never read.
     const LESSON_OPEN_REQUESTS = [
       "GET /agent/lesson-threads/e1/l1",
       "GET /agent/status",
       "GET /enrollments/e1",
-      "GET /enrollments/e1/attempts?lesson_id=l1&block_id=q1&limit=100",
-      "GET /enrollments/e1/attempts?lesson_id=l1&block_id=q2&limit=100",
+      "GET /enrollments/e1/attempts?lesson_id=l1&limit=100",
       "GET /enrollments/e1/lessons/l1",
       "GET /enrollments/e1/notes/h1",
       "GET /lesson-settings",

@@ -89,8 +89,15 @@ export function useSettingsLoader({
     setSettingsError(null);
     let settingsLoaded = false;
     let legacyMissing = false;
+    let accountPreferences: ReturnType<typeof loadUiPreferences> | undefined;
     try {
-      const settingsResponse = await apiFetch(apiUrl("/api/settings"));
+      // Probe both services at once: the product backend has no legacy
+      // /api/settings (404), and its real UI preferences live on
+      // /ui/preferences. Firing the account read alongside the legacy probe
+      // removes the serial 404 -> /ui/preferences round trip on first paint.
+      const settingsRequest = apiFetch(apiUrl("/api/settings"));
+      accountPreferences = loadUiPreferences();
+      const settingsResponse = await settingsRequest;
       // Anything but a 404 means a settings service answered, even a failing one.
       setLegacyAvailable(settingsResponse.status !== 404);
       if (settingsResponse.status === 404) {
@@ -202,10 +209,10 @@ export function useSettingsLoader({
         legacyMissing = true;
         setLegacyAvailable(false);
         // The product backend keeps these choices on the account
-        // (/ui/preferences). Read that copy first; a deployment without the
-        // route answers null and the device values the boot script applied
-        // stand, which is the documented fallback.
-        const account = await loadUiPreferences();
+        // (/ui/preferences). Its read started alongside the legacy probe; a
+        // deployment without the route answers null and the device values the
+        // boot script applied stand, which is the documented fallback.
+        const account = await (accountPreferences ?? loadUiPreferences());
         const storedTheme =
           account?.theme ? normalizeTheme(account.theme) : getStoredTheme() ?? DEFAULT_THEME_ID;
         appliedThemeRef.current = storedTheme;

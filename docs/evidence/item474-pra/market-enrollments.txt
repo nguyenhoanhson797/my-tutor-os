@@ -1,0 +1,11 @@
+=== fix-market start 2026-12-16T11:00:00.4168099+07:00 PID=19920 ===
+
+ RUN  v4.1.11 D:/temp/opencode/mtos-474-pra/monolith/application/web
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  11:00:03
+   Duration  68.09s (transform 481ms, setup 24.73s, import 435ms, tests 336ms, environment 41.96s)
+
+EXIT_fix-market=0

@@ -93,32 +93,29 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
       if (lesson.ok) {
         // Anchor the tutor to the first block until the reader scrolls.
         setVisibleBlockId(previous => previous || lesson.value.lesson.blocks[0]?.id || "");
-        // The attempts endpoint requires both lesson_id and block_id. Query it once
-        // per quiz block and keep the newest attempt per block.
-        const quizIds = lesson.value.lesson.blocks
-          .filter(block => block.type.startsWith("quiz."))
-          .map(block => block.id);
-        const histories = await Promise.all(
-          quizIds.map(blockId =>
-            settle(
-              platformFetch<{ items: AttemptView[] }>(
-                `/enrollments/${encodeURIComponent(enrollmentId)}/attempts?lesson_id=${encodeURIComponent(lessonId)}&block_id=${encodeURIComponent(blockId)}&limit=100`,
-              ),
+        // One lesson-wide attempts read covers every quiz block; keep the newest
+        // attempt per block. With no quiz blocks there is nothing to read.
+        const quizCount = lesson.value.lesson.blocks.filter(block =>
+          block.type.startsWith("quiz."),
+        ).length;
+        if (quizCount > 0) {
+          const history = await settle(
+            platformFetch<{ items: AttemptView[] }>(
+              `/enrollments/${encodeURIComponent(enrollmentId)}/attempts?lesson_id=${encodeURIComponent(lessonId)}&limit=100`,
             ),
-          ),
-        );
-        if (!active) return;
-        const latest: Record<string, AttemptView> = {};
-        for (const history of histories) {
-          if (!history.ok) continue;
-          for (const item of history.value.items) {
-            if (!latest[item.block_id] || latest[item.block_id].attempt_number < item.attempt_number) {
-              latest[item.block_id] = item;
+          );
+          if (!active) return;
+          if (history.ok) {
+            const latest: Record<string, AttemptView> = {};
+            for (const item of history.value.items) {
+              if (!latest[item.block_id] || latest[item.block_id].attempt_number < item.attempt_number) {
+                latest[item.block_id] = item;
+              }
             }
+            // Merge: an attempt submitted while this history was in flight must win.
+            setAttempts(previous => ({ ...latest, ...previous }));
           }
         }
-        // Merge: an attempt submitted while this history was in flight must win.
-        setAttempts(previous => ({ ...latest, ...previous }));
       }
     })();
     void settle(fetchAgentStatus()).then(result => {

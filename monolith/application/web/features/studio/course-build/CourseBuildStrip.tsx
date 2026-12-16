@@ -2,15 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { platformFetch } from "@/shared/api/platform";
 import { useOptionalAgentActivity } from "@/shared/agent-activity/AgentActivityProvider";
 import { buildProgressPercent, isBuildTerminal, type CourseBuildState } from "@/shared/course-build/buildEvents";
+import { fetchLatestBuild } from "@/shared/course-build/latestBuild";
 import { useCourseBuild } from "@/shared/course-build/useCourseBuild";
 import { Button } from "@/shared/ui";
-
-interface LatestBuild {
-  build: { id: string; state?: string } | null;
-}
 
 export interface CourseBuildStripProps {
   courseId: string;
@@ -73,7 +69,7 @@ export function CourseBuildStrip({ courseId, onLessonCommitted }: CourseBuildStr
 
   useEffect(() => {
     let live = true;
-    platformFetch<LatestBuild>(`/agent/courses/${encodeURIComponent(courseId)}/build`)
+    fetchLatestBuild(courseId)
       .then(result => {
         if (!live) return;
         setTaskId(result?.build?.id ?? null);

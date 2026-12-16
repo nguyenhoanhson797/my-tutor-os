@@ -250,7 +250,7 @@ export function PlannerPage() {
             }
           : { status: "ready", data: [plan] },
       );
-      invalidateLearnerCache("/plans");
+      await invalidateLearnerCache("/plans");
       setNotice(t("Proposal ready. Review it in the agenda."));
     } catch (cause) {
       setActionError(
@@ -292,7 +292,7 @@ export function PlannerPage() {
         status: "ready",
         data: [created, ...(previous.status === "ready" ? previous.data : [])],
       }));
-      invalidateLearnerCache("/goals");
+      await invalidateLearnerCache("/goals");
       setGoalOpen(false);
       setGoalForm(emptyGoalForm());
       setNotice(t("Goal created. Propose a schedule when you're ready."));

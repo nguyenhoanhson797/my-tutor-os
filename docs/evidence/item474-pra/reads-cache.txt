@@ -1,0 +1,11 @@
+=== fix4-reads start 2026-12-16T11:40:04.8604003+07:00 PID=27712 ===
+
+ RUN  v4.1.11 D:/temp/opencode/mtos-474-pra/monolith/application/web
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  11:40:05
+   Duration  2.68s (transform 146ms, setup 518ms, import 241ms, tests 26ms, environment 1.54s)
+
+EXIT_fix4-reads=0

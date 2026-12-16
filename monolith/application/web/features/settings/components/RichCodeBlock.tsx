@@ -1,12 +1,24 @@
 "use client";
 
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { useEffect, useState, type CSSProperties } from "react";
+import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
+import python from "react-syntax-highlighter/dist/esm/languages/prism/python";
 
 import {
-  getCodeBlockTheme,
   getCodeBlockThemeBackground,
-} from "@/features/settings/model/code-block-themes";
+  type PrismTheme,
+} from "@/features/settings/model/code-block-theme-options";
+import {
+  defaultCodeBlockThemeStyle,
+  loadCodeBlockThemeStyle,
+} from "@/features/settings/model/code-block-theme-styles";
 import { useAppShell } from "@/context/AppShellContext";
+
+// Only the preview's language is registered; every theme style except oneDark
+// is loaded on demand by `code-block-theme-styles.ts`. Importing the full Prism
+// build or the 46-theme registry here is what made General settings ship
+// 836 KB of extra JS, so this module must stay on the light path.
+SyntaxHighlighter.registerLanguage("python", python);
 
 const MONOSPACE =
   'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
@@ -16,7 +28,7 @@ const DEFAULT_CODE_BLOCK_BACKGROUND = "#1f2937"; // design-allow-raw: fixed dark
 const DEFAULT_CODE_BLOCK_FOREGROUND = "#e5e7eb"; // design-allow-raw: fixed code text colour the syntax colours are tuned against
 
 function getCodeBlockThemeForeground(
-  style: Record<string, React.CSSProperties>,
+  style: PrismTheme,
 ): string | undefined {
   const codeStyle = style['code[class*="language-"]'];
   if (codeStyle && typeof codeStyle.color === "string") {
@@ -42,14 +54,39 @@ export default function RichCodeBlock({
 }) {
   const { codeBlockTheme, codeBlockShowLineNumbers, codeBlockWrapLongLines } =
     useAppShell();
+  const [syntaxTheme, setSyntaxTheme] = useState<PrismTheme>(() =>
+    defaultCodeBlockThemeStyle(),
+  );
   const normalizedLang = (lang || "").toLowerCase();
   const isPlain = PLAIN_LANGS.has(normalizedLang);
-  const syntaxTheme = getCodeBlockTheme(codeBlockTheme);
+  const syntaxLanguage = isPlain ? "text" : normalizedLang;
+
+  useEffect(() => {
+    let active = true;
+    void loadCodeBlockThemeStyle(codeBlockTheme).then((style) => {
+      if (active) setSyntaxTheme(style);
+    });
+    return () => {
+      active = false;
+    };
+  }, [codeBlockTheme]);
+
   const backgroundColor =
     getCodeBlockThemeBackground(syntaxTheme) ?? DEFAULT_CODE_BLOCK_BACKGROUND;
   const textColor =
     getCodeBlockThemeForeground(syntaxTheme) ?? DEFAULT_CODE_BLOCK_FOREGROUND;
-  const syntaxLanguage = isPlain ? "text" : normalizedLang;
+  const customStyle: CSSProperties = {
+    margin: 0,
+    borderRadius: 0,
+    background: backgroundColor,
+    color: textColor,
+    padding: "1rem",
+    fontSize: "0.875rem",
+    lineHeight: "1.7",
+    overflowX: codeBlockWrapLongLines ? "hidden" : "auto",
+    whiteSpace: codeBlockWrapLongLines ? "pre-wrap" : "pre",
+    wordWrap: codeBlockWrapLongLines ? "break-word" : "normal",
+  };
 
   return (
     <div
@@ -70,18 +107,7 @@ export default function RichCodeBlock({
         language={syntaxLanguage}
         style={syntaxTheme}
         PreTag="pre"
-        customStyle={{
-          margin: 0,
-          borderRadius: 0,
-          background: backgroundColor,
-          color: textColor,
-          padding: "1rem",
-          fontSize: "0.875rem",
-          lineHeight: "1.7",
-          overflowX: codeBlockWrapLongLines ? "hidden" : "auto",
-          whiteSpace: codeBlockWrapLongLines ? "pre-wrap" : "pre",
-          wordWrap: codeBlockWrapLongLines ? "break-word" : "normal",
-        }}
+        customStyle={customStyle}
         codeTagProps={{
           className: "md-code-block__code",
           style: {

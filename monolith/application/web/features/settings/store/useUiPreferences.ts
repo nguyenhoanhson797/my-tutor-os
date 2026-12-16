@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 
-import type { CodeBlockThemeId } from "@/features/settings/model/code-block-themes";
+import type { CodeBlockThemeId } from "@/features/settings/model/code-block-theme-options";
 import {
   getStoredColorMode,
   normalizeColorMode,

@@ -1,4 +1,4 @@
-import type { CodeBlockThemeId } from "@/features/settings/model/code-block-themes";
+import type { CodeBlockThemeId } from "@/features/settings/model/code-block-theme-options";
 import type {
   Catalog,
   CatalogConnection,

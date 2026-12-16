@@ -127,6 +127,43 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
+it("starts the account preference read alongside the legacy probe, not after its 404", async () => {
+  let releaseLegacy: (value: ReturnType<typeof answer>) => void = () => undefined;
+  const legacyPending = new Promise<ReturnType<typeof answer>>((resolve) => {
+    releaseLegacy = resolve;
+  });
+  mocks.fetch.mockImplementation(async (url: string) => {
+    if (url === "/api/settings") return legacyPending;
+    return answer(404, { detail: "Not Found" });
+  });
+
+  render(
+    <SettingsProvider>
+      <SettingsAccessProvider>
+        <Capture />
+      </SettingsAccessProvider>
+    </SettingsProvider>,
+  );
+
+  // Both reads are in flight together: the account preference request does not
+  // wait for the legacy probe to answer 404 first.
+  await waitFor(() => {
+    expect(calls("GET", "/api/settings")).toHaveLength(1);
+    expect(mocks.loadUiPreferences).toHaveBeenCalledTimes(1);
+  });
+  expect(settings?.settingsLoading).toBe(true);
+
+  await act(async () => {
+    releaseLegacy(answer(404, { detail: "Not Found" }));
+  });
+  await waitFor(() => expect(settings.settingsLoading).toBe(false));
+
+  expect(settings.legacyAvailable).toBe(false);
+  expect(settings.settingsError).toBeNull();
+  // The already-started account read is reused; no second preference request.
+  expect(mocks.loadUiPreferences).toHaveBeenCalledTimes(1);
+});
+
 it("a signed-in account's preferences are what the pickers start from", async () => {
   mocks.loadUiPreferences.mockResolvedValue({
     theme: otherTheme,

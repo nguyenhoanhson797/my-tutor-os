@@ -1,0 +1,8 @@
+=== typecheck5 start 2026-12-16T11:35:58.1662718+07:00 PID=18728 ===
+
+> opentutor-web@1.0.0 typecheck
+> node ./scripts/typecheck.mjs
+
+Generating route types...
+��� Types generated successfully
+EXIT_typecheck5=0

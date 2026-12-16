@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { platformFetch } from "@/shared/api/platform";
+import { invalidateCachedReads } from "@/shared/api/reads";
 import {
   isBuildTerminal,
   reduceCourseBuild,
   type BuildEventLike,
   type CourseBuildState,
 } from "./buildEvents";
+import { latestBuildPath } from "./latestBuild";
 
 /** One page of a task's event log, as `GET /agent/tasks/{id}/events` returns it. */
 interface EventsPage {
@@ -24,12 +26,14 @@ interface TaskView {
 const POLL_MS = 2000;
 /** A build's log is bounded by its plan; more pages than this means a broken cursor. */
 const MAX_PAGES = 40;
+/** The events endpoint's default page size; a full page may have another page behind it. */
+const EVENT_PAGE_LIMIT = 200;
 
 export interface CourseBuildController {
   state: CourseBuildState;
   /** The task the panel follows, or null when the course has no build. */
   taskId: string | null;
-  /** The build's job state from the task view, when known (queued, running, succeeded, ...). */
+  /** The build's job state, derived from the event log once it reaches a terminal state. */
   jobState: string | null;
   loaded: boolean;
   unavailable: boolean;
@@ -43,6 +47,9 @@ export interface CourseBuildController {
  * Follows one course build: reads its event log from the cursor, polls until the build is
  * terminal, and exposes cancel and retry. The reduction is `reduceCourseBuild`; this hook only
  * moves events and requests.
+ *
+ * The event log is the single source of truth: its `done` flag and the folded build status carry
+ * the terminal state, so each poll tick is one GET instead of a task view plus an event page.
  */
 export function useCourseBuild(
   courseId: string | null,
@@ -57,6 +64,7 @@ export function useCourseBuild(
   const cursor = useRef(0);
   const live = useRef(true);
   const followed = useRef<string | null>(null);
+  const received = useRef<BuildEventLike[]>([]);
 
   useEffect(() => {
     live.current = true;
@@ -70,29 +78,37 @@ export function useCourseBuild(
     if (followed.current === taskId) return;
     followed.current = taskId;
     cursor.current = 0;
+    received.current = [];
     setEvents([]);
     setLoaded(false);
     setUnavailable(false);
     setJobState(null);
   }, [taskId]);
 
-  const readPages = useCallback(async (id: string): Promise<boolean> => {
+  const readPages = useCallback(async (id: string): Promise<{ finished: boolean; batch: BuildEventLike[] }> => {
+    const fetched: BuildEventLike[] = [];
     let finished = false;
     for (let page = 0; page < MAX_PAGES && live.current; page += 1) {
       const result = await platformFetch<EventsPage>(
         `/agent/tasks/${encodeURIComponent(id)}/events?after_seq=${cursor.current}`,
       );
+      if (!live.current || followed.current !== id) {
+        return { finished: false, batch: fetched };
+      }
       const batch = Array.isArray(result?.events) ? result.events : [];
-      if (batch.length) setEvents(previous => [...previous, ...batch]);
+      if (batch.length) fetched.push(...batch);
       const next = typeof result?.next_seq === "number" ? result.next_seq : cursor.current;
       if (next > cursor.current) cursor.current = next;
       if (result?.done !== false) {
         finished = true;
         break;
       }
-      if (!batch.length) break;
+      // A short page is the end of the log for this tick. Only a full page
+      // means another page may be waiting behind it, so a running build polls
+      // once per tick instead of following every page with an empty read.
+      if (batch.length < EVENT_PAGE_LIMIT) break;
     }
-    return finished;
+    return { finished, batch: fetched };
   }, []);
 
   useEffect(() => {
@@ -102,20 +118,30 @@ export function useCourseBuild(
     async function tick() {
       if (!live.current || !taskId) return;
       try {
-        const [task] = await Promise.all([
-          platformFetch<TaskView>(`/agent/tasks/${encodeURIComponent(taskId)}`).catch(() => null),
-          readPages(taskId),
-        ]);
-        if (!live.current) return;
+        const { finished, batch } = await readPages(taskId);
+        if (!live.current || followed.current !== taskId) return;
+        if (batch.length) {
+          received.current = [...received.current, ...batch];
+          setEvents(previous => [...previous, ...batch]);
+        }
         setLoaded(true);
         setUnavailable(false);
-        if (task?.state) setJobState(task.state);
-        const terminal = task?.state === "succeeded" || task?.state === "failed" || task?.state === "cancelled";
-        if (terminal) return;
+        const folded = reduceCourseBuild(received.current);
+        if (finished || isBuildTerminal(folded.status)) {
+          setJobState(
+            folded.status === "done"
+              ? "succeeded"
+              : folded.status === "failed" || folded.status === "cancelled"
+                ? folded.status
+                : null,
+          );
+          return;
+        }
       } catch {
-        if (!live.current) return;
+        if (!live.current || followed.current !== taskId) return;
         setUnavailable(true);
       }
+      if (!live.current || followed.current !== taskId) return;
       timer = setTimeout(tick, POLL_MS);
     }
 
@@ -145,7 +171,11 @@ export function useCourseBuild(
         method: "POST",
         idempotencyKey: globalThis.crypto.randomUUID(),
       });
-      if (live.current && task?.id) onTaskChange?.(task.id);
+      if (live.current && task?.id) {
+        // A retry is a new latest build: drop any cached lookup before following it.
+        invalidateCachedReads(latestBuildPath(courseId));
+        onTaskChange?.(task.id);
+      }
     } finally {
       if (live.current) setBusy(false);
     }

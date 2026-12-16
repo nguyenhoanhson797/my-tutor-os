@@ -19,7 +19,7 @@ export function StartLearningAfterPublish({
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { enroll, enrollingId, error } = useCatalogEnrollments();
+  const { enroll, enrollingId, error } = useCatalogEnrollments({ loadList: false });
 
   async function start() {
     const created = await enroll({ id: courseId, release_id: releaseId });
