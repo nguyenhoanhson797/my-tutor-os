@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -40,12 +40,14 @@ export function SecretField({
   const [reveal, setReveal] = useState(false);
   const [replacing, setReplacing] = useState(false);
 
-  // A save lands as last4 arriving with an empty value: drop back to the
-  // masked display. A refusal also empties the value but brings no last4,
-  // so the (now empty) input stays mounted for a retry.
-  useEffect(() => {
-    if (last4 && value === "") setReplacing(false);
-  }, [last4, value]);
+  // Typing a new secret ends any replace gesture: when the parent then
+  // saves (value cleared, last4 set) the masked display derives straight
+  // from props. A refusal also empties the value but brings no last4, so
+  // the (now empty) input stays mounted for a retry.
+  const handleChange = (next: string) => {
+    if (next) setReplacing(false);
+    onChange(next);
+  };
 
   const saved = !replacing && Boolean(last4) && value === "";
   const fieldLabel = label ?? t("API key");
@@ -101,7 +103,7 @@ export function SecretField({
           className={inputClass}
           type={reveal ? "text" : "password"}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => handleChange(event.target.value)}
           autoComplete="new-password"
           autoCapitalize="off"
           autoCorrect="off"
