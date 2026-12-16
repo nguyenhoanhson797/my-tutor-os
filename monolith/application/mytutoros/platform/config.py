@@ -301,6 +301,14 @@ class PlatformSettings:
     agent_global_monthly_usd: float = field(
         default_factory=lambda: float(os.environ.get("PLATFORM_AGENT_GLOBAL_MONTHLY_USD", "200.00"))
     )
+    # Item 77 per-mode/per-agent model resolution (run_models). Default off: turns keep
+    # resolving through resolve_turn exactly as before. The runtime slice that consults
+    # resolve_run_models checks this flag; nothing reads it until then.
+    agent_agent_settings_enabled: bool = field(
+        default_factory=lambda: (
+            os.environ.get("PLATFORM_AGENT_AGENT_SETTINGS_ENABLED", "").lower() == "true"
+        )
+    )
     # Characters (system plus prompt) one memory consolidation may send to the model.
     memory_consolidation_max_chars: int = field(
         default_factory=lambda: int(
