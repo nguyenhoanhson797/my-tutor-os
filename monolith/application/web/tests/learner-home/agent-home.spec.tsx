@@ -945,7 +945,9 @@ describe("agent home", () => {
     });
     render(<AgentHomePage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
+    const newChat = await screen.findByRole("button", { name: "New chat" });
+    await waitFor(() => expect(newChat).toBeEnabled());
+    fireEvent.click(newChat);
     const heading = await screen.findByRole("heading", { name: "My tutor" });
     // With no composer on the offline home, focus moves to the greeting block.
     await waitFor(() => expect(document.activeElement).toBe(heading.closest("[tabindex='-1']")));
