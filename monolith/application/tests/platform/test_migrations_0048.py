@@ -2,8 +2,8 @@
 
 Proves the four per-user tables arrive with their unique and check constraints enforced by
 the database itself, that provider references restrict profile deletion, that a second
-upgrade is harmless, and that the downgrade removes every table. Stub parent tables carry
-only primary keys: only the new tables' own constraints are under test.
+upgrade is harmless, and that the downgrade removes every table. Tenants and users are
+the venue's real foundation tables; a PK-only stub stands in for the profile table.
 """
 
 from contextlib import contextmanager
@@ -52,11 +52,26 @@ def _attempt(connection):
 
 def test_0048_creates_constrained_tables_and_downgrades_cleanly(pg_session):
     connection = pg_session.connection()
-    for stub in ("platform_tenants", "platform_users", "platform_provider_profiles"):
-        connection.execute(sa.text(f"CREATE TABLE {stub} (id UUID PRIMARY KEY)"))
+    # Tenants and users are the real foundation tables of the pg venue; the profile
+    # table is absent there, so a PK-only stub carries the FK under test.
+    if not sa.inspect(connection).has_table("platform_provider_profiles"):
+        connection.execute(sa.text("CREATE TABLE platform_provider_profiles (id UUID PRIMARY KEY)"))
     tenant_id, user_id, profile_id = uuid4(), uuid4(), uuid4()
-    connection.execute(sa.text("INSERT INTO platform_tenants (id) VALUES (:id)"), {"id": tenant_id})
-    connection.execute(sa.text("INSERT INTO platform_users (id) VALUES (:id)"), {"id": user_id})
+    connection.execute(
+        sa.text(
+            "INSERT INTO platform_tenants (id, name, kind, created_at) VALUES (:id, 'Migration', 'personal', now())"
+        ),
+        {"id": tenant_id},
+    )
+    connection.execute(
+        sa.text(
+            "INSERT INTO platform_users "
+            "(id, email, display_name, password_hash, email_verified, is_operator, "
+            " is_local_owner, disabled, created_at) "
+            "VALUES (:id, :email, 'Owner', 'x', true, false, false, false, now())"
+        ),
+        {"id": user_id, "email": f"migration-{user_id}@test.invalid"},
+    )
     connection.execute(
         sa.text("INSERT INTO platform_provider_profiles (id) VALUES (:id)"), {"id": profile_id}
     )
