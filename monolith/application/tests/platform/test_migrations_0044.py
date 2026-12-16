@@ -31,7 +31,7 @@ def test_0044_extends_the_chain_behind_0043_and_leaves_one_head():
         "0043_rights_request_lifecycle"
     )
     heads = scripts.get_heads()
-    assert heads == ["0047_agent_task_activity"]
+    assert heads == ["0048_agent_settings"]
     reachable = [script.revision for script in scripts.walk_revisions("base", heads[0])]
     assert "0041_provider_profiles" in reachable
 

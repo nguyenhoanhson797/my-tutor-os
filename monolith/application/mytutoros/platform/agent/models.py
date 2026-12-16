@@ -12,12 +12,13 @@ from sqlalchemy import (
     Numeric,
     PrimaryKeyConstraint,
     String,
+    Text,
     UniqueConstraint,
     delete,
     event,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from mytutoros.platform.database import Base
@@ -285,6 +286,126 @@ class ProviderModel(Base):
     )
     reasoning_effort: Mapped[str | None] = mapped_column(String(20), nullable=True)
     extra_params: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentBinding(Base):
+    """One open agent key bound to one of the owner's provider profiles (item 77, slice A).
+
+    The key is text with a checked shape (``default``, ``main:<mode>`` or ``sub:<slug>``,
+    validated in ``run_models``), not an enum: adding a sub-agent needs no migration, while
+    adding a mode stays a code change. ``provider_id`` restricts profile deletion while a
+    binding names it. No row for a key means "fall back" (see ``run_models``); the legacy
+    ``platform_provider_profiles`` tutor choice is untouched until the legacy row retires.
+    """
+
+    __tablename__ = "platform_agent_agent_bindings"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "user_id", "agent_key", name="uq_agent_bindings_owner_key"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
+    agent_key: Mapped[str] = mapped_column(String(80))
+    provider_id: Mapped[UUID] = mapped_column(
+        ForeignKey("platform_provider_profiles.id", ondelete="RESTRICT")
+    )
+    model: Mapped[str] = mapped_column(String(200))
+    params: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentModeSetting(Base):
+    """The user's guideline and typed config for one mode (item 77, slice A).
+
+    One row per user and mode, created on first save; absence means an empty guideline and
+    the default config. ``mode`` is one of the three code-defined modes, enforced by a check
+    constraint. The guideline is guidance text only: it grants no tools or permissions.
+    """
+
+    __tablename__ = "platform_agent_mode_settings"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "user_id", "mode", name="uq_agent_mode_settings_owner_mode"),
+        CheckConstraint("mode IN ('chat','build','teach')", name="ck_agent_mode_settings_mode"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
+    mode: Mapped[str] = mapped_column(String(5))
+    guideline: Mapped[str] = mapped_column(String(1400), default="", nullable=False)
+    config: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentSubagent(Base):
+    """One user-defined sub-agent: the canonical AGENT.md text plus its validated projection.
+
+    ``source_text`` is the document; running always re-parses it (cached by ``source_sha`` in
+    the service), so the projection columns (``name``, ``description``, ``tools``, ``skills``,
+    ``modes``, ``budget``) are a listing aid written from the parse in the same transaction
+    and never edited directly. ``provider_id`` is the sealed provider reference a document
+    cannot carry; it is never part of the document text.
+    """
+
+    __tablename__ = "platform_agent_subagents"
+    __table_args__ = (
+        Index(
+            "uq_agent_subagents_owner_name",
+            text("lower(name)"),
+            "tenant_id",
+            "user_id",
+            unique=True,
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
+    source_text: Mapped[str] = mapped_column(String(16000))
+    source_sha: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(String(200))
+    tools: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, nullable=False)
+    skills: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, nullable=False)
+    modes: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, nullable=False)
+    budget: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    provider_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("platform_provider_profiles.id", ondelete="RESTRICT"), nullable=True
+    )
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentSkill(Base):
+    """One user skill card: a SKILL.md-shaped name, description and body (item 77, slice A).
+
+    Skills are text, never code. The name is unique per owner case-insensitively and may not
+    shadow a built-in mode card (the service refuses that), so a ``skill.read`` lookup can
+    never be shadowed.
+    """
+
+    __tablename__ = "platform_agent_skills"
+    __table_args__ = (
+        Index(
+            "uq_agent_skills_owner_name",
+            text("lower(name)"),
+            "tenant_id",
+            "user_id",
+            unique=True,
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
+    name: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(String(4000))
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

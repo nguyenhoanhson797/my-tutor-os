@@ -119,6 +119,30 @@ def test_malformed_yaml_is_refused(tmp_path):
         parse_agent_file(write(tmp_path, "helper", front), safe_tools=SAFE)
 
 
+def test_text_parses_without_a_directory():
+    # A stored user document has no directory: the name check is the slug pattern only, and
+    # the same document validates through the shared core (item 77 slice A).
+    text = f"---\n{valid_front('fact-check')}\n---\n\nCheck it.\n"
+    parsed = agent_files.parse_agent_text(text, safe_tools=SAFE)
+    assert parsed.name == "fact-check"
+    assert parsed.system_prompt == "Check it."
+    assert parsed.source == Path("fact-check") / "AGENT.md"
+
+
+def test_text_expected_name_is_checked_when_given():
+    text = f"---\n{valid_front('fact-check')}\n---\n\nCheck it.\n"
+    parsed = agent_files.parse_agent_text(text, safe_tools=SAFE, expected_name="fact-check")
+    assert parsed.name == "fact-check"
+    with pytest.raises(AgentFileError, match="does not match its directory 'house-style'"):
+        agent_files.parse_agent_text(text, safe_tools=SAFE, expected_name="house-style")
+
+
+def test_text_refusals_name_the_document_and_field():
+    text = f"---\n{valid_front()}\nmodel: attacker/model\n---\n\nDo it.\n"
+    with pytest.raises(AgentFileError, match=r"AGENT\.md: unknown field.*model"):
+        agent_files.parse_agent_text(text, safe_tools=SAFE)
+
+
 def test_a_missing_file_names_the_file(tmp_path):
     with pytest.raises(AgentFileError, match="helper/AGENT.md"):
         parse_agent_file(tmp_path / "helper" / "AGENT.md", safe_tools=SAFE)
