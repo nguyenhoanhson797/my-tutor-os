@@ -1,0 +1,15 @@
+
+> opentutor-web@1.0.0 perf:check
+> node ./scripts/route_budgets.mjs
+
+Route budgets (raw production JS; framework and root app shell excluded):
+OK   /learn/today                                     135KB / budget 214KB
+OK   /learn/courses/[enrollmentId]/lessons/[lessonId]  255KB / budget 321KB
+OK   /settings/[section]                              111KB / budget 117KB
+FAIL /discover                                         47KB / budget 45KB
+OK   /create/courses/[courseId]/[tab]                1210KB / budget 1230KB
+OK   /learn/courses                                    34KB / budget 37KB
+FAIL /learn/progress                                   16KB / budget 15KB
+OK   /learn/planner                                    64KB / budget 65KB
+OK   root-app-shell                                   687KB / budget 1369KB
+塅呉灟牥㵦റഊ਀㸀 漀瀀攀渀琀甀琀漀爀ⴀ眀攀戀䀀㄀⸀　⸀　 瀀攀爀昀㨀挀栀攀挀欀ഀ਀㸀 渀漀搀攀 ⸀⼀猀挀爀椀瀀琀猀⼀爀漀甀琀攀开戀甀搀最攀琀猀⸀洀樀猀ഀ਀ഀ਀刀漀甀琀攀 戀甀搀最攀琀猀 ⠀爀愀眀 瀀爀漀搀甀挀琀椀漀渀 䨀匀㬀 昀爀愀洀攀眀漀爀欀 愀渀搀 爀漀漀琀 愀瀀瀀 猀栀攀氀氀 攀砀挀氀甀搀攀搀⤀㨀ഀ਀伀䬀   ⼀氀攀愀爀渀⼀琀漀搀愀礀                                     ㄀㌀㐀䬀䈀 ⼀ 戀甀搀最攀琀 ㈀㄀㐀䬀䈀ഀ਀伀䬀   ⼀氀攀愀爀渀⼀挀漀甀爀猀攀猀⼀嬀攀渀爀漀氀氀洀攀渀琀䤀搀崀⼀氀攀猀猀漀渀猀⼀嬀氀攀猀猀漀渀䤀搀崀  ㈀㔀㔀䬀䈀 ⼀ 戀甀搀最攀琀 ㌀㈀㄀䬀䈀ഀ਀伀䬀   ⼀猀攀琀琀椀渀最猀⼀嬀猀攀挀琀椀漀渀崀                              ㄀㄀㄀䬀䈀 ⼀ 戀甀搀最攀琀 ㄀㄀㜀䬀䈀ഀ਀伀䬀   ⼀搀椀猀挀漀瘀攀爀                                         㐀㔀䬀䈀 ⼀ 戀甀搀最攀琀 㐀㔀䬀䈀ഀ਀伀䬀   ⼀挀爀攀愀琀攀⼀挀漀甀爀猀攀猀⼀嬀挀漀甀爀猀攀䤀搀崀⼀嬀琀愀戀崀                ㄀㈀　㤀䬀䈀 ⼀ 戀甀搀最攀琀 ㄀㈀㌀　䬀䈀ഀ਀伀䬀   ⼀氀攀愀爀渀⼀挀漀甀爀猀攀猀                                    ㌀㐀䬀䈀 ⼀ 戀甀搀最攀琀 ㌀㜀䬀䈀ഀ਀䘀䄀䤀䰀 ⼀氀攀愀爀渀⼀瀀爀漀最爀攀猀猀                                   ㄀㘀䬀䈀 ⼀ 戀甀搀最攀琀 ㄀㔀䬀䈀ഀ਀伀䬀   ⼀氀攀愀爀渀⼀瀀氀愀渀渀攀爀                                    㘀㌀䬀䈀 ⼀ 戀甀搀最攀琀 㘀㔀䬀䈀ഀ਀伀䬀   爀漀漀琀ⴀ愀瀀瀀ⴀ猀栀攀氀氀                                   㘀㠀㜀䬀䈀 ⼀ 戀甀搀最攀琀 ㄀㌀㘀㤀䬀䈀ഀ਀䔀䥘彔数晲ㄽ਍

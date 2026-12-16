@@ -1,0 +1,15 @@
+
+> opentutor-web@1.0.0 perf:check
+> node ./scripts/route_budgets.mjs
+
+Route budgets (raw production JS; framework and root app shell excluded):
+OK   /learn/today                                     135KB / budget 214KB
+OK   /learn/courses/[enrollmentId]/lessons/[lessonId]  255KB / budget 321KB
+OK   /settings/[section]                              111KB / budget 117KB
+FAIL /discover                                         47KB / budget 45KB
+OK   /create/courses/[courseId]/[tab]                1210KB / budget 1230KB
+OK   /learn/courses                                    34KB / budget 37KB
+FAIL /learn/progress                                   16KB / budget 15KB
+OK   /learn/planner                                    64KB / budget 65KB
+OK   root-app-shell                                   687KB / budget 1369KB
+塅呉灟牥㵦റ

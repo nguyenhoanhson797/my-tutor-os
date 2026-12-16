@@ -54,7 +54,7 @@ Deviation from the one-build plan: three local production builds were needed —
 - `npm ci` exit 0 (1,205 packages). `test:node` exit 0. `lint` exit 0 (110 warnings, 0 errors). `typecheck` exit 0.
 - Full `test:unit`: 2,291/2,294 passed; 3 failures were RAM-starvation timeouts (agent-activity perf p99, antd-selectors hook timeout, focus-ring timeout) — each passes on targeted rerun; 7 starved files verified in batches. Our core specs (reads-cache 5, market enrollments 2, course-build poll 1, settings legacy-absent 11, agent-home 37, home-cards, courses) all pass.
 - Backend: `py_compile` clean; CI backend shards (incl. the new lesson-wide attempts persistence tests) all pass; the one initial CI failure was ruff formatting in the new test, fixed in `103e8320`.
-- Logs: `build*.log`, `perf-check*.log`, `test-unit.log`, `test-node.log`, `lint.log`, `typecheck.log`, `reads-cache.log`, `market-enrollments.log`, `agent-home.log` in this directory.
+- Logs (as `.txt`, since `*.log` is git-ignored repo-wide): `build*.txt`, `perf-check*.txt`, `test-unit.txt`, `test-node.txt`, `lint.txt`, `typecheck.txt`, `reads-cache.txt`, `market-enrollments.txt`, `agent-home.txt` in this directory.
 
 ## Browser evidence + keyboard self-test
 

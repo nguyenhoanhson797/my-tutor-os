@@ -1,0 +1,11 @@
+=== fix-agenthome start 2026-12-16T11:01:11.6466818+07:00 PID=19920 ===
+
+ RUN  v4.1.11 D:/temp/opencode/mtos-474-pra/monolith/application/web
+
+
+ Test Files  1 passed (1)
+      Tests  37 passed (37)
+   Start at  11:01:13
+   Duration  27.94s (transform 6.59s, setup 427ms, import 13.29s, tests 11.99s, environment 1.88s)
+
+EXIT_fix-agenthome=0
