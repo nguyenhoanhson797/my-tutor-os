@@ -44,9 +44,10 @@ def test_unknown_keys_are_unknown_param(params):
         validate_sampling(params)
     assert refused.value.status_code == 422
     (key,) = params
-    assert refused.value.details["field"] == key
-    assert refused.value.details["fields"][f"params.{key}"] == "unknown_param"
-    assert refused.value.details["fields"]["params"] == "unknown_param"
+    # The legacy details shape is pinned by the runtime caller; the API layer
+    # translates reason_code into fields (asserted in the HTTP suite).
+    assert refused.value.details == {"field": key}
+    assert refused.value.reason_code == "unknown_param"
 
 
 @pytest.mark.parametrize(
@@ -70,11 +71,12 @@ def test_ranges_and_types_are_enforced(params, field, reason):
     with pytest.raises(PlatformError) as refused:
         validate_sampling(params)
     assert refused.value.status_code == 422
-    assert refused.value.details["field"] == field
-    assert refused.value.details["fields"][f"params.{field}"] == reason
+    assert refused.value.details == {"field": field}
+    assert refused.value.reason_code == reason
 
 
 def test_non_object_params_are_refused():
     with pytest.raises(PlatformError) as refused:
         validate_sampling([("temperature", 0.5)])  # type: ignore[arg-type]
-    assert refused.value.details["fields"] == {"params": "must_be_object"}
+    assert refused.value.details == {"field": "params"}
+    assert refused.value.reason_code == "must_be_object"

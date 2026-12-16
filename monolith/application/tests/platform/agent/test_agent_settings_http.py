@@ -782,11 +782,12 @@ def test_agents_crud_cards_export_and_model_binding(pg_factory, tmp_path):
 
 def test_agent_limits_and_skill_reference_refusals(pg_factory, tmp_path):
     client, _, headers = _seed(pg_factory, tmp_path, agent_settings=True)
-    client.put(
+    created_skill = client.post(
         "/api/v1/agent/skills",
         json={"name": "claim-check", "description": "Check a claim", "body": "Trace it."},
         headers=headers,
     )
+    assert created_skill.status_code == 201, created_skill.text
     referenced = client.post(
         "/api/v1/agent/agents",
         json={"source_text": _doc("fact-check", skills=("claim-check",))},
@@ -1161,9 +1162,10 @@ def test_test_routes_refuse_like_settings_test_when_agent_off_or_no_limiter(pg_f
     assert refused.json()["code"] == "provider_unavailable"
     assert refused.json()["details"]["reason"] == "disabled"
 
-    no_limiter, _, headers = _seed(
-        pg_factory, tmp_path, agent_settings=True, agent_enabled=True, limiter=False
-    )
+    no_limiter, _, headers = _seed(pg_factory, tmp_path, agent_settings=True, agent_enabled=True)
+    # Drop the limiter after sign-in: /auth/session itself uses it, while the test route
+    # must refuse with rate_limit_store_missing before resolving anything.
+    no_limiter.app.state.rate_limiter = None
     refused = no_limiter.post("/api/v1/agent/modes/chat/test", headers=headers)
     assert refused.status_code == 503, refused.text
     assert refused.json()["details"]["reason"] == "rate_limit_store_missing"

@@ -32,7 +32,15 @@ from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.verification import require_verified_actor
 from mytutoros.platform.ratelimit import enforce
 
-from . import agent_files, agent_params, modes, run_models, settings_router, subagents_service
+from . import (
+    agent_files,
+    agent_params,
+    keyvault,
+    modes,
+    run_models,
+    settings_router,
+    subagents_service,
+)
 from .models import (
     AgentBinding,
     AgentModeSetting,
@@ -158,12 +166,7 @@ def _resolve_first(session, actor, sub_definitions=()):
     return None, None, reasons
 
 
-def _check_binding_target(session, actor, provider_id, model) -> UUID:
-    """Write-side provider gate: own (404), enabled and keyed, model listed.
-
-    Reasons are the resolver's (``provider_disabled``, ``key_missing``,
-    ``model_disabled``); a hidden model is listed and therefore writable.
-    """
+def _own_profile_or_404(session, actor, provider_id) -> ProviderProfile:
     try:
         parsed = UUID(str(provider_id))
     except (ValueError, AttributeError, TypeError):
@@ -177,10 +180,35 @@ def _check_binding_target(session, actor, provider_id, model) -> UUID:
     )
     if profile is None:
         raise PlatformError("not_found", "Not found")
+    return profile
+
+
+def _check_profile_usable(actor, profile: ProviderProfile) -> None:
+    """The write-side provider gate for the resolver's own reasons: enabled and keyed."""
     if not profile.enabled:
         raise _validation({"provider_id": "provider_disabled"})
     if not profile.key_ciphertext:
         raise _validation({"provider_id": "key_missing"})
+    try:
+        kek = keyvault.load_kek()
+        keyvault.open_sealed(
+            kek,
+            profile.key_ciphertext,
+            aad=keyvault.generation(actor.tenant_id, profile.id, "profile"),
+        )
+    except keyvault.KeyVaultError:
+        raise _validation({"provider_id": "key_unreadable"}) from None
+
+
+def _check_binding_target(session, actor, provider_id, model) -> UUID:
+    """Write-side provider gate: own (404), enabled and keyed, model listed.
+
+    Reasons are the resolver's (``provider_disabled``, ``key_missing``,
+    ``key_unreadable``, ``model_disabled``); a hidden model is listed and
+    therefore writable.
+    """
+    profile = _own_profile_or_404(session, actor, provider_id)
+    _check_profile_usable(actor, profile)
     cleaned_model = str(model or "").strip()
     if not cleaned_model or len(cleaned_model) > 200:
         raise _validation({"model": "required"})
@@ -205,8 +233,28 @@ def _builtin_names() -> frozenset[str]:
     return frozenset(item.name for item in _builtin_definitions())
 
 
+def _clean_params(params) -> dict:
+    """Binding params through the shared validator, with API field details.
+
+    The validator's error keeps its legacy ``{"field": key}`` details for the runtime
+    caller; here the machine reason becomes ``details.fields`` (``unknown_param``
+    for a key outside §4.2), matching the other settings refusals.
+    """
+    try:
+        return agent_params.validate_sampling(params)
+    except PlatformError as exc:
+        field = str(exc.details.get("field") or "params")
+        reason = str(getattr(exc, "reason_code", None) or "invalid")
+        fields = {"params": reason} if field == "params" else {f"params.{field}": reason}
+        if reason == "unknown_param":
+            fields["params"] = "unknown_param"
+        raise PlatformError(
+            "validation_error", exc.message, details={"field": field, "fields": fields}
+        ) from None
+
+
 def _save_binding_checked(session, actor, key, provider_id, model, params):
-    cleaned_params = agent_params.validate_sampling(params)
+    cleaned_params = _clean_params(params)
     profile_id = _check_binding_target(session, actor, provider_id, model)
     return run_models.save_binding(
         session,
@@ -343,6 +391,9 @@ def patch_mode(
         )
         if target_provider is None:
             raise _validation({"provider_id": "required"})
+        # Resolve ownership before the model shape so a foreign provider is the same
+        # invisible 404 here as on every other write, never a 422 shape hint.
+        _check_profile_usable(actor, _own_profile_or_404(session, actor, target_provider))
         if target_model is None:
             raise _validation({"model": "required"})
         if "params" in data and data["params"] is not None:

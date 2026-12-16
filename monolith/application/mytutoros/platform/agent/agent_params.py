@@ -6,7 +6,10 @@ Both a binding and an AGENT.md document carry ``params``; both land here. Only t
 document cannot buy more output than the resolved limits allow) and
 ``reasoning_effort`` in ``minimal|low|medium|high``. A boolean is never a number.
 Unknown keys - including ``api_key``, ``base_url``, ``extra_headers``, ``tools`` and
-``stream`` - are refused as ``unknown_param`` with the key named in the field details.
+``stream`` - are refused with the key named. The error's ``details`` keep the legacy
+``{"field": key}`` shape the runtime caller already surfaces; the machine reason
+(``unknown_param`` and friends) rides on the exception as ``reason_code`` for the
+API layer to translate into field details.
 """
 
 from typing import Any, Mapping
@@ -18,11 +21,9 @@ REASONING_EFFORTS = frozenset({"minimal", "low", "medium", "high"})
 
 
 def _refuse(message: str, field: str, reason: str | None = None):
-    reason = reason or "invalid"
-    fields = {"params": reason} if field == "params" else {f"params.{field}": reason}
-    if reason == "unknown_param":
-        fields["params"] = "unknown_param"
-    return PlatformError("validation_error", message, details={"field": field, "fields": fields})
+    error = PlatformError("validation_error", message, details={"field": field})
+    error.reason_code = reason or "invalid"
+    return error
 
 
 def _number(key: str, value, low: float, high: float) -> float:
