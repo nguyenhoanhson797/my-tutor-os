@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { resetLessonBootstrapCache } from "@/features/learner-home/lessonBootstrap";
 import { platformFetch } from "@/shared/api/platform";
 import { LessonExperience } from "@/features/tutor/LessonExperience";
 
@@ -25,6 +26,9 @@ vi.mock("@/shared/api/platform", async () => {
 
 afterEach(() => {
   cleanup();
+  // The lesson bootstrap remembers a server without the aggregate for the page load; each
+  // case here starts as a fresh page load.
+  resetLessonBootstrapCache();
   window.history.replaceState(null, "", "/");
 });
 
@@ -368,13 +372,15 @@ describe("the lesson thread", () => {
 
     // The requests a lesson opens with, whatever the number of stored turns. One lesson-wide
     // attempts read covers both quiz blocks, not one request per quiz block or per turn. A
-    // turn's event log is never read.
+    // turn's event log is never read. Here the backend is an older server without the lesson
+    // bootstrap (item 472 slice 2): the page probes the aggregate once and falls back.
     const LESSON_OPEN_REQUESTS = [
       "GET /agent/lesson-threads/e1/l1",
       "GET /agent/status",
       "GET /enrollments/e1",
       "GET /enrollments/e1/attempts?lesson_id=l1&limit=100",
       "GET /enrollments/e1/lessons/l1",
+      "GET /enrollments/e1/lessons/l1/bootstrap",
       "GET /enrollments/e1/notes/h1",
       "GET /lesson-settings",
       "GET /releases/rel1",
