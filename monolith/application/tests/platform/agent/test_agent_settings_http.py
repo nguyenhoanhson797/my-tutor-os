@@ -1256,3 +1256,44 @@ def test_modes_and_agents_reads_are_bounded_bulk_queries(pg_factory, tmp_path):
     assert modes_once <= 40, modes_once
     assert agents_once <= 40, agents_once
     assert agents_thrice <= agents_once + 3, (agents_once, agents_thrice)
+
+
+def test_agent_card_effective_source_is_document_when_the_document_supplies_the_model(
+    pg_factory, tmp_path
+):
+    client, email, headers = _seed(pg_factory, tmp_path, agent_settings=True)
+    provider_a = _provider(client, headers, name="Provider A", models=("model-a",))
+    provider_b = _provider(client, headers, name="Provider B", models=("model-b",))
+    client.put(
+        "/api/v1/agent/default",
+        json={"provider_id": provider_a, "model": "model-a"},
+        headers=headers,
+    )
+    doc = _doc("fact-check").replace("tools: [lesson.read]", "model: model-b\ntools: [lesson.read]")
+    created = client.post("/api/v1/agent/agents", json={"source_text": doc}, headers=headers)
+    assert created.status_code == 201, created.text
+    # No binding yet: the document names a wire model no provider is bound to serve.
+    card = _agent_card(client, headers, "fact-check")
+    assert card["effective"] == {
+        "model": None,
+        "source": "document",
+        "reason": "model_disabled",
+    }
+    assert card["available"] is False
+    # A provider-only binding (empty model) lets the document's model resolve on that provider.
+    actor = _actor_for(pg_factory, email)
+    with pg_factory() as session:
+        session.add(
+            AgentBinding(
+                tenant_id=actor.tenant_id,
+                user_id=actor.user_id,
+                agent_key="sub:fact-check",
+                provider_id=UUID(provider_b),
+                model="",
+                params={},
+            )
+        )
+        session.commit()
+    card = _agent_card(client, headers, "fact-check")
+    assert card["available"] is True
+    assert card["effective"] == {"model": "model-b", "source": "document"}

@@ -554,11 +554,18 @@ def _agent_entries(session, actor):
     subs_ok = {item.key: item for item in resolved.subs} if resolved else {}
     subs_bad = {item.key: item.reason for item in resolved.unavailable_subs} if resolved else {}
 
-    def effective_for(key: str, binding_row):
+    def effective_for(key: str, binding_row, document_model="inherit"):
         won = subs_ok.get(key)
         if won is not None:
+            # ``won.source`` is "agent" (its binding's model), "document" (the AGENT.md wire
+            # model, used when the binding names only a provider) or "main:<start mode>".
             return {"model": won.binding.model, "source": won.source}, True
-        source = "agent" if binding_row is not None else f"main:{start or modes.DEFAULT_MODE}"
+        if binding_row is not None:
+            source = "agent"
+        elif document_model and document_model != "inherit":
+            source = "document"
+        else:
+            source = f"main:{start or modes.DEFAULT_MODE}"
         return (
             {
                 "model": None,
@@ -575,7 +582,7 @@ def _agent_entries(session, actor):
         key = f"sub:{definition.name}"
         text = _definition_text(definition)
         binding_row = bindings.get(key)
-        effective, resolves = effective_for(key, binding_row)
+        effective, resolves = effective_for(key, binding_row, definition.model)
         card = {
             "key": key,
             "name": definition.name,
@@ -597,7 +604,7 @@ def _agent_entries(session, actor):
         key = f"sub:{row.name}"
         binding_row = bindings.get(key)
         if definition is not None:
-            effective, resolves = effective_for(key, binding_row)
+            effective, resolves = effective_for(key, binding_row, definition.model)
             card = {
                 "key": key,
                 "name": definition.name,
