@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest'
 import { ensureLanguage, initI18n } from '@/i18n/init'
 import common from '@/locales/zh/common.json'
-import enSettings from '@/locales/en/settings.json'
-import zhSettings from '@/locales/zh/settings.json'
+import { loadLocaleBundle } from './helpers/locale-files'
 
 it('loads all workspace resource translations in the runtime namespace', async () => {
   const i18n = initI18n()
@@ -21,6 +20,9 @@ it('loads all workspace resource translations in the runtime namespace', async (
 
 it('resolves settings strings from their own catalog in the same app namespace', async () => {
   const i18n = initI18n()
+  // The runtime namespace: core app + core settings + every surface catalog.
+  const enSettings = loadLocaleBundle(process.cwd(), 'en')
+  const zhSettings = loadLocaleBundle(process.cwd(), 'zh')
   const en = i18n.getFixedT('en', 'app')
   expect(en('System memory')).toBe(enSettings['System memory'])
 

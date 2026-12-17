@@ -3,6 +3,8 @@ import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
 
+import { loadLocaleBundle } from "./helpers/locale-files";
+
 // The task list has two owners in two languages: the backend decides which
 // calls exist (`TaskKind`), the settings page decides how to say them. Nothing
 // compares the two — a kind added without wording renders as
@@ -29,9 +31,7 @@ const TASKS_PY = path.join(
 );
 
 function locale(name: string): Record<string, string> {
-  return JSON.parse(
-    fs.readFileSync(path.join(WEB, "locales", name, "app.json"), "utf8"),
-  ) as Record<string, string>;
+  return loadLocaleBundle(WEB, name);
 }
 
 /** The text between a declaration's opening line and the line that closes it. */
