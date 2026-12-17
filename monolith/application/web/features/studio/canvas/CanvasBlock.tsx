@@ -62,6 +62,9 @@ function BlockDragHandle({
     data: { kind: "block", lessonId, index },
   });
   return (
+    // dnd-kit's `listeners` already claim Space (pick up) and the arrow keys
+    // (move) once the sensor is active; this handler adds the same keys for the
+    // keyboard without a pointer, so Space, ArrowDown, Space reorders a block.
     <button
       type="button"
       ref={setNodeRef}
@@ -70,7 +73,11 @@ function BlockDragHandle({
       aria-label={t("Drag block")}
       aria-pressed={grabbed}
       disabled={disabled}
-      onKeyDown={onKeyDown}
+      onKeyDown={event => {
+        listeners?.onKeyDown?.(event);
+        if (event.defaultPrevented) return;
+        onKeyDown(event);
+      }}
       onClick={event => event.stopPropagation()}
       className="flex size-avatar-sm cursor-grab items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-foreground active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
     >
