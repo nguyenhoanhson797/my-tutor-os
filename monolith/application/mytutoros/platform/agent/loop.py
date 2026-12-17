@@ -270,6 +270,9 @@ class AgentOutcome:
     proposal: dict[str, Any] | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
     usage: dict[str, Any] | None = None
+    #: Extra run provenance a flag-on run records (item 77 slice C: the modes it ran under and
+    #: the agents it compiled). Empty on every default path, so nothing downstream changes.
+    extra_provenance: dict[str, Any] = field(default_factory=dict)
 
 
 def budget_for(task_type: str) -> Budget:
@@ -717,6 +720,15 @@ def _completion_kwargs_for(
         # explicit user value is kept because the user asked for it.
         completion_kwargs.pop("temperature", None)
     return completion_kwargs
+
+
+def provider_label(resolution) -> str:
+    """The provider label a flag-on run records for one mode resolution (``profile:<id>``).
+
+    The same text ``ResolvedTurn.provider`` carries for a profile, so a run's envelope and its
+    provenance agree; never a key, a base URL or anything the user typed.
+    """
+    return resolution.binding.provider
 
 
 def build_binding_llm(
