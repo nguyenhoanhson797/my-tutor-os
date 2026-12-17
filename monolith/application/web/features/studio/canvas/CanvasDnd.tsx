@@ -10,66 +10,19 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Modal } from "@/shared/ui/antd";
-import { EmptyState } from "@/shared/ui";
+import { Button } from "@/shared/ui/antd";
 import { useDrawerFocus } from "@/shared/ui/useDrawerFocus";
-import { BookOpen, PanelLeftOpen, PanelRightOpen, Plus } from "lucide-react";
+import { PanelLeftOpen, PanelRightOpen, Plus } from "lucide-react";
 import type { BlockType } from "@/shared/contracts/platform";
-import type { DraftOp } from "../draft/applyOps";
-import {
-  createBlock,
-  createLesson,
-  createModule,
-  createVideoBlock,
-  type OutlineLesson,
-} from "../model";
+import { createBlock } from "../model";
 import { useStudio } from "../StudioContext";
 import { draftBlocked } from "../draftStatus";
-import { moveBlockOp } from "../dragIndex";
 import { CanvasBlock } from "./CanvasBlock";
 import { DropZone } from "./DropZone";
 import { LessonHero } from "../builder/LessonHero";
 import { FloatingFormatBar } from "../toolbar/FloatingFormatBar";
 import { useBuilderLayout } from "../layout/BuilderLayout";
-
-interface DragNode {
-  id: string;
-  data?: { kind?: string; lessonId?: string; index?: number } | null;
-}
-
-/** Palette drop outcome: inserts the dragged block type at the drop index. */
-export function paletteDropOp(
-  type: BlockType,
-  lessonId: string,
-  over: DragNode,
-): DraftOp[] {
-  if (type === "video") return [];
-  const overData = over.data;
-  if (!overData || (overData.kind !== "block" && overData.kind !== "dropzone")) return [];
-  if (overData.lessonId !== lessonId) return [];
-  return [
-    {
-      op: "add_block",
-      lesson_id: lessonId,
-      block: createBlock(type),
-      index: overData.index ?? 0,
-    },
-  ];
-}
-
-/** Block reorder outcome, shared by the canvas and its tests. */
-export function resolveBlockDrag(
-  lesson: OutlineLesson,
-  active: DragNode,
-  over: DragNode,
-): DraftOp[] {
-  const activeData = active.data;
-  const overData = over.data;
-  if (activeData?.kind !== "block") return [];
-  if (!overData || (overData.kind !== "block" && overData.kind !== "dropzone")) return [];
-  if (overData.lessonId !== lesson.lesson.id && overData.lessonId !== undefined) return [];
-  return moveBlockOp(lesson.lesson, active.id, overData.index ?? 0);
-}
+import { CanvasEmptyState, resolveBlockDrag, VideoBlockDialog } from "./Bcanvas";
 
 export interface BlockCanvasProps {
   /** Left rail rendered inside the same drag context (block library / outline). */
@@ -91,9 +44,16 @@ const RIGHT_PANEL =
 const RAIL = "hidden w-12 shrink-0 flex-col items-center gap-2 bg-card py-2 lg:flex";
 const SCRIM = "absolute inset-0 z-20 bg-overlay";
 
-export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
+/**
+ * The canvas: the drag context, its two rails and the lesson column. It is the
+ * only module in the studio that mounts `DndContext`, so it is kept apart from
+ * `BlockCanvas.tsx`: that file carries the drag outcomes and the empty states,
+ * which the builder tab and its tests read, and importing them must not pull
+ * `@dnd-kit/*` into a surface that never drags anything.
+ */
+export function CanvasDnd({ leftRail, rightRail }: BlockCanvasProps) {
   const { t } = useTranslation();
-  const { draft, lessonId, blockId, selectBlock, selectedLesson } = useStudio();
+  const { draft, lessonId, blockId, selectedLesson } = useStudio();
   const blocked = draftBlocked(draft.status);
   const dispatch = draft.dispatch;
   const { outlineOpen, settingsOpen, focus, wide, toggleOutline, toggleSettings } =
@@ -103,8 +63,6 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
   useDrawerFocus(outlineRef, outlineDrawer);
   const [dragging, setDragging] = useState(false);
   const [videoAt, setVideoAt] = useState<number | null>(null);
-  const [videoUrl, setVideoUrl] = useState("");
-  const [videoTitle, setVideoTitle] = useState("");
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
@@ -117,8 +75,6 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
       if (!lessonId || blocked) return;
       if (type === "video") {
         setVideoAt(index);
-        setVideoUrl("");
-        setVideoTitle("");
         return;
       }
       dispatch([
@@ -138,66 +94,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
   );
 
   if (!lesson || !lessonId) {
-    if (draft.content && draft.content.modules.length === 0) {
-      return (
-        <div className="flex h-full items-center justify-center rounded-card border border-dashed border-border">
-          <EmptyState
-            title={t("Start your outline")}
-            description={t("Add a module, then add lessons to it.")}
-            action={
-              <Button
-                type="primary"
-                disabled={blocked}
-                icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-                onClick={() =>
-                  draft.dispatch([
-                    {
-                      op: "add_module",
-                      module: createModule(t("Module {{number}}", { number: 1 }), 0),
-                      index: 0,
-                    },
-                  ])
-                }
-              >
-                {t("Add module")}
-              </Button>
-            }
-          />
-        </div>
-      );
-    }
-    const emptyModule = draft.content?.modules.find(module => module.lessons.length === 0);
-    if (emptyModule) {
-      return (
-        <div className="flex h-full flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border p-10 text-center">
-          <p className="text-sm text-muted-foreground">
-            {t("This module has no lessons yet.")}
-          </p>
-          <Button
-            type="primary"
-            disabled={blocked}
-            icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            onClick={() =>
-              draft.dispatch([
-                {
-                  op: "add_lesson",
-                  module_id: emptyModule.id,
-                  lesson: createLesson(t("New lesson"), 0),
-                  index: 0,
-                },
-              ])
-            }
-          >
-            {t("Add lesson")}
-          </Button>
-        </div>
-      );
-    }
-    return (
-      <div className="flex h-full items-center justify-center rounded-card border border-dashed border-border p-10 text-sm text-muted-foreground">
-        {t("Pick a lesson above to edit its blocks.")}
-      </div>
-    );
+    return <CanvasEmptyState />;
   }
 
   const blocks = lesson.lesson.blocks;
@@ -375,45 +272,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
 
       <FloatingFormatBar />
 
-      <Modal
-        open={videoAt !== null}
-        title={t("Add a video block")}
-        onCancel={() => setVideoAt(null)}
-        okText={t("Add video")}
-        okButtonProps={{ disabled: !videoTitle.trim() || !videoUrl.trim() }}
-        onOk={() => {
-          if (videoAt === null) return;
-          draft.dispatch([
-            {
-              op: "add_block",
-              lesson_id: lessonId,
-              block: createVideoBlock(videoUrl.trim(), videoTitle.trim()),
-              index: videoAt,
-            },
-          ]);
-          setVideoAt(null);
-        }}
-      >
-        <div className="space-y-3">
-          <label className="block text-sm">
-            <span className="mb-1 block font-label">{t("Video title")}</span>
-            <Input value={videoTitle} onChange={event => setVideoTitle(event.target.value)} />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-label">{t("Embed URL")}</span>
-            <Input
-              value={videoUrl}
-              onChange={event => setVideoUrl(event.target.value)}
-              placeholder={t("https://www.youtube-nocookie.com/embed/…")}
-            />
-          </label>
-        </div>
-      </Modal>
+      <VideoBlockDialog at={videoAt} onClose={() => setVideoAt(null)} />
     </DndContext>
   );
-}
-
-export function useCanvasSelection() {
-  const { blockId, selectBlock } = useStudio();
-  return { blockId, selectBlock };
 }
