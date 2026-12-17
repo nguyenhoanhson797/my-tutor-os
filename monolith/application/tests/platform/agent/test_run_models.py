@@ -612,7 +612,9 @@ def test_resolution_is_bulk_reads_with_one_decrypt_per_provider(planner_db, monk
         event.remove(engine, "before_cursor_execute", record)
 
     assert len(resolved.modes) == 3 and len(resolved.subs) == 1
-    assert len(statements) == 3, statements  # settings, bindings, providers/models join
+    # settings, bindings, providers/models join, skills: one bulk read each, plus nothing per
+    # agent. The skills read arrived with the runtime slice (a sub's scoped reader needs them).
+    assert len(statements) == 4, statements
     assert len(opens) == 2  # distinct providers, not bindings: 4 bindings, 2 decrypts
 
 

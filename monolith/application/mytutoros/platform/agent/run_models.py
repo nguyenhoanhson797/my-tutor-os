@@ -58,6 +58,7 @@ from .agent_files import AgentDefinition
 from .models import (
     AgentBinding,
     AgentModeSetting,
+    AgentSkill,
     AgentSubagent,
     ProviderModel,
     ProviderProfile,
@@ -202,6 +203,9 @@ class RunModels:
     default: BindingResolution | None
     subs: tuple[SubResolution, ...]
     unavailable_subs: tuple[SubUnavailable, ...]
+    #: The owner's skill rows (memo §5.3), read once with the rest: a sub-agent's scoped reader
+    #: is compiled from its own validated ``skills:`` list against these, never the mode index.
+    skills: tuple = ()
 
     def mode(self, name: str) -> ModeResolution | None:
         """The available resolution for ``name``, or ``None`` when that mode is unavailable."""
@@ -792,6 +796,15 @@ class _Resolver:
             default=default_won if isinstance(default_won, BindingResolution) else None,
             subs=tuple(subs),
             unavailable_subs=tuple(unavailable_subs),
+            skills=self._skills(),
+        )
+
+    def _skills(self) -> tuple:
+        """The owner's skill rows, one query, in name order (never secret: SKILL.md text)."""
+        return tuple(
+            self.session.scalars(
+                select(AgentSkill).where(*self._owned(AgentSkill)).order_by(AgentSkill.name)
+            )
         )
 
 
