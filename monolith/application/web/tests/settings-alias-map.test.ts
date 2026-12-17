@@ -227,6 +227,28 @@ test("appearance and starters are absorbed by General; their old links still lan
   );
 });
 
+test("every retired General key still lands on General (item 78 kit slice)", () => {
+  // The General page absorbed appearance, starters, network/proxy and the
+  // deployment/about keys. Every retired key must keep resolving to the
+  // built General page in one step — old links, anchors and legacy hashes.
+  const generalAliases = [
+    "appearance",
+    "starters",
+    "network",
+    "status",
+    "about",
+    "data-migration",
+    "overview",
+  ];
+  for (const key of generalAliases) {
+    assert.equal(SETTINGS_ALIASES[key], "general", `${key} alias`);
+    assert.equal(resolveSettingsKey(key), "general", key);
+    assert.equal(settingsAnchorHref(key), "/settings/general", key);
+    assert.equal(legacySettingsDestination(`#${key}`, ""), "/settings/general", key);
+  }
+  assert.equal(resolveSettingsKey("general"), "general");
+});
+
 test("progress leaves settings for the real learner progress page", () => {
   assert.equal(legacySettingsDestination("#progress", ""), "/learn/progress");
   assert.equal(legacySettingsDestination("#progress?from=old", ""), "/learn/progress");

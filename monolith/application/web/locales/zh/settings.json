@@ -1177,6 +1177,8 @@
   "We couldn't read your saved providers. Reload the page to try again.": "无法读取你保存的提供方。请重新加载页面重试。",
   "e.g. llama3.1:8b": "例如 llama3.1:8b",
   "Tutor uses": "导师使用",
+  "Changed": "已更改",
+  "Expert": "专家",
   "Change": "更改",
   "No provider chosen": "未选择提供方",
   "Tutor uses {{name}} · {{model}}": "导师使用 {{name}} · {{model}}",

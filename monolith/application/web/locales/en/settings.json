@@ -1177,6 +1177,8 @@
   "We couldn't read your saved providers. Reload the page to try again.": "We couldn't read your saved providers. Reload the page to try again.",
   "e.g. llama3.1:8b": "e.g. llama3.1:8b",
   "Tutor uses": "Tutor uses",
+  "Changed": "Changed",
+  "Expert": "Expert",
   "Change": "Change",
   "No provider chosen": "No provider chosen",
   "Tutor uses {{name}} · {{model}}": "Tutor uses {{name}} · {{model}}",

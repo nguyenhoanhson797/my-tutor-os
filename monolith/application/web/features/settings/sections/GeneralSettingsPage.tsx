@@ -8,13 +8,15 @@ import { useTranslation } from "react-i18next";
 
 import { APP_LANGUAGES, isAppLanguage, type AppLanguage } from "@/i18n/init";
 import AgentSetupHelp from "@/features/settings/components/AgentSetupHelp";
-import { SettingsAdvanced } from "@/features/settings/components/SettingsLayers";
+import {
+  Advanced,
+  SettingsPageShell,
+} from "@/features/settings/components/kit";
 import { ThemePreviewCard } from "@/features/settings/components/ThemePreviewCard";
 import { Toggle } from "@/features/settings/components/Toggle";
 import {
   SettingRow,
   SettingSection,
-  SettingsPageHeader,
 } from "@/features/settings/components/shared";
 import type { CodeBlockThemeId } from "@/features/settings/model/code-block-theme-options";
 import { CODE_BLOCK_THEME_OPTIONS } from "@/features/settings/model/code-block-theme-options";
@@ -96,10 +98,13 @@ function LanguageSelect({
 /**
  * General — "How does the app look and talk?"
  *
- * Essentials: interface language, response language, theme, and mode. Advanced:
+ * Built on the shared settings kit (page shell + Advanced layer). Essentials:
+ * interface language, response language, theme, and mode. Advanced:
  * code blocks, plus the legacy-service sections General absorbed (conversation
  * starters and network/proxy). The plan gives General no Expert content, so the
  * Expert layer arrives with AI & Models rather than being invented here.
+ * These preferences apply immediately (useUiPreferences), so the shell shows
+ * no Changed/Reset affordance here — those belong to staged pages.
  */
 export default function GeneralSettingsPage() {
   const { t } = useTranslation();
@@ -145,12 +150,11 @@ export default function GeneralSettingsPage() {
   ) as Record<Theme, string>;
 
   return (
-    <div data-tour="tour-general">
-      <SettingsPageHeader
-        title={t("General")}
-        description={t("How the app looks and talks.")}
-      />
-
+    <SettingsPageShell
+      tourId="tour-general"
+      title={t("General")}
+      description={t("How the app looks and talks.")}
+    >
       <SettingSection title={t("Language")}>
         <SettingRow
           title={t("Interface language")}
@@ -234,7 +238,7 @@ export default function GeneralSettingsPage() {
         )}
       </SettingSection>
 
-      <SettingsAdvanced
+      <Advanced
         pageKey="general"
         summary={t("Code blocks, conversation starters, network, and proxy")}
       >
@@ -404,7 +408,7 @@ export default function GeneralSettingsPage() {
             </SettingSection>
           </>
         )}
-      </SettingsAdvanced>
+      </Advanced>
 
       <MarketplaceAccountCard loadLocalPackage={loadLocalPackage} />
 
@@ -432,6 +436,6 @@ export default function GeneralSettingsPage() {
           }
         />
       </SettingSection>
-    </div>
+    </SettingsPageShell>
   );
 }

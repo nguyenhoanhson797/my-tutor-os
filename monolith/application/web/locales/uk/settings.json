@@ -1178,6 +1178,8 @@
   "We couldn't read your saved providers. Reload the page to try again.": "Не вдалося прочитати ваші збережені профілі. Перезавантажте сторінку, щоб повторити.",
   "e.g. llama3.1:8b": "напр. llama3.1:8b",
   "Tutor uses": "Tutor використовує",
+  "Changed": "Змінено",
+  "Expert": "Експерт",
   "Change": "Змінити",
   "No provider chosen": "Постачальника не обрано",
   "Tutor uses {{name}} · {{model}}": "Tutor використовує {{name}} · {{model}}",

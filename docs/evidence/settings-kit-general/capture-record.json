@@ -1,0 +1,1770 @@
+{
+  "generatedAt": "2026-12-17T18:18:21.438Z",
+  "headSha": "080d902686318ba31e9d0c6609c245be278adc41",
+  "headShort": "080d90268631",
+  "webRoot": "D:\\orca\\workspaces\\my-tutor-os\\eel\\monolith\\application\\web",
+  "outDir": "D:\\orca\\workspaces\\my-tutor-os\\eel\\docs\\evidence\\settings-kit-general",
+  "host": {
+    "platform": "win32",
+    "arch": "x64",
+    "cpus": 8,
+    "node": "v26.5.1"
+  },
+  "args": {
+    "dryRun": false,
+    "install": true,
+    "build": true,
+    "skipBuild": false,
+    "timeoutMs": 60000
+  },
+  "playwrightModule": "playwright-core",
+  "install": {
+    "ran": true,
+    "pid": 21668,
+    "exitCode": 0,
+    "durationMs": 1353585,
+    "log": "install.log"
+  },
+  "build": {
+    "ran": true,
+    "pid": 6316,
+    "exitCode": 0,
+    "durationMs": 837607,
+    "log": "build.log",
+    "buildId": "woCFan5iv1doG5KND6LWR"
+  },
+  "gates": [
+    {
+      "stage": "install",
+      "at": "2026-12-17T18:18:22.101Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 3.8,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "build",
+      "at": "2026-12-17T18:40:59.572Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 3.81,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "serve",
+      "at": "2026-12-17T18:54:58.009Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.88,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "browser",
+      "at": "2026-12-17T18:55:00.293Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.76,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "capture:general-kit-1440-light.png",
+      "at": "2026-12-17T18:55:17.207Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.83,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "capture:general-kit-1440-light.png:pre-screenshot",
+      "at": "2026-12-17T18:56:20.028Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.64,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "capture:general-kit-1440-dark.png",
+      "at": "2026-12-17T18:56:20.809Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.74,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "capture:general-kit-1440-dark.png:pre-screenshot",
+      "at": "2026-12-17T18:57:27.185Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.71,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "capture:general-kit-390-light.png",
+      "at": "2026-12-17T18:57:27.848Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.82,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "capture:general-kit-390-light.png:pre-screenshot",
+      "at": "2026-12-17T18:58:30.545Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.7,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "capture:general-kit-390-dark.png",
+      "at": "2026-12-17T18:58:31.204Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.8,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    },
+    {
+      "stage": "capture:general-kit-390-dark.png:pre-screenshot",
+      "at": "2026-12-17T18:59:37.574Z",
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.69,
+      "totalRamGB": 15.88,
+      "foreignNodeCount": 4,
+      "heavy": [],
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    }
+  ],
+  "server": {
+    "pid": 6028,
+    "port": 57862,
+    "baseUrl": "http://127.0.0.1:57862",
+    "command": "next start --hostname 127.0.0.1 --port 57862",
+    "env": {
+      "MYTUTOROS_API_BASE_URL": "http://127.0.0.1:9",
+      "NEXT_TELEMETRY_DISABLED": "1"
+    }
+  },
+  "browser": {
+    "engine": "chromium",
+    "headless": true,
+    "version": "143.0.7499.4"
+  },
+  "teardown": {
+    "browserClosed": true,
+    "serverPid": 6028,
+    "serverTaskkill": true,
+    "serverExited": true,
+    "portFreeAfterTeardown": true,
+    "residualSample": {
+      "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+      "freeRamGB": 4.94,
+      "heavy": [],
+      "foreignNodeCount": 4,
+      "serverPidStillPresent": false,
+      "unclassifiedNodePids": [
+        23496,
+        14776,
+        12204,
+        15844
+      ]
+    }
+  },
+  "captures": [
+    {
+      "name": "general-kit-1440-light.png",
+      "file": "general-kit-1440-light.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "expectedMode": "light",
+      "startedAt": "2026-12-17T18:55:17.209Z",
+      "capturedAt": "2026-12-17T18:56:20.028Z",
+      "capturedAtRamGB": 4.64,
+      "preCaptureSample": {
+        "stage": "capture:general-kit-1440-light.png:pre-screenshot",
+        "at": "2026-12-17T18:56:20.028Z",
+        "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+        "freeRamGB": 4.64,
+        "totalRamGB": 15.88,
+        "foreignNodeCount": 4,
+        "heavy": [],
+        "unclassifiedNodePids": [
+          23496,
+          14776,
+          12204,
+          15844
+        ]
+      },
+      "fileSizeBytes": 82690,
+      "assertions": [
+        {
+          "id": "settings-load-settled",
+          "pass": true,
+          "detail": {
+            "loadingBannerGone": true,
+            "getSettingsStatus": 404
+          }
+        },
+        {
+          "id": "heading-and-description",
+          "pass": true,
+          "detail": {
+            "h1": "General",
+            "description": "How the app looks and talks."
+          }
+        },
+        {
+          "id": "section-headings",
+          "pass": true,
+          "detail": {
+            "language": "Language",
+            "appearance": "Appearance"
+          }
+        },
+        {
+          "id": "advanced-toggle-initial",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "false",
+            "label": "Advanced Code blocks, conversation starters, network, and proxy"
+          }
+        },
+        {
+          "id": "no-expert-toggle",
+          "pass": true,
+          "detail": {
+            "expertControls": 0,
+            "expertButtons": 0
+          }
+        },
+        {
+          "id": "theme-tiles",
+          "pass": true,
+          "detail": {
+            "tiles": [
+              {
+                "label": "Pop",
+                "pressed": true
+              },
+              {
+                "label": "MyTutorOS",
+                "pressed": false
+              },
+              {
+                "label": "Friendly",
+                "pressed": false
+              },
+              {
+                "label": "High contrast",
+                "pressed": false
+              }
+            ],
+            "activeTheme": "Pop"
+          }
+        },
+        {
+          "id": "mode-radiogroup",
+          "pass": true,
+          "detail": {
+            "radios": [
+              {
+                "name": "Light",
+                "checked": true,
+                "disabled": false
+              },
+              {
+                "name": "Dark",
+                "checked": false,
+                "disabled": false
+              },
+              {
+                "name": "Match system",
+                "checked": false,
+                "disabled": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "initial-mode-light",
+          "pass": true,
+          "detail": {
+            "dataMode": "light"
+          }
+        },
+        {
+          "id": "initial-toolbar-clean",
+          "pass": true,
+          "detail": {
+            "tourActions": 0,
+            "applyButtons": 0,
+            "unsavedStatuses": 0
+          }
+        },
+        {
+          "id": "advanced-expand",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "true",
+            "switches": 2,
+            "comboboxes": 1,
+            "previewBlocks": 1
+          }
+        },
+        {
+          "id": "advanced-collapse",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "false",
+            "panelMounted": false
+          }
+        },
+        {
+          "id": "light-mode-clean-after-load",
+          "pass": true,
+          "detail": {
+            "dataMode": "light",
+            "tourActions": 0,
+            "applyButtons": 0,
+            "unsavedStatuses": 0,
+            "putCount": 0
+          }
+        },
+        {
+          "id": "capture-frame-state",
+          "pass": true,
+          "detail": {
+            "scrollTop": 0,
+            "advancedExpanded": "false",
+            "advancedPanelMounted": false
+          }
+        },
+        {
+          "id": "final-mode",
+          "pass": true,
+          "detail": {
+            "dataMode": "light",
+            "expected": "light"
+          }
+        },
+        {
+          "id": "no-horizontal-overflow",
+          "pass": true,
+          "detail": {
+            "documentScrollWidth": 1440,
+            "windowInnerWidth": 1440,
+            "settingsScrollWidth": 1125,
+            "settingsClientWidth": 1125
+          }
+        },
+        {
+          "id": "build-stamp-commit",
+          "pass": true,
+          "detail": {
+            "attrCommit": "080d90268631",
+            "expectedCommit": "080d90268631",
+            "fullHeadSha": "080d902686318ba31e9d0c6609c245be278adc41",
+            "text": "1.7.0 · 080d90268631"
+          }
+        },
+        {
+          "id": "pre-capture-ram",
+          "pass": true,
+          "detail": {
+            "freeRamGB": 4.64,
+            "minFreeGB": 3,
+            "heavy": []
+          }
+        },
+        {
+          "id": "screenshot-written",
+          "pass": true,
+          "detail": {
+            "path": "D:\\orca\\workspaces\\my-tutor-os\\eel\\docs\\evidence\\settings-kit-general\\general-kit-1440-light.png",
+            "bytes": 82690
+          }
+        },
+        {
+          "id": "no-console-or-page-errors",
+          "pass": true,
+          "detail": {
+            "consoleErrors": 3,
+            "expectedNetwork404": 3,
+            "unexpectedConsoleErrors": 0,
+            "pageErrors": 0
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/v1/auth/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ui/context",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications/unread-count",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/status",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/settings",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ui/preferences",
+          "status": 200
+        }
+      ],
+      "requestCounts": {
+        "GET /api/v1/auth/session -> 200": 1,
+        "GET /api/v1/ui/context -> 200": 1,
+        "GET /api/v1/notifications -> 404": 1,
+        "GET /api/v1/notifications/unread-count -> 404": 1,
+        "GET /api/auth/status -> 200": 1,
+        "GET /api/settings -> 404": 1,
+        "GET /api/v1/ui/preferences -> 200": 1
+      },
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/v1/notifications?limit=50",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/v1/notifications/unread-count",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/settings?dt_workspace=",
+          "expectedNetwork404": true
+        }
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "activeTheme": "Pop",
+      "themeTiles": [
+        {
+          "label": "Pop",
+          "pressed": true
+        },
+        {
+          "label": "MyTutorOS",
+          "pressed": false
+        },
+        {
+          "label": "Friendly",
+          "pressed": false
+        },
+        {
+          "label": "High contrast",
+          "pressed": false
+        }
+      ],
+      "buildStamp": {
+        "attrCommit": "080d90268631",
+        "expectedCommit": "080d90268631",
+        "fullHeadSha": "080d902686318ba31e9d0c6609c245be278adc41",
+        "text": "1.7.0 · 080d90268631"
+      },
+      "overflow": {
+        "documentScrollWidth": 1440,
+        "windowInnerWidth": 1440,
+        "settingsScrollWidth": 1125,
+        "settingsClientWidth": 1125
+      },
+      "pending": false,
+      "pendingStage": null,
+      "error": null,
+      "allPassed": true
+    },
+    {
+      "name": "general-kit-1440-dark.png",
+      "file": "general-kit-1440-dark.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "expectedMode": "dark",
+      "startedAt": "2026-12-17T18:56:20.809Z",
+      "capturedAt": "2026-12-17T18:57:27.185Z",
+      "capturedAtRamGB": 4.71,
+      "preCaptureSample": {
+        "stage": "capture:general-kit-1440-dark.png:pre-screenshot",
+        "at": "2026-12-17T18:57:27.185Z",
+        "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+        "freeRamGB": 4.71,
+        "totalRamGB": 15.88,
+        "foreignNodeCount": 4,
+        "heavy": [],
+        "unclassifiedNodePids": [
+          23496,
+          14776,
+          12204,
+          15844
+        ]
+      },
+      "fileSizeBytes": 90474,
+      "assertions": [
+        {
+          "id": "settings-load-settled",
+          "pass": true,
+          "detail": {
+            "loadingBannerGone": true,
+            "getSettingsStatus": 404
+          }
+        },
+        {
+          "id": "heading-and-description",
+          "pass": true,
+          "detail": {
+            "h1": "General",
+            "description": "How the app looks and talks."
+          }
+        },
+        {
+          "id": "section-headings",
+          "pass": true,
+          "detail": {
+            "language": "Language",
+            "appearance": "Appearance"
+          }
+        },
+        {
+          "id": "advanced-toggle-initial",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "false",
+            "label": "Advanced Code blocks, conversation starters, network, and proxy"
+          }
+        },
+        {
+          "id": "no-expert-toggle",
+          "pass": true,
+          "detail": {
+            "expertControls": 0,
+            "expertButtons": 0
+          }
+        },
+        {
+          "id": "theme-tiles",
+          "pass": true,
+          "detail": {
+            "tiles": [
+              {
+                "label": "Pop",
+                "pressed": true
+              },
+              {
+                "label": "MyTutorOS",
+                "pressed": false
+              },
+              {
+                "label": "Friendly",
+                "pressed": false
+              },
+              {
+                "label": "High contrast",
+                "pressed": false
+              }
+            ],
+            "activeTheme": "Pop"
+          }
+        },
+        {
+          "id": "mode-radiogroup",
+          "pass": true,
+          "detail": {
+            "radios": [
+              {
+                "name": "Light",
+                "checked": true,
+                "disabled": false
+              },
+              {
+                "name": "Dark",
+                "checked": false,
+                "disabled": false
+              },
+              {
+                "name": "Match system",
+                "checked": false,
+                "disabled": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "initial-mode-light",
+          "pass": true,
+          "detail": {
+            "dataMode": "light"
+          }
+        },
+        {
+          "id": "initial-toolbar-clean",
+          "pass": true,
+          "detail": {
+            "tourActions": 0,
+            "applyButtons": 0,
+            "unsavedStatuses": 0
+          }
+        },
+        {
+          "id": "advanced-expand",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "true",
+            "switches": 2,
+            "comboboxes": 1,
+            "previewBlocks": 1
+          }
+        },
+        {
+          "id": "advanced-collapse",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "false",
+            "panelMounted": false
+          }
+        },
+        {
+          "id": "mode-click-unsaved",
+          "pass": true,
+          "detail": {
+            "statusText": "Unsaved changes Applies pending changes across all settings pages.",
+            "applyVisible": true
+          }
+        },
+        {
+          "id": "apply-preferences-and-dark-mode",
+          "pass": true,
+          "detail": {
+            "putDelta": 1,
+            "putBody": {
+              "theme": "pop",
+              "color_mode": "dark",
+              "language": "en",
+              "response_language": "en",
+              "code_block_theme": "oneDark",
+              "code_block_show_line_numbers": false,
+              "code_block_wrap_long_lines": false
+            },
+            "dataMode": "dark",
+            "toast": "Applied"
+          }
+        },
+        {
+          "id": "toolbar-clean-after-apply",
+          "pass": true,
+          "detail": {
+            "tourActions": 0,
+            "applyButtons": 0,
+            "unsavedStatuses": 0,
+            "statusCleared": true
+          }
+        },
+        {
+          "id": "mode-radio-dark-checked",
+          "pass": true,
+          "detail": {
+            "darkChecked": true,
+            "lightChecked": false
+          }
+        },
+        {
+          "id": "capture-frame-state",
+          "pass": true,
+          "detail": {
+            "scrollTop": 0,
+            "advancedExpanded": "false",
+            "advancedPanelMounted": false
+          }
+        },
+        {
+          "id": "final-mode",
+          "pass": true,
+          "detail": {
+            "dataMode": "dark",
+            "expected": "dark"
+          }
+        },
+        {
+          "id": "no-horizontal-overflow",
+          "pass": true,
+          "detail": {
+            "documentScrollWidth": 1440,
+            "windowInnerWidth": 1440,
+            "settingsScrollWidth": 1125,
+            "settingsClientWidth": 1125
+          }
+        },
+        {
+          "id": "build-stamp-commit",
+          "pass": true,
+          "detail": {
+            "attrCommit": "080d90268631",
+            "expectedCommit": "080d90268631",
+            "fullHeadSha": "080d902686318ba31e9d0c6609c245be278adc41",
+            "text": "1.7.0 · 080d90268631"
+          }
+        },
+        {
+          "id": "pre-capture-ram",
+          "pass": true,
+          "detail": {
+            "freeRamGB": 4.71,
+            "minFreeGB": 3,
+            "heavy": []
+          }
+        },
+        {
+          "id": "screenshot-written",
+          "pass": true,
+          "detail": {
+            "path": "D:\\orca\\workspaces\\my-tutor-os\\eel\\docs\\evidence\\settings-kit-general\\general-kit-1440-dark.png",
+            "bytes": 90474
+          }
+        },
+        {
+          "id": "no-console-or-page-errors",
+          "pass": true,
+          "detail": {
+            "consoleErrors": 4,
+            "expectedNetwork404": 4,
+            "unexpectedConsoleErrors": 0,
+            "pageErrors": 0
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/v1/auth/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ui/context",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications/unread-count",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/status",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/settings",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ui/preferences",
+          "status": 200
+        },
+        {
+          "method": "PUT",
+          "path": "/api/settings/ui",
+          "status": 404
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/ui/preferences",
+          "status": 200,
+          "body": {
+            "theme": "pop",
+            "color_mode": "dark",
+            "language": "en",
+            "response_language": "en",
+            "code_block_theme": "oneDark",
+            "code_block_show_line_numbers": false,
+            "code_block_wrap_long_lines": false
+          }
+        }
+      ],
+      "requestCounts": {
+        "GET /api/v1/auth/session -> 200": 1,
+        "GET /api/v1/ui/context -> 200": 1,
+        "GET /api/v1/notifications -> 404": 1,
+        "GET /api/v1/notifications/unread-count -> 404": 1,
+        "GET /api/auth/status -> 200": 1,
+        "GET /api/settings -> 404": 1,
+        "GET /api/v1/ui/preferences -> 200": 1,
+        "PUT /api/settings/ui -> 404": 1,
+        "PUT /api/v1/ui/preferences -> 200": 1
+      },
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/v1/notifications?limit=50",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/v1/notifications/unread-count",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/settings?dt_workspace=",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/settings/ui?dt_workspace=",
+          "expectedNetwork404": true
+        }
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "activeTheme": "Pop",
+      "themeTiles": [
+        {
+          "label": "Pop",
+          "pressed": true
+        },
+        {
+          "label": "MyTutorOS",
+          "pressed": false
+        },
+        {
+          "label": "Friendly",
+          "pressed": false
+        },
+        {
+          "label": "High contrast",
+          "pressed": false
+        }
+      ],
+      "buildStamp": {
+        "attrCommit": "080d90268631",
+        "expectedCommit": "080d90268631",
+        "fullHeadSha": "080d902686318ba31e9d0c6609c245be278adc41",
+        "text": "1.7.0 · 080d90268631"
+      },
+      "overflow": {
+        "documentScrollWidth": 1440,
+        "windowInnerWidth": 1440,
+        "settingsScrollWidth": 1125,
+        "settingsClientWidth": 1125
+      },
+      "pending": false,
+      "pendingStage": null,
+      "error": null,
+      "allPassed": true
+    },
+    {
+      "name": "general-kit-390-light.png",
+      "file": "general-kit-390-light.png",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "expectedMode": "light",
+      "startedAt": "2026-12-17T18:57:27.848Z",
+      "capturedAt": "2026-12-17T18:58:30.545Z",
+      "capturedAtRamGB": 4.7,
+      "preCaptureSample": {
+        "stage": "capture:general-kit-390-light.png:pre-screenshot",
+        "at": "2026-12-17T18:58:30.545Z",
+        "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+        "freeRamGB": 4.7,
+        "totalRamGB": 15.88,
+        "foreignNodeCount": 4,
+        "heavy": [],
+        "unclassifiedNodePids": [
+          23496,
+          14776,
+          12204,
+          15844
+        ]
+      },
+      "fileSizeBytes": 37310,
+      "assertions": [
+        {
+          "id": "settings-load-settled",
+          "pass": true,
+          "detail": {
+            "loadingBannerGone": true,
+            "getSettingsStatus": 404
+          }
+        },
+        {
+          "id": "heading-and-description",
+          "pass": true,
+          "detail": {
+            "h1": "General",
+            "description": "How the app looks and talks."
+          }
+        },
+        {
+          "id": "section-headings",
+          "pass": true,
+          "detail": {
+            "language": "Language",
+            "appearance": "Appearance"
+          }
+        },
+        {
+          "id": "advanced-toggle-initial",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "false",
+            "label": "Advanced Code blocks, conversation starters, network, and proxy"
+          }
+        },
+        {
+          "id": "no-expert-toggle",
+          "pass": true,
+          "detail": {
+            "expertControls": 0,
+            "expertButtons": 0
+          }
+        },
+        {
+          "id": "theme-tiles",
+          "pass": true,
+          "detail": {
+            "tiles": [
+              {
+                "label": "Pop",
+                "pressed": true
+              },
+              {
+                "label": "MyTutorOS",
+                "pressed": false
+              },
+              {
+                "label": "Friendly",
+                "pressed": false
+              },
+              {
+                "label": "High contrast",
+                "pressed": false
+              }
+            ],
+            "activeTheme": "Pop"
+          }
+        },
+        {
+          "id": "mode-radiogroup",
+          "pass": true,
+          "detail": {
+            "radios": [
+              {
+                "name": "Light",
+                "checked": true,
+                "disabled": false
+              },
+              {
+                "name": "Dark",
+                "checked": false,
+                "disabled": false
+              },
+              {
+                "name": "Match system",
+                "checked": false,
+                "disabled": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "initial-mode-light",
+          "pass": true,
+          "detail": {
+            "dataMode": "light"
+          }
+        },
+        {
+          "id": "initial-toolbar-clean",
+          "pass": true,
+          "detail": {
+            "tourActions": 0,
+            "applyButtons": 0,
+            "unsavedStatuses": 0
+          }
+        },
+        {
+          "id": "advanced-expand",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "true",
+            "switches": 2,
+            "comboboxes": 1,
+            "previewBlocks": 1
+          }
+        },
+        {
+          "id": "advanced-collapse",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "false",
+            "panelMounted": false
+          }
+        },
+        {
+          "id": "light-mode-clean-after-load",
+          "pass": true,
+          "detail": {
+            "dataMode": "light",
+            "tourActions": 0,
+            "applyButtons": 0,
+            "unsavedStatuses": 0,
+            "putCount": 0
+          }
+        },
+        {
+          "id": "capture-frame-state",
+          "pass": true,
+          "detail": {
+            "scrollTop": 0,
+            "advancedExpanded": "false",
+            "advancedPanelMounted": false
+          }
+        },
+        {
+          "id": "final-mode",
+          "pass": true,
+          "detail": {
+            "dataMode": "light",
+            "expected": "light"
+          }
+        },
+        {
+          "id": "no-horizontal-overflow",
+          "pass": true,
+          "detail": {
+            "documentScrollWidth": 390,
+            "windowInnerWidth": 390,
+            "settingsScrollWidth": 380,
+            "settingsClientWidth": 380
+          }
+        },
+        {
+          "id": "build-stamp-commit",
+          "pass": true,
+          "detail": {
+            "attrCommit": "080d90268631",
+            "expectedCommit": "080d90268631",
+            "fullHeadSha": "080d902686318ba31e9d0c6609c245be278adc41",
+            "text": "1.7.0 · 080d90268631"
+          }
+        },
+        {
+          "id": "pre-capture-ram",
+          "pass": true,
+          "detail": {
+            "freeRamGB": 4.7,
+            "minFreeGB": 3,
+            "heavy": []
+          }
+        },
+        {
+          "id": "screenshot-written",
+          "pass": true,
+          "detail": {
+            "path": "D:\\orca\\workspaces\\my-tutor-os\\eel\\docs\\evidence\\settings-kit-general\\general-kit-390-light.png",
+            "bytes": 37310
+          }
+        },
+        {
+          "id": "no-console-or-page-errors",
+          "pass": true,
+          "detail": {
+            "consoleErrors": 3,
+            "expectedNetwork404": 3,
+            "unexpectedConsoleErrors": 0,
+            "pageErrors": 0
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/v1/auth/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ui/context",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications/unread-count",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/status",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/settings",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ui/preferences",
+          "status": 200
+        }
+      ],
+      "requestCounts": {
+        "GET /api/v1/auth/session -> 200": 1,
+        "GET /api/v1/ui/context -> 200": 1,
+        "GET /api/v1/notifications -> 404": 1,
+        "GET /api/v1/notifications/unread-count -> 404": 1,
+        "GET /api/auth/status -> 200": 1,
+        "GET /api/settings -> 404": 1,
+        "GET /api/v1/ui/preferences -> 200": 1
+      },
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/v1/notifications?limit=50",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/v1/notifications/unread-count",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/settings?dt_workspace=",
+          "expectedNetwork404": true
+        }
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "activeTheme": "Pop",
+      "themeTiles": [
+        {
+          "label": "Pop",
+          "pressed": true
+        },
+        {
+          "label": "MyTutorOS",
+          "pressed": false
+        },
+        {
+          "label": "Friendly",
+          "pressed": false
+        },
+        {
+          "label": "High contrast",
+          "pressed": false
+        }
+      ],
+      "buildStamp": {
+        "attrCommit": "080d90268631",
+        "expectedCommit": "080d90268631",
+        "fullHeadSha": "080d902686318ba31e9d0c6609c245be278adc41",
+        "text": "1.7.0 · 080d90268631"
+      },
+      "overflow": {
+        "documentScrollWidth": 390,
+        "windowInnerWidth": 390,
+        "settingsScrollWidth": 380,
+        "settingsClientWidth": 380
+      },
+      "pending": false,
+      "pendingStage": null,
+      "error": null,
+      "allPassed": true
+    },
+    {
+      "name": "general-kit-390-dark.png",
+      "file": "general-kit-390-dark.png",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "expectedMode": "dark",
+      "startedAt": "2026-12-17T18:58:31.204Z",
+      "capturedAt": "2026-12-17T18:59:37.574Z",
+      "capturedAtRamGB": 4.69,
+      "preCaptureSample": {
+        "stage": "capture:general-kit-390-dark.png:pre-screenshot",
+        "at": "2026-12-17T18:59:37.574Z",
+        "sampledVia": "cim:Win32_OperatingSystem+Win32_Process",
+        "freeRamGB": 4.69,
+        "totalRamGB": 15.88,
+        "foreignNodeCount": 4,
+        "heavy": [],
+        "unclassifiedNodePids": [
+          23496,
+          14776,
+          12204,
+          15844
+        ]
+      },
+      "fileSizeBytes": 42043,
+      "assertions": [
+        {
+          "id": "settings-load-settled",
+          "pass": true,
+          "detail": {
+            "loadingBannerGone": true,
+            "getSettingsStatus": 404
+          }
+        },
+        {
+          "id": "heading-and-description",
+          "pass": true,
+          "detail": {
+            "h1": "General",
+            "description": "How the app looks and talks."
+          }
+        },
+        {
+          "id": "section-headings",
+          "pass": true,
+          "detail": {
+            "language": "Language",
+            "appearance": "Appearance"
+          }
+        },
+        {
+          "id": "advanced-toggle-initial",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "false",
+            "label": "Advanced Code blocks, conversation starters, network, and proxy"
+          }
+        },
+        {
+          "id": "no-expert-toggle",
+          "pass": true,
+          "detail": {
+            "expertControls": 0,
+            "expertButtons": 0
+          }
+        },
+        {
+          "id": "theme-tiles",
+          "pass": true,
+          "detail": {
+            "tiles": [
+              {
+                "label": "Pop",
+                "pressed": true
+              },
+              {
+                "label": "MyTutorOS",
+                "pressed": false
+              },
+              {
+                "label": "Friendly",
+                "pressed": false
+              },
+              {
+                "label": "High contrast",
+                "pressed": false
+              }
+            ],
+            "activeTheme": "Pop"
+          }
+        },
+        {
+          "id": "mode-radiogroup",
+          "pass": true,
+          "detail": {
+            "radios": [
+              {
+                "name": "Light",
+                "checked": true,
+                "disabled": false
+              },
+              {
+                "name": "Dark",
+                "checked": false,
+                "disabled": false
+              },
+              {
+                "name": "Match system",
+                "checked": false,
+                "disabled": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "initial-mode-light",
+          "pass": true,
+          "detail": {
+            "dataMode": "light"
+          }
+        },
+        {
+          "id": "initial-toolbar-clean",
+          "pass": true,
+          "detail": {
+            "tourActions": 0,
+            "applyButtons": 0,
+            "unsavedStatuses": 0
+          }
+        },
+        {
+          "id": "advanced-expand",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "true",
+            "switches": 2,
+            "comboboxes": 1,
+            "previewBlocks": 1
+          }
+        },
+        {
+          "id": "advanced-collapse",
+          "pass": true,
+          "detail": {
+            "ariaExpanded": "false",
+            "panelMounted": false
+          }
+        },
+        {
+          "id": "mode-click-unsaved",
+          "pass": true,
+          "detail": {
+            "statusText": "Unsaved changes Applies pending changes across all settings pages.",
+            "applyVisible": true
+          }
+        },
+        {
+          "id": "apply-preferences-and-dark-mode",
+          "pass": true,
+          "detail": {
+            "putDelta": 1,
+            "putBody": {
+              "theme": "pop",
+              "color_mode": "dark",
+              "language": "en",
+              "response_language": "en",
+              "code_block_theme": "oneDark",
+              "code_block_show_line_numbers": false,
+              "code_block_wrap_long_lines": false
+            },
+            "dataMode": "dark",
+            "toast": "Applied"
+          }
+        },
+        {
+          "id": "toolbar-clean-after-apply",
+          "pass": true,
+          "detail": {
+            "tourActions": 0,
+            "applyButtons": 0,
+            "unsavedStatuses": 0,
+            "statusCleared": true
+          }
+        },
+        {
+          "id": "mode-radio-dark-checked",
+          "pass": true,
+          "detail": {
+            "darkChecked": true,
+            "lightChecked": false
+          }
+        },
+        {
+          "id": "capture-frame-state",
+          "pass": true,
+          "detail": {
+            "scrollTop": 0,
+            "advancedExpanded": "false",
+            "advancedPanelMounted": false
+          }
+        },
+        {
+          "id": "final-mode",
+          "pass": true,
+          "detail": {
+            "dataMode": "dark",
+            "expected": "dark"
+          }
+        },
+        {
+          "id": "no-horizontal-overflow",
+          "pass": true,
+          "detail": {
+            "documentScrollWidth": 390,
+            "windowInnerWidth": 390,
+            "settingsScrollWidth": 380,
+            "settingsClientWidth": 380
+          }
+        },
+        {
+          "id": "build-stamp-commit",
+          "pass": true,
+          "detail": {
+            "attrCommit": "080d90268631",
+            "expectedCommit": "080d90268631",
+            "fullHeadSha": "080d902686318ba31e9d0c6609c245be278adc41",
+            "text": "1.7.0 · 080d90268631"
+          }
+        },
+        {
+          "id": "pre-capture-ram",
+          "pass": true,
+          "detail": {
+            "freeRamGB": 4.69,
+            "minFreeGB": 3,
+            "heavy": []
+          }
+        },
+        {
+          "id": "screenshot-written",
+          "pass": true,
+          "detail": {
+            "path": "D:\\orca\\workspaces\\my-tutor-os\\eel\\docs\\evidence\\settings-kit-general\\general-kit-390-dark.png",
+            "bytes": 42043
+          }
+        },
+        {
+          "id": "no-console-or-page-errors",
+          "pass": true,
+          "detail": {
+            "consoleErrors": 4,
+            "expectedNetwork404": 4,
+            "unexpectedConsoleErrors": 0,
+            "pageErrors": 0
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/v1/auth/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ui/context",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications/unread-count",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/status",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/settings",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ui/preferences",
+          "status": 200
+        },
+        {
+          "method": "PUT",
+          "path": "/api/settings/ui",
+          "status": 404
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/ui/preferences",
+          "status": 200,
+          "body": {
+            "theme": "pop",
+            "color_mode": "dark",
+            "language": "en",
+            "response_language": "en",
+            "code_block_theme": "oneDark",
+            "code_block_show_line_numbers": false,
+            "code_block_wrap_long_lines": false
+          }
+        }
+      ],
+      "requestCounts": {
+        "GET /api/v1/auth/session -> 200": 1,
+        "GET /api/v1/ui/context -> 200": 1,
+        "GET /api/v1/notifications -> 404": 1,
+        "GET /api/v1/notifications/unread-count -> 404": 1,
+        "GET /api/auth/status -> 200": 1,
+        "GET /api/settings -> 404": 1,
+        "GET /api/v1/ui/preferences -> 200": 1,
+        "PUT /api/settings/ui -> 404": 1,
+        "PUT /api/v1/ui/preferences -> 200": 1
+      },
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/v1/notifications?limit=50",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/v1/notifications/unread-count",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/settings?dt_workspace=",
+          "expectedNetwork404": true
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:57862/api/settings/ui?dt_workspace=",
+          "expectedNetwork404": true
+        }
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "activeTheme": "Pop",
+      "themeTiles": [
+        {
+          "label": "Pop",
+          "pressed": true
+        },
+        {
+          "label": "MyTutorOS",
+          "pressed": false
+        },
+        {
+          "label": "Friendly",
+          "pressed": false
+        },
+        {
+          "label": "High contrast",
+          "pressed": false
+        }
+      ],
+      "buildStamp": {
+        "attrCommit": "080d90268631",
+        "expectedCommit": "080d90268631",
+        "fullHeadSha": "080d902686318ba31e9d0c6609c245be278adc41",
+        "text": "1.7.0 · 080d90268631"
+      },
+      "overflow": {
+        "documentScrollWidth": 390,
+        "windowInnerWidth": 390,
+        "settingsScrollWidth": 380,
+        "settingsClientWidth": 380
+      },
+      "pending": false,
+      "pendingStage": null,
+      "error": null,
+      "allPassed": true
+    }
+  ],
+  "summary": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "pending": false
+  },
+  "pending": false,
+  "prerequisiteMissing": false,
+  "error": null,
+  "visualSelfJudge": {
+    "reviewedBy": "agent visual review at full size after the run",
+    "reviewedAt": "2026-12-17T19:26:07.993Z",
+    "method": "Each PNG opened and read at native size; judged against the General page on the kit shell (header, Language, Appearance with 4 theme tiles and Pop selected, Mode Light/Dark/Match system, collapsed Advanced row with summary, no Expert, clean toolbar, expected light/dark mode, no overflow or cut-off content).",
+    "images": [
+      {
+        "file": "general-kit-1440-light.png",
+        "verdict": "pass",
+        "observed": {
+          "mode": "light",
+          "header": "General + How the app looks and talks.",
+          "language": "Interface language and Model output language both read English",
+          "appearance": "4 theme tiles (Pop, MyTutorOS, Friendly, High contrast); Pop selected (check mark + strong border)",
+          "modeControl": "Light selected in the Mode radiogroup",
+          "advanced": "collapsed row with summary 'Code blocks, conversation starters, network, and proxy'",
+          "expert": "absent",
+          "toolbar": "no bottom toolbar / no unsaved bar",
+          "overflow": "none; documentScrollWidth 1440 = innerWidth 1440"
+        },
+        "issues": []
+      },
+      {
+        "file": "general-kit-1440-dark.png",
+        "verdict": "pass",
+        "observed": {
+          "mode": "dark",
+          "header": "General + How the app looks and talks., legible on dark canvas",
+          "language": "both selects read English, readable label/description contrast",
+          "appearance": "4 tiles painted in their dark sets; Pop selected",
+          "modeControl": "Dark selected in the Mode radiogroup",
+          "advanced": "collapsed row with the same summary",
+          "expert": "absent",
+          "toolbar": "clean, no unsaved bar",
+          "overflow": "none; documentScrollWidth 1440 = innerWidth 1440"
+        },
+        "issues": [],
+        "notes": "Top bar search and Account chip keep their light brand styling (product shell, not the settings page)."
+      },
+      {
+        "file": "general-kit-390-light.png",
+        "verdict": "pass",
+        "observed": {
+          "mode": "light",
+          "header": "General + description, wrapped, not clipped",
+          "language": "rows stacked with full-width selects reading English",
+          "appearance": "2-column tile grid, first row visible (Pop selected, MyTutorOS)",
+          "modeControl": "below the 844 px fold (DOM assertions cover it)",
+          "advanced": "below the fold (DOM assertions cover it)",
+          "expert": "absent",
+          "toolbar": "clean, no unsaved bar",
+          "overflow": "none; documentScrollWidth 390 = innerWidth 390, settings pane 380 = clientWidth 380"
+        },
+        "issues": [],
+        "notes": "The 390x844 frame is the first viewport of a longer scrollable page; nothing is clipped horizontally."
+      },
+      {
+        "file": "general-kit-390-dark.png",
+        "verdict": "pass",
+        "observed": {
+          "mode": "dark",
+          "header": "General + description, legible dark-mode text",
+          "language": "stacked rows, dark inputs, readable contrast",
+          "appearance": "2-column dark tile grid, Pop selected",
+          "modeControl": "below the 844 px fold (DOM assertions cover it)",
+          "advanced": "below the fold (DOM assertions cover it)",
+          "expert": "absent",
+          "toolbar": "clean, no unsaved bar",
+          "overflow": "none; documentScrollWidth 390 = innerWidth 390"
+        },
+        "issues": [],
+        "notes": "Same expected below-fold cut as the 390 light frame."
+      }
+    ],
+    "defects": [],
+    "honestNotes": [
+      "The 390 frames show only the first 844 px of a longer page, so Mode and the Advanced row are not visible in them; their state is proven by the DOM assertions instead.",
+      "The 1440 frames show the settings pane's stable scrollbar gutter as a narrow strip at the right edge.",
+      "GET /api/v1/notifications and /api/v1/notifications/unread-count are not seeded, so they answer the mock 404 and Chromium logs a 'Failed to load resource ... 404' console line for them, recorded as expectedNetwork404 together with the intended /api/settings and /api/settings/ui 404s."
+    ]
+  }
+}

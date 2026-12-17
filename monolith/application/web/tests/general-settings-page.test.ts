@@ -109,7 +109,9 @@ test("general source contract: theme grid, then Mode, then the code-block layer"
   const gridIndex = source.indexOf("appearanceThemeIds().map");
   const modeIndex = source.indexOf('title={t("Mode")}');
   const codeBlocksIndex = source.indexOf('title={t("Code blocks")}');
-  const advancedIndex = source.indexOf("<SettingsAdvanced");
+  // The kit's Advanced layer (item 78) delegates to SettingsAdvanced; the
+  // ordering contract this test guards is unchanged.
+  const advancedIndex = source.indexOf("<Advanced");
 
   assert.notEqual(gridIndex, -1, "Theme grid should map appearanceThemeIds()");
   assert.notEqual(modeIndex, -1, "Mode row should exist");

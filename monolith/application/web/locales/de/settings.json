@@ -1178,6 +1178,8 @@
   "We couldn't read your saved providers. Reload the page to try again.": "Ihre gespeicherten Anbieter konnten nicht gelesen werden. Laden Sie die Seite neu.",
   "e.g. llama3.1:8b": "z. B. llama3.1:8b",
   "Tutor uses": "Tutor nutzt",
+  "Changed": "Geändert",
+  "Expert": "Experte",
   "Change": "Ändern",
   "No provider chosen": "Kein Anbieter gewählt",
   "Tutor uses {{name}} · {{model}}": "Tutor nutzt {{name}} · {{model}}",
