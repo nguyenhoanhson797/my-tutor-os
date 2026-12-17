@@ -26,9 +26,7 @@ import { RESPONSE_LANGUAGE_OPTIONS, useUiSettings } from "@/features/settings/st
 import { useSettings } from "@/features/settings/store/SettingsStore";
 import { Select } from "@/shared/ui/antd";
 import { SegmentedControl } from "@/shared/ui/controls";
-import { ANTD_THEMES } from "@/shared/design/generated/antd-themes";
-import { THEMES } from "@/shared/design/generated/tokens";
-import { themeHasDark } from "@/shared/design/runtime-core";
+import { THEMES, themeHasDark } from "@/shared/design";
 import {
   appearanceThemeIds,
   resolveMode,
