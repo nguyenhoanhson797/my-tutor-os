@@ -13,6 +13,7 @@ import { VideoEditor } from "@/features/studio/editors/mediaEditors";
 import { applyOps, type CourseContent, type DraftOp } from "@/features/studio/draft/applyOps";
 import { StudioProvider } from "@/features/studio/StudioContext";
 import { block, contentOf, lesson, makeDraft, module, renderWorkspace, workspace } from "./helpers";
+import { canvasSettled, stubViewport } from "./lazy-canvas";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/platform", async importOriginal => ({
@@ -21,6 +22,7 @@ vi.mock("@/shared/api/platform", async importOriginal => ({
 }));
 
 beforeEach(() => {
+  // The canvas chunk is fetched before anything inside it exists.
   api.mockReset();
   api.mockResolvedValue({
     items: [
@@ -71,7 +73,7 @@ describe("inline editors", () => {
       lessonId: "l1",
       blockId: "b1",
     });
-    const prompt = screen.getByLabelText("Question");
+    const prompt = await screen.findByLabelText("Question");
     fireEvent.change(prompt, { target: { value: "Updated question?" } });
     fireEvent.blur(prompt);
     await waitFor(() =>
@@ -120,7 +122,7 @@ describe("inline editors", () => {
       lessonId: "l1",
       blockId: "b2",
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add card" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add card" }));
     const addCall = (draft.dispatch as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0][0] as {
       block: { data: { cards: { id: string; front: string }[] } };
     };
@@ -140,7 +142,7 @@ describe("inline editors", () => {
       lessonId: "l1",
       blockId: "b3",
     });
-    fireEvent.change(screen.getByRole("combobox", { name: "Callout style" }), {
+    fireEvent.change(await screen.findByRole("combobox", { name: "Callout style" }), {
       target: { value: "warning" },
     });
     await waitFor(() =>
@@ -159,7 +161,7 @@ describe("inline editors", () => {
   it("opens the author's uploads and lists an approved asset with no course parent", async () => {
     const content = fixture();
     renderWorkspace(<BlockCanvas rightRail={<InspectorPanel />} />, { content, lessonId: "l1", blockId: "b4" });
-    fireEvent.click(screen.getByRole("button", { name: "Choose image" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Choose image" }));
     expect(await screen.findByText("Your uploads")).toBeInTheDocument();
     expect(await screen.findByText("Approved")).toBeInTheDocument();
     // Human label, not the raw MIME type.
@@ -192,12 +194,13 @@ describe("all block editors", () => {
 });
 
 describe("one editing surface per block", () => {
-  it("edits the block exactly once, on the canvas", () => {
+  it("edits the block exactly once, on the canvas", async () => {
     const content = fixture();
     renderWorkspace(
       <BlockCanvas rightRail={<InspectorPanel />} />,
       { content, lessonId: "l1", blockId: "b1" },
     );
+    await canvasSettled();
     // b1 is a quiz; its Question field exists once, in its card.
     const fields = screen.getAllByLabelText("Question");
     expect(fields).toHaveLength(1);
@@ -205,7 +208,7 @@ describe("one editing surface per block", () => {
     expect(screen.getByRole("region", { name: "Block settings" })).toBeInTheDocument();
   });
 
-  it("keeps a single rich text surface for a rich text block, on the canvas", () => {
+  it("keeps a single rich text surface for a rich text block, on the canvas", async () => {
     const content = contentOf([
       module("m1", "Module 1", 0, [lesson("l1", "Lesson 1", 0, [block("r1", "rich_text", { markdown: "Body" })])]),
     ]);
@@ -213,6 +216,7 @@ describe("one editing surface per block", () => {
       <BlockCanvas rightRail={<InspectorPanel />} />,
       { content, lessonId: "l1", blockId: "r1" },
     );
+    await canvasSettled();
     const surfaces = screen.getAllByLabelText("Rich text editor");
     expect(surfaces).toHaveLength(1);
     // The one surface is the selected canvas block; the inspector only points there.
@@ -294,7 +298,7 @@ describe("editor value synchronisation", () => {
       lessonId: "l1",
       blockId: "b4",
     });
-    fireEvent.click(screen.getByRole("button", { name: "Choose image" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Choose image" }));
     const file = new File(["x"], "diagram.png", { type: "image/png" });
     fireEvent.change(await screen.findByLabelText("Upload file"), {
       target: { files: [file] },
@@ -359,13 +363,14 @@ const L = "20000000-0000-4000-8000-000000000001";
 const B = "30000000-0000-4000-8000-000000000001";
 
 describe("inline editing and the rendered block agree", () => {
-  it("types in the canvas, dispatches one op, and the block keeps the value", () => {
+  it("types in the canvas, dispatches one op, and the block keeps the value", async () => {
+    stubViewport();
     const ops: DraftOp[][] = [];
     const initial = contentOf([
       module(M, "Module 1", 0, [lesson(L, "Lesson 1", 0, [block(B, "heading", { text: "Old heading", level: 2 })])]),
     ]);
     render(<StatefulCanvas initial={initial} onOps={batch => ops.push(batch)} />);
-    const field = screen.getByLabelText("Heading text");
+    const field = await screen.findByLabelText("Heading text");
     fireEvent.change(field, { target: { value: "Updated heading" } });
     fireEvent.blur(field);
     const last = ops.at(-1)?.[0];

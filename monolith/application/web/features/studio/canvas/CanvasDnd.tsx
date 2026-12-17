@@ -22,7 +22,7 @@ import { DropZone } from "./DropZone";
 import { LessonHero } from "../builder/LessonHero";
 import { FloatingFormatBar } from "../toolbar/FloatingFormatBar";
 import { useBuilderLayout } from "../layout/BuilderLayout";
-import { CanvasEmptyState, resolveBlockDrag, VideoBlockDialog } from "./Bcanvas";
+import { CanvasEmptyState, resolveBlockDrag, VideoBlockDialog } from "./BlockCanvasModel";
 
 export interface BlockCanvasProps {
   /** Left rail rendered inside the same drag context (block library / outline). */

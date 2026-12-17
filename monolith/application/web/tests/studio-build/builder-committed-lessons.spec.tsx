@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StudioCourseShell } from "@/features/studio/StudioCourseShell";
 import { BuilderTab } from "@/features/studio/tabs/BuilderTab";
 import { contentOf, lesson, module } from "../studio/helpers";
+import { canvasSettled, stubViewport } from "../studio/lazy-canvas";
 import { applyOps, type CourseContent, type DraftOp } from "@/features/studio/draft/applyOps";
 import type { BuildEventLike } from "@/shared/course-build/buildEvents";
 
@@ -119,10 +120,12 @@ function mountBuilder() {
 }
 
 beforeEach(() => {
+  // The shell reads the viewport on mount, and the shared setup's matchMedia spy
+  // is removed between tests; the builder chunk then needs the timers to settle.
+  stubViewport();
   vi.useFakeTimers();
   api.mockReset();
 });
-
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -171,6 +174,7 @@ describe("the builder while a course build commits lessons", () => {
 
     mountBuilder();
     await flushAsync();
+    await canvasSettled();
 
     // The draft is the older revision: the lesson is planned but has no blocks yet.
     expect(screen.getByText(/No blocks yet\./)).toBeInTheDocument();
@@ -242,6 +246,7 @@ describe("the builder while a course build commits lessons", () => {
 
     mountBuilder();
     await flushAsync();
+    await canvasSettled();
     await advance(2000);
 
     // The log already showed the lesson done, so the builder loads committed blocks.

@@ -8,6 +8,7 @@ import { StudioProvider } from "@/features/studio/StudioContext";
 import { BuilderLayoutProvider } from "@/features/studio/layout/BuilderLayout";
 import { makeDraft } from "../studio/helpers";
 import { contentOf, lesson, module } from "../studio/helpers";
+import { canvasSettled } from "./lazy-canvas";
 
 const api = vi.hoisted(() => vi.fn());
 const search = vi.hoisted(() => ({ params: new URLSearchParams() }));
@@ -103,6 +104,7 @@ describe("the builder's agent flag", () => {
   it("opens the inspector on AI Assist from ?agent=1", async () => {
     search.params = new URLSearchParams("agent=1");
     mountBuilder();
+    await canvasSettled();
     const inspector = await screen.findByRole("complementary", { name: "Inspector" });
     const assist = await within(inspector).findByRole("tab", { name: "AI Assist" });
     await waitFor(() => expect(assist).toHaveAttribute("aria-selected", "true"));
@@ -111,6 +113,7 @@ describe("the builder's agent flag", () => {
 
   it("opens on Settings without the flag", async () => {
     mountBuilder();
+    await canvasSettled();
     const inspector = await screen.findByRole("complementary", { name: "Inspector" });
     await waitFor(() =>
       expect(within(inspector).getByRole("tab", { name: "AI Assist" })).toHaveAttribute(
@@ -124,6 +127,7 @@ describe("the builder's agent flag", () => {
   it("no longer renders the placeholder sentence the flag used to show", async () => {
     search.params = new URLSearchParams("agent=1");
     mountBuilder();
+    await canvasSettled();
     await screen.findByRole("complementary", { name: "Inspector" });
     expect(
       screen.queryByText(/The agent panel arrives with the AI builder/),
