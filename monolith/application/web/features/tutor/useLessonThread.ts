@@ -112,9 +112,17 @@ export function toStoredTurns(view: LessonThreadView): StoredTurn[] {
 }
 
 async function fetchTurns(enrollmentId: string, lessonId: string): Promise<StoredTurn[]> {
-  const view = await platformFetch<LessonThreadView>(
-    `/agent/lesson-threads/${encodeURIComponent(enrollmentId)}/${encodeURIComponent(lessonId)}`,
-  );
+  const { readLessonBootstrap } = await import("@/features/learner-home/lessonBootstrap");
+  const view = await readLessonBootstrap({
+    enrollmentId,
+    lessonId,
+    section: "thread",
+    read: () =>
+      platformFetch<LessonThreadView>(
+        `/agent/lesson-threads/${encodeURIComponent(enrollmentId)}/${encodeURIComponent(lessonId)}`,
+      ),
+    pick: bootstrap => bootstrap.thread as LessonThreadView,
+  });
   return toStoredTurns(view);
 }
 

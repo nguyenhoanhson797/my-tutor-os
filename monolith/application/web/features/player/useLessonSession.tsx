@@ -8,6 +8,7 @@ import type { AssessmentResponse } from "@/shared/contracts/platform";
 import type { LessonOutlineModule } from "@/shared/ui";
 import { fetchAgentStatus, fetchRelease, settle } from "@/features/learner-home/api";
 import { newId } from "@/features/learner-home/ids";
+import { beginLessonBootstrap } from "@/features/learner-home/lessonBootstrap";
 import { useLearnerChat } from "@/features/learner-home/useLearnerChat";
 import type {
   AttemptView,
@@ -65,9 +66,76 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
     onSettled: result => turnSettled.current?.(result),
   });
 
+  // The lesson's reads. The aggregate owns the enrollment, release, reader, attempts and
+  // notes (item 472 slice 2): first content costs 3 requests (the shell's opening read,
+  // this one, and the tutor's availability). A server without the aggregate (404) or a
+  // body that is not the contract falls back to the individual reads below, unchanged.
+  //
+  // The read starts on the first effect that asks for it (the session, or the note effect)
+  // and is shared for the life of this lesson, so the page issues one request.
+  const pageRead = useRef<{
+    key: string;
+    promise: ReturnType<typeof beginLessonBootstrap>;
+  } | null>(null);
+  const readPage = useCallback(() => {
+    const key = `${enrollmentId}/${lessonId}`;
+    if (!pageRead.current || pageRead.current.key !== key) {
+      pageRead.current = { key, promise: beginLessonBootstrap(enrollmentId, lessonId) };
+    }
+    return pageRead.current.promise;
+  }, [enrollmentId, lessonId]);
+
   useEffect(() => {
     let active = true;
+    // Keep the newest attempt per block; the aggregate and the fallback share this.
+    const latestByBlock = (items: AttemptView[]) => {
+      const latest: Record<string, AttemptView> = {};
+      for (const item of items) {
+        if (!latest[item.block_id] || latest[item.block_id].attempt_number < item.attempt_number) {
+          latest[item.block_id] = item;
+        }
+      }
+      return latest;
+    };
+
     void (async () => {
+      const bootstrap = await readPage();
+      if (!active) return;
+      if (bootstrap.ok) {
+        const view = bootstrap.value;
+        const lesson = view.lesson;
+        setEnrollment(
+          view.enrollment ? { status: "ready", data: view.enrollment } : { status: "error" },
+        );
+        setRelease(view.release ? { status: "ready", data: view.release } : { status: "error" });
+        setReader(lesson ? { status: "ready", data: lesson } : { status: "error" });
+        if (lesson) {
+          // Anchor the tutor to the first block until the reader scrolls.
+          setVisibleBlockId(previous => previous || lesson.lesson.blocks[0]?.id || "");
+          // Merge: an attempt submitted while this read was in flight must win.
+          setAttempts(previous => ({ ...latestByBlock(view.attempts.items), ...previous }));
+          // Every block of the lesson is settled by the aggregate: its note record when it
+          // has one, an empty note otherwise, exactly as each block's note read answered.
+          // A note written while this read was in flight (already in `previous`) wins.
+          setNotes(previous => {
+            const next = { ...previous };
+            for (const block of lesson.lesson.blocks) {
+              if (block.id in next) continue;
+              next[block.id] = view.notes[block.id] ?? {
+                enrollment_id: enrollmentId,
+                block_id: block.id,
+                text: "",
+                reflection: "",
+                bookmarked: false,
+                updated_at: null,
+              };
+            }
+            return next;
+          });
+        }
+        return;
+      }
+
       const base = await settle(
         platformFetch<EnrollmentView>(`/enrollments/${encodeURIComponent(enrollmentId)}`),
       );
@@ -106,14 +174,8 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
           );
           if (!active) return;
           if (history.ok) {
-            const latest: Record<string, AttemptView> = {};
-            for (const item of history.value.items) {
-              if (!latest[item.block_id] || latest[item.block_id].attempt_number < item.attempt_number) {
-                latest[item.block_id] = item;
-              }
-            }
             // Merge: an attempt submitted while this history was in flight must win.
-            setAttempts(previous => ({ ...latest, ...previous }));
+            setAttempts(previous => ({ ...latestByBlock(history.value.items), ...previous }));
           }
         }
       }
@@ -124,7 +186,7 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
     return () => {
       active = false;
     };
-  }, [enrollmentId, lessonId]);
+  }, [enrollmentId, lessonId, readPage]);
 
   // A note belongs to one block. Two surfaces read it: the inline note card asks
   // for the block it opened, and the Guided rail asks for the block in view, so
@@ -135,24 +197,31 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
   );
 
   useEffect(() => {
-    const missing = noteTargets.filter(blockId => !notes[blockId] && !noteFailures[blockId]);
-    if (!missing.length) return;
     let active = true;
-    for (const blockId of missing) {
-      void settle(
-        platformFetch<PrivateNoteView>(
-          `/enrollments/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(blockId)}`,
-        ),
-      ).then(result => {
-        if (!active) return;
-        if (result.ok) setNotes(previous => ({ ...previous, [blockId]: result.value }));
-        else setNoteFailures(previous => ({ ...previous, [blockId]: true }));
-      });
-    }
+    // On the aggregate path every block's note (written or empty) is settled by the
+    // session's read: no per-block note reads. On the fallback path the blocks arrive
+    // without notes and each target is read once, as before.
+    void (async () => {
+      const bootstrap = await readPage();
+      if (!active || bootstrap.ok) return;
+      const missing = noteTargets.filter(blockId => !notes[blockId] && !noteFailures[blockId]);
+      if (!missing.length) return;
+      for (const blockId of missing) {
+        void settle(
+          platformFetch<PrivateNoteView>(
+            `/enrollments/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(blockId)}`,
+          ),
+        ).then(result => {
+          if (!active) return;
+          if (result.ok) setNotes(previous => ({ ...previous, [blockId]: result.value }));
+          else setNoteFailures(previous => ({ ...previous, [blockId]: true }));
+        });
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [noteTargets, enrollmentId, notes, noteFailures]);
+  }, [noteTargets, enrollmentId, lessonId, notes, noteFailures, readPage]);
 
   /** One block's note, its draft if the learner is typing, and its load state. */
   const noteFor = useCallback(
