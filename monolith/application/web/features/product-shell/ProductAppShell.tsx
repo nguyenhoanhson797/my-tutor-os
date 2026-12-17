@@ -1,13 +1,19 @@
 "use client";
 
 import "@/features/platform/shell/theme.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { useAppShell } from "@/context/AppShellContext";
-import { platformFetch, setSession } from "@/shared/api/platform";
+import {
+  getSession,
+  loadSession,
+  platformFetch,
+  setSession,
+  subscribeSession,
+} from "@/shared/api/platform";
 import type { SessionView } from "@/shared/contracts/platform";
 import { SessionProvider, usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import { UnverifiedEmailBanner } from "@/features/platform/identity/UnverifiedEmailBanner";
@@ -293,6 +299,50 @@ export function ProductAppShell({ children }: { children: React.ReactNode }) {
           <ProductGate>{children}</ProductGate>
         </ActivityShell>
       </SessionProvider>
+    </div>
+  );
+}
+
+/**
+ * The public Marketplace shell. A signed-out visitor paints the anonymous
+ * catalog chrome immediately - no SessionProvider, no gate to wait on, no
+ * skeleton - while one quiet session read in the background upgrades a
+ * signed-in visitor to the product shell. A failed read leaves the catalog up.
+ *
+ * The read is the plain session endpoint (`loadSession`), never the gate's
+ * `/ui/bootstrap` aggregate: the catalog needs the account, not the compiled
+ * context, and a signed-in visitor that answers here mounts ProductAppShell,
+ * whose own gate reads the context. A cached session from an earlier route
+ * renders the signed-in shell on the first paint, without an anonymous flash.
+ */
+export function DiscoverShell({ children }: { children: React.ReactNode }) {
+  const session = useSyncExternalStore(subscribeSession, getSession, () => null);
+  const signedIn = !!session?.user;
+
+  useEffect(() => {
+    if (signedIn) return;
+    void loadSession().catch(() => undefined);
+  }, [signedIn]);
+
+  if (signedIn) return <ProductAppShell>{children}</ProductAppShell>;
+  return <AnonymousMarketShell>{children}</AnonymousMarketShell>;
+}
+
+/** The Marketplace chrome before any account is known: one nav pill and sign-in actions. */
+export function AnonymousMarketShell({ children }: { children: React.ReactNode }) {
+  const { language, setLanguage } = useAppShell();
+  const nav = useMemo(() => anonymousNav(), []);
+  return (
+    <div className="mt-product">
+      <AppShell
+        userName=""
+        nav={nav}
+        language={language}
+        onLanguageChange={setLanguage}
+        onSignOut={() => undefined}
+      >
+        {children}
+      </AppShell>
     </div>
   );
 }

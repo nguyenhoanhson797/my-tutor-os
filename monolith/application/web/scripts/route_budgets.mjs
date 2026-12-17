@@ -272,9 +272,9 @@ async function main() {
     for (const target of ROUTE_TARGETS) {
       rows.push({ ...target, chunks: await loadRouteChunks(server.baseUrl, target.requestPath) });
     }
-    // Every budgeted route group mounts ProductAppShell, so the intersection
-    // across the route rows is the root app shell. Public routes (/signin,
-    // signup, verify, legal) are bare and stay out of this set.
+    // Every budgeted route group mounts ProductAppShell (DiscoverShell shares the
+    // same module), so the intersection across the route rows is the root app
+    // shell. Public routes (/signin, legal) are bare and stay out of this set.
     const appShellChunks = difference(
       intersection(rows.map((row) => row.chunks)),
       frameworkChunks,

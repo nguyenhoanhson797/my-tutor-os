@@ -44,7 +44,7 @@ test("the (public) layout is a bare main landmark without shell, session or antd
 });
 
 test("every everyday route group composes ProductAppShell without mounting AntdProvider", () => {
-  for (const group of ["(product)", "(platform)", "(market)", "(create)", "(settings)"]) {
+  for (const group of ["(product)", "(platform)", "(create)", "(settings)"]) {
     const layout = readFileSync(path.join(app, group, "layout.tsx"), "utf8");
     assert.match(
       layout,
@@ -55,6 +55,16 @@ test("every everyday route group composes ProductAppShell without mounting AntdP
     assert.doesNotMatch(layout, /AntdProvider/, group);
     assert.doesNotMatch(layout, /DiscoverShell/, group);
   }
+});
+
+test("the market layout mounts the lightweight DiscoverShell", () => {
+  const layout = readFileSync(path.join(app, "(market)", "layout.tsx"), "utf8");
+  assert.match(
+    layout,
+    /import \{ DiscoverShell \} from "@\/features\/product-shell\/ProductAppShell"/,
+  );
+  assert.match(layout, /<DiscoverShell>\{children\}<\/DiscoverShell>/);
+  assert.doesNotMatch(layout, /AntdProvider|SessionProvider/);
 });
 
 test("the (admin) layout keeps mounting the lazy AntdProvider for real antd surfaces", () => {
