@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from mytutoros.platform.dependencies import get_actor, get_session
 
 from . import activity, service
+from . import lesson_bootstrap as lesson_bootstrap_service
 from . import today as today_service
 from .schemas import AttemptInput, EnrollInput, NoteInput, ProgressInput, UpgradeInput
 
@@ -57,6 +58,15 @@ def lesson(
     enrollment_id: UUID, lesson_id: UUID, actor=Depends(get_actor), session=Depends(get_session)
 ):
     return service.get_lesson(session, actor, enrollment_id, lesson_id)
+
+
+@router.get("/enrollments/{enrollment_id}/lessons/{lesson_id}/bootstrap")
+def lesson_bootstrap(
+    enrollment_id: UUID, lesson_id: UUID, actor=Depends(get_actor), session=Depends(get_session)
+):
+    """The lesson page in one read (item 472 slice 2): enrollment, release, reader,
+    attempts, notes, thread and settings, each scoped and shaped as its own route."""
+    return lesson_bootstrap_service.lesson_bootstrap(session, actor, enrollment_id, lesson_id)
 
 
 @router.put("/enrollments/{enrollment_id}/progress")
