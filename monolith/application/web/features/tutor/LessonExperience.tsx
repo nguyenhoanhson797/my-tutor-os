@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { PanelLeftClose, PanelLeftOpen, PanelRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { LessonContextRail } from "@/features/player/LessonContextRail";
-import { LessonLayout } from "@/features/player/LessonPlayer";
 import { LessonMap } from "@/features/player/LessonMap";
 import { NotesPanel } from "@/features/player/NotesPanel";
 import { LessonSessionProvider, useLesson } from "@/features/player/useLessonSession";
@@ -13,9 +13,35 @@ import { Button, OverlayPanel } from "@/shared/ui";
 import { ChromelessActivityButton } from "@/shared/agent-activity/ChromelessActivityButton";
 import { TutorTranscript } from "./TutorTranscript";
 import styles from "./tutor.module.css";
-import { useLessonSettings, type LessonSettingsModel } from "./useLessonSettings";
+import { DEFAULT_VIEW, useLessonSettings, type LessonSettingsModel } from "./useLessonSettings";
 
 export type LessonMode = "lesson" | "tutor";
+
+/**
+ * The Read face (the lesson document, its outline, the tutor dock) and its
+ * player graph are a separate chunk. The Guided default never downloads it, and
+ * so never downloads the Markdown renderer the lesson article draws with.
+ */
+const ReadFace = dynamic(() => import("@/features/player/LessonPlayer").then(m => m.LessonLayout), {
+  ssr: false,
+  loading: () => <FaceLoading />,
+});
+
+/**
+ * The stand-in while the Read face's chunk arrives. It keeps the layout box and
+ * tells a screen reader what is happening; the session store above it is already
+ * mounted, so the face paints with its data rather than re-reading the lesson.
+ */
+function FaceLoading() {
+  const { t } = useTranslation();
+  return (
+    <div className="grid h-tutor-viewport place-items-center">
+      <p role="status" className="text-sm text-muted-foreground">
+        {t("Loading…")}
+      </p>
+    </div>
+  );
+}
 
 /**
  * The agentic lesson stage (mockup S3): the lesson map on the left, the
@@ -147,10 +173,17 @@ function AgenticLessonStage({
  * and the composer draft; the URL is kept in step with `replaceState`, so a
  * refresh or a shared link opens the same face.
  *
- * Which face opens first: an explicit `?mode=` for that visit, else the learner's
- * saved choice, else Guided. Switching in the page saves the choice; a `?mode=`
- * link never does. While the saved choice loads nothing is drawn, so neither
- * face flashes before the other.
+ * Which face opens first, and when:
+ * - an explicit `?mode=` for that visit wins at once, without waiting;
+ * - otherwise Guided paints at once. The lesson is never held behind
+ *   `/lesson-settings`, and an outage can only leave the default face — no
+ *   error and no blank page;
+ * - a saved Read view replaces Guided when it arrives, unless the learner
+ *   already picked a face in this visit; a saved Guided view changes nothing.
+ *   Because Guided is already on screen, the default face is never flashed away
+ *   from: the learner sees one face settle into their saved choice at most.
+ *
+ * Switching in the page saves the choice; a `?mode=` link never does.
  */
 export function LessonExperience({
   enrollmentId,
@@ -161,10 +194,15 @@ export function LessonExperience({
   lessonId: string;
   initialMode?: LessonMode;
 }) {
-  const { t } = useTranslation();
   const settings = useLessonSettings();
   const [chosen, setChosen] = useState<LessonMode | null>(initialMode ?? null);
-  const mode = chosen ?? (settings.status === "loading" ? null : settings.view);
+  // The learner's saved view, once /lesson-settings has answered. A pending or
+  // failed read leaves it null, so the Guided default stays.
+  const savedView = settings.status === "loading" ? null : settings.view;
+  // What to paint: an explicit face, else the saved view, else Guided. Never
+  // null: there is no blocking placeholder, and the default face is on screen
+  // from mount.
+  const mode: LessonMode = chosen ?? savedView ?? DEFAULT_VIEW;
   // Only an explicit face (in the URL or chosen in the page) is carried on
   // outline links; the saved view still applies when the learner arrives bare.
   const linkMode = chosen ?? undefined;
@@ -180,16 +218,10 @@ export function LessonExperience({
 
   return (
     <LessonSessionProvider enrollmentId={enrollmentId} lessonId={lessonId}>
-      {mode === null ? (
-        <div className="grid h-tutor-viewport place-items-center">
-          <p role="status" className="text-sm text-muted-foreground">
-            {t("Loading…")}
-          </p>
-        </div>
-      ) : mode === "tutor" ? (
+      {mode === "tutor" ? (
         <AgenticLessonStage onSwitchMode={switchMode} settings={settings} mode={linkMode} />
       ) : (
-        <LessonLayout onSwitchMode={() => switchMode("tutor")} mode={linkMode} />
+        <ReadFace onSwitchMode={() => switchMode("tutor")} mode={linkMode} />
       )}
     </LessonSessionProvider>
   );

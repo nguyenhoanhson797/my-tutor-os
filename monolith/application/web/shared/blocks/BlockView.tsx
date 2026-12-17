@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
 import {
   AlertTriangle,
@@ -13,7 +12,7 @@ import {
 import { projectLearnerBlocks } from '@/shared/contracts/platform'
 import type { AssessmentResponse, AssetView, LearnerBlock } from '@/shared/contracts/platform'
 import { assetUrl } from '@/shared/blocks/assetUrl'
-import { safeUrl } from '@/shared/blocks/safeUrl'
+import { LazyMarkdown as Markdown } from '@/shared/blocks/DeferredMarkdown'
 import styles from './blocks.module.css'
 
 export { safeUrl } from '@/shared/blocks/safeUrl'
@@ -53,47 +52,8 @@ const SURFACE_CLASS: Record<BlockSurface, string> = {
   sheet: 'surface-sheet',
 }
 
-function Markdown({ text }: { text: string }) {
-  return (
-    <ReactMarkdown
-      skipHtml
-      allowedElements={[
-        'p',
-        'strong',
-        'em',
-        'del',
-        'ul',
-        'ol',
-        'li',
-        'blockquote',
-        'code',
-        'pre',
-        'br',
-        'hr',
-        'a',
-      ]}
-      unwrapDisallowed
-      urlTransform={url => safeUrl(url) || ''}
-      components={{
-        // globals.css resets list-style on every ol/ul. Learner content renders
-        // outside `.prose`, so the lists must restore their markers here or
-        // ordered lists print without numbers.
-        ol: ({ node, ...props }) => <ol className="my-2 ml-6 list-decimal space-y-1" {...props} />,
-        ul: ({ node, ...props }) => <ul className="my-2 ml-6 list-disc space-y-1" {...props} />,
-        a: ({ href, children }) =>
-          href ? (
-            <a href={href} target="_blank" rel="noopener noreferrer">
-              {children}
-            </a>
-          ) : (
-            <span>{children}</span>
-          ),
-      }}
-    >
-      {text}
-    </ReactMarkdown>
-  )
-}
+// Markdown bodies render through `Markdown` (the lazy `react-markdown` chunk),
+// so this module and every face that draws a block stay free of the renderer.
 
 function Video({
   block,

@@ -1,0 +1,23 @@
+'use client'
+
+import { lazy, Suspense } from 'react'
+
+/**
+ * The Markdown body of a rich-text, callout or quote block, in its own chunk.
+ *
+ * `BlockView` is in every lesson face, and the lesson route's first JS must not
+ * carry react-markdown: a lesson of headings and quizzes never downloads the
+ * renderer, and a lesson that does downloads it only when a block that needs it
+ * actually mounts. `React.lazy` puts the module behind a separate chunk; the
+ * Suspense fallback is the block text as plain prose, so the words are on screen
+ * at once and the formatting lands a moment later instead of an empty box.
+ */
+const LearnerMarkdown = lazy(() => import('./LearnerMarkdown'))
+
+export function LazyMarkdown({ text }: { text: string }) {
+  return (
+    <Suspense fallback={<p className="whitespace-pre-line">{text}</p>}>
+      <LearnerMarkdown text={text} />
+    </Suspense>
+  )
+}
