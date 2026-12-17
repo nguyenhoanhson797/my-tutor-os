@@ -70,6 +70,11 @@ def test_model_defaults_to_inherit_and_accepts_a_wire_name(tmp_path):
         write(tmp_path, "wire", valid_front("wire") + "\nmodel: gpt-4.1"), safe_tools=SAFE
     )
     assert wire.model == "gpt-4.1"
+    longest = parse_agent_file(
+        write(tmp_path, "longest", valid_front("longest") + "\nmodel: " + "m" * 200),
+        safe_tools=SAFE,
+    )
+    assert len(longest.model) == 200
 
 
 @pytest.mark.parametrize(
@@ -94,6 +99,45 @@ def test_params_are_validated_and_normalized(tmp_path):
     front = valid_front() + "\nparams: {temperature: 1, top_p: 0.5, max_output_tokens: 100}"
     parsed = parse_agent_file(write(tmp_path, "helper", front), safe_tools=SAFE)
     assert parsed.params == {"temperature": 1.0, "top_p": 0.5, "max_output_tokens": 100}
+
+
+def test_eight_params_keys_are_accepted_and_unknown_keys_refused(tmp_path):
+    eight = valid_front("eight") + (
+        "\nparams: {temperature: 0.2, top_p: 0.5, max_output_tokens: 10,"
+        " reasoning_effort: low, api_key: a, base_url: b, stream: true, top_k: 3}"
+    )
+    # Eight keys pass the count check; the first key outside the memo set is refused by name.
+    with pytest.raises(AgentFileError, match="params.api_key: unknown_param"):
+        parse_agent_file(write(tmp_path, "eight", eight), safe_tools=SAFE)
+    nine = valid_front("nine") + (
+        "\nparams: {temperature: 0.2, top_p: 0.5, max_output_tokens: 10,"
+        " reasoning_effort: low, a: 1, b: 2, c: 3, d: 4, e: 5}"
+    )
+    with pytest.raises(AgentFileError, match="more than 8"):
+        parse_agent_file(write(tmp_path, "nine", nine), safe_tools=SAFE)
+    mixed = valid_front("mixed") + "\nparams: {temperature: 0.4, api_key: sneak}"
+    with pytest.raises(AgentFileError, match="params.api_key: unknown_param"):
+        parse_agent_file(write(tmp_path, "mixed", mixed), safe_tools=SAFE)
+
+
+def test_a_boolean_is_never_a_number(tmp_path):
+    front = valid_front("boolean") + "\nparams: {max_output_tokens: true}"
+    with pytest.raises(AgentFileError, match="params.max_output_tokens: must_be_integer"):
+        parse_agent_file(write(tmp_path, "boolean", front), safe_tools=SAFE)
+
+
+def test_params_out_of_range_names_the_reason(tmp_path):
+    for index, (front, reason) in enumerate(
+        (
+            ("params: {reasoning_effort: ultra}", "unknown_reasoning_effort"),
+            ("params: {max_output_tokens: 0}", "out_of_range"),
+        )
+    ):
+        name = f"range{index}"
+        with pytest.raises(AgentFileError, match=reason):
+            parse_agent_file(
+                write(tmp_path, name, valid_front(name) + "\n" + front), safe_tools=SAFE
+            )
 
 
 def test_an_unknown_tool_is_refused(tmp_path):
