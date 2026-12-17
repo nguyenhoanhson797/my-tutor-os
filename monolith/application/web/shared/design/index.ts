@@ -19,13 +19,15 @@ export { A2UI_THEME } from "./a2ui-theme";
 export { ThemeProvider, useTheme } from "./ThemeProvider";
 export {
   applyRuntimeThemeStyles,
-  getAntdTokens,
   getThemeDefinition,
   isKnownThemeId,
+  themeHasDark,
+} from "./runtime-core";
+export {
+  getAntdTokens,
   listThemes,
   registerTheme,
   themeFrameVars,
-  themeHasDark,
 } from "./runtime";
 export type { RegisterThemeResult, ThemeListing } from "./runtime";
 export type {
