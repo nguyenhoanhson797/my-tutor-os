@@ -269,8 +269,55 @@ it("ParamsForm edits numeric params with labels and ignores empty input", () => 
   expect(onChange).not.toHaveBeenCalled();
 });
 
-it("Advanced and Expert start collapsed, mount children on open, and remember per page", () => {
+it("SettingsPageShell passes an optional icon through to the page header", () => {
   render(
+    <SettingsPageShell
+      title="AI & Models"
+      description="Choose the model the tutor uses."
+      icon={<span data-testid="page-icon">sparkle</span>}
+    >
+      <p>page body</p>
+    </SettingsPageShell>,
+  );
+
+  expect(screen.getByTestId("page-icon")).toBeInTheDocument();
+});
+
+it("SettingsPageShell keeps rendering without an icon (General's call site)", () => {
+  render(
+    <SettingsPageShell title="General" description="How the app looks and talks.">
+      <p>page body</p>
+    </SettingsPageShell>,
+  );
+
+  expect(screen.queryByTestId("page-icon")).toBeNull();
+  expect(screen.getByRole("heading", { name: "General" })).toBeInTheDocument();
+});
+
+it("Advanced can keep mounted children while collapsed (AI & Models usage)", () => {
+  render(
+    <Advanced pageKey="kit-keep" summary="Usage behind a click" keepMounted>
+      <p>usage child</p>
+    </Advanced>,
+  );
+
+  const toggle = screen.getByRole("button", { name: /^Advanced/ });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  // Collapsed: the content is mounted but zero-height and visibility-hidden
+  // (Tailwind `invisible h-0 overflow-hidden`), so it takes no space and is not
+  // painted. jsdom does not apply the stylesheet, so assert the collapsed
+  // marker + classes; the real render is checked by the capture harness.
+  const collapsed = screen.getByText("usage child").closest("[data-settings-layer-collapsed]");
+  expect(collapsed).not.toBeNull();
+  expect(collapsed).toHaveClass("invisible", "h-0", "overflow-hidden");
+
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(screen.queryByText("usage child")?.closest("[data-settings-layer-collapsed]")).toBeNull();
+  expect(screen.getByText("usage child")).toBeInTheDocument();
+});
+
+it("Advanced and Expert start collapsed, mount children on open, and remember per page", () => {  render(
     <>
       <Advanced pageKey="kit-test" summary="More kit settings">
         <p>advanced child</p>

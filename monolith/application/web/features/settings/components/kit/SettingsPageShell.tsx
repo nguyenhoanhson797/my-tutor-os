@@ -68,6 +68,7 @@ export function ResetButton({
 export function SettingsPageShell({
   title,
   description,
+  icon,
   tourId,
   changed = false,
   onReset,
@@ -76,6 +77,11 @@ export function SettingsPageShell({
 }: {
   title: string;
   description?: string;
+  /**
+   * Optional mark before the title (the AI & Models sparkle). Passed straight
+   * to SettingsPageHeader, so a page that already owns an icon keeps it.
+   */
+  icon?: React.ReactNode;
   tourId?: string;
   /** Staged-vs-saved delta; drives the Changed badge. */
   changed?: boolean;
@@ -90,6 +96,7 @@ export function SettingsPageShell({
       <SettingsPageHeader
         title={title}
         description={description}
+        icon={icon}
         actions={
           changed || onReset || actions ? (
             <div className="flex min-w-0 flex-wrap items-center gap-2">
