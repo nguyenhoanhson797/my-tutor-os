@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import nullcontext
+from dataclasses import replace
 import importlib.util
 import inspect
 import json
@@ -84,6 +85,8 @@ from .loop import (
     apply_mode_switch,
     authorize_task_scope,
     authorize_tool_call,
+    build_binding_llm,
+    provider_label,
     resolve_course_id,
     scoped_tool_registry,
     settle,
@@ -534,12 +537,24 @@ def build_chat_model(
     provider_key: str = PROVIDER_KEY,
     master_span: Any = None,
     span_sink: Any = None,
+    agent_ref=None,
+    mode_ref=None,
+    tracer_run=None,
+    on_call=None,
+    cost=None,
 ):
     """The platform client as a LangChain chat model (built lazily: langchain is optional).
 
     ``provider_key`` is the harness profile the model runs under: the chat key, the slim chat
     key (see :data:`LEAN_CHAT_PROVIDER_KEY`), or the course build's own key
     (see :data:`BUILD_PROVIDER_KEY`).
+
+    ``agent_ref``/``mode_ref`` attribute the usage and the trace of every call on this model
+    (item 77 slice C, memo §4.3): the run's tracker records the calls under ``agent_ref()``
+    (``main:<mode>`` for the master, ``sub:<slug>`` for a sub-agent) and each generation the
+    model opens (``tracer_run``, ``on_call``, ``cost``) carries ``agent`` and, for the master,
+    ``mode``. With all of them unset this is the model the run always built and the caller
+    wraps it once, as before.
     """
 
     from langchain_core.language_models.chat_models import BaseChatModel
@@ -703,20 +718,32 @@ def build_chat_model(
 
         def _record_stream_usage(self, usage_frame, *, input_chars: int, output_chars: int):
             before = usage.total_tokens
+            # Where this call is attributed (memo §4.3): ``main:<mode>`` for the master, read on
+            # every call so a mode switch moves it; ``sub:<slug>`` for a delegated agent.
+            key = agent_ref() if agent_ref is not None else None
             if usage_frame is not None:
-                usage.add_from_response(usage_frame)
+                usage.add_from_response(usage_frame, agent_key=key, model=self.model_name)
             else:
                 # Mirror the tool loop: no usage chunk from the provider falls back to the
                 # shared character estimate so the call still counts once against the caps.
                 record_streamed_usage(
-                    usage, None, input_chars=input_chars, output_chars=output_chars
+                    usage,
+                    None,
+                    input_chars=input_chars,
+                    output_chars=output_chars,
+                    agent_key=key,
+                    model=self.model_name,
                 )
             self._attribute_tokens(usage.total_tokens - before)
 
         def _handle_plain_response(self, response):
             choice = response.choices[0].message
             before = usage.total_tokens
-            usage.add_from_response(response)
+            usage.add_from_response(
+                response,
+                agent_key=agent_ref() if agent_ref is not None else None,
+                model=self.model_name,
+            )
             self._attribute_tokens(usage.total_tokens - before)
             reasoning = getattr(choice, "reasoning_content", None) or getattr(
                 choice, "reasoning", None
@@ -746,9 +773,29 @@ def build_chat_model(
 
             request = self._prepare_request(messages)
             emit_answers = not _is_subagent_call(getattr(run_manager, "metadata", None))
+            # What this call is attributed to in usage and in the trace (memo §4.3). The master's
+            # mode is read here, on the call itself, so a ``mode.switch`` moves it from the next
+            # call and the calls before it keep the mode (and model) they ran under.
+            meta: dict[str, Any] = {}
+            if agent_ref is not None:
+                meta["agent"] = agent_ref()
+            if mode_ref is not None:
+                meta["mode"] = mode_ref()
+            call_client = (
+                traced_chat_client(
+                    self.client,
+                    tracer_run,
+                    self.model_name,
+                    cost=cost,
+                    on_call=on_call,
+                    metadata=meta or None,
+                )
+                if tracer_run is not None or on_call is not None or meta
+                else self.client
+            )
 
             async def create_plain():
-                return await self.client.chat.completions.create(**request)
+                return await call_client.chat.completions.create(**request)
 
             async def open_stream():
                 if self.transport.get("no_stream"):
@@ -757,7 +804,7 @@ def build_chat_model(
                 if not self.transport.get("no_stream_options"):
                     stream_request["stream_options"] = {"include_usage": True}
                 try:
-                    return await self.client.chat.completions.create(**stream_request)
+                    return await call_client.chat.completions.create(**stream_request)
                 except Exception as exc:
                     if _rejects_stream(exc):
                         self.transport["no_stream"] = True
@@ -767,7 +814,7 @@ def build_chat_model(
                         retry = dict(stream_request)
                         retry.pop("stream_options", None)
                         try:
-                            return await self.client.chat.completions.create(**retry)
+                            return await call_client.chat.completions.create(**retry)
                         except Exception as retry_exc:
                             if _rejects_stream(retry_exc):
                                 self.transport["no_stream"] = True
@@ -1019,7 +1066,9 @@ def build_subagents(
 
     Each definition requests a subset of ``SUBAGENT_SAFE_TOOLS``; the effective list here is
     that subset intersected with what this task type authorized. The wrapped tools still dispatch
-    through the run's host, so the per-call gate and the parent's budget apply.
+    through the run's host, so the per-call gate and the parent's budget apply. This is the file
+    path only (the default compile); a flag-on run compiles built-ins and user agents through
+    :func:`compile_subagent_spec` instead, with the same tool filter.
     """
 
     out = []
@@ -1042,11 +1091,124 @@ def build_subagents(
     return out
 
 
+def subagent_tools_allowed(definition, *, authorized) -> set[str]:
+    """What a sub-agent may hold: its request ∩ ``SUBAGENT_SAFE_TOOLS`` ∩ the task type.
+
+    Three filters in order (memo §6). Nothing the model or the document writes can widen this
+    set, and a tool the parent does not have for this task type stays out.
+    """
+    return set(definition.tools) & SUBAGENT_SAFE_TOOLS & set(authorized)
+
+
+class ScopedReadSkillTool(ReadSkillTool):
+    """``ReadSkillTool`` over a fixed, already-authorized card tuple.
+
+    It never consults the mode index or the workspace's cards: the tuple is the whole
+    authorization, decided when the sub-agent was compiled from its document's ``skills:`` list
+    (memo §5.3). A name outside it is refused by name, so the master's set stays unreachable.
+    """
+
+    def __init__(self, current_mode, cards: tuple):
+        super().__init__(current_mode)
+        self._cards = tuple(cards)
+
+    async def execute(self, **kwargs):
+        from mytutoros.core.tool_protocol import ToolResult
+
+        name = str(kwargs.get("name") or "").strip()
+        for card in self._cards:
+            if card.name == name:
+                return ToolResult(content=card.body)
+        return ToolResult(
+            content=(
+                f"No skill named '{name}' is assigned to you. Available: "
+                f"{', '.join(card.name for card in self._cards)}."
+            ),
+            success=False,
+        )
+
+
+def scoped_skill_reader(definition, cards_by_name, *, mode_key):
+    """A ``skill.read`` for one sub-agent: only the skills its document lists (memo §5.3).
+
+    ``None`` when the document lists no skill this owner owns, so the sub-agent has no skill
+    tool at all rather than an empty one. The reader answers for the run's current mode in its
+    refusal text, but the card set is the document's list and never the mode index.
+    """
+    wanted = [name for name in (definition.skills or ()) if name in cards_by_name]
+    if not wanted:
+        return None
+    return ScopedReadSkillTool(mode_key, tuple(cards_by_name[name] for name in wanted))
+
+
+def compile_subagent_spec(
+    *,
+    sub,
+    mode_key,
+    tools: list[BaseTool],
+    authorized: set[str],
+    names: ToolNames,
+    host: _PlatformHost,
+    calls: list[str],
+    chat_model,
+    cards_by_name,
+):
+    """One resolved sub-agent as a deepagents ``SubAgent`` dict (memo §5.1).
+
+    The one compile path for built-in and user agents: the document supplies the name, the
+    description (what the master reads), the prompt and the skill list; the run's resolution
+    supplies the model, so a sub keeps its own binding's model (or inherits the start mode's).
+    ``mode_key`` is the run's live mode, which the scoped skill reader names. Nothing from the
+    document can add middleware, a tool or a key, and ``skills`` is never handed to deepagents'
+    ``SubAgent.skills`` (that field takes filesystem paths and would skip our check).
+    """
+    from langchain_core.tools import StructuredTool
+
+    definition = sub.definition
+    out: list[Any] = scoped_langchain_tools(
+        tools,
+        allowed=subagent_tools_allowed(definition, authorized=authorized),
+        names=names,
+        host=host,
+        calls=calls,
+    )
+    skill_tool = scoped_skill_reader(definition, cards_by_name, mode_key=mode_key)
+    if skill_tool is not None:
+        function = skill_tool.get_definition().to_openai_schema()["function"]
+
+        async def read_skill(**arguments: Any) -> str:
+            outcome = await skill_tool.execute(**arguments)
+            return outcome.content
+
+        out.append(
+            StructuredTool(
+                name=names.provider(skill_tool.name),
+                description=function.get("description") or skill_tool.name,
+                args_schema=function.get("parameters") or {"type": "object", "properties": {}},
+                coroutine=read_skill,
+            )
+        )
+    return {
+        "name": definition.name,
+        "description": definition.description,
+        "system_prompt": definition.system_prompt,
+        "tools": out,
+        "model": chat_model,
+    }
+
+
 # -- modes ------------------------------------------------------------------------------------
 
 
 def build_mode_middleware(
-    *, run_mode, task_type, has_course, internal_by_provider, extra_skills=()
+    *,
+    run_mode,
+    task_type,
+    has_course,
+    internal_by_provider,
+    extra_skills=(),
+    run_models=None,
+    model_for=None,
 ):
     """Re-applies the current mode before every model call of the main agent.
 
@@ -1055,6 +1217,13 @@ def build_mode_middleware(
     and the mode's guideline and skill index are appended to the system prompt, the workspace's
     enabled cards included. A ``mode.switch`` therefore takes effect on the very next model call.
     The host's per-call gate is still the authority; this only decides what the model is shown.
+
+    ``run_models`` (item 77 slice C, only when the settings flag is on) adds three things per
+    call, all read from the current mode: the mode's own model (``request.override(model=...)``,
+    built once per mode by ``model_for``; no router and no second graph), the user's labelled
+    guideline block below the platform block, and the mode config's delegation rule
+    (``allow_subagents: false`` or ``max_delegations: 0`` removes ``task``). With no
+    ``run_models`` the middleware is what it always was.
     """
 
     from langchain.agents.middleware.types import AgentMiddleware
@@ -1077,10 +1246,25 @@ def build_mode_middleware(
             current = request.system_message
             body = _text(current.content) if current is not None else ""
             prompt = modes.prompt_for(mode, "", extra=tuple(extra_skills))
-            return request.override(
-                tools=tools,
-                system_message=SystemMessage(content=f"{body}\n\n{prompt.strip()}"),
-            )
+            text = f"{body}\n\n{prompt.strip()}"
+            resolution = run_models.mode(mode) if run_models is not None else None
+            if resolution is not None:
+                guideline = modes.guideline_block(resolution.guideline)
+                if guideline:
+                    # Below the platform block, labelled, and never authorization.
+                    text = f"{text}\n\n{guideline}"
+                if modes.config_failure(resolution.config) is not None:
+                    # ``allow_subagents: false`` or ``max_delegations: 0``: no ``task`` at all.
+                    tools = [item for item in tools if getattr(item, "name", None) != SUBAGENT_TOOL]
+            update: dict[str, Any] = {
+                "tools": tools,
+                "system_message": SystemMessage(content=text),
+            }
+            if resolution is not None and model_for is not None:
+                # The mode's own model: the switch changes it on this call, and earlier calls
+                # keep the model they ran under (item 77, memo §3.3).
+                update["model"] = model_for(mode)
+            return request.override(**update)
 
         async def awrap_model_call(self, request, handler):
             return await handler(self._adapt(request))
@@ -1089,6 +1273,328 @@ def build_mode_middleware(
             return handler(self._adapt(request))
 
     return ModeMiddleware()
+
+
+def delegation_refusal_for(run_models, mode: str) -> str | None:
+    """Why the mode config closes delegation in ``mode``, or ``None`` when it stays open."""
+    if run_models is None:
+        return None
+    resolution = run_models.mode(mode)
+    return modes.config_failure(resolution.config if resolution is not None else {})
+
+
+def build_delegation_guard(*, run_mode, run_models, known_agents, count, outcome=None):
+    """Counts ``task`` calls and refuses the ones this mode does not allow (memo §3.2/§5.2).
+
+    ``allow_subagents: false`` and ``max_delegations: 0`` remove ``task`` from the mode's tool
+    list; this guard is the enforcement behind it, for a model that calls the tool anyway. A
+    refusal is a plain tool result the master reads, never an exception: the run carries on and
+    the master answers without the sub-agent. ``count`` is the run's shared call counter and
+    ``outcome`` records a refused agent as ``unavailable`` in the run's provenance.
+    """
+
+    from langchain.agents.middleware.types import AgentMiddleware
+
+    outcome = outcome if outcome is not None else {}
+
+    class DelegationGuard(AgentMiddleware):
+        @property
+        def name(self) -> str:
+            return "platform_delegations"
+
+        async def awrap_tool_call(self, request, handler):
+            call = request.tool_call
+            name = call.get("name") if isinstance(call, dict) else getattr(call, "name", None)
+            if name != SUBAGENT_TOOL:
+                return await handler(request)
+            args = (call.get("args") if isinstance(call, dict) else None) or {}
+            target = str(args.get("subagent_type") or "")[:80]
+            mode = run_mode["current"]
+            closed = delegation_refusal_for(run_models, mode)
+            if closed is not None:
+                reason = (
+                    f"Delegation is not available in {mode} mode ({closed}). Answer without it."
+                )
+            else:
+                reason = modes.delegation_refusal(
+                    target=target,
+                    mode=mode,
+                    agent_modes=known_agents.get(target, ()),
+                    cap=modes.delegation_cap(_mode_config(run_models, mode)),
+                    used=count.get("task_calls", 0),
+                    known=target in known_agents,
+                )
+            if reason is not None:
+                from langchain_core.messages import ToolMessage
+
+                outcome[target] = "unavailable"
+                return ToolMessage(
+                    content=reason,
+                    tool_call_id=call.get("id") if isinstance(call, dict) else None,
+                )
+            count["task_calls"] = count.get("task_calls", 0) + 1
+            outcome[target] = "used"
+            return await handler(request)
+
+        def wrap_tool_call(self, request, handler):
+            return handler(request)
+
+    return DelegationGuard()
+
+
+def _mode_config(run_models, mode: str) -> dict:
+    resolution = run_models.mode(mode) if run_models is not None else None
+    return resolution.config if resolution is not None else {}
+
+
+def agent_settings_enabled() -> bool:
+    """Whether the slice-C runtime path is on (``PLATFORM_AGENT_AGENT_SETTINGS_ENABLED``)."""
+    from mytutoros.platform.config import PlatformSettings
+
+    return bool(PlatformSettings().agent_agent_settings_enabled)
+
+
+def resolve_run_catalog(session, actor, *, task_type: str, inputs=None):
+    """The run's per-mode/per-agent resolution, only when the settings flag is on.
+
+    One call for the three mode settings, the bindings, the providers/models, the enabled
+    sub-agent documents and the owner's skills (memo §4.1, slice A's ``resolve_run_models``):
+    at most three distinct provider decrypts, deduped. ``None`` with the flag off is the whole
+    guarantee that the default path is unchanged. A start mode that does not resolve raises
+    ``provider_unavailable`` with the named reason, before any task row or model call.
+    """
+    if not agent_settings_enabled():
+        return None
+    return resolve_catalog(session, actor, start_mode=modes.mode_for_task_type(task_type))
+
+
+def resolve_catalog(session, actor, *, start_mode: str):
+    """``resolve_run_models`` over the enabled built-in and user AGENT.md documents."""
+    from . import run_models as run_models_module
+    from . import subagents_service
+
+    definitions = list(builtin_agents(SUBAGENT_SAFE_TOOLS))
+    definitions.extend(
+        subagents_service.enabled_definitions(session, actor, safe_tools=SUBAGENT_SAFE_TOOLS)
+    )
+    return run_models_module.resolve_run_models(
+        session,
+        actor,
+        run_models_module.RunNeed(
+            start_mode=start_mode,
+            sub_definitions=tuple(definitions),
+        ),
+    )
+
+
+def _user_skill_cards(run_models) -> dict:
+    """The owner's skill cards by name, for a sub-agent's scoped reader (memo §5.3).
+
+    Read off the resolution's own skill rows: only the cards a sub-agent's validated ``skills:``
+    list names are ever handed to it, so this map is the library, not a grant.
+    """
+    if run_models is None:
+        return {}
+    return {
+        row.name: modes.SkillCard(name=row.name, summary=row.description, body=row.body)
+        for row in run_models.skills
+    }
+
+
+def modes_refusal_outcome(target: str, run_models, current: str):
+    """The ``mode.switch`` result for a mode the run cannot resolve (memo §3.3/§8).
+
+    It names the mode and the reason and leaves the run in its current mode; the model can
+    continue what it was doing instead of retrying the switch.
+    """
+    from mytutoros.core.tool_protocol import ToolResult
+
+    failure = next((item for item in run_models.unavailable_modes if item.mode == target), None)
+    reason = failure.reason if failure is not None else "mode_model_unconfigured"
+    return ToolResult(
+        content=(
+            f"{target} mode is not available for this turn ({reason}). "
+            f"Stay in {current} mode and continue."
+        ),
+        success=False,
+    )
+
+
+def _error_events(error) -> list[dict[str, Any]]:
+    """One error event carrying the reason a refused run names (``loop._error_events``)."""
+    event: dict[str, Any] = {"type": "error", "code": error.code}
+    reason = (getattr(error, "details", None) or {}).get("reason")
+    if reason:
+        event["reason"] = reason
+    return [event]
+
+
+class _ModeModelFactory:
+    """Chat models for one run: one per agent, keyed by what it may run on (memo §5.1).
+
+    ``master(mode)`` is built per available mode, each on that mode's own client and sampling,
+    lazily and once. ``__call__(sub)`` builds a sub-agent's model once from its resolution.
+    Every model opens its own traced generations and logs its own ``model.call`` rows, stamped
+    with the agent (and, for the master, the mode the call actually ran under).
+    """
+
+    def __init__(
+        self,
+        run_models,
+        run_mode,
+        *,
+        usage,
+        limits,
+        budget,
+        narrator,
+        deadline,
+        max_model_calls,
+        pulse,
+        provider_key,
+        master_span,
+        span_sink,
+        tracer_run,
+        emit=None,
+    ):
+        self._run_models = run_models
+        self._run_mode = run_mode
+        self._limits = limits
+        self._usage = usage
+        self._common = {
+            "budget": budget,
+            "narrator": narrator,
+            "deadline": deadline,
+            "max_model_calls": max_model_calls,
+            "pulse": pulse,
+            "provider_key": provider_key,
+            "master_span": master_span,
+            "span_sink": span_sink,
+            "tracer_run": tracer_run,
+        }
+        self._emit = emit
+        self._masters: dict[str, Any] = {}
+        self._subs: dict[str, Any] = {}
+
+    def _model_for(self, resolution, *, agent_ref, mode_ref, provider):
+        from mytutoros.runtime.agentic.usage import usd_for
+
+        client, model, _, completion_kwargs = build_binding_llm(
+            resolution.binding, limits=self._limits
+        )
+        if self._emit is not None and hasattr(client, "set_notice_sink"):
+            emit = self._emit
+            client.set_notice_sink(lambda code, text: emit("status", {"code": code, "text": text}))
+
+        def on_call(call):
+            record = self._common["span_sink"]
+            if record is None:
+                return
+            from .events import model_call_payload
+
+            record("model.call", model_call_payload(call, provider=provider))
+
+        def cost(counts):
+            return usd_for(
+                model,
+                prompt_tokens=int(counts.get("prompt_tokens") or 0),
+                completion_tokens=int(counts.get("completion_tokens") or 0),
+            )
+
+        return build_chat_model(
+            client=client,
+            model=model,
+            completion_kwargs=completion_kwargs,
+            usage=self._usage,
+            agent_ref=agent_ref,
+            mode_ref=mode_ref,
+            on_call=on_call,
+            cost=cost,
+            **self._common,
+        )
+
+    def master(self, mode: str):
+        if mode not in self._masters:
+            resolution = self._run_models.mode(mode)
+            if resolution is None:  # pragma: no cover - a switch to it is refused first
+                raise PlatformError("provider_unavailable", details={"reason": "mode_unavailable"})
+            self._masters[mode] = self._model_for(
+                resolution,
+                agent_ref=lambda: f"main:{self._run_mode['current']}",
+                mode_ref=lambda: self._run_mode["current"],
+                provider=resolution.binding.provider,
+            )
+        return self._masters[mode]
+
+    def __call__(self, sub):
+        name = sub.definition.name
+        if name not in self._subs:
+            sub_key = f"sub:{name}"
+            self._subs[name] = self._model_for(
+                sub,
+                agent_ref=lambda: sub_key,
+                mode_ref=None,
+                provider=sub.binding.provider,
+            )
+        return self._subs[name]
+
+
+def run_provenance(run_models, *, entered_modes, agent_outcome, delegation_calls) -> dict:
+    """``provenance["modes"]`` and ``["agents"]`` for one run (memo §4.3).
+
+    Metadata only: model names, provider ids, the merged params, the guideline's length and the
+    mode config. No API key, base URL or guideline text is ever recorded.
+    """
+    seen: list[str] = []
+    for mode in entered_modes:
+        if mode not in seen:
+            seen.append(mode)
+    provenance_modes = [
+        _mode_provenance(run_models.mode(mode))
+        for mode in seen
+        if run_models.mode(mode) is not None
+    ]
+    provenance_agents = [
+        {
+            "key": sub.key,
+            "name": sub.definition.name,
+            "model": sub.binding.model,
+            "source": sub.source,
+            "used": agent_outcome.get(sub.definition.name) == "used",
+            "unavailable": False,
+        }
+        for sub in run_models.subs
+    ]
+    provenance_agents.extend(
+        {
+            "key": item.key,
+            "name": item.name,
+            "model": None,
+            "source": item.source,
+            "used": False,
+            "unavailable": True,
+        }
+        for item in run_models.unavailable_subs
+    )
+    return {
+        "provenance": {
+            "modes": provenance_modes,
+            "agents": provenance_agents,
+            "delegations": int(delegation_calls),
+        }
+    }
+
+
+def _mode_provenance(resolution) -> dict:
+    binding = resolution.binding
+    return {
+        "mode": resolution.mode,
+        "model": binding.model,
+        "provider_kind": "profile",
+        "provider_id": str(binding.provider_id),
+        "params": dict(binding.params),
+        "guideline_chars": resolution.guideline_chars,
+        "config": dict(resolution.config),
+    }
 
 
 # -- the run ----------------------------------------------------------------------------------
@@ -1169,31 +1675,59 @@ async def run_deepagents_agent(
 
     billing: str | None = None
     binding: str | None = None
+    usage = usage or UsageTracker()
+    narrator = Narrator(emit, context=context)
+    run_mode = {"current": modes.mode_for_task_type(task_type)}
+    #: Item 77 slice C: the frozen per-mode/per-agent resolution, read only when the settings
+    #: flag is on. With it unset every branch below is the run this engine always did.
+    run_models = None
+    entered_modes: list[str] = []
+    agent_outcome: dict[str, str] = {}
     try:
-        if client is None:
+        with auth_session() as current:
+            run_models = resolve_run_catalog(current, actor, task_type=task_type, inputs=inputs)
+    except PlatformError as error:
+        # A broken start mode refuses the run before any spend or task row, with its reason.
+        return AgentOutcome(
+            status="error",
+            code=error.code,
+            events=_error_events(error),
+        )
+    completion_kwargs: dict[str, Any] = {}
+    try:
+        if run_models is not None:
+            # Start mode + the modes a switch enters, recorded for the run's provenance (§4.3).
+            entered_modes.append(run_mode["current"])
+            start_resolution = run_models.mode(run_mode["current"])
+            model = start_resolution.binding.model
+            binding = provider_label(start_resolution)
+            billing = "byok"
+            client = None
+        elif client is None:
             with auth_session() as current:
                 resolved = resolve_turn(current, actor, inputs.get("conversation_model"))
-            client, model, binding, completion_kwargs = _production_llm(resolved, limits=limits)
-            billing = resolved.billing
+                client, model, binding, completion_kwargs = _production_llm(resolved, limits=limits)
+                billing = resolved.billing
         else:
             model, completion_kwargs = model or "scripted", {"max_tokens": limits.max_output_tokens}
     except PlatformError as error:
         return AgentOutcome(
             status="error",
             code=error.code,
-            events=[{"type": "error", "code": error.code}],
+            events=_error_events(error),
         )
     except Exception:
         return AgentOutcome(status="error", code="provider_unavailable")
 
-    usage = usage or UsageTracker()
     if usage.model is None and model != "scripted":
         usage.model = model
 
     # One generation per model call under the run's trace (a no-op when tracing is off). Each one
     # carries its own cost at the run's rate, so the generations add up to the run's total.
     # The same per-call numbers go to the activity log as one ``model.call``: one accounting path,
-    # read twice, not a second place that computes a price.
+    # read twice, not a second place that computes a price. A flag-on run traces each mode's
+    # model itself (``build_chat_model`` stamps the agent and mode), so its client is not wrapped
+    # twice; the activity-log hook is shared either way.
     def on_model_call(call):
         if record is None:
             return
@@ -1201,9 +1735,10 @@ async def run_deepagents_agent(
 
         record("model.call", model_call_payload(call, provider=binding))
 
-    client = traced_chat_client(
-        client, tracer_run, model, cost=_call_cost(usage), on_call=on_model_call
-    )
+    if run_models is None:
+        client = traced_chat_client(
+            client, tracer_run, model, cost=_call_cost(usage), on_call=on_model_call
+        )
     if record is not None:
         # Opened after the credential and the model are resolved: a task refused before this
         # point publishes its error alone. `record` is telemetry, not the turn's narration, so
@@ -1228,21 +1763,30 @@ async def run_deepagents_agent(
             value = {**value, "billing": billing}
         return value
 
-    narrator = Narrator(emit, context=context)
-    run_mode = {"current": modes.mode_for_task_type(task_type)}
     has_course = (
         course_id is not None
         if task_type in WRITE_TASK_TYPES
         else course_id is not None and str(course_id) == str(task.get("build_course_id"))
     )
+    spec_by_name = {
+        sub.definition.name: sub for sub in (run_models.subs if run_models is not None else ())
+    }
+    #: The owner's own skill cards by name, compiled into a sub-agent's scoped reader only from
+    #: that sub's validated ``skills:`` list (memo §5.3). Empty when the flag is off.
+    user_cards = _user_skill_cards(run_models)
 
     # The mode tools join the run's tools; the loop owns the state a switch changes, so they are
-    # built here with the run's own mode dict, exactly as ``run_platform_agent`` does.
+    # built here with the run's own mode dict, exactly as ``run_platform_agent`` does. A flag-on
+    # run refuses the modes it cannot resolve, and remembers every mode a switch entered.
     def on_switch(target: str) -> None:
         # Nothing to rebuild eagerly: the mode middleware reads ``run_mode`` on every model call.
+        if run_models is not None and target not in entered_modes:
+            entered_modes.append(target)
         return None
 
     def switch_mode(target: str, reason: str):
+        if run_models is not None and run_models.mode(target) is None:
+            return modes_refusal_outcome(target, run_models, run_mode["current"])
         return apply_mode_switch(
             target,
             reason,
@@ -1303,22 +1847,86 @@ async def run_deepagents_agent(
             register_lean_chat_profile()
         else:
             register_platform_profile()
-        chat_model = build_chat_model(
-            client=client,
-            model=model,
-            completion_kwargs=completion_kwargs,
-            usage=usage,
-            budget=budget,
-            narrator=narrator,
-            deadline=deadline,
-            max_model_calls=max(
-                MODEL_CALL_FLOOR, budget.tool_calls * MODEL_CALLS_PER_TOOL_CALL + MODEL_CALL_FLOOR
-            ),
-            pulse=pulse,
-            provider_key=LEAN_CHAT_PROVIDER_KEY if slim else PROVIDER_KEY,
-            master_span=task_id,
-            span_sink=record,
-        )
+        delegation_count = {"calls": 0}
+        subagents: list[dict[str, Any]] = []
+        extra_middleware: list[Any] = []
+        master_model = None
+        model_for = None
+        if run_models is not None:
+            # One chat model per binding: the master's is picked per call by the mode
+            # middleware, a sub-agent's is fixed for the run (memo §5.1/§5.2).
+            factory = _ModeModelFactory(
+                run_models,
+                run_mode,
+                usage=usage,
+                limits=limits,
+                budget=budget,
+                narrator=narrator,
+                deadline=deadline,
+                max_model_calls=max(
+                    MODEL_CALL_FLOOR,
+                    budget.tool_calls * MODEL_CALLS_PER_TOOL_CALL + MODEL_CALL_FLOOR,
+                ),
+                pulse=pulse,
+                provider_key=LEAN_CHAT_PROVIDER_KEY if slim else PROVIDER_KEY,
+                master_span=task_id,
+                span_sink=record,
+                tracer_run=tracer_run,
+                emit=emit,
+            )
+            master_model = factory.master(run_mode["current"])
+            model_for = factory.master
+            offered = {
+                name: sub.definition.modes
+                for name, sub in spec_by_name.items()
+                if run_mode["current"] in sub.definition.modes
+            }
+            for sub in spec_by_name.values():
+                if run_mode["current"] not in sub.definition.modes:
+                    continue
+                subagents.append(
+                    compile_subagent_spec(
+                        sub=sub,
+                        mode_key=lambda: run_mode["current"],
+                        tools=tools,
+                        authorized=authorized,
+                        names=names,
+                        host=host,
+                        calls=calls,
+                        chat_model=factory(sub),
+                        cards_by_name=user_cards,
+                    )
+                )
+            if subagents:
+                extra_middleware.append(
+                    build_delegation_guard(
+                        run_mode=run_mode,
+                        run_models=run_models,
+                        known_agents=offered,
+                        count=delegation_count,
+                        outcome=agent_outcome,
+                    )
+                )
+        if run_models is None:
+            chat_model = build_chat_model(
+                client=client,
+                model=model,
+                completion_kwargs=completion_kwargs,
+                usage=usage,
+                budget=budget,
+                narrator=narrator,
+                deadline=deadline,
+                max_model_calls=max(
+                    MODEL_CALL_FLOOR,
+                    budget.tool_calls * MODEL_CALLS_PER_TOOL_CALL + MODEL_CALL_FLOOR,
+                ),
+                pulse=pulse,
+                provider_key=LEAN_CHAT_PROVIDER_KEY if slim else PROVIDER_KEY,
+                master_span=task_id,
+                span_sink=record,
+            )
+        else:
+            chat_model = master_model
         agent = create_deep_agent(
             model=chat_model,
             tools=scoped_langchain_tools(
@@ -1332,11 +1940,16 @@ async def run_deepagents_agent(
                     has_course=has_course,
                     internal_by_provider={names.provider(t.name): t.name for t in tools},
                     extra_skills=workspace_cards,
-                )
+                    run_models=run_models,
+                    model_for=model_for,
+                ),
+                *extra_middleware,
             ],
             subagents=(
                 []
                 if slim
+                else subagents
+                if run_models is not None
                 else build_subagents(
                     tools, authorized=authorized, names=names, host=host, calls=calls
                 )
@@ -1399,9 +2012,25 @@ async def run_deepagents_agent(
                 raise failure
 
     text = _final_text(final)
-    if not text:
-        return AgentOutcome(status="error", code="no_final_answer", usage=usage_summary())
-    return settle(budget, {"text": text}, tokens_used=usage.total_tokens, usage=usage_summary())
+    if run_models is None:
+        if not text:
+            return AgentOutcome(status="error", code="no_final_answer", usage=usage_summary())
+        return settle(budget, {"text": text}, tokens_used=usage.total_tokens, usage=usage_summary())
+    # The per-mode and per-agent record (memo §4.3/§8): models, provider ids, params and
+    # guideline lengths, never a key, a base URL or the guideline text itself.
+    result = settle(budget, {"text": text}, tokens_used=usage.total_tokens)
+    if not text and result.status == "ok":
+        result = AgentOutcome(status="error", code="no_final_answer")
+    return replace(
+        result,
+        usage=usage_summary(),
+        extra_provenance=run_provenance(
+            run_models,
+            entered_modes=entered_modes,
+            agent_outcome=agent_outcome,
+            delegation_calls=delegation_count["calls"],
+        ),
+    )
 
 
 def _final_text(final: Any) -> str:

@@ -536,6 +536,27 @@ def scope_from_inputs(inputs: dict) -> dict:
     return {key: str(inputs[key]) for key in SCOPE_KEYS if inputs.get(key) not in (None, "")}
 
 
+def _agent_settings_start_resolution(session, actor, gateway, task_type, inputs):
+    """The flag-on run-start resolution (item 77 slice C), or ``None`` with the flag off.
+
+    Read-only against the owner's profiles and keys: no task row, no job and no spend yet. A
+    start mode that cannot resolve raises ``provider_unavailable`` with its named reason here,
+    before anything is created; broken non-start modes and broken sub bindings are recorded on
+    the result instead of refusing the run. A saved own-account CLI choice carries its start
+    on its own subscription, so it is not resolved through the platform profiles.
+    """
+    from .deepagents_runner import agent_settings_enabled, resolve_run_catalog
+    from .policy import TOOL_TASK_TYPES
+
+    if not agent_settings_enabled():
+        return None
+    if task_type not in TOOL_TASK_TYPES:
+        return None
+    if _cli_choice_carries_start(session, actor, gateway):
+        return None
+    return resolve_run_catalog(session, actor, task_type=task_type, inputs=inputs)
+
+
 def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     inputs = TaskInputs.model_validate(inputs).model_dump(mode="json")
     if task_type == "learner_chat":
@@ -551,7 +572,14 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
                 f"agent-conversation:{actor.tenant_id}:{actor.user_id}:{idempotency_key}",
             )
         )
-    byok = _pays_with_own_key(session, actor, gateway, inputs.get("conversation_model"))
+    # Flag ON: the start mode resolves here, before any spend or row. The worker resolves
+    # again for the run itself because a setting can change while the task waits in the queue.
+    start_resolution = _agent_settings_start_resolution(session, actor, gateway, task_type, inputs)
+    if start_resolution is not None:
+        # The owner's own profile and key pay for a flag-on run: no platform USD cap applies.
+        byok = True
+    else:
+        byok = _pays_with_own_key(session, actor, gateway, inputs.get("conversation_model"))
     # One resolution for the start path: the input caps the caller is held to, the context budget
     # the adapter fits into, and the daily allowance checked below. The worker resolves again for
     # the run itself, because a setting can change while the task waits in the queue.
@@ -581,7 +609,13 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     # Which layer pays decides whether the platform probe is needed; a BYOK member must be able
     # to start while the platform key is absent or unhealthy. Test gateways keep the old gate.
     startable = getattr(gateway, "require_startable", None)
-    if startable is not None:
+    if start_resolution is not None:
+        # The flag-on resolution above is this start's gate: an owned, enabled provider with a
+        # listed model and a key that opened. The agent-enabled policy still applies.
+        policy = getattr(gateway, "policy", None)
+        if policy is not None:
+            policy.require_available()
+    elif startable is not None:
         startable(actor, session, inputs.get("conversation_model"))
     else:
         gateway.require_available()
@@ -1442,6 +1476,11 @@ class AgentTaskHandler(PhasedJobHandler):
         if fallback is not None:
             # The requested engine could not serve this task; the label loop answered instead.
             provenance["engine_fallback"] = fallback
+        extra = getattr(outcome, "extra_provenance", None) or {}
+        if isinstance(extra, dict) and isinstance(extra.get("provenance"), dict):
+            # Flag-on runtime record (item 77 slice C, memo §4.3/§8): the modes the run ran
+            # under and the agents it compiled. Metadata only; absent on the default path.
+            provenance.update(extra["provenance"])
         return output, usage_out, provenance
 
     def _saved_tutor_backend(self, loaded):

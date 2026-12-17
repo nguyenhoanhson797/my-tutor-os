@@ -1101,6 +1101,46 @@ def test_provider_kinds_per_model_routes_and_in_use_conflicts(pg_factory, tmp_pa
     )
 
 
+def test_per_model_routes_accept_wire_names_containing_slashes(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path, agent_settings=True)
+    provider_id = _provider(client, headers)
+    wire = "openai/gpt-4.1"
+    added = client.post(
+        f"/api/v1/agent/providers/{provider_id}/models",
+        json={"model_id": wire},
+        headers=headers,
+    )
+    assert added.status_code == 201, added.text
+    patched = client.patch(
+        f"/api/v1/agent/providers/{provider_id}/models/{wire}",
+        json={"display_name": "Routed", "hidden": True},
+        headers=headers,
+    )
+    assert patched.status_code == 200, patched.text
+    entry = next(m for m in patched.json()["models"] if m["model_id"] == wire)
+    assert entry["display_name"] == "Routed" and entry["hidden"] is True
+    assert (
+        client.patch(
+            f"/api/v1/agent/providers/{provider_id}/models/{wire}",
+            json={"display_name": "Again"},
+            headers=headers,
+        ).json()["models"][-1]["display_name"]
+        == "Again"
+    )
+    assert (
+        client.delete(
+            f"/api/v1/agent/providers/{provider_id}/models/{wire}", headers=headers
+        ).status_code
+        == 204
+    )
+    assert wire not in [
+        m["model_id"]
+        for m in client.get("/api/v1/agent/providers", headers=headers).json()["providers"][0][
+            "models"
+        ]
+    ]
+
+
 # -- Live test routes (transport mocked at the probe seam) -------------------------------
 
 
@@ -1216,3 +1256,44 @@ def test_modes_and_agents_reads_are_bounded_bulk_queries(pg_factory, tmp_path):
     assert modes_once <= 40, modes_once
     assert agents_once <= 40, agents_once
     assert agents_thrice <= agents_once + 3, (agents_once, agents_thrice)
+
+
+def test_agent_card_effective_source_is_document_when_the_document_supplies_the_model(
+    pg_factory, tmp_path
+):
+    client, email, headers = _seed(pg_factory, tmp_path, agent_settings=True)
+    provider_a = _provider(client, headers, name="Provider A", models=("model-a",))
+    provider_b = _provider(client, headers, name="Provider B", models=("model-b",))
+    client.put(
+        "/api/v1/agent/default",
+        json={"provider_id": provider_a, "model": "model-a"},
+        headers=headers,
+    )
+    doc = _doc("fact-check").replace("tools: [lesson.read]", "model: model-b\ntools: [lesson.read]")
+    created = client.post("/api/v1/agent/agents", json={"source_text": doc}, headers=headers)
+    assert created.status_code == 201, created.text
+    # No binding yet: the document names a wire model no provider is bound to serve.
+    card = _agent_card(client, headers, "fact-check")
+    assert card["effective"] == {
+        "model": None,
+        "source": "document",
+        "reason": "model_disabled",
+    }
+    assert card["available"] is False
+    # A provider-only binding (empty model) lets the document's model resolve on that provider.
+    actor = _actor_for(pg_factory, email)
+    with pg_factory() as session:
+        session.add(
+            AgentBinding(
+                tenant_id=actor.tenant_id,
+                user_id=actor.user_id,
+                agent_key="sub:fact-check",
+                provider_id=UUID(provider_b),
+                model="",
+                params={},
+            )
+        )
+        session.commit()
+    card = _agent_card(client, headers, "fact-check")
+    assert card["available"] is True
+    assert card["effective"] == {"model": "model-b", "source": "document"}

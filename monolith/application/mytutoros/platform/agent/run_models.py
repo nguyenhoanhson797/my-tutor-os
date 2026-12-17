@@ -42,6 +42,7 @@ opt-in here until a later slice keys prices for profiles.
 """
 
 from dataclasses import dataclass, field
+import json
 import re
 from typing import Iterable, Mapping
 from uuid import UUID
@@ -50,12 +51,14 @@ from sqlalchemy import select
 
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
+from mytutoros.services.provider_registry import model_overrides_for
 
-from . import keyvault, model_settings, modes
+from . import agent_params, keyvault, model_settings, modes
 from .agent_files import AgentDefinition
 from .models import (
     AgentBinding,
     AgentModeSetting,
+    AgentSkill,
     AgentSubagent,
     ProviderModel,
     ProviderProfile,
@@ -126,9 +129,9 @@ class RunNeed:
 @dataclass(frozen=True)
 class BindingResolution:
     """One winning binding, fully checked: the owner's provider, its listed model, and the
-    opened key. ``api_key`` never enters a repr. ``params`` merges the model's own params
-    under the binding's (the document-params rung arrives with the runtime slice, whose
-    validator does not carry ``params`` yet)."""
+    opened key. ``api_key`` never enters a repr. ``params`` is the merged effective map
+    (binding > document > model > provider > nothing) after registry overrides;
+    ``dropped_params`` names the keys that were invalid or removed by an override."""
 
     key: str
     provider_id: UUID
@@ -139,6 +142,7 @@ class BindingResolution:
     api_key: str = field(repr=False)
     price_in: float | None = None
     price_out: float | None = None
+    dropped_params: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -171,7 +175,9 @@ class SubResolution:
 
     key: str
     name: str
-    source: str  # "agent" (its own binding) or "main:<start mode>" (inherited)
+    #: "agent" (its own binding's model), "document" (the AGENT.md wire model) or
+    #: "main:<start mode>" (inherited).
+    source: str
     binding: BindingResolution
     definition: AgentDefinition
 
@@ -183,6 +189,7 @@ class SubUnavailable:
     key: str
     name: str
     reason: str
+    source: str = "agent"
 
 
 @dataclass(frozen=True)
@@ -196,6 +203,9 @@ class RunModels:
     default: BindingResolution | None
     subs: tuple[SubResolution, ...]
     unavailable_subs: tuple[SubUnavailable, ...]
+    #: The owner's skill rows (memo §5.3), read once with the rest: a sub-agent's scoped reader
+    #: is compiled from its own validated ``skills:`` list against these, never the mode index.
+    skills: tuple = ()
 
     def mode(self, name: str) -> ModeResolution | None:
         """The available resolution for ``name``, or ``None`` when that mode is unavailable."""
@@ -203,6 +213,75 @@ class RunModels:
 
 
 # -- Mode config ---------------------------------------------------------------
+
+
+SAMPLING_KEYS = frozenset({"temperature", "top_p", "max_output_tokens", "reasoning_effort"})
+
+
+def _filter_params(raw, dropped: set[str]) -> dict:
+    """The valid memo §4.2 subset of one layer; invalid/unknown keys are recorded, not fatal."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, Mapping):
+        dropped.add("params")
+        return {}
+    out: dict = {}
+    for key, value in raw.items():
+        name = str(key)
+        if name not in SAMPLING_KEYS:
+            dropped.add(name)
+            continue
+        try:
+            out.update(agent_params.validate_sampling({name: value}))
+        except PlatformError:
+            dropped.add(name)
+    return out
+
+
+def merge_params(
+    *,
+    provider_params=None,
+    model_params=None,
+    document_params=None,
+    binding_params=None,
+    model_name: str | None = None,
+    dropped: set[str] | None = None,
+) -> dict:
+    """Merge one binding's params by memo §4.2 precedence, then apply registry overrides last.
+
+    Precedence, most specific first: binding > AGENT.md document > model > provider > nothing.
+    Registry overrides (Claude effort families, Kimi) always win; any key they remove or
+    replace is recorded in ``dropped``. ``dropped`` is returned through an optional set so the
+    caller can record it with the resolution.
+    """
+    dropped = dropped if dropped is not None else set()
+    merged: dict = {}
+    for layer in (provider_params, model_params, document_params, binding_params):
+        merged.update(_filter_params(layer, dropped))
+    if model_name:
+        for key, value in model_overrides_for(model_name, None).items():
+            if value is None:
+                if key in merged:
+                    merged.pop(key)
+                    dropped.add(key)
+            else:
+                if merged.get(key) != value:
+                    dropped.add(key)
+                merged[key] = value
+    return merged
+
+
+def _layer_params_for_model(profile: ProviderProfile, model_row: ProviderModel):
+    """Provider defaults (when a profile carries them) and one model row's typed params."""
+    provider_raw = getattr(profile, "params", None)
+    model_raw: dict = {}
+    if model_row.extra_params:
+        model_raw.update(dict(model_row.extra_params))
+    if model_row.reasoning_effort is not None:
+        model_raw["reasoning_effort"] = model_row.reasoning_effort
+    if model_row.max_output_tokens is not None:
+        model_raw["max_output_tokens"] = model_row.max_output_tokens
+    return provider_raw, model_raw
 
 
 def clean_mode_config(raw, *, strict: bool = True) -> dict:
@@ -434,7 +513,9 @@ class _Resolver:
         self.bindings: dict[str, AgentBinding] = {}
         self.profiles: dict[UUID, ProviderProfile] = {}
         self.models: dict[tuple[UUID, str], ProviderModel] = {}
-        self._binding_cache: dict[str, BindingResolution | _Failure] = {}
+        self._binding_cache: dict[
+            tuple[str, str | None, str, str | None], BindingResolution | _Failure
+        ] = {}
 
     def _owned(self, model):
         return (
@@ -479,20 +560,55 @@ class _Resolver:
         self._keys[profile.id] = opened
         return opened
 
-    def resolve_binding(self, key: str) -> BindingResolution | _Failure:
-        """Resolve one binding key on its own terms; no fallback happens here."""
-        if key in self._binding_cache:
-            return self._binding_cache[key]
+    def _resolve_binding_with_source(
+        self,
+        key: str,
+        *,
+        document_model: str | None = None,
+        document_params: Mapping | None = None,
+        fallback_model: str | None = None,
+    ) -> tuple[BindingResolution, str] | _Failure:
+        """Resolve one binding key and the source of its model name ("agent", "document",
+        "fallback"); no fallback to another key happens here."""
+        cache_key = (
+            key,
+            document_model,
+            json.dumps(dict(document_params or {}), sort_keys=True, default=str),
+            fallback_model,
+        )
+        if cache_key in self._binding_cache:
+            return self._binding_cache[cache_key]
         row = self.bindings.get(key)
-        result: BindingResolution | _Failure
+        result: tuple[BindingResolution, str] | _Failure
         if row is None:
             result = _Failure(REASON_DEFAULT_MODEL_UNCONFIGURED)
         else:
-            result = self._check_row(key, row)
-        self._binding_cache[key] = result
+            result = self._check_row(
+                key,
+                row,
+                document_model=document_model,
+                document_params=document_params,
+                fallback_model=fallback_model,
+            )
+        self._binding_cache[cache_key] = result
         return result
 
-    def _check_row(self, key: str, row: AgentBinding) -> BindingResolution | _Failure:
+    def resolve_binding(self, key: str) -> BindingResolution | _Failure:
+        """Resolve one binding key on its own terms; no fallback happens here."""
+        result = self._resolve_binding_with_source(key)
+        if isinstance(result, _Failure):
+            return result
+        return result[0]
+
+    def _check_row(
+        self,
+        key: str,
+        row: AgentBinding,
+        *,
+        document_model: str | None = None,
+        document_params: Mapping | None = None,
+        fallback_model: str | None = None,
+    ) -> tuple[BindingResolution, str] | _Failure:
         profile = self.profiles.get(row.provider_id)
         # The profiles were read under this actor's scope, so a provider that is switched
         # off, deleted, or another owner's is indistinguishable here: all fail closed as
@@ -500,6 +616,19 @@ class _Resolver:
         if profile is None or not profile.enabled:
             return _Failure(REASON_PROVIDER_DISABLED)
         model_name = (row.model or "").strip()
+        model_source = "agent"
+        if not model_name:
+            # A provider-only binding: the document's wire model is used when it declares
+            # one, else the run's start model when that provider serves it. No model at
+            # all cannot resolve.
+            if document_model and document_model != "inherit":
+                model_name = document_model
+                model_source = "document"
+            elif fallback_model:
+                model_name = fallback_model
+                model_source = "fallback"
+            else:
+                return _Failure(REASON_MODEL_DISABLED)
         model_row = self.models.get((profile.id, model_name)) if model_name else None
         if model_row is None:
             return _Failure(REASON_MODEL_DISABLED)
@@ -514,17 +643,30 @@ class _Resolver:
             price = model_settings.price_for(self.prices, provider, model_name)
             if price is None and model_settings.usd_capped(self.settings):
                 return _Failure(REASON_UNKNOWN_PRICE)
-        params = {**(model_row.extra_params or {}), **(row.params or {})}
-        return BindingResolution(
-            key=key,
-            provider_id=profile.id,
-            provider=provider,
-            model=model_name,
-            base_url=profile.base_url,
-            params=params,
-            api_key=api_key,
-            price_in=price[0] if price else None,
-            price_out=price[1] if price else None,
+        provider_raw, model_raw = _layer_params_for_model(profile, model_row)
+        dropped: set[str] = set()
+        params = merge_params(
+            provider_params=provider_raw,
+            model_params=model_raw,
+            document_params=document_params,
+            binding_params=row.params or {},
+            model_name=model_name,
+            dropped=dropped,
+        )
+        return (
+            BindingResolution(
+                key=key,
+                provider_id=profile.id,
+                provider=provider,
+                model=model_name,
+                base_url=profile.base_url,
+                params=params,
+                api_key=api_key,
+                price_in=price[0] if price else None,
+                price_out=price[1] if price else None,
+                dropped_params=tuple(sorted(dropped)),
+            ),
+            model_source,
         )
 
     def resolve_mode(self, mode: str) -> tuple[ModeResolution | None, ModeUnavailable | None]:
@@ -556,25 +698,54 @@ class _Resolver:
         self, definition: AgentDefinition, start_resolution: ModeResolution
     ) -> tuple[SubResolution | None, SubUnavailable | None]:
         key = f"sub:{definition.name}"
+        document_model = definition.model or "inherit"
+        document_params = dict(definition.params or {})
+        started = self.needed.start_mode
         if key in self.bindings:
-            won = self.resolve_binding(key)
+            won = self._resolve_binding_with_source(
+                key,
+                document_model=document_model,
+                document_params=document_params,
+                fallback_model=start_resolution.binding.model
+                if document_model == "inherit"
+                else None,
+            )
             if isinstance(won, _Failure):
-                return None, SubUnavailable(key=key, name=definition.name, reason=won.reason)
+                source = "document" if document_model != "inherit" else "agent"
+                return None, SubUnavailable(
+                    key=key, name=definition.name, reason=won.reason, source=source
+                )
+            resolution, model_source = won
+            if model_source == "document":
+                source = "document"
+            elif model_source == "fallback":
+                source = f"main:{started}"
+            else:
+                source = "agent"
             return (
                 SubResolution(
                     key=key,
                     name=definition.name,
-                    source="agent",
-                    binding=won,
+                    source=source,
+                    binding=resolution,
                     definition=definition,
                 ),
                 None,
+            )
+        if document_model != "inherit":
+            # A wire model name must be served by the agent's own provider binding; an
+            # unbound document with a named model is valid but unavailable until bound.
+            return None, SubUnavailable(
+                key=key,
+                name=definition.name,
+                reason=REASON_MODEL_DISABLED,
+                source="document",
             )
         return (
             SubResolution(
                 key=key,
                 name=definition.name,
-                source=f"main:{self.needed.start_mode}",
+                source=f"main:{started}",
                 binding=start_resolution.binding,
                 definition=definition,
             ),
@@ -625,6 +796,15 @@ class _Resolver:
             default=default_won if isinstance(default_won, BindingResolution) else None,
             subs=tuple(subs),
             unavailable_subs=tuple(unavailable_subs),
+            skills=self._skills(),
+        )
+
+    def _skills(self) -> tuple:
+        """The owner's skill rows, one query, in name order (never secret: SKILL.md text)."""
+        return tuple(
+            self.session.scalars(
+                select(AgentSkill).where(*self._owned(AgentSkill)).order_by(AgentSkill.name)
+            )
         )
 
 
@@ -675,6 +855,7 @@ __all__ = [
     "clean_mode",
     "clean_mode_config",
     "delete_binding",
+    "merge_params",
     "resolve_run_models",
     "save_binding",
     "save_mode_settings",

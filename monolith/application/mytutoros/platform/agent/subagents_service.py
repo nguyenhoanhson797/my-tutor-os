@@ -289,3 +289,31 @@ def find_subagent_id(session, actor, name: str) -> UUID | None:
             AgentSubagent.name == name,
         )
     )
+
+
+def enabled_definitions(session, actor, *, safe_tools: Iterable[str] | None = None) -> list:
+    """Every enabled sub-agent the run may offer, as fresh parses of ``source_text`` (item 77C).
+
+    One bulk read (items 77C, "bulk/deduped queries"), enabled first and oldest-name-first so the
+    catalogue is stable, and each document re-parsed through the shared validator (cached by
+    SHA). A document that no longer validates is left out of the catalogue rather than failing
+    the run: it is the same "invalid" the settings card shows.
+    """
+    rows = list(
+        session.scalars(
+            select(AgentSubagent)
+            .where(
+                AgentSubagent.tenant_id == actor.tenant_id,
+                AgentSubagent.user_id == actor.user_id,
+                AgentSubagent.enabled.is_(True),
+            )
+            .order_by(AgentSubagent.name)
+        )
+    )
+    definitions = []
+    for row in rows:
+        try:
+            definitions.append(compiled_definition(row, safe_tools=safe_tools))
+        except PlatformError:
+            continue
+    return definitions

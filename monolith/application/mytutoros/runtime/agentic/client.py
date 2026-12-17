@@ -742,9 +742,18 @@ def build_completion_kwargs(
     max_tokens: int,
     binding: str | None = None,
     reasoning_effort: str | None = None,
+    top_p: float | None = None,
+    dropped: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Compose temperature + per-model token-limit kwargs into one dict."""
+    """Compose sampling + per-model token-limit kwargs into one dict.
+
+    ``top_p`` is sent only when a caller/agent explicitly set it. Registry model overrides
+    are applied last and always win; any parameter they remove or replace is appended to
+    ``dropped`` when the caller supplies that list.
+    """
     kwargs: dict[str, Any] = {"temperature": temperature}
+    if top_p is not None:
+        kwargs["top_p"] = top_p
     if model:
         kwargs.update(get_token_limit_kwargs(model, max_tokens))
     kwargs.update(
@@ -759,8 +768,13 @@ def build_completion_kwargs(
     spec = find_by_name(binding)
     for key, value in model_overrides_for(model, spec).items():
         if value is None:
-            kwargs.pop(key, None)
+            if key in kwargs:
+                kwargs.pop(key, None)
+                if dropped is not None and key not in dropped:
+                    dropped.append(key)
         else:
+            if dropped is not None and key in kwargs and kwargs.get(key) != value:
+                dropped.append(key)
             kwargs[key] = value
     return kwargs
 

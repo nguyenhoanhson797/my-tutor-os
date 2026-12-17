@@ -295,6 +295,10 @@ def model_call_payload(call, *, provider=None, step=None):
         payload["step"] = step
     if call.get("tool_calls"):
         payload["tool_calls"] = list(call["tool_calls"])
+    if call.get("agent"):
+        payload["agent"] = call["agent"]
+    if call.get("mode"):
+        payload["mode"] = call["mode"]
     if call.get("error"):
         payload["error"] = call["error"]
     return payload

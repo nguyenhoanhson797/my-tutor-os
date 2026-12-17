@@ -147,6 +147,85 @@ def test_a_byok_run_keeps_an_explicit_temperature_and_drops_the_default(monkeypa
     assert "temperature" not in bodies[-1]
 
 
+def test_binding_params_send_top_p_reasoning_and_only_lower_the_cap(monkeypatch):
+    bodies = _fake_endpoint(monkeypatch)
+    limits = SimpleNamespace(max_output_tokens=100)
+
+    client, model, _, kwargs = agent_loop._production_llm(
+        _resolved(),
+        limits=limits,
+        params={
+            "temperature": 0.4,
+            "top_p": 0.8,
+            "reasoning_effort": "high",
+            "max_output_tokens": 50,
+        },
+    )
+    _send(client, model, kwargs)
+    assert kwargs["temperature"] == 0.4
+    assert kwargs["top_p"] == 0.8
+    assert kwargs["reasoning_effort"] == "high"
+    body = bodies[-1]
+    assert body["temperature"] == 0.4 and body["top_p"] == 0.8
+    assert body.get("max_tokens", body.get("max_completion_tokens")) == 50
+
+    higher = agent_loop._production_llm(
+        _resolved(), limits=limits, params={"max_output_tokens": 500}
+    )[3]
+    assert higher.get("max_tokens", higher.get("max_completion_tokens")) == 100
+
+
+def test_registry_model_overrides_win_last(monkeypatch):
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
+    resolved = ResolvedTurn(
+        provider="profile:1",
+        model="kimi-k3",
+        base_url=ENDPOINT,
+        api_key="test-key",
+        binding="custom",
+        billing="byok",
+    )
+    kwargs = agent_loop._completion_kwargs_for(resolved, params={"temperature": 0.6, "top_p": 0.7})
+    assert "temperature" not in kwargs
+    assert kwargs["top_p"] == 0.7
+
+
+def test_the_client_build_seam_rechecks_endpoint_safety(monkeypatch):
+    from types import SimpleNamespace
+
+    from mytutoros.platform.errors import PlatformError
+
+    checked = []
+
+    def refuse(url):
+        checked.append(url)
+        raise PlatformError(
+            "provider_unavailable", "blocked", details={"reason": "unsafe_endpoint"}
+        )
+
+    def boom(*args, **kwargs):
+        raise AssertionError("no client may be built after the endpoint is refused")
+
+    monkeypatch.setattr(agent_loop, "require_safe_endpoint", refuse)
+    monkeypatch.setattr(agent_loop, "_production_llm", boom)
+    binding = SimpleNamespace(
+        provider="profile:1",
+        model="model-a",
+        base_url="https://rebound.example.test/v1",
+        api_key="secret",
+        params={},
+    )
+    try:
+        agent_loop.build_binding_llm(binding)
+    except PlatformError as refused:
+        assert refused.code == "provider_unavailable"
+        assert refused.details["reason"] == "unsafe_endpoint"
+    else:  # pragma: no cover - the refusal is the point
+        raise AssertionError("the endpoint check must run before the client is built")
+    assert checked == ["https://rebound.example.test/v1"]
+
+
 def test_an_unknown_agent_parameter_is_refused_with_its_field(monkeypatch):
     from mytutoros.platform.errors import PlatformError
 
