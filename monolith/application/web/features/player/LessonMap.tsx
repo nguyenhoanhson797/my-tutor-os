@@ -10,6 +10,7 @@ import { cn } from "@/shared/ui/styles";
 
 import { lessonHref, type LessonLinkMode } from "./lessonLinks";
 import { activeGroupKey, buildLessonMap, type LessonMapGroup } from "./lessonMapModel";
+import { useLessonPrefetch } from "./useLessonPrefetch";
 import { useLesson } from "./useLessonSession";
 
 function groupKey(group: LessonMapGroup): string {
@@ -43,6 +44,8 @@ export function LessonMap({
     blockTypeLabel,
   } = useLesson();
   const [openOverrides, setOpenOverrides] = useState<Record<string, boolean>>({});
+  // The map is a course outline too: hovering a lesson row warms that lesson's bootstrap.
+  const prefetch = useLessonPrefetch(enrollmentId, lessonId).handlersFor;
 
   const groups = useMemo(
     () => buildLessonMap({ blocks, typeLabel: blockTypeLabel, startLabel: t("Lesson start") }),
@@ -67,6 +70,7 @@ export function LessonMap({
         modules={outlineModules}
         selectedLessonId={lessonId}
         hrefForLesson={id => lessonHref(enrollmentId, id, mode)}
+        linkHandlersForLesson={id => (id === lessonId ? undefined : prefetch(id))}
         showHeading={false}
         detailForLesson={id => {
           if (id !== lessonId || groups.length === 0) return null;
