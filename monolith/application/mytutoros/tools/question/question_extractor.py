@@ -332,8 +332,15 @@ def extract_questions_from_paper(paper_dir: str, output_dir: str | None = None) 
     """
     Extract questions from parsed exam paper
 
+    Callers own path confinement: ``mimic_source._confine_parsed_paper_dir``
+    confines client-supplied parsed directories to the caller's per-user paper
+    roots, and upload mode uses the ParseService cache workdir. This function
+    does not re-gate on ``MYTUTOROS_LINKED_FOLDER_ROOTS`` — that allowlist
+    governs knowledge-base folder linking, a different boundary from the
+    question workspace / parse cache, so real callers never sit under it.
+
     Args:
-        paper_dir: MinerU-parsed directory path
+        paper_dir: MinerU-parsed directory path (already confined by the caller)
         output_dir: Output directory (default: paper_dir)
 
     Returns:
