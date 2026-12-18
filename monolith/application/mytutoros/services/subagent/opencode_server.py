@@ -24,14 +24,17 @@ import asyncio
 import atexit
 from dataclasses import dataclass, field
 import logging
-import os
 import secrets
 import socket
 import time
 
 import httpx
 
-from mytutoros.services.subagent.process import no_window_kwargs, resolve_cli_command
+from mytutoros.services.subagent.process import (
+    no_window_kwargs,
+    resolve_cli_command,
+    subprocess_env,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -99,11 +102,18 @@ async def acquire_server(
 async def _spawn(cli_command: str, *, cwd: str, env_prefix: str, username: str) -> ServerHandle:
     port = _free_port()
     password = secrets.token_urlsafe(16)
-    env = {
-        **os.environ,
-        f"{env_prefix}_SERVER_PASSWORD": password,
-        f"{env_prefix}_SERVER_USERNAME": username,
-    }
+    # Audit #82 / finding X-f56a67b328 (item 490): this server outlives the turn that starts it and
+    # answers every consult for its (CLI, cwd) key, so it must not inherit the API process's
+    # environment the way `**os.environ` did — that kept signing keys, database URLs and provider
+    # keys in a long-lived CLI process. The child now gets the same allowlisted env the consult and
+    # probe spawns get, plus only the CLI's own server vars (the random basic-auth pair). The
+    # env_prefix is always a literal class attribute, never request data.
+    env = subprocess_env(
+        {
+            f"{env_prefix}_SERVER_PASSWORD": password,
+            f"{env_prefix}_SERVER_USERNAME": username,
+        }
+    )
     cli = resolve_cli_command([cli_command], path=env.get("PATH"))[0]
     process = await asyncio.create_subprocess_exec(
         cli,
