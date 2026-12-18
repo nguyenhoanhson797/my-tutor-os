@@ -10,6 +10,10 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 
 from mytutoros.knowledge.add_documents import DEFAULT_BASE_DIR
+from mytutoros.services.github_source.allowlist import (
+    GitHubRepoNotAllowedError,
+    ensure_repo_allowed,
+)
 from mytutoros.services.github_source.client import (
     GitHubAPIError,
     GitHubClient,
@@ -29,6 +33,7 @@ class SyncResult:
     files_updated: int = 0
     files_removed: int = 0
     error: str = ""
+    error_code: str = ""
 
 
 def _utcnow_iso() -> str:
@@ -166,6 +171,15 @@ def _filter_markdown_entries(entries, path_prefix, glob):
 
 
 async def sync_source(kb_name, source, *, base_dir=DEFAULT_BASE_DIR, client=None):
+    # Audit F-167bd53ce7: re-check the allowlist before the first client call
+    # so a stored-but-now-disallowed source cannot fetch. Refusal leaves the
+    # source's registration and metadata untouched.
+    try:
+        ensure_repo_allowed(source.get("repo") or "")
+    except GitHubRepoNotAllowedError as exc:
+        logger.warning("GitHub sync refused for KB '%s': %s", kb_name, exc.message)
+        return SyncResult(ok=False, error=exc.message, error_code=exc.code)
+
     from mytutoros.services.rag.provider_binding import resolve_bound_provider
 
     accepted_indexing_snapshot = None
