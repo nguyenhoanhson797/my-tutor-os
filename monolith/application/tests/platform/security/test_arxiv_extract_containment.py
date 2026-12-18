@@ -331,3 +331,121 @@ def test_zip_member_that_raises_while_extracting_is_skipped(
 
     assert (extract_dir / "main.tex").read_bytes() == MIN_TEX
     assert not (extract_dir / "boom.tex").exists()
+
+
+# ---------------------------------------------------------------------------
+# Item 498 (N1b): FilterError and BadZipFile members are skipped, not fatal
+# ---------------------------------------------------------------------------
+
+# Both classes below are *not* ``OSError``/``ValueError`` subclasses, so the
+# previous ``except (OSError, ValueError)`` let them escape the per-member guard
+# and abort the whole batch, losing every member after the bad one.
+#   tarfile.FilterError    : the filter="data" policy refuses the member
+#   zipfile.BadZipFile     : a CRC-corrupt member fails while decompressing
+# The staged layout is always: good member, offending member, later member.
+
+
+def _corrupt_stored_member(zip_path: Path, member_name: str) -> None:
+    """Flip one payload byte of a STORED member, keeping the directory intact.
+
+    The archive is written with ``ZIP_STORED`` so the payload is literal in the
+    file; the central directory keeps the *original* CRC, so reading the member
+    back raises ``zipfile.BadZipFile: Bad CRC-32``. Nothing else changes, so the
+    archive still opens and its other members still read normally.
+    """
+    payload = member_name.encode("utf-8")
+    data = bytearray(zip_path.read_bytes())
+    offset = data.find(payload) + len(payload)  # local header: comment byte follows
+    cursor = offset + 1  # skip the NUL of the local header's file name
+    data[cursor] ^= 0xFF
+    zip_path.write_bytes(bytes(data))
+
+
+def test_zip_crc_corrupt_member_is_skipped_and_later_member_extracted(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A CRC-corrupt zip member must not abort the batch (the exact QA regression)."""
+    zip_path = tmp_path / "source.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as zf:
+        zf.writestr("first.tex", b"\\section{first}\n")
+        zf.writestr("corrupt.tex", b"corrupt-payload")
+        zf.writestr("later.tex", MIN_TEX)
+    _corrupt_stored_member(zip_path, "corrupt.tex")
+    extract_dir = _extract_dir(tmp_path)
+
+    with caplog.at_level("WARNING", logger=tex_downloader_module.logger.name):
+        _downloader(tmp_path)._extract_zip(zip_path, extract_dir)
+
+    assert (extract_dir / "first.tex").exists()
+    # zipfile.extract writes the (corrupt) bytes to disk *before* the CRC check
+    # runs, so "corrupt.tex" exists but holds garbage: what matters is that it
+    # is inside extract_dir (never an escape) and that the batch continued.
+    assert (extract_dir / "corrupt.tex").read_bytes() != b"corrupt-payload"
+    assert [p for p in tmp_path.rglob("*") if p.name == "corrupt.tex"] == [
+        extract_dir / "corrupt.tex"
+    ]
+    # The regression: on base the corrupt member aborted the loop and this was lost.
+    assert (extract_dir / "later.tex").read_bytes() == MIN_TEX
+    assert any(
+        record.getMessage().startswith("Unextractable zip member corrupt.tex")
+        and "BadZipFile" in record.getMessage()
+        for record in caplog.records
+    ), [record.getMessage() for record in caplog.records]
+
+
+def test_tar_member_refused_by_data_filter_is_skipped_and_later_member_extracted(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A ``tarfile.FilterError`` from a member must not abort the batch.
+
+    No real archive can reach the ``filter="data"`` refusal through
+    ``_extract_tar``: every member the filter would refuse (escaping symlink or
+    hard link, device/fifo, out-of-root path) is already skipped by the earlier
+    explicit rules, so the ``FilterError`` guard is the last line of defence for
+    a member those rules miss. This arm therefore **monkeypatches**
+    ``tarfile.TarFile.extract`` to raise ``tarfile.FilterError`` for one member
+    and delegates to the real implementation for the others; the archive itself
+    is real. It proves: the refusal is logged, it is skipped rather than fatal,
+    and the member after it is still extracted.
+    """
+    tar_path = tmp_path / "source.tar"
+    _write_tar(
+        tar_path,
+        [
+            _regular("first.tex", b"\\section{first}\n"),
+            _regular("refused.tex", b"x"),
+            _regular("later.tex", MIN_TEX),
+        ],
+        {"first.tex": b"\\section{first}\n", "refused.tex": b"x", "later.tex": MIN_TEX},
+    )
+    extract_dir = _extract_dir(tmp_path)
+    real_extract = tarfile.TarFile.extract
+
+    def extract(self, member, path="", set_attrs=True, *, numeric_owner=False, filter=None):
+        if member.name == "refused.tex":
+            raise tarfile.FilterError(
+                member, "refused to link outside the destination (data filter)"
+            )
+        return real_extract(
+            self,
+            member,
+            path,
+            set_attrs=set_attrs,
+            numeric_owner=numeric_owner,
+            filter=filter,
+        )
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(tarfile.TarFile, "extract", extract)
+        with caplog.at_level("WARNING", logger=tex_downloader_module.logger.name):
+            _downloader(tmp_path)._extract_tar(tar_path, extract_dir)
+
+    assert (extract_dir / "first.tex").exists()
+    assert not (extract_dir / "refused.tex").exists()
+    # The regression: a FilterError used to abort the batch and lose this member.
+    assert (extract_dir / "later.tex").read_bytes() == MIN_TEX
+    assert any(
+        record.getMessage().startswith("Unextractable tar member refused.tex")
+        and "FilterError" in record.getMessage()
+        for record in caplog.records
+    ), [record.getMessage() for record in caplog.records]
