@@ -9,6 +9,7 @@ content; nothing is parsed implicitly.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, wait
 import logging
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -18,11 +19,41 @@ from mytutoros.services.config.runtime_settings import (
     load_document_parsing_settings,
 )
 
-from . import cache
+from . import cache, limits
 from .engines.factory import get_parser
 from .types import ParsedDocument, ParserError
 
 logger = logging.getLogger(__name__)
+
+
+def _configured_max_pages(config: Any) -> int:
+    """Return a positive engine-configured ``max_pages``, or 0 when unset."""
+    raw = getattr(config, "max_pages", 0)
+    try:
+        value = int(raw or 0)
+    except (TypeError, ValueError):
+        return 0
+    return value if value > 0 else 0
+
+
+def _enforce_pdf_page_ceiling(source_path: Path, config: Any) -> None:
+    """Refuse an over-limit PDF before any engine runs (audit F1).
+
+    A configured engine ``max_pages`` at or below the global ceiling keeps its
+    existing truncation behaviour and wins over the hard refusal.
+    """
+    if source_path.suffix.lower() != ".pdf":
+        return
+    ceiling = limits.parse_max_pages()
+    configured = _configured_max_pages(config)
+    if 0 < configured <= ceiling:
+        return
+    pages = limits.pdf_page_count(source_path)
+    if pages is not None and pages > ceiling:
+        raise ParserError(
+            f"Refusing to parse {source_path.name}: {pages} pages exceeds the parse page "
+            f"limit of {ceiling} pages ({limits.PARSE_MAX_PAGES_ENV})."
+        )
 
 
 def _matches_supported_format(source_path: str | Path, supported: frozenset[str]) -> bool:
@@ -147,6 +178,14 @@ class ParseService:
         if not source_path.is_file():
             raise ParserError(f"File to parse not found: {source_path}")
 
+        file_size = source_path.stat().st_size
+        max_input_bytes = limits.parse_max_input_bytes()
+        if file_size > max_input_bytes:
+            raise ParserError(
+                f"Refusing to parse {source_path.name}: {file_size} bytes exceeds the parse "
+                f"input limit of {max_input_bytes} bytes ({limits.PARSE_MAX_INPUT_BYTES_ENV})."
+            )
+
         engine_name = (engine or self.active_engine()).strip().lower()
         parser = get_parser(engine_name)
         config = parser.resolve_config()
@@ -176,6 +215,8 @@ class ParseService:
                 _display_extension(source_path, supported),
                 engine_name,
             )
+
+        _enforce_pdf_page_ceiling(source_path, config)
 
         sig = parser.signature(config).hash()
         source_hash = cache.source_hash_from_path(source_path)
@@ -212,8 +253,26 @@ class ParseService:
 
         workdir = cache.reserve(cache_root, source_hash, sig)
         logger.info("Parsing %s with %s (signature %s)", source_path.name, engine_name, sig)
+        deadline_seconds = limits.parse_deadline_seconds()
         try:
-            parser.parse(source_path, workdir, config=config, on_output=on_output)
+            # Run the engine call on a worker thread and release the caller at
+            # the deadline. The worker thread itself cannot be killed (audit
+            # F1 residual), but the request thread is no longer pinned and the
+            # wall-clock budget is bounded per document.
+            executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="parse-engine")
+            try:
+                future = executor.submit(
+                    parser.parse, source_path, workdir, config=config, on_output=on_output
+                )
+                done, _pending = wait((future,), timeout=deadline_seconds)
+                if not done:
+                    raise ParserError(
+                        f"Parsing {source_path.name} with '{engine_name}' exceeded the "
+                        f"{deadline_seconds:g}s deadline ({limits.PARSE_DEADLINE_SECONDS_ENV})."
+                    )
+                future.result()
+            finally:
+                executor.shutdown(wait=False, cancel_futures=True)
             markdown, blocks, asset_dir = cache.load_ir(workdir)
             if not markdown.strip() and not blocks:
                 raise ParserError(

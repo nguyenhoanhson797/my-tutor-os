@@ -339,9 +339,19 @@ def extract_questions_from_paper(paper_dir: str, output_dir: str | None = None) 
     Returns:
         Whether extraction was successful
     """
-    paper_dir = Path(paper_dir).resolve()
-    if not paper_dir.exists():
-        print(f"✗ Error: Directory does not exist: {paper_dir}")
+    from mytutoros.multi_user.context import get_current_user_or_none
+    from mytutoros.services.rag.linked_kb import assert_path_allowed
+
+    # Same privileged-caller derivation as the linked-folder routes
+    # (api/routers/knowledge.py::_privileged_caller): admins, and the
+    # auth-disabled local owner with no current-user record, may pass
+    # allow_unlisted; everyone else is held to MYTUTOROS_LINKED_FOLDER_ROOTS.
+    _user = get_current_user_or_none()
+    _allow_unlisted = _user is None or bool(getattr(_user, "is_admin", False))
+    try:
+        paper_dir = assert_path_allowed(str(paper_dir), allow_unlisted=_allow_unlisted)
+    except ValueError as exc:
+        print(f"✗ Error: {exc}")
         return False
 
     print(f"📁 Paper directory: {paper_dir}")
