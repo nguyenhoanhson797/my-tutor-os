@@ -12,10 +12,10 @@ Based on: TODO.md specification
 """
 
 import logging
-import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import tarfile
 import tempfile
 import zipfile
@@ -23,6 +23,27 @@ import zipfile
 import requests
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_within_extract_dir(extract_dir: Path, member_name: str) -> Path | None:
+    """Return the resolved member path if it stays inside extract_dir, else None.
+
+    Rejects empty names, absolute paths, Windows drive/UNC prefixes and names
+    that resolve outside the extraction root (via ``..`` or existing links).
+    """
+    if not member_name:
+        return None
+    normalized = member_name.replace("\\", "/")
+    if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized):
+        return None
+    try:
+        root = extract_dir.resolve()
+        candidate = (root / normalized).resolve()
+    except (OSError, ValueError):
+        return None
+    if candidate != root and root not in candidate.parents:
+        return None
+    return candidate
 
 
 class TexDownloadResult:
@@ -157,27 +178,36 @@ class TexDownloader:
     def _extract_tar(self, tar_path: Path, extract_dir: Path):
         """Extract tar file safely (prevent ZipSlip/TarSlip)"""
         with tarfile.open(tar_path, "r:*") as tar:
-            # Safe extraction filter
-            def is_within_directory(directory, target):
-                abs_directory = os.path.abspath(directory)
-                abs_target = os.path.abspath(target)
-                prefix = os.path.commonprefix([abs_directory, abs_target])
-                return prefix == abs_directory
 
             def safe_members(members):
                 for member in members:
-                    member_path = os.path.join(extract_dir, member.name)
-                    if not is_within_directory(extract_dir, member_path):
+                    if member.issym() or member.islnk():
+                        print(
+                            f"Suspicious link in tar: {member.name} -> {member.linkname}. Skipping."
+                        )
+                        continue
+                    if member.isdev() or member.isfifo():
+                        print(f"Suspicious special file in tar: {member.name}. Skipping.")
+                        continue
+                    if _resolve_within_extract_dir(extract_dir, member.name) is None:
                         print(f"Suspicious file path in tar: {member.name}. Skipping.")
                         continue
                     yield member
 
-            tar.extractall(extract_dir, members=safe_members(tar))
+            tar.extractall(extract_dir, members=safe_members(tar), filter="data")
 
     def _extract_zip(self, zip_path: Path, extract_dir: Path):
-        """Extract zip file"""
+        """Extract zip file safely (prevent ZipSlip and escaping symlink entries)"""
         with zipfile.ZipFile(zip_path, "r") as zip_file:
-            zip_file.extractall(extract_dir)
+            for info in zip_file.infolist():
+                mode = (info.external_attr >> 16) & 0o170000
+                if stat.S_ISLNK(mode):
+                    print(f"Suspicious symlink in zip: {info.filename}. Skipping.")
+                    continue
+                if _resolve_within_extract_dir(extract_dir, info.filename) is None:
+                    print(f"Suspicious file path in zip: {info.filename}. Skipping.")
+                    continue
+                zip_file.extract(info, extract_dir)
 
     def _find_main_tex(self, directory: Path) -> Path | None:
         """
