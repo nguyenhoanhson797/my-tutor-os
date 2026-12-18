@@ -10,6 +10,8 @@ content; nothing is parsed implicitly.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, wait
+import contextvars
+from functools import partial
 import logging
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -256,13 +258,24 @@ class ParseService:
         deadline_seconds = limits.parse_deadline_seconds()
         try:
             # Run the engine call on a worker thread and release the caller at
-            # the deadline. The worker thread itself cannot be killed (audit
-            # F1 residual), but the request thread is no longer pinned and the
-            # wall-clock budget is bounded per document.
+            # the deadline. Copy the request context explicitly: the stdlib
+            # pool does not propagate contextvars (user identity and progress
+            # run, used by account-scoped checkpoints and cancellation), unlike
+            # asyncio.to_thread. A Python thread cannot be killed, so an
+            # abandoned parse keeps running and stdlib pool workers are joined
+            # at interpreter exit (audit F1 residual, disclosed in the PR).
             executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="parse-engine")
+            request_ctx = contextvars.copy_context()
             try:
                 future = executor.submit(
-                    parser.parse, source_path, workdir, config=config, on_output=on_output
+                    request_ctx.run,
+                    partial(
+                        parser.parse,
+                        source_path,
+                        workdir,
+                        config=config,
+                        on_output=on_output,
+                    ),
                 )
                 done, _pending = wait((future,), timeout=deadline_seconds)
                 if not done:

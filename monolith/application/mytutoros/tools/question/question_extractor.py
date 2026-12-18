@@ -332,26 +332,23 @@ def extract_questions_from_paper(paper_dir: str, output_dir: str | None = None) 
     """
     Extract questions from parsed exam paper
 
+    Callers own path confinement: ``mimic_source._confine_parsed_paper_dir``
+    confines client-supplied parsed directories to the caller's per-user paper
+    roots, and upload mode uses the ParseService cache workdir. This function
+    does not re-gate on ``MYTUTOROS_LINKED_FOLDER_ROOTS`` — that allowlist
+    governs knowledge-base folder linking, a different boundary from the
+    question workspace / parse cache, so real callers never sit under it.
+
     Args:
-        paper_dir: MinerU-parsed directory path
+        paper_dir: MinerU-parsed directory path (already confined by the caller)
         output_dir: Output directory (default: paper_dir)
 
     Returns:
         Whether extraction was successful
     """
-    from mytutoros.multi_user.context import get_current_user_or_none
-    from mytutoros.services.rag.linked_kb import assert_path_allowed
-
-    # Same privileged-caller derivation as the linked-folder routes
-    # (api/routers/knowledge.py::_privileged_caller): admins, and the
-    # auth-disabled local owner with no current-user record, may pass
-    # allow_unlisted; everyone else is held to MYTUTOROS_LINKED_FOLDER_ROOTS.
-    _user = get_current_user_or_none()
-    _allow_unlisted = _user is None or bool(getattr(_user, "is_admin", False))
-    try:
-        paper_dir = assert_path_allowed(str(paper_dir), allow_unlisted=_allow_unlisted)
-    except ValueError as exc:
-        print(f"✗ Error: {exc}")
+    paper_dir = Path(paper_dir).resolve()
+    if not paper_dir.exists():
+        print(f"✗ Error: Directory does not exist: {paper_dir}")
         return False
 
     print(f"📁 Paper directory: {paper_dir}")
