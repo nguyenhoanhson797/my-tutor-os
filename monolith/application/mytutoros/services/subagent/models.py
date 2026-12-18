@@ -46,6 +46,7 @@ from mytutoros.services.subagent.process import (
     not_found_detail,
     probe_version,
     resolve_cli_command,
+    subprocess_env_with,
 )
 from mytutoros.services.subagent.registry import get_backend
 
@@ -342,6 +343,9 @@ async def _run_antigravity_models(cli: str, *, json_output: bool = True) -> tupl
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            # Item 494 (audit F2 successor S1): allowlisted child env; no CLI-specific vars needed
+            # for `agy models` (the installer dirs are resolved by the parent's PATH lookup).
+            env=subprocess_env_with(()),
             **no_window_kwargs(),
         )
     except FileNotFoundError:
@@ -452,6 +456,10 @@ async def _list_cli_models(cli_command: str, *, refresh: bool = False) -> list[M
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
+            # Item 494 (audit F2 successor S1): allowlisted child env for the opencode/MiMo model
+            # list. Its own config dir comes from the CLI defaults under the inherited HOME/USERPROFILE,
+            # so no prefix var is needed here.
+            env=subprocess_env_with(()),
             **no_window_kwargs(),
         )
         out, _ = await asyncio.wait_for(process.communicate(), timeout=60.0 if refresh else 20.0)

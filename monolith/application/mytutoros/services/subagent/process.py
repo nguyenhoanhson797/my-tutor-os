@@ -133,6 +133,27 @@ def subprocess_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
     return child
 
 
+def subprocess_env_with(
+    names: Sequence[str], env: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    """``subprocess_env`` plus the named per-CLI variables when the parent has them.
+
+    A CLI's own home override (``CODEX_HOME`` and friends) is not in the shared
+    allowlist: it is meaningful to one backend, and handing it to every spawned
+    CLI would move another tool's config dir. Naming it at its own spawn site
+    keeps the allowlist single-sourced while the backend still finds the
+    configuration the parent process resolved.
+    """
+    overlay: dict[str, str] = {}
+    for name in names:
+        value = os.environ.get(name)
+        if value:
+            overlay[name] = value
+    if env:
+        overlay.update(env)
+    return subprocess_env(overlay)
+
+
 async def stream_process_lines(
     cmd: Sequence[str],
     *,
@@ -296,6 +317,7 @@ __all__ = [
     "not_found_detail",
     "probe_version",
     "subprocess_env",
+    "subprocess_env_with",
     "truncate_field",
     "resolve_cli_command",
     "stream_process_lines",
