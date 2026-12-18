@@ -5,8 +5,10 @@ without a network or a package.
 """
 
 import asyncio
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace
+
+import pytest
 
 from mytutoros.core.tool_protocol import ToolResult
 from mytutoros.platform.agent.loop import Budget, _PlatformHost
@@ -15,8 +17,10 @@ from mytutoros.runtime.agentic.usage import UsageTracker
 
 
 class RecordingObservation:
-    def __init__(self):
+    def __init__(self, observation_id=None):
         self.updates = []
+        #: What a real ``Observation.observation_id`` returns: the SDK span's id, or ``None``.
+        self.observation_id = observation_id
 
     def update(self, **kwargs):
         self.updates.append(kwargs)
@@ -27,6 +31,7 @@ class RecordingRun:
         self.generations = []
         self.spans = []
         self.events = []
+        #: ``(tool name, refused, the observation the run was handed)`` per tool call.
         self.tool_calls = []
 
     @contextmanager
@@ -39,15 +44,16 @@ class RecordingRun:
     @contextmanager
     def span(self, *, kind, name, input=None, metadata=None):
         record = {"kind": kind, "name": name}
-        observation = RecordingObservation()
+        # The id a score attaches to. In 5.2 the SDK span exposes it as ``.id``.
+        observation = RecordingObservation(f"span-{len(self.spans)}")
         self.spans.append((record, observation))
         yield observation
 
     def event(self, *, name, input=None, metadata=None, level=None):
         self.events.append({"name": name, "input": input, "metadata": metadata})
 
-    def record_tool(self, name, *, refused):
-        self.tool_calls.append((name, refused))
+    def record_tool(self, name, *, refused, observation=None):
+        self.tool_calls.append((name, refused, observation))
 
 
 class _Completions:
@@ -160,6 +166,152 @@ def test_a_refused_tool_call_is_recorded_as_refused():
 def test_without_a_run_no_span_is_opened_and_the_tool_still_runs():
     host = _host(None)
     assert asyncio.run(host._run_one({"name": "lesson.read", "arguments": "{}"})) == "lesson text"
+
+
+def test_a_tool_call_hands_its_own_span_to_record_tool():
+    # The span is what carries the observation id a per-call score attaches to, so the loop must
+    # pass it through; recording only the name would leave every real run without an id.
+    run = RecordingRun()
+    host = _host(run)
+
+    asyncio.run(host._run_one({"name": "lesson.read", "arguments": "{}"}))
+
+    span_record, span_observation = run.spans[0]
+    assert span_record == {"kind": "tool_call", "name": "lesson.read"}
+    name, refused, observation = run.tool_calls[0]
+    assert (name, refused) == ("lesson.read", False)
+    assert observation is span_observation
+    assert observation.observation_id == "span-0"
+
+
+def test_a_refused_tool_call_hands_its_span_too():
+    run = RecordingRun()
+    host = _host(run)
+
+    asyncio.run(host._run_one({"name": "propose.add_block", "arguments": "{}"}))
+
+    _, span_observation = run.spans[0]
+    name, refused, observation = run.tool_calls[0]
+    assert (name, refused) == ("propose.add_block", True)
+    assert observation is span_observation
+
+
+class _FailingHost:
+    """``_PlatformHost`` whose ``_execute_one`` raises: the exception path of ``_run_one``."""
+
+    def __init__(self, run):
+        self._run = run
+
+    async def _run_one(self, call):
+        return await _PlatformHost._run_one(self, call)
+
+    async def _execute_one(self, _call):
+        raise ValueError("tool blew up")
+
+    def _trace_tool_event(self, name, arguments):
+        raise AssertionError("an exception path must not emit the tool event")
+
+
+def test_a_failing_tool_still_hands_its_span_to_record_tool():
+    # The exception path records the call before re-raising; it must carry the span as well.
+    run = RecordingRun()
+    host = _FailingHost(run)
+
+    with pytest.raises(ValueError):
+        asyncio.run(host._run_one({"name": "lesson.read", "arguments": "{}"}))
+
+    _, span_observation = run.spans[0]
+    assert run.tool_calls == [("lesson.read", False, span_observation)]
+
+
+def test_the_run_scores_the_span_it_was_handed_per_tool_call():
+    """The end of the chain: real ``Run`` + real ``Observation`` + a fake client.
+
+    The loop's ``span`` hands over a real ``Observation``, whose ``observation_id`` is the fake
+    span's ``.id``; ``Run._score`` then posts one ``tool_correctness`` score carrying that id.
+    """
+    from mytutoros.platform.agent.tracing import LangfuseTracer, TraceConfig
+
+    class _SdkSpan:
+        def __init__(self, observation_id):
+            self.id = observation_id
+
+        def update(self, **_kwargs):
+            return None
+
+    class _Opened:
+        def __init__(self, observation_id):
+            self._span = _SdkSpan(observation_id)
+
+        def __enter__(self):
+            return self._span
+
+        def __exit__(self, *_exc):
+            return False
+
+    class _Client:
+        def __init__(self):
+            self.opened = 0
+            self.scores = []
+
+        def create_trace_id(self, *, seed=None):
+            return "trace-" + str(seed)
+
+        def start_as_current_observation(self, **_kwargs):
+            observation_id = f"sdk-span-{self.opened}"
+            self.opened += 1
+            return _Opened(observation_id)
+
+        def create_score(self, **kwargs):
+            self.scores.append(kwargs)
+
+    client = _Client()
+    tracer = LangfuseTracer(
+        TraceConfig(enabled=True, public_key="pk", secret_key="sk"),
+        client=client,
+        attributes=lambda **_kwargs: nullcontext(),
+    )
+
+    class _RealRunRecording(RecordingRun):
+        """Delegates to the real ``Run`` for spans and tool calls, records what it was handed."""
+
+        def __init__(self, real):
+            super().__init__()
+            self._real = real
+
+        @contextmanager
+        def span(self, *, kind, name, input=None, metadata=None):
+            with self._real.span(kind=kind, name=name, input=input, metadata=metadata) as obs:
+                self.spans.append(({}, obs))
+                yield obs
+
+        def record_tool(self, name, *, refused, observation=None):
+            self.tool_calls.append((name, refused, observation))
+            self._real.record_tool(name, refused=refused, observation=observation)
+
+    with tracer.run(run_id="wiring", task_type="learner_chat", tenant_id="t", user_id="u") as real:
+        run = _RealRunRecording(real)
+        asyncio.run(_host(run)._run_one({"name": "lesson.read", "arguments": "{}"}))
+        real.finish(output="done", tool_budget=3)
+
+    _, handed = run.spans[0]
+    assert handed.observation_id == "sdk-span-1"  # sdk-span-0 is the run's agent root
+    assert run.tool_calls[0][2] is handed
+    per_call = [score for score in client.scores if score.get("observation_id")]
+    assert per_call == [
+        {
+            "name": "tool_correctness",
+            "value": 1.0,
+            "trace_id": "trace-agent-run:wiring",
+            "observation_id": "sdk-span-1",
+            "comment": None,
+        }
+    ]
+    aggregate = [
+        s for s in client.scores if s["name"] == "tool_correctness" and s is not per_call[0]
+    ]
+    assert [s["value"] for s in aggregate] == [1.0]
+    assert aggregate[0].get("observation_id") is None
 
 
 def test_the_root_input_is_the_learners_message_not_an_empty_prompt():

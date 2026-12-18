@@ -572,6 +572,7 @@ class _PlatformHost:
         The span is opened around the whole dispatch, so a refusal, a bad argument and a failing
         tool all appear in the trace with the text the model actually received. Its input is the
         arguments the model sent (hashed like the learner's words unless content tracing is on).
+        The span goes with ``record_tool``, so the run can score that call on its own span.
         """
         if self._run is None:
             return await self._execute_one(call)
@@ -583,11 +584,11 @@ class _PlatformHost:
             except Exception as exc:
                 # The class name only: the message can quote the arguments or the learner's words.
                 span.update(level="ERROR", status_message=type(exc).__name__)
-                self._run.record_tool(name, refused=False)
+                self._run.record_tool(name, refused=False, observation=span)
                 raise
             refused = content == _REFUSAL
             span.update(output=content, metadata={"refused": refused})
-            self._run.record_tool(name, refused=refused)
+            self._run.record_tool(name, refused=refused, observation=span)
             if not refused:
                 self._trace_tool_event(name, arguments)
             return content

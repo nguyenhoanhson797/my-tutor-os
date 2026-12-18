@@ -343,7 +343,7 @@ class _TraceRun:
         self.spans.append((kind, name))
         yield SimpleNamespace(update=lambda **_kwargs: None)
 
-    def record_tool(self, name, *, refused):
+    def record_tool(self, name, *, refused, observation=None):
         self.tools.append((name, refused))
 
     def event(self, **_kwargs):
