@@ -4727,11 +4727,19 @@ def _knowledge_source_errors(kb_name: str, *, validation_status: int = 404):
 
 @router.post("/knowledge-bases/{kb_name}/github-source", response_model=GitHubSourceInfo)
 async def add_github_source(kb_name: str, request: AddGitHubSourceRequest):
+    from mytutoros.services.github_source.allowlist import GitHubRepoNotAllowedError
+
     with _knowledge_source_errors(kb_name, validation_status=400):
         manager, resolved_name, _ = _writable_kb(kb_name)
-        info = manager.add_github_source(
-            resolved_name, request.repo, request.branch, request.path, request.glob
-        )
+        try:
+            info = manager.add_github_source(
+                resolved_name, request.repo, request.branch, request.path, request.glob
+            )
+        except GitHubRepoNotAllowedError as exc:
+            raise HTTPException(
+                status_code=exc.status_code,
+                detail={"code": exc.code, "message": exc.message},
+            ) from exc
         return GitHubSourceInfo(**info)
 
 
@@ -4791,6 +4799,7 @@ async def sync_github_sources(kb_name: str):
                         "files_updated": 0,
                         "files_removed": 0,
                         "error": "GitHub synchronization exceeded its maximum run time",
+                        "error_code": None,
                     }
                 )
                 continue
@@ -4804,6 +4813,7 @@ async def sync_github_sources(kb_name: str):
                     "files_updated": r.files_updated,
                     "files_removed": r.files_removed,
                     "error": r.error or None,
+                    "error_code": r.error_code or None,
                 }
             )
         return {"message": f"Synced {len(results)} source(s)", "results": results}

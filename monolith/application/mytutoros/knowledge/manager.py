@@ -2295,12 +2295,14 @@ class KnowledgeBaseManager:
         """Register a GitHub repo as a document source for a KB."""
         if kb_name not in self.list_knowledge_bases():
             raise ValueError(f"Knowledge base not found: {kb_name}")
-        repo_clean = repo.strip().rstrip("/")
-        if repo_clean.endswith(".git"):
-            repo_clean = repo_clean[:-4]
-        if "github.com/" in repo_clean:
-            repo_clean = repo_clean.split("github.com/", 1)[-1]
-        repo_clean = repo_clean.strip("/")
+        from mytutoros.services.github_source.allowlist import (
+            ensure_repo_allowed,
+            normalize_repo,
+        )
+
+        # Audit F-167bd53ce7: refuse a disallowed repo before storing anything.
+        ensure_repo_allowed(repo)
+        repo_clean = normalize_repo(repo)
         source_id = hashlib.md5(  # noqa: S324
             f"{repo_clean}:{branch}:{path}".encode(), usedforsecurity=False
         ).hexdigest()[:8]
