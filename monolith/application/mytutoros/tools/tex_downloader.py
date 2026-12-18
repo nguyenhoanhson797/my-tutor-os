@@ -176,28 +176,42 @@ class TexDownloader:
             return False
 
     def _extract_tar(self, tar_path: Path, extract_dir: Path):
-        """Extract tar file safely (prevent ZipSlip/TarSlip)"""
+        """Extract tar file safely (prevent ZipSlip/TarSlip).
+
+        Members are written one at a time so a single member that cannot be
+        extracted (``OSError``/``ValueError``) is skipped and logged instead of
+        aborting the whole archive. ``filter="data"`` still applies per member.
+        """
         with tarfile.open(tar_path, "r:*") as tar:
-
-            def safe_members(members):
-                for member in members:
-                    if member.issym() or member.islnk():
-                        print(
-                            f"Suspicious link in tar: {member.name} -> {member.linkname}. Skipping."
-                        )
-                        continue
-                    if member.isdev() or member.isfifo():
-                        print(f"Suspicious special file in tar: {member.name}. Skipping.")
-                        continue
-                    if _resolve_within_extract_dir(extract_dir, member.name) is None:
-                        print(f"Suspicious file path in tar: {member.name}. Skipping.")
-                        continue
-                    yield member
-
-            tar.extractall(extract_dir, members=safe_members(tar), filter="data")
+            for member in tar.getmembers():
+                if member.issym() or member.islnk():
+                    print(f"Suspicious link in tar: {member.name} -> {member.linkname}. Skipping.")
+                    continue
+                if member.isdev() or member.isfifo():
+                    print(f"Suspicious special file in tar: {member.name}. Skipping.")
+                    continue
+                if _resolve_within_extract_dir(extract_dir, member.name) is None:
+                    print(f"Suspicious file path in tar: {member.name}. Skipping.")
+                    continue
+                # A name may resolve inside the root yet still be unextractable
+                # (e.g. ".../.../file" whose parents are never created).
+                try:
+                    tar.extract(member, extract_dir, filter="data")
+                except (OSError, ValueError) as e:
+                    logger.warning(
+                        "Unextractable tar member %s (%s: %s). Skipping.",
+                        member.name,
+                        type(e).__name__,
+                        e,
+                    )
+                    print(f"Unextractable file in tar: {member.name}. Skipping.")
 
     def _extract_zip(self, zip_path: Path, extract_dir: Path):
-        """Extract zip file safely (prevent ZipSlip and escaping symlink entries)"""
+        """Extract zip file safely (prevent ZipSlip and escaping symlink entries).
+
+        Each member is extracted inside its own guard so one unextractable
+        member is logged and skipped without losing the rest of the archive.
+        """
         with zipfile.ZipFile(zip_path, "r") as zip_file:
             for info in zip_file.infolist():
                 mode = (info.external_attr >> 16) & 0o170000
@@ -207,7 +221,16 @@ class TexDownloader:
                 if _resolve_within_extract_dir(extract_dir, info.filename) is None:
                     print(f"Suspicious file path in zip: {info.filename}. Skipping.")
                     continue
-                zip_file.extract(info, extract_dir)
+                try:
+                    zip_file.extract(info, extract_dir)
+                except (OSError, ValueError) as e:
+                    logger.warning(
+                        "Unextractable zip member %s (%s: %s). Skipping.",
+                        info.filename,
+                        type(e).__name__,
+                        e,
+                    )
+                    print(f"Unextractable file in zip: {info.filename}. Skipping.")
 
     def _find_main_tex(self, directory: Path) -> Path | None:
         """

@@ -1,8 +1,14 @@
-"""ArXiv source extraction containment (audit item 492, finding F-5d02c6beaa).
+"""ArXiv source extraction containment (audit F4, items 492 and 496).
 
 ``TexDownloader._extract_tar`` and ``_extract_zip`` must never create files or
 links outside the extraction directory, and legitimately named siblings must
 still be extracted. Archives are built in ``tmp_path``; no network or dev stack.
+
+Item 496 adds the "unextractable member" arm: a legally named member such as
+``.../.../escape.txt`` passes the name resolver yet raises ``FileNotFoundError``
+while the parent directories are created, and on the F4 base that error aborted
+the whole batch. The arm drives the real ``download_arxiv_source`` seam with
+``requests.get`` mocked, so it asserts on the caller-visible result too.
 
 Venue: ``tests/platform`` is collected by a PR CI shard, so these arms execute
 on the PR.
@@ -10,12 +16,17 @@ on the PR.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 import io
 from pathlib import Path
 import stat
 import tarfile
+from unittest.mock import MagicMock
 import zipfile
 
+import pytest
+
+import mytutoros.tools.tex_downloader as tex_downloader_module
 from mytutoros.tools.tex_downloader import TexDownloader
 
 MIN_TEX = b"\\documentclass{article}\n\\begin{document}\nlegit\n\\end{document}\n"
@@ -46,6 +57,39 @@ def _extract_dir(tmp_path: Path) -> Path:
     extract_dir = tmp_path / "ws" / "work" / "extracted"
     extract_dir.mkdir(parents=True)
     return extract_dir
+
+
+def _mock_response(content: bytes) -> MagicMock:
+    response = MagicMock()
+    response.content = content
+    response.raise_for_status.return_value = None
+    return response
+
+
+def _tar_bytes(entries: Iterable[tuple[str, bytes]]) -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tar:
+        for name, data in entries:
+            info = tarfile.TarInfo(name=name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+def _zip_bytes(entries: Iterable[tuple[str, bytes]]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in entries:
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def _files_outside(root: Path, names: list[str]) -> list[Path]:
+    hits = []
+    for path in root.rglob("*"):
+        if path.name in names and root not in path.parents:
+            hits.append(path)
+    return hits
 
 
 def test_tar_symlink_member_with_outside_target_is_skipped(tmp_path: Path) -> None:
@@ -147,9 +191,19 @@ def test_zip_drive_and_unc_prefixed_members_are_skipped(tmp_path: Path) -> None:
     assert (extract_dir / "main.tex").read_bytes() == MIN_TEX
     assert list(tmp_path.rglob("*zip_drive_escape.txt")) == []
     assert list(tmp_path.rglob("*zip_unc_escape.txt")) == []
+    # Hardening only (item 496, N2): zipfile already sanitizes drive/UNC names;
+    # these arms pin that comportment, they are not red on base.
 
 
 def test_zip_symlink_entry_cannot_create_escaping_link(tmp_path: Path) -> None:
+    """A zip ``S_IFLNK`` entry must not produce a file or link.
+
+    Honest framing (item 496, N2): on the F4 base ``3b594dfc`` ``zipfile`` does
+    not create a link, it writes ``innocent_link.tex`` as a *plain file holding
+    the link-target path* (harmless junk, not an escape). This arm is therefore
+    a no-write regression guard, not proof of a closed escape; the tar
+    symlink/hardlink arms above are the real base escapes.
+    """
     outside = tmp_path / "outside_zip_marker.txt"
     outside.write_text("outside", encoding="utf-8")
     zip_path = tmp_path / "source.zip"
@@ -167,3 +221,104 @@ def test_zip_symlink_entry_cannot_create_escaping_link(tmp_path: Path) -> None:
     assert not link_path.is_symlink()
     assert not link_path.exists()
     assert outside.read_text(encoding="utf-8") == "outside"
+
+
+# ---------------------------------------------------------------------------
+# Item 496 (N1): an unextractable member is skipped, it does not abort the batch
+# ---------------------------------------------------------------------------
+
+# ".../..." passes the name resolver (relative, not absolute, resolves inside the
+# root) but its parent directories are never created, so extracting the member
+# raises FileNotFoundError. On the F4 base (3b594dfc, 17fc4047) this aborted the
+# whole tar batch and surfaced as "Processing failed".
+UNEXTRACTABLE = ".../.../escape.txt"
+
+
+def test_tar_unextractable_member_is_skipped_and_download_continues(
+    tmp_path: Path,
+) -> None:
+    payload = _tar_bytes(
+        [
+            ("main.tex", MIN_TEX),
+            (UNEXTRACTABLE, b"escape"),
+        ]
+    )
+    downloader = _downloader(tmp_path)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(tex_downloader_module.requests, "get", lambda *a, **k: _mock_response(payload))
+        result = downloader.download_arxiv_source(arxiv_url="https://arxiv.org/abs/1706.03762")
+
+    assert result.success is True, result.error
+    assert result.tex_content is not None and "legit" in result.tex_content
+    assert result.tex_path is not None
+    assert Path(result.tex_path).read_bytes() == MIN_TEX
+    assert list(tmp_path.rglob("escape.txt")) == []
+    assert not (tmp_path / "escape.txt").exists()
+
+
+def test_tar_unextractable_member_does_not_stop_later_members(tmp_path: Path) -> None:
+    tar_path = tmp_path / "source.tar"
+    _write_tar(
+        tar_path,
+        [
+            _regular(UNEXTRACTABLE, b"escape"),
+            _regular("later.tex", MIN_TEX),
+        ],
+        {UNEXTRACTABLE: b"escape", "later.tex": MIN_TEX},
+    )
+    extract_dir = _extract_dir(tmp_path)
+
+    _downloader(tmp_path)._extract_tar(tar_path, extract_dir)
+
+    assert (extract_dir / "later.tex").read_bytes() == MIN_TEX
+    assert list(tmp_path.rglob("escape.txt")) == []
+    assert sorted(p.name for p in extract_dir.rglob("*") if p.is_file()) == ["later.tex"]
+
+
+def test_zip_unextractable_member_is_skipped_and_download_continues(
+    tmp_path: Path,
+) -> None:
+    payload = _zip_bytes(
+        [
+            ("main.tex", MIN_TEX),
+            (UNEXTRACTABLE, b"escape"),
+        ]
+    )
+    downloader = _downloader(tmp_path)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(tex_downloader_module.requests, "get", lambda *a, **k: _mock_response(payload))
+        result = downloader.download_arxiv_source(arxiv_url="https://arxiv.org/abs/1706.03762")
+
+    assert result.success is True, result.error
+    assert result.tex_content is not None and "legit" in result.tex_content
+    # zipfile.extract creates the missing parents, so the same name is not
+    # unextractable in a zip; whatever happens it stays inside the workspace.
+    assert _files_outside(tmp_path / "ws", ["escape.txt"]) == []
+    assert not (tmp_path / "escape.txt").exists()
+
+
+def test_zip_member_that_raises_while_extracting_is_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Guard the per-member catch: a raising member must not abort the zip batch."""
+    zip_path = tmp_path / "source.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("main.tex", MIN_TEX)
+        zf.writestr("boom.tex", b"boom")
+    extract_dir = _extract_dir(tmp_path)
+    real_extract = zipfile.ZipFile.extract
+
+    def extract(self, member, path=None, pwd=None):
+        name = member.filename if hasattr(member, "filename") else member
+        if name == "boom.tex":
+            raise FileNotFoundError(2, "No such file or directory", name)
+        return real_extract(self, member, path, pwd)
+
+    monkeypatch.setattr(zipfile.ZipFile, "extract", extract)
+
+    _downloader(tmp_path)._extract_zip(zip_path, extract_dir)
+
+    assert (extract_dir / "main.tex").read_bytes() == MIN_TEX
+    assert not (extract_dir / "boom.tex").exists()
