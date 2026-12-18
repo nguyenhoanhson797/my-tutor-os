@@ -228,9 +228,10 @@ def test_zip_symlink_entry_cannot_create_escaping_link(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 # ".../..." passes the name resolver (relative, not absolute, resolves inside the
-# root) but its parent directories are never created, so extracting the member
-# raises FileNotFoundError. On the F4 base (3b594dfc, 17fc4047) this aborted the
-# whole tar batch and surfaced as "Processing failed".
+# root) and raises FileNotFoundError while extracting where the parent
+# directories are not created (Windows): on the F4 base (3b594dfc, 17fc4047) that
+# aborted the whole tar batch and surfaced as "Processing failed". On Linux the
+# parents are created, so the member is merely extracted inside the root.
 UNEXTRACTABLE = ".../.../escape.txt"
 
 
@@ -253,7 +254,8 @@ def test_tar_unextractable_member_is_skipped_and_download_continues(
     assert result.tex_content is not None and "legit" in result.tex_content
     assert result.tex_path is not None
     assert Path(result.tex_path).read_bytes() == MIN_TEX
-    assert list(tmp_path.rglob("escape.txt")) == []
+    # Extracted (Linux) or skipped (Windows), the member stays inside the workspace.
+    assert [p for p in tmp_path.rglob("escape.txt") if (tmp_path / "ws") not in p.parents] == []
     assert not (tmp_path / "escape.txt").exists()
 
 
@@ -271,9 +273,16 @@ def test_tar_unextractable_member_does_not_stop_later_members(tmp_path: Path) ->
 
     _downloader(tmp_path)._extract_tar(tar_path, extract_dir)
 
+    # Linux creates ".../..." as real directories, so the member is extractable
+    # there and lands harmlessly inside the root (the abort in the F4 base only
+    # happens where the parents are not created, e.g. Windows). Either way it
+    # never leaves extract_dir, and the member after it is always extracted.
     assert (extract_dir / "later.tex").read_bytes() == MIN_TEX
-    assert list(tmp_path.rglob("escape.txt")) == []
-    assert sorted(p.name for p in extract_dir.rglob("*") if p.is_file()) == ["later.tex"]
+    assert [p for p in tmp_path.rglob("escape.txt") if extract_dir not in p.parents] == []
+    assert {p.name for p in extract_dir.rglob("*") if p.is_file()} == {
+        "later.tex",
+        "escape.txt",
+    } or {p.name for p in extract_dir.rglob("*") if p.is_file()} == {"later.tex"}
 
 
 def test_zip_unextractable_member_is_skipped_and_download_continues(
