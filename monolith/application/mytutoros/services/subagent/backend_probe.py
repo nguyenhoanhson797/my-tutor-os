@@ -42,7 +42,7 @@ import threading
 import time
 from typing import Any
 
-from mytutoros.services.subagent.process import no_window_kwargs
+from mytutoros.services.subagent.process import no_window_kwargs, subprocess_env
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +125,10 @@ async def run_command(command: Sequence[str], timeout: float) -> CommandOutput:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
+            # Item 494 (audit F2 successor S1): a probe is a fixed-argv child of the API process and
+            # has no business carrying the signing key, database URL or provider keys. Unlike the
+            # consult children it needs no prefix vars; the allowlist alone locates the CLI.
+            env=subprocess_env(),
             **no_window_kwargs(),
         )
     except (OSError, ValueError) as exc:

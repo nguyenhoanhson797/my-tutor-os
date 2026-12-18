@@ -19,7 +19,11 @@ from pathlib import Path
 from typing import Any
 
 from mytutoros.services.path_service import get_path_service
-from mytutoros.services.subagent.process import no_window_kwargs, resolve_cli_command
+from mytutoros.services.subagent.process import (
+    no_window_kwargs,
+    resolve_cli_command,
+    subprocess_env_with,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +109,10 @@ async def _run_debug_models(cli: str) -> tuple[str, str, int]:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            # Item 494 (audit F2 successor S1): allowlisted child env, not the whole API process.
+            # CODEX_HOME is named here because it is this CLI's own config dir, resolved by the
+            # parent (codex_home()); no other backend gets it.
+            env=subprocess_env_with(("CODEX_HOME",)),
             **no_window_kwargs(),
         )
     except FileNotFoundError:
