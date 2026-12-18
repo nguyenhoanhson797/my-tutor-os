@@ -19,7 +19,9 @@ from pathlib import Path
 import pytest
 
 from mytutoros.knowledge.manager import KnowledgeBaseManager
+from mytutoros.multi_user.paths import local_admin_user
 from mytutoros.services.github_source import sync as sync_module
+from mytutoros.services.github_source.sync_service import GitHubSourceSyncService
 
 ENV_VAR = "MYTUTOROS_GITHUB_REPO_ALLOWLIST"
 
@@ -283,7 +285,144 @@ def test_sync_rechecks_configured_allowlist_for_stored_source(
     assert [s["id"] for s in manager.get_github_sources("kb")] == [source["id"]]
 
 
+def _run_background_cycle(manager: KnowledgeBaseManager, client: _RecordingClient) -> None:
+    """Drive the real hourly cycle (``_sync_one_cycle``), not ``sync_source``."""
+    service = GitHubSourceSyncService(
+        base_dir=str(manager.base_dir),
+        client=client,
+        owner=local_admin_user(),
+    )
+    asyncio.run(service._sync_one_cycle())
+
+
+def _seed_auth_off_source(manager: KnowledgeBaseManager, repo: str) -> dict:
+    assert manager.list_knowledge_bases() == ["kb"]
+    return manager.add_github_source("kb", repo)
+
+
+def _assert_refusal_recorded(manager: KnowledgeBaseManager, source: dict, code: str) -> None:
+    """The background cycle must persist the refusal, keeping the source row.
+
+    Before the fix the hourly cycle only recorded a raised exception, while the
+    allowlist refuses by *returning* ``SyncResult(ok=False)``; the source stayed
+    at ``pending`` with no error, so a UI reader saw an idle source that had
+    never actually been checked.
+    """
+    sources = manager.get_github_sources("kb")
+    assert [s["id"] for s in sources] == [source["id"]], "refusal must not delete the source"
+    (stored,) = sources
+    assert stored["repo"] == source["repo"]
+    assert stored["enabled"] is True
+    assert stored["last_sync_status"] == "error"
+    assert stored["last_sync_error"]
+    assert ENV_VAR in stored["last_sync_error"]
+    assert stored["last_synced_at"] == ""
+    assert stored["last_synced_sha"] == ""
+    # The refusal text is the same one the manual route surfaces for this code.
+    manual = _run_sync(manager, source, _RecordingClient(sha="manual"))
+    assert manual.ok is False
+    assert manual.error_code == code
+    assert stored["last_sync_error"] == manual.error
+
+
+@pytest.mark.parametrize(
+    ("auth_on", "allowlist", "expected_code"),
+    [
+        # AUTH on, allowlist unset: fails closed.
+        (True, None, "github_repo_allowlist_not_configured"),
+        # Allowlist configured but excluding the stored repo (AUTH off is when
+        # such a row can be seeded; configured allowlists are enforced either way).
+        (False, "acme/docs", "github_repo_not_allowlisted"),
+    ],
+)
+def test_background_cycle_records_allowlist_refusal_without_http(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_on: bool,
+    allowlist: str | None,
+    expected_code: str,
+) -> None:
+    # Seed an already-registered source as a pre-fix row (AUTH off, allowlist unset).
+    _set_auth(monkeypatch, False)
+    monkeypatch.delenv(ENV_VAR, raising=False)
+    manager = _make_manager(tmp_path)
+    source = _seed_auth_off_source(manager, "other/private" if allowlist else "acme/docs")
+
+    _set_auth(monkeypatch, auth_on)
+    if allowlist is None:
+        monkeypatch.delenv(ENV_VAR, raising=False)
+    else:
+        monkeypatch.setenv(ENV_VAR, allowlist)
+
+    client = _RecordingClient()
+    _run_background_cycle(manager, client)
+
+    # Refused before the first client call: zero HTTP, refusal persisted, row kept.
+    _assert_no_client_calls(client)
+    _assert_refusal_recorded(manager, source, expected_code)
+
+
+def test_background_cycle_records_success_after_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A recorded refusal must not stick: once the operator allowlists the repo,
+    # the next cycle syncs and clears the error, leaving one source row.
+    _set_auth(monkeypatch, False)
+    monkeypatch.delenv(ENV_VAR, raising=False)
+    manager = _make_manager(tmp_path)
+    source = _seed_auth_off_source(manager, "acme/docs")
+
+    _set_auth(monkeypatch, True)
+    monkeypatch.delenv(ENV_VAR, raising=False)
+    refused = _RecordingClient()
+    _run_background_cycle(manager, refused)
+    _assert_no_client_calls(refused)
+    assert manager.get_github_sources("kb")[0]["last_sync_status"] == "error"
+
+    monkeypatch.setenv(ENV_VAR, "acme/docs")
+    client = _RecordingClient(sha="def456")
+    _run_background_cycle(manager, client)
+
+    assert client.calls[0] == ("get_latest_commit_sha", "acme/docs", "main")
+    sources = manager.get_github_sources("kb")
+    assert [s["id"] for s in sources] == [source["id"]]
+    (stored,) = sources
+    assert stored["last_sync_status"] == "success"
+    assert stored["last_sync_error"] is None
+    assert stored["last_synced_sha"] == "def456"
+
+
+def test_background_cycle_unchanged_sha_skips_without_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A legitimate skipped=True cycle (unchanged SHA) is not a failure and must
+    # not be stamped "error" by the refusal handling.
+    _set_auth(monkeypatch, True)
+    monkeypatch.setenv(ENV_VAR, "acme/docs")
+    manager = _make_manager(tmp_path)
+    source = manager.add_github_source("kb", "acme/docs")
+    manager.update_github_source_state(
+        "kb",
+        source["id"],
+        last_synced_sha="abc123",
+        last_synced_at="",
+        last_sync_status="success",
+        last_sync_error=None,
+    )
+
+    client = _RecordingClient(sha="abc123")
+    _run_background_cycle(manager, client)
+
+    assert client.calls == [("get_latest_commit_sha", "acme/docs", "main")]
+    sources = manager.get_github_sources("kb")
+    assert [s["id"] for s in sources] == [source["id"]]
+    (stored,) = sources
+    assert stored["last_sync_status"] == "success"
+    assert stored["last_sync_error"] is None
+
+
 def _route_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, manager):
+
     runtime_home = tmp_path / "runtime"
     settings_dir = runtime_home / "data" / "user" / "settings"
     settings_dir.mkdir(parents=True, exist_ok=True)
