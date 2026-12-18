@@ -10,6 +10,10 @@ Every payload is redacted before it reaches the tracer, whatever the backend: th
 SDK, is the boundary that enforces it. A failing SDK never reaches the agent turn - each call is
 guarded, the failure is counted, and only the exception type is logged.
 
+Content tracing is forced off in production; ``PLATFORM_TRACE_CONTENT`` controls development only.
+A development deployment with it on sends redacted text (keys, tokens and emails still masked);
+every other deployment sends hashed learner text.
+
 The client is the OpenTelemetry-based SDK (``langfuse>=5``): observations are context managers, so
 a generation opened inside the run's ``with`` block nests under the run's ``agent`` observation
 and a tool call nests beside it. That is the shape Langfuse's guidance asks for - one trace per
@@ -74,6 +78,9 @@ class TraceConfig:
     environment: str = "development"
     #: Set only after the privacy and provider-terms review is recorded for this deployment.
     allow_production: bool = False
+    #: Set when ``PLATFORM_TRACE_CONTENT=true`` was asked for in production and refused, so a
+    #: deployment can be checked without reading the worker's log.
+    trace_content_downgraded: bool = False
     #: Tenant ids that opted out. ``for_tenant`` turns this into ``tenant_opt_out`` per trace.
     opted_out_tenants: frozenset[str] = frozenset()
 
@@ -94,14 +101,21 @@ class TraceConfig:
             # The contract says tracing stays off until the review is done; an env file that
             # flips it on is not the review. The switch has to be named explicitly.
             enabled = False
+        # Content tracing is a development switch only. A production trace carries hashed learner
+        # text whatever ``PLATFORM_TRACE_CONTENT`` says: the privacy review covers what leaves a
+        # worker, and the one thing it never sends is a learner's words. The request is recorded,
+        # not honoured, so an env file copied from dev cannot widen what production exports.
+        asked_for_content = (source.get("PLATFORM_TRACE_CONTENT") or "").strip().lower() == "true"
+        downgraded = asked_for_content and environment in PRODUCTION_ENVIRONMENTS
         return cls(
             enabled=enabled,
             public_key=(source.get("LANGFUSE_PUBLIC_KEY") or "").strip() or None,
             secret_key=(source.get("LANGFUSE_SECRET_KEY") or "").strip() or None,
             host=(source.get("LANGFUSE_HOST") or "").strip() or None,
-            trace_content=(source.get("PLATFORM_TRACE_CONTENT") or "").strip().lower() == "true",
+            trace_content=asked_for_content and not downgraded,
             environment=environment,
             allow_production=allow_production,
+            trace_content_downgraded=downgraded,
             opted_out_tenants=opted_out,
         )
 
@@ -128,6 +142,16 @@ class Observation:
         self._config = config
         #: The tracer's guard: a failing SDK call is counted and logged, never raised into a turn.
         self._guard = guard
+
+    @property
+    def observation_id(self) -> str | None:
+        """The SDK's id for this observation, for a score attached to it rather than the trace.
+
+        The SDK exposes it as ``span.id`` (``Langfuse{Span,Generation,Tool,Agent}.id`` in 5.2). A
+        span that has none, or a fake without the attribute, yields ``None`` so the caller can
+        skip the per-observation score instead of guessing an id.
+        """
+        return getattr(self._span, "id", None) or None
 
     def update(
         self,
@@ -189,9 +213,10 @@ class Run:
         self._tracer = tracer
         self._root = root
         self.trace_id = trace_id
-        #: ``(tool name, refused)`` for every tool call the run dispatched, in order. The online
-        #: scores are computed from this list, so they need no second pass over the trace.
-        self.tool_calls: list[tuple[str, bool]] = []
+        #: ``(tool name, refused, observation id)`` for every tool call the run dispatched, in
+        #: order. The online scores are computed from this list, so they need no second pass over
+        #: the trace. The id is ``None`` when the SDK gave the span none.
+        self.tool_calls: list[tuple[str, bool, str | None]] = []
 
     @contextmanager
     def generation(self, *, name, model=None, input=None, metadata=None):
@@ -215,8 +240,14 @@ class Run:
         proposal. Events have no duration, so they are not spans."""
         return self._tracer.event(name=name, input=input, metadata=metadata, level=level)
 
-    def record_tool(self, name: str, *, refused: bool) -> None:
-        self.tool_calls.append((str(name), bool(refused)))
+    def record_tool(self, name: str, *, refused: bool, observation=None) -> None:
+        """Remember one dispatched tool call, and which ``tool`` span it ran in, if any.
+
+        ``observation`` is that span; its id lets the run score the call on its own span, not only
+        on the trace. The name is kept for counting, never for content.
+        """
+        observation_id = getattr(observation, "observation_id", None)
+        self.tool_calls.append((str(name), bool(refused), observation_id))
 
     def open_generation(self, *, name, model=None, input=None, metadata=None):
         """A generation opened detached: it ends with ``end()``, whenever that is (see the stream
@@ -310,10 +341,21 @@ class Run:
         if not self.trace_id:
             return
         calls = self.tool_calls
-        refused = sum(1 for _, was_refused in calls if was_refused)
+        refused = sum(1 for _, was_refused, _ in calls if was_refused)
         self.score(name="refusal", value=1 if refused else 0)
         if calls:
             self.score(name="tool_correctness", value=round((len(calls) - refused) / len(calls), 3))
+            # The same judgement on each call's own span, so a trace reader sees which call was
+            # refused. Skipped for a call whose span has no id; the aggregate above still lands.
+            for _, was_refused, observation_id in calls:
+                if not observation_id:
+                    continue
+                self._tracer.score(
+                    self.trace_id,
+                    name="tool_correctness",
+                    value=0.0 if was_refused else 1.0,
+                    observation_id=observation_id,
+                )
         if tool_budget is not None:
             self.score(name="trajectory", value=1 if len(calls) <= int(tool_budget) else 0)
         if text is not None:
@@ -487,9 +529,9 @@ class LangfuseTracer:
     ):
         """Open the trace for one run.
 
-        The input is the person's own words, hashed unless ``PLATFORM_TRACE_CONTENT`` is on. The
-        ids carried as tags are already hashes, so a trace is filterable without identifying
-        anyone; the session id groups the turns of one conversation.
+        The input is the person's own words, hashed unless content tracing is on (development
+        only). The ids carried as tags are already hashes, so a trace is filterable without
+        identifying anyone; the session id groups the turns of one conversation.
         """
         trace_id = self._call(
             "create_trace_id",
@@ -559,14 +601,19 @@ class LangfuseTracer:
             except Exception as exc:
                 self._count("observation-exit", exc)
 
-    def score(self, trace_id, *, name, value, comment=None):
-        """A score on the run's trace. Kept for the eval runner and the future feedback route."""
+    def score(self, trace_id, *, name, value, comment=None, observation_id=None):
+        """A score on the run's trace, or on one of its observations when an id is given.
+
+        Kept for the eval runner and the future feedback route. A comment, when there is one, is
+        redacted; a per-tool score carries none, so it can hold no learner text.
+        """
         return self._call(
             "score",
             lambda: self._client.create_score(
                 name=name,
                 value=value,
                 trace_id=trace_id or None,
+                observation_id=observation_id,
                 comment=redact_text(comment) if comment else None,
             ),
         )
@@ -687,6 +734,11 @@ def build_tracer(
         config.environment,
         config.trace_content,
     )
+    if config.trace_content_downgraded:
+        _announce(
+            "content-downgraded",
+            "PLATFORM_TRACE_CONTENT is ignored in production: trace content stays hashed",
+        )
     return tracer
 
 

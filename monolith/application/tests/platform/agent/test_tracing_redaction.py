@@ -299,6 +299,255 @@ def test_content_tracing_passes_the_words_through_but_still_drops_keys():
     assert "Sam" in str(root["input"])
 
 
+# --- item 43: redaction tied to the environment, and a score on each tool call ----------------
+
+#: A key the redaction rules catch, and a learner sentence they cannot pattern-match.
+LEARNER_TEXT = f"my reset code is 1234 and Sam knows key={SENTINEL}"
+
+
+class _IdSpan(_Span):
+    """A span as the SDK 5.2 hands it over: ``.id`` is the observation id a score attaches to."""
+
+    def __init__(self, recorder, observation_id: str | None):
+        super().__init__(recorder)
+        if observation_id is not None:
+            self.id = observation_id
+
+
+class _IdOpened(_Opened):
+    def __init__(self, recorder, observation_id: str | None):
+        super().__init__(recorder)
+        self._observation_id = observation_id
+
+    def __enter__(self):
+        return _IdSpan(self._recorder, self._observation_id)
+
+
+class _IdClient(FakeClient):
+    """The fake client, but every observation carries an id, numbered in open order."""
+
+    def __init__(self):
+        super().__init__()
+        self.opened = 0
+
+    def start_as_current_observation(self, **kwargs):
+        recorder = {"kwargs": kwargs, "updates": []}
+        self.observations.append(recorder)
+        observation_id = f"obs-{self.opened}"
+        self.opened += 1
+        return _IdOpened(recorder, observation_id)
+
+
+def _id_tracer(config=None):
+    client = _IdClient()
+    tracer = build_tracer(config or _config(), client=client, attributes=FakeAttributes())
+    assert isinstance(tracer, LangfuseTracer)
+    return tracer, client
+
+
+def test_production_ignores_the_content_switch_and_hashes_the_learner_text():
+    config = TraceConfig.from_environment(
+        {
+            **PRODUCTION_ENV,
+            "PLATFORM_TRACE_ALLOW_PRODUCTION": "true",
+            "PLATFORM_TRACE_CONTENT": "true",
+        }
+    )
+    # The request is recorded and refused; tracing itself is still on, as the allow flag says.
+    assert config.trace_content is False
+    assert config.trace_content_downgraded is True
+    assert config.ready is True
+
+    tracer, client = _id_tracer(config)
+    with tracer.run(
+        run_id="run-prod", task_type="tutor", tenant_id=TENANT, user_id=MEMBER, input=LEARNER_TEXT
+    ):
+        pass
+
+    root = client.observations[0]["kwargs"]
+    assert str(root["input"]).startswith("<user_text sha256:")
+    assert "Sam" not in str(root["input"]) and "1234" not in str(root["input"])
+    # Redaction still runs over the hashed form, so a key in metadata never survives either.
+    assert not contains_secret(root["metadata"], SENTINEL)
+
+
+def test_a_development_switch_keeps_the_full_text_and_still_masks_secrets():
+    config = TraceConfig.from_environment(
+        {
+            "LANGFUSE_ENABLED": "true",
+            "LANGFUSE_PUBLIC_KEY": "pk-lf-public",
+            "LANGFUSE_SECRET_KEY": "sk-lf-secret",
+            "PLATFORM_ENVIRONMENT": "development",
+            "PLATFORM_TRACE_CONTENT": "true",
+        }
+    )
+    assert config.trace_content is True
+    assert config.trace_content_downgraded is False
+
+    tracer, client = _id_tracer(config)
+    with tracer.run(
+        run_id="run-dev", task_type="tutor", tenant_id=TENANT, user_id=MEMBER, input=LEARNER_TEXT
+    ) as run:
+        # The root's own metadata goes through the same rule, not only the run's attributes.
+        run.update(metadata={"prompt": LEARNER_TEXT, "api_key": SENTINEL})
+
+    root = str(client.observations[0]["kwargs"]["input"])
+    assert "Sam" in root and "1234" in root
+    assert SENTINEL not in root and PLACEHOLDER in root
+    metadata = client.observations[0]["updates"][0]["metadata"]
+    assert "Sam" in str(metadata["prompt"])
+    assert not contains_secret(metadata, SENTINEL)
+
+
+def test_development_without_the_switch_still_hashes():
+    config = TraceConfig.from_environment(
+        {
+            "LANGFUSE_ENABLED": "true",
+            "LANGFUSE_PUBLIC_KEY": "pk-lf-public",
+            "LANGFUSE_SECRET_KEY": "sk-lf-secret",
+        }
+    )
+    assert config.trace_content is False
+    assert config.trace_content_downgraded is False
+
+    tracer, client = _id_tracer(config)
+    with tracer.run(
+        run_id="run-dev-off",
+        task_type="tutor",
+        tenant_id=TENANT,
+        user_id=MEMBER,
+        input=LEARNER_TEXT,
+    ):
+        pass
+    assert str(client.observations[0]["kwargs"]["input"]).startswith("<user_text sha256:")
+
+
+def test_production_without_the_allow_flag_is_not_ready_and_builds_no_client():
+    config = TraceConfig.from_environment({**PRODUCTION_ENV, "PLATFORM_TRACE_CONTENT": "true"})
+    assert config.ready is False
+    assert config.trace_content is False
+    assert isinstance(
+        build_tracer(config, client=object(), attributes=object()),
+        NullTracer,
+    )
+
+
+def _run_two_tool_calls(tracer, *, observation=None):
+    """One allowed tool call and one refused, recorded on their own spans."""
+    with tracer.run(run_id="run-tools", task_type="tutor", tenant_id=TENANT, user_id=MEMBER) as run:
+        for name, refused in (("lesson.read", False), ("secret.write", True)):
+            run.record_tool(name, refused=refused, observation=observation)
+        run.finish(output="done", tool_budget=5)
+
+
+def test_each_tool_call_carries_its_own_tool_correctness_score():
+    tracer, client = _id_tracer()
+
+    # The spans the run would open: the agent root is obs-0, so the two tools are obs-1 and obs-2.
+    with tracer.run(run_id="run-tools", task_type="tutor", tenant_id=TENANT, user_id=MEMBER) as run:
+        for name, refused in (("lesson.read", False), ("secret.write", True)):
+            with run.span(kind="tool_call", name=name) as span:
+                run.record_tool(name, refused=refused, observation=span)
+        run.finish(output="done", tool_budget=5)
+
+    per_call = [score for score in client.scores if score.get("observation_id")]
+    assert [(score["name"], score["value"]) for score in per_call] == [
+        ("tool_correctness", 1.0),
+        ("tool_correctness", 0.0),
+    ]
+    # Each id is the id of the tool span it grades, and the score lands on the run's trace.
+    assert [score["observation_id"] for score in per_call] == ["obs-1", "obs-2"]
+    # Same trace as the aggregate: the score is on the call's span, inside this run's trace.
+    assert all(score["trace_id"].startswith("trace-") for score in per_call)
+    # No comment: a per-call score must not become a place learner text could reach.
+    assert all(score.get("comment") is None for score in per_call)
+
+    # The trace-level scores are unchanged by the per-call ones.
+    aggregate = [score for score in client.scores if not score.get("observation_id")]
+    correctness = [score for score in aggregate if score["name"] == "tool_correctness"]
+    assert [(score["value"], score.get("comment")) for score in correctness] == [(0.5, None)]
+    assert [score["name"] for score in aggregate] == [
+        "refusal",
+        "tool_correctness",
+        "trajectory",
+        "leak_check",
+    ]
+
+
+class _ScoreFailsClient(_IdClient):
+    def create_score(self, **kwargs):
+        self.scores.append(kwargs)
+        raise RuntimeError("score endpoint blew up on sk-live-should-not-appear")
+
+
+def test_a_failing_per_call_score_never_reaches_the_turn(caplog):
+    client = _ScoreFailsClient()
+    tracer = build_tracer(_config(), client=client, attributes=FakeAttributes())
+    with caplog.at_level("WARNING"):
+        with tracer.run(
+            run_id="run-fail", task_type="tutor", tenant_id=TENANT, user_id=MEMBER
+        ) as run:
+            for name, refused in (("lesson.read", False), ("secret.write", True)):
+                with run.span(kind="tool_call", name=name) as span:
+                    run.record_tool(name, refused=refused, observation=span)
+            run.finish(output="done", tool_budget=5)
+            reached_end = True
+    # Four trace scores plus two per-call scores, each refused once and counted.
+    assert reached_end is True
+    assert len(client.scores) == 6
+    assert tracer.failures == 6
+    assert "RuntimeError" in caplog.text
+    assert "sk-live-should-not-appear" not in caplog.text
+
+
+class _NoIdSpan:
+    """A span from an SDK that does not publish its id."""
+
+    def update(self, **_kwargs):
+        return None
+
+
+class _NoIdOpened:
+    def __init__(self, recorder):
+        self._recorder = recorder
+
+    def __enter__(self):
+        return _NoIdSpan()
+
+    def __exit__(self, *_exc):
+        return False
+
+
+class _NoIdClient(_IdClient):
+    def start_as_current_observation(self, **kwargs):
+        recorder = {"kwargs": kwargs, "updates": []}
+        self.observations.append(recorder)
+        return _NoIdOpened(recorder)
+
+
+def test_without_an_observation_id_only_the_aggregate_score_lands():
+    client = _NoIdClient()
+    tracer = build_tracer(_config(), client=client, attributes=FakeAttributes())
+    with tracer.run(run_id="run-noid", task_type="tutor", tenant_id=TENANT, user_id=MEMBER) as run:
+        for name, refused in (("lesson.read", False), ("secret.write", True)):
+            with run.span(kind="tool_call", name=name) as span:
+                run.record_tool(name, refused=refused, observation=span)
+        run.finish(output="done", tool_budget=5)
+
+    assert tracer.failures == 0
+    assert [score.get("observation_id") for score in client.scores] == [None] * 4
+    correctness = [s for s in client.scores if s["name"] == "tool_correctness"]
+    assert [score["value"] for score in correctness] == [0.5]
+
+
+def test_a_tool_call_recorded_without_a_span_still_counts_on_the_trace():
+    tracer, client = _id_tracer()
+    _run_two_tool_calls(tracer, observation=None)
+    assert [score.get("observation_id") for score in client.scores] == [None] * 4
+    correctness = [s for s in client.scores if s["name"] == "tool_correctness"]
+    assert [score["value"] for score in correctness] == [0.5]
+
+
 def test_usage_details_only_carry_real_counters():
     assert usage_details(None) == {}
     assert usage_details({"prompt_tokens": 1}) == {"input": 1}
