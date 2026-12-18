@@ -179,8 +179,11 @@ class TexDownloader:
         """Extract tar file safely (prevent ZipSlip/TarSlip).
 
         Members are written one at a time so a single member that cannot be
-        extracted (``OSError``/``ValueError``) is skipped and logged instead of
-        aborting the whole archive. ``filter="data"`` still applies per member.
+        extracted (``OSError``/``ValueError``) or that the ``filter="data"``
+        policy refuses (``tarfile.FilterError``) is skipped and logged instead
+        of aborting the whole archive. Only these named classes are caught so an
+        unexpected programming error still surfaces. ``filter="data"`` still
+        applies per member.
         """
         with tarfile.open(tar_path, "r:*") as tar:
             for member in tar.getmembers():
@@ -194,10 +197,11 @@ class TexDownloader:
                     print(f"Suspicious file path in tar: {member.name}. Skipping.")
                     continue
                 # A name may resolve inside the root yet still be unextractable
-                # (e.g. ".../.../file" whose parents are never created).
+                # (e.g. ".../.../file" whose parents are never created), or the
+                # data filter may refuse the member (FilterError).
                 try:
                     tar.extract(member, extract_dir, filter="data")
-                except (OSError, ValueError) as e:
+                except (OSError, ValueError, tarfile.FilterError) as e:
                     logger.warning(
                         "Unextractable tar member %s (%s: %s). Skipping.",
                         member.name,
@@ -210,7 +214,10 @@ class TexDownloader:
         """Extract zip file safely (prevent ZipSlip and escaping symlink entries).
 
         Each member is extracted inside its own guard so one unextractable
-        member is logged and skipped without losing the rest of the archive.
+        member (``OSError``/``ValueError``) or a CRC-corrupt one
+        (``zipfile.BadZipFile``) is logged and skipped without losing the rest
+        of the archive. Only these named classes are caught so an unexpected
+        programming error still surfaces.
         """
         with zipfile.ZipFile(zip_path, "r") as zip_file:
             for info in zip_file.infolist():
@@ -223,7 +230,7 @@ class TexDownloader:
                     continue
                 try:
                     zip_file.extract(info, extract_dir)
-                except (OSError, ValueError) as e:
+                except (OSError, ValueError, zipfile.BadZipFile) as e:
                     logger.warning(
                         "Unextractable zip member %s (%s: %s). Skipping.",
                         info.filename,
