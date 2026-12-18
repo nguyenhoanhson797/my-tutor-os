@@ -8,9 +8,26 @@ from pathlib import Path
 from mytutoros.multi_user.context import reset_current_user, set_current_user
 from mytutoros.multi_user.paths import local_admin_user
 from mytutoros.services.base_sync import BaseSourceSyncService, default_base_dir, is_stale
-from mytutoros.services.github_source.sync import SYNC_INTERVAL_HOURS, redact_sync_error
+from mytutoros.services.github_source.sync import (
+    SYNC_INTERVAL_HOURS,
+    SyncResult,
+    _record_sync_failure,
+    redact_sync_error,
+)
 
 logger = logging.getLogger(__name__)
+
+_ALLOWLIST_ERROR_CODES = frozenset(
+    {
+        "github_repo_allowlist_not_configured",
+        "github_repo_not_allowlisted",
+    }
+)
+
+
+def _is_allowlist_refusal(result) -> bool:
+    """True when *result* is the allowlist refusing a sync before any HTTP call."""
+    return not result.ok and not result.skipped and result.error_code in _ALLOWLIST_ERROR_CODES
 
 
 class GitHubSourceSyncService(BaseSourceSyncService):
@@ -45,7 +62,7 @@ class GitHubSourceSyncService(BaseSourceSyncService):
                     continue
                 sid = source.get("id", "?")
                 try:
-                    await sync_source(
+                    result = await sync_source(
                         kb_name=kb_name,
                         source=source,
                         base_dir=base_dir,
@@ -58,6 +75,18 @@ class GitHubSourceSyncService(BaseSourceSyncService):
                         last_sync_status="error",
                         last_sync_error=redact_sync_error(exc),
                     )
+                else:
+                    # Allowlist refusals (audit F-167bd53ce7) *return*
+                    # SyncResult(ok=False) instead of raising, so before this
+                    # guard the hourly cycle recorded nothing and the source
+                    # sat at "pending" forever while making zero HTTP calls.
+                    # Record the same persisted shape as the exception branch.
+                    # sync_source already persists every other failure it
+                    # reports, so restrict this to the allowlist codes to keep
+                    # one writer per failure. skipped=True (unchanged SHA) and
+                    # success are not failures and must stay untouched.
+                    if isinstance(result, SyncResult) and _is_allowlist_refusal(result):
+                        _record_sync_failure(kb_name, source, base_dir, result.error)
         finally:
             reset_current_user(token)
 
