@@ -238,3 +238,61 @@ def test_an_unknown_agent_parameter_is_refused_with_its_field(monkeypatch):
         assert refused.details == {"field": "api_key"}
     else:  # pragma: no cover - a refusal is the point
         raise AssertionError("an unknown parameter must be refused")
+
+
+def _captured_client_config(monkeypatch):
+    """Capture the LLMClientConfig ``_production_llm`` hands to ``build_openai_client``."""
+    configs: list[agentic_client.LLMClientConfig] = []
+
+    def capture(config):
+        configs.append(config)
+        return SimpleNamespace()
+
+    monkeypatch.setattr(agentic_client, "build_openai_client", capture)
+    return configs
+
+
+def test_a_resolved_byok_run_documents_the_config_asymmetry(monkeypatch):
+    """Pins the documented state: api_version and extra_headers stay None while
+    reasoning_effort IS carried. If either is wired later, update the ``_production_llm``
+    docstring/comment and the BYOK section of docs/operations/AGENT_ENABLEMENT.md too.
+    """
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
+    configs = _captured_client_config(monkeypatch)
+    resolved = ResolvedTurn(
+        provider="profile:1",
+        model="kimi-k3",
+        base_url=ENDPOINT,
+        api_key="test-key",
+        binding="custom",
+        billing="byok",
+        reasoning_effort="medium",
+    )
+
+    agent_loop._production_llm(resolved)
+
+    config = configs[-1]
+    assert config.api_version is None
+    assert config.extra_headers is None
+    assert config.reasoning_effort == "medium"
+    assert config.no_redirect is True
+
+
+def test_params_reasoning_effort_reaches_the_client_config(monkeypatch):
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
+    configs = _captured_client_config(monkeypatch)
+    resolved = ResolvedTurn(
+        provider="profile:1",
+        model="kimi-k3",
+        base_url=ENDPOINT,
+        api_key="test-key",
+        binding="custom",
+        billing="byok",
+        reasoning_effort="low",
+    )
+
+    agent_loop._production_llm(resolved, params={"reasoning_effort": "high"})
+
+    assert configs[-1].reasoning_effort == "high"

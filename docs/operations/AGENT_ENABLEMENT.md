@@ -56,6 +56,16 @@ to another layer), `unsafe_endpoint` (a stored base URL fails the SSRF check aga
 client is built) or `model_without_tools` (the model cannot call tools). BYOK usage is metered with
 `billing = "byok"`; the platform key is unlabelled.
 
+Endpoint safety is checked twice — when the base URL is saved and again immediately before the
+client is built — and BYOK clients are built with `no_redirect`, so a request cannot follow a
+redirect to a host the check did not see. The connect is pinned as well: the client resolves the
+host itself and dials only an address it has just judged against the same policy
+(services/llm/pinned_transport.py), so a DNS answer that changes between the check and the connect
+cannot reach a blocked range. The check and the connect remain two resolutions of the same name, so
+the saved judgement can describe a different address than the one dialled. The platform key's own
+client keeps the SDK default, and a build with DISABLE_SSL_VERIFY on (refused in production) does
+not get the pinned client.
+
 Before enablement, either set `allow_platform_key` for the workspaces that should share the
 platform key or make sure each enabled workspace or member has saved one. Settings and key storage
 work while the agent is off, so this can be prepared in advance.
