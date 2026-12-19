@@ -49,8 +49,12 @@ describe("open-source notices", () => {
     // The owner removed the "Draft - pending legal review" banner from
     // /licenses on 2026-12-19, as was done for privacy and terms on
     // 2026-12-04. Removing it is not a legal review, so it must not return
-    // and must not be replaced by a claim that the copy was reviewed.
-    expect(read(PAGE)).not.toMatch(/Draft - pending legal review/);
+    // and must not be replaced by a claim that the copy was reviewed. Match
+    // both the hyphen and the em-dash spelling: all seven locale catalogues
+    // still ship "Draft — pending legal review" (orphaned today), so a banner
+    // restored through t() would use the em dash and slip past a hyphen-only
+    // check.
+    expect(read(PAGE)).not.toMatch(/Draft\s*[—-]\s*pending legal review/);
   });
 
   it("shows the public repository as the Corresponding source on the notices page", () => {
