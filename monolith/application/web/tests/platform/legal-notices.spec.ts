@@ -66,8 +66,11 @@ describe("open-source notices", () => {
     expect(page).toContain('"https://github.com/nguyenhoanhson797/my-tutor-os"');
     expect(page).toMatch(/name: "MyTutorOS application"[\s\S]{0,400}href: SOURCE_OFFER_URL/);
     expect(page).toMatch(/Corresponding source/);
-    expect(page).toMatch(/The Corresponding Source for the deployed build is available at/);
-    expect(page).toMatch(/at no charge, under the components&apos; own licences/);
+    expect(page).toMatch(/The source for this application is available at/);
+    expect(page).toMatch(
+      /at no charge\. Each component&apos;s own source is linked in the table above under its\s+licence\. The public repository is the source offer\./,
+    );
+    expect(page).not.toMatch(/deployed build/i);
     expect(page).not.toMatch(/This repository/);
     expect(page).not.toMatch(/\[PLACEHOLDER:/);
     expect(page).not.toMatch(/repository is private|private repository/i);

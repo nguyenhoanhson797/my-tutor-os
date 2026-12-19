@@ -221,7 +221,7 @@ export function LicensesPage() {
             Corresponding source
           </Heading>
           <p className="text-base leading-relaxed text-foreground">
-            The Corresponding Source for the deployed build is available at{" "}
+            The source for this application is available at{" "}
             <a
               href={SOURCE_OFFER_URL}
               target="_blank"
@@ -230,8 +230,8 @@ export function LicensesPage() {
             >
               github.com/nguyenhoanhson797/my-tutor-os
             </a>{" "}
-            at no charge, under the components&apos; own licences. The public repository is the
-            source offer.
+            at no charge. Each component&apos;s own source is linked in the table above under its
+            licence. The public repository is the source offer.
           </p>
         </section>
 
