@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { PlatformApiError } from "@/shared/api/platform";
 import { Button, InlineAlert, Skeleton } from "@/shared/ui";
 import {
+  AGENT_PROVIDERS,
   agentErrorMessage,
   createAgentSettingsApi,
   type AgentSettings,
@@ -430,7 +431,16 @@ export default function EnginesWorkspace({
   );
 
   // The tutor strip's name and model. A profile names its own model; the API
-  // provider is named by the page's provider and model, read from the settings.
+  // provider is named like the page's Provider select names it: the settings'
+  // provider list when it has entries, the built-in catalog otherwise.
+  const provider = settings?.provider ?? null;
+  const providerChoices = settings?.providers?.length
+    ? settings.providers
+    : AGENT_PROVIDERS;
+  const providerDisplayName =
+    provider !== null
+      ? (providerChoices.find((entry) => entry.id === provider)?.label ?? provider)
+      : null;
   const tutorName =
     activeProfileId && load.status === "ready"
       ? (load.profiles.find((profile) => profile.id === activeProfileId)?.name ?? null)
@@ -438,7 +448,7 @@ export default function EnginesWorkspace({
         ? (load.status === "ready"
             ? (load.backends.find((backend) => backend.id === active.id)?.label ?? active.id)
             : active.id)
-        : (settings?.provider ?? null);
+        : providerDisplayName;
   const tutorModel =
     active.kind === "cli" ? active.model : (active.model ?? settings?.model ?? null);
 

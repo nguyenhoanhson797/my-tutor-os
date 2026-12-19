@@ -1046,3 +1046,60 @@ it("toggles the profile from the detail header switch with the rail handler", as
     expect(within(profileDetail(PROFILE_ID)).getByRole("img", { name: "Disabled" })).toBeTruthy(),
   );
 });
+
+function tutorStrip(): HTMLElement {
+  const node = document.querySelector('[data-tutor-strip="true"]');
+  if (!node) throw new Error("No tutor strip");
+  return node as HTMLElement;
+}
+
+it("names the API provider on the tutor strip with the label the Provider select uses", async () => {
+  const withProvider = {
+    ...settingsDefault,
+    provider: "openai",
+    model: "gpt-4.1-mini",
+    providers: [{ id: "openai", label: "OpenAI", models: ["gpt-4.1-mini"] }],
+  };
+  byRoute(withProvider, fixture);
+  renderWorkspace(withProvider);
+  await screen.findByText("Tutor uses");
+
+  const strip = tutorStrip();
+  expect(strip.textContent).toContain("OpenAI");
+  expect(strip.textContent).not.toContain("openai");
+  expect(strip.querySelector(".font-strong")?.textContent).toBe("OpenAI");
+});
+
+it("keeps a workspace provider label that differs from its id on the tutor strip", async () => {
+  const withCustomLabel = {
+    ...settingsDefault,
+    provider: "openai",
+    model: "gpt-4.1-mini",
+    providers: [{ id: "openai", label: "OpenAI (workspace)", models: ["gpt-4.1-mini"] }],
+  };
+  byRoute(withCustomLabel, fixture);
+  renderWorkspace(withCustomLabel);
+  await screen.findByText("Tutor uses");
+
+  const strip = tutorStrip();
+  expect(strip.textContent).toContain("OpenAI (workspace)");
+  expect(strip.textContent).not.toContain("openai");
+  expect(strip.querySelector(".font-strong")?.textContent).toBe("OpenAI (workspace)");
+});
+
+it("falls back to the built-in catalog label when settings list no providers", async () => {
+  const withoutProviders = {
+    ...settingsDefault,
+    provider: "openai",
+    model: "gpt-4.1-mini",
+    providers: null,
+  };
+  byRoute(withoutProviders, fixture);
+  renderWorkspace(withoutProviders);
+  await screen.findByText("Tutor uses");
+
+  const strip = tutorStrip();
+  expect(strip.textContent).toContain("OpenAI");
+  expect(strip.textContent).not.toContain("openai");
+  expect(strip.querySelector(".font-strong")?.textContent).toBe("OpenAI");
+});
