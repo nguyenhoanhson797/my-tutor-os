@@ -249,6 +249,54 @@ test("every retired General key still lands on General (item 78 kit slice)", () 
   assert.equal(resolveSettingsKey("general"), "general");
 });
 
+test("every AI & Models key lands on ai-models (item 78 kit slice)", () => {
+  // AI & Models is built. The AI agent page became it under its plan name, so
+  // `agent` is an alias; every other key below already resolves to a model
+  // editor the plan folds into this page, and that editor's plan destination is
+  // ai-models. Assert the one-step map, the anchor href and the legacy hash.
+  const aiModelsKeys = [
+    "agent",
+    "connections",
+    "llm",
+    "task-models",
+    "embedding",
+    "search",
+    "voice",
+    "multimodal",
+    "models",
+    "tts",
+    "stt",
+    "imagegen",
+    "videogen",
+    "image",
+    "video",
+  ];
+  for (const key of aiModelsKeys) {
+    const resolved = resolveSettingsKey(key);
+    assert.equal(
+      SETTINGS_PLAN_TARGETS[resolved],
+      "ai-models",
+      `${key} resolves to ${resolved}, which the plan does not serve as AI & Models`,
+    );
+    assert.equal(settingsAnchorHref(key), `/settings/${resolved}`, key);
+    assert.equal(
+      legacySettingsDestination(`#${key}`, ""),
+      `/settings/${resolved}`,
+      key,
+    );
+  }
+  // The page itself is a page, not an alias, and it is one step from `agent`.
+  assert.equal(resolveSettingsKey("ai-models"), "ai-models");
+  assert.equal(SETTINGS_ALIASES.agent, "ai-models");
+  assert.equal(resolveSettingsKey("agent"), "ai-models");
+  assert.equal(settingsAnchorHref("agent"), "/settings/ai-models");
+  assert.equal(legacySettingsDestination("#agent", ""), "/settings/ai-models");
+  // The two old synonyms that reach the multimodal editor keep their name.
+  assert.equal(SETTINGS_ALIASES.models, "llm");
+  assert.equal(SETTINGS_ALIASES.image, "multimodal");
+  assert.equal(SETTINGS_ALIASES.video, "multimodal");
+});
+
 test("progress leaves settings for the real learner progress page", () => {
   assert.equal(legacySettingsDestination("#progress", ""), "/learn/progress");
   assert.equal(legacySettingsDestination("#progress?from=old", ""), "/learn/progress");

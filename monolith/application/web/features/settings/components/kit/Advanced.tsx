@@ -18,16 +18,25 @@ import { browserStorage } from "@/shared/storage";
 export function Advanced({
   pageKey,
   summary,
+  keepMounted = false,
   children,
 }: {
   /** Distinct per page, so each page remembers its own disclosure state. */
   pageKey: string;
   /** One line saying what is behind the toggle. Plain words, no count of fields. */
   summary?: string;
+  /**
+   * Mount the children while collapsed and only hide them. Default is false:
+   * the layer is a load boundary for pages whose Advanced content fires its
+   * own requests. A page whose advanced content is read from data the page
+   * already loaded (AI & Models' Usage today) passes true so nothing that was
+   * on screen before the kit disappears from the accessibility tree.
+   */
+  keepMounted?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <SettingsAdvanced pageKey={pageKey} summary={summary}>
+    <SettingsAdvanced pageKey={pageKey} summary={summary} keepMounted={keepMounted}>
       {children}
     </SettingsAdvanced>
   );
