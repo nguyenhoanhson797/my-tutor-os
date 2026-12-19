@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { loadSession, platformFetch, setSession } from "@/shared/api/platform";
+import { PlatformApiError, loadSession, platformFetch, setSession } from "@/shared/api/platform";
 import { BrandLogo, Button, Field, fieldClass } from "@/shared/ui";
 import type { SessionView } from "@/shared/contracts/platform";
 import { useOptionalPlatformSession } from "./SessionProvider";
@@ -150,10 +150,21 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
         }
       }
     } catch (cause) {
+      // Only a rejected sign-in means wrong credentials. The same `unauthenticated`
+      // code means an expired session on other calls (verification, Google, reset),
+      // so this wording is mapped here instead of in the shared auth-error table.
+      const rejectedCredentials =
+        !signup &&
+        !recovery &&
+        !reset &&
+        cause instanceof PlatformApiError &&
+        cause.code === "unauthenticated";
       setError(
-        errorText(cause, t("The request could not be completed. Please retry."), (key, values) =>
-          t(key, values),
-        ),
+        rejectedCredentials
+          ? t("Invalid email or password.")
+          : errorText(cause, t("The request could not be completed. Please retry."), (key, values) =>
+              t(key, values),
+            ),
       );
       // Refresh the pre-session token after rejected or expired requests. Never replay passwords.
       await loadSession(true).then(accept).catch(() => undefined);
@@ -173,11 +184,13 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
           : t("Welcome back");
   const subtitle = checkEmail
     ? t("We sent a verification link to the address you entered, if it can be used for a new account.")
-    : recovery
-      ? t("Request recovery instructions using your account email.")
-      : signup
-        ? t("Start with a personal workspace. Organizations are optional.")
-        : t("Sign in to your course workspace.");
+    : reset
+      ? t("Choose a new password for your account.")
+      : recovery
+        ? t("Request recovery instructions using your account email.")
+        : signup
+          ? t("Start with a personal workspace. Organizations are optional.")
+          : t("Sign in to your course workspace.");
 
   // The card keeps one heading and swaps its purpose in place: sign in, recovery, reset, check
   // email. Without moving focus the reader stays on the control that no longer exists, so put it

@@ -186,6 +186,42 @@ it("shows a generic rate limit message when the retry time is unknown", async ()
   expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts. Try again later.");
 });
 
+// A rejected sign-in is the one place `unauthenticated` means wrong credentials, so it must
+// show the catalog sentence rather than the API's English text. Every other code keeps
+// falling back to the server's own message, which is what the second half pins: the mapping
+// belongs to the sign-in call site, not to every 4xx.
+it("shows the catalog copy for a rejected sign-in and leaves other failures on the server message", async () => {
+  const serverRefusal = new PlatformApiError(401, {
+    code: "unauthenticated",
+    message: "Invalid email or password",
+    details: {},
+    request_id: "req-1",
+  });
+  vi.mocked(platformFetch).mockRejectedValueOnce(serverRefusal);
+  const first = render(<AuthPage mode="signin" />);
+  fillSignIn();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  const refusal = await screen.findByRole("alert");
+  // The catalog key ends in a full stop; the server sentence does not, so this is exactly
+  // the translated copy rather than the API text passing through.
+  expect(refusal.textContent).toBe("Invalid email or password.");
+  first.unmount();
+
+  const validationFailure = new PlatformApiError(422, {
+    code: "validation_error",
+    message: "Check the address you entered.",
+    details: {},
+    request_id: "req-2",
+  });
+  vi.mocked(platformFetch).mockRejectedValueOnce(validationFailure);
+  render(<AuthPage mode="signin" />);
+  fillSignIn();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  const failure = await screen.findByRole("alert");
+  // Unknown codes keep the server message, not the sign-in sentence.
+  expect(failure.textContent).toBe("Check the address you entered.");
+});
+
 it("shows the verification gate message for an unverified account", async () => {
   vi.mocked(platformFetch).mockRejectedValueOnce(apiError(403, "email_not_verified"));
   render(<AuthPage mode="signin" />);
