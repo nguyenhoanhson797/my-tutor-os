@@ -6,6 +6,8 @@ import { BrandLogo, Heading } from "@/shared/ui";
 
 import { LegalFooter } from "./LegalPage";
 
+const SOURCE_OFFER_URL = "https://github.com/nguyenhoanhson797/my-tutor-os";
+
 /**
  * Licence notices for the software this deployment runs. This is the page the
  * footer's "Open-source notices" link opens.
@@ -15,13 +17,17 @@ import { LegalFooter } from "./LegalPage";
  * monolith/application/THIRD_PARTY_NOTICES.md. Keep the two in step. Counsel
  * still checks it against a release before launch; the owner removed the draft
  * banner on 2026-12-19, which is not a legal review.
+ *
+ * The owner decided on 2026-12-19 that the public repository at
+ * SOURCE_OFFER_URL (public since 2026-12-09) is the source offer; the page
+ * links it in the application row and in the "Corresponding source" section.
  */
 const COMPONENTS = [
   {
     name: "MyTutorOS application",
     licence: "Apache-2.0",
     note: "This product. The licence text is in monolith/application/LICENSE; notices are in THIRD_PARTY_NOTICES.md.",
-    href: null,
+    href: SOURCE_OFFER_URL,
   },
   {
     name: "HKUDS/DeepTutor",
@@ -196,23 +202,38 @@ export function LicensesPage() {
                 </th>
                 <td className="py-3 pr-4 text-muted-foreground">{component.licence}</td>
                 <td className="py-3">
-                  {component.href ? (
-                    <a
-                      href={component.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="break-words text-xs text-brand-text underline underline-offset-2"
-                    >
-                      {component.href.replace(/^https:\/\//, "")}
-                    </a>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">This repository</span>
-                  )}
+                  <a
+                    href={component.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-words text-xs text-brand-text underline underline-offset-2"
+                  >
+                    {component.href.replace(/^https:\/\//, "")}
+                  </a>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+
+        <section className="flex flex-col gap-2">
+          <Heading level={2} size="base">
+            Corresponding source
+          </Heading>
+          <p className="text-base leading-relaxed text-foreground">
+            The Corresponding Source for the deployed build is available at{" "}
+            <a
+              href={SOURCE_OFFER_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-words text-brand-text underline underline-offset-2"
+            >
+              github.com/nguyenhoanhson797/my-tutor-os
+            </a>{" "}
+            at no charge, under the components&apos; own licences. The public repository is the
+            source offer.
+          </p>
+        </section>
 
         <p className="text-base leading-relaxed text-foreground">
           Every other dependency is permissive (MIT, BSD, ISC, Apache-2.0 or PSF) and keeps its own

@@ -52,4 +52,32 @@ describe("open-source notices", () => {
     // and must not be replaced by a claim that the copy was reviewed.
     expect(read(PAGE)).not.toMatch(/Draft - pending legal review/);
   });
+
+  it("shows the public repository as the Corresponding source on the notices page", () => {
+    // The owner decided on 2026-12-19 that the public repository is the source
+    // offer. The notices page has to show it to users, not only the legal doc:
+    // the application row links the repository and a "Corresponding source"
+    // section states the offer in the owner-approved wording.
+    const page = read(PAGE);
+    expect(page).toContain('"https://github.com/nguyenhoanhson797/my-tutor-os"');
+    expect(page).toMatch(/name: "MyTutorOS application"[\s\S]{0,400}href: SOURCE_OFFER_URL/);
+    expect(page).toMatch(/Corresponding source/);
+    expect(page).toMatch(/The Corresponding Source for the deployed build is available at/);
+    expect(page).toMatch(/at no charge, under the components&apos; own licences/);
+    expect(page).not.toMatch(/This repository/);
+    expect(page).not.toMatch(/\[PLACEHOLDER:/);
+    expect(page).not.toMatch(/repository is private|private repository/i);
+    expect(page).not.toMatch(/reviewed by counsel/i);
+  });
+
+  it("keeps the legal-content source-offer note in step with the owner decision", () => {
+    // legal-content.ts used to say counsel still signs off on whether a
+    // further source offer is needed. The owner has decided; the note must
+    // record that and must not bring back the stale sentence.
+    const terms = read(TERMS);
+    expect(terms).toContain("https://github.com/nguyenhoanhson797/my-tutor-os");
+    expect(terms).toMatch(/is the source offer/);
+    expect(terms).not.toMatch(/still signs off on\s*\n?\s*\*?\s*whether a further source offer is needed/);
+    expect(terms).not.toMatch(/\[PLACEHOLDER:/);
+  });
 });

@@ -47,9 +47,11 @@ export const LEGAL_EFFECTIVE_DATE_CONFIRMED = false;
  * The application is Apache-2.0. Two components are AGPL-3.0: PyMuPDF, which
  * the reading, parsing, RAG and research code imports, and MinIO, the object
  * store, built unmodified from its pinned upstream release. The notices page
- * lists both and links their upstream source. Counsel still signs off on
- * whether a further source offer is needed; the options are recorded in
- * docs/legal/source-offer-and-placeholders.md.
+ * lists both and links their upstream source. The owner decided on 2026-12-19
+ * that the public repository (https://github.com/nguyenhoanhson797/my-tutor-os,
+ * public since 2026-12-09) is the source offer; it is linked from the page as
+ * the "Corresponding source" entry. Counsel may still refine the wording; the
+ * options are recorded in docs/legal/source-offer-and-placeholders.md.
  */
 
 export const LEGAL_EFFECTIVE_DATE = "2026-11-28";
