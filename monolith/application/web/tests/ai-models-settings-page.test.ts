@@ -210,3 +210,143 @@ test("ai-models source contract: the page adds no new user-visible strings", () 
     );
   }
 });
+
+// --- Modes and sub-agents fold-in (item 78, step 2) --------------------------
+
+const modesSectionPath = path.join(
+  webRoot,
+  "features",
+  "settings",
+  "sections",
+  "agent",
+  "modes",
+  "AgentModesSection.tsx",
+);
+
+function readModesSection() {
+  return fs.readFileSync(modesSectionPath, "utf8");
+}
+
+test("ai-models source contract: the modes section renders above the provider workspace", () => {
+  const source = readPage();
+
+  assert.match(
+    source,
+    /import \{ AgentModesSection \} from "\.\/agent\/modes\/AgentModesSection"/,
+  );
+  const modesIndex = source.indexOf("<AgentModesSection");
+  const workspaceIndex = source.indexOf("<EnginesWorkspace");
+  assert.notEqual(modesIndex, -1, "the modes section should be mounted on the page");
+  assert.notEqual(workspaceIndex, -1, "EnginesWorkspace should still be mounted");
+  assert.ok(
+    modesIndex < workspaceIndex,
+    "modes and sub-agents come before the engine/provider library",
+  );
+  // Both are Essentials: outside the Advanced layer, in server order.
+  const advancedIndex = source.indexOf("<Advanced");
+  assert.ok(modesIndex < advancedIndex, "the modes section is not behind Advanced");
+});
+
+test("ai-models source contract: EnginesWorkspace and the key card are untouched", () => {
+  const source = readPage();
+  const engines = readFile(
+    "features",
+    "settings",
+    "sections",
+    "agent",
+    "EnginesWorkspace.tsx",
+  );
+
+  // The fold-in adds a section; it does not edit the workspace it renders above.
+  assert.match(source, /import EnginesWorkspace from "\.\/agent\/EnginesWorkspace"/);
+  assert.match(source, /<EnginesWorkspace/);
+  assert.match(source, /providerDetail=\{providerEditor\}/);
+  assert.match(source, /onSettingsSaved=\{applyLoadedSettings\}/);
+  assert.match(source, /<AgentKeyCard/);
+  // The workspace still owns its own list, editor and switches; no modes code
+  // was threaded into it.
+  assert.doesNotMatch(engines, /AgentModesSection/);
+  assert.doesNotMatch(engines, /agent\/modes\//);
+});
+
+test("ai-models source contract: the section draws the flag-off copy exactly once", () => {
+  const section = readModesSection();
+
+  const title = "Modes and sub-agents are not available on this deployment yet.";
+  const body =
+    "An administrator has not turned them on. Your provider, model and key below keep working exactly as they do today.";
+  assert.equal(section.split(title).length - 1, 1, "flag-off title appears once");
+  assert.equal(section.split(body).length - 1, 1, "flag-off body appears once");
+  // It is one Callout with one retry, and it is not a fake control surface.
+  assert.match(section, /data-testid="agent-modes-flag-off"/);
+  assert.match(section, /<Callout/);
+  assert.match(section, /t\("Check again"\)/);
+});
+
+test("ai-models source contract: no bindings editor and none of the cut agent controls", () => {
+  const page = readPage();
+  const section = readModesSection();
+  const agents = readFile(
+    "features",
+    "settings",
+    "sections",
+    "agent",
+    "agents",
+    "AgentsList.tsx",
+  );
+  const cards = readFile(
+    "features",
+    "settings",
+    "sections",
+    "agent",
+    "modes",
+    "ModeCards.tsx",
+  );
+  const surface = [page, section, agents, cards].join("\n");
+  const client = readFile("lib", "agent-modes.ts");
+
+  // OUT OF SCOPE this PR: no /agent/bindings editor, no create/edit/delete of
+  // an agent, no export control, no live "test model" button.
+  assert.doesNotMatch(surface, /\/agent\/bindings/);
+  assert.doesNotMatch(surface, /\.createAgent\(|\.deleteAgent\(|delete_agent|create_agent/);
+  assert.doesNotMatch(surface, /Create agent|Delete agent|Edit agent/);
+  assert.doesNotMatch(surface, /Export agent|Download agent/);
+  assert.doesNotMatch(surface, /\/test["'`]/);
+  assert.doesNotMatch(surface, /Test model|Test connection/);
+  assert.doesNotMatch(agents, /download=/);
+  // No export route anywhere: the read-only view renders the list's own
+  // source_text, so the client carries neither the path nor a method for it.
+  assert.doesNotMatch(surface, /\/agent\/agents\/\$\{[^}]*\}\/export/);
+  assert.doesNotMatch(agents, /exportAgent/);
+  assert.doesNotMatch(client, /\/export/);
+  assert.doesNotMatch(client, /exportAgent/);
+});
+
+test("ai-models source contract: every mode string is translated in all seven locales", () => {
+  // The section's copy is the page's copy: the used-key audit would catch a
+  // missing key, this pins the section itself so a new literal cannot slip in
+  // untranslated while the audit's floor still passes.
+  const locales = ["de", "en", "fr", "pl", "uk", "vi", "zh"];
+  const sources = [
+    readModesSection(),
+    readFile("features", "settings", "sections", "agent", "modes", "ModeCards.tsx"),
+    readFile("features", "settings", "sections", "agent", "modes", "DefaultBindingCard.tsx"),
+    readFile("features", "settings", "sections", "agent", "modes", "ModeModelPicker.tsx"),
+    readFile("features", "settings", "sections", "agent", "modes", "reasons.ts"),
+    readFile("features", "settings", "sections", "agent", "agents", "AgentsList.tsx"),
+  ].join("\n");
+  const keys = new Set<string>();
+  for (const match of sources.matchAll(/\bt\(\s*"([^"]+)"/g)) keys.add(match[1]);
+  // The mode headings are keys too: the card translates the server's label.
+  assert.match(sources, /t\(card\.label, \{ defaultValue: card\.label \}\)/);
+  for (const heading of ["Chat", "Build", "Teach"]) keys.add(heading);
+  assert.ok(keys.size > 0);
+
+  for (const locale of locales) {
+    const catalog = JSON.parse(
+      readFile("locales", locale, "settings.json"),
+    ) as Record<string, string>;
+    const missing = [...keys].filter((key) => !(key in catalog));
+    assert.deepEqual(missing, [], `${locale} is missing: ${missing.join(", ")}`);
+  }
+});
