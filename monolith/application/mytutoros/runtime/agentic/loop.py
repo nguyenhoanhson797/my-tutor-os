@@ -40,6 +40,12 @@ from mytutoros.runtime.agentic.tool_dispatch import DispatchOutcome
 from mytutoros.runtime.agentic.usage import UsageTracker
 from mytutoros.runtime.stream_bus import StreamBus
 
+#: How many protocol-repair rounds one loop may spend before it stops correcting and finalizes.
+#: Each round re-sends the whole history, so an unbounded repair path paid for the same correction
+#: until the iteration budget ran out. Two is enough to correct a slip, and the host's own finish
+#: path (``force_finalize``) decides what the run says from there.
+MAX_PROTOCOL_REPAIRS = 2
+
 
 @dataclass(frozen=True)
 class LabelProtocol:
@@ -224,6 +230,11 @@ async def run_agentic_loop(
     completed = False
     iterations_run = 0
     max_iter = max(1, max_iterations)
+    # A repair round re-sends the whole history, and a model that keeps breaking the protocol
+    # would pay for that until the iteration budget ran out. Two rounds are enough to correct a
+    # slip; after that the capability's own finish path runs instead.
+    repairs_used = 0
+    finalize_after_loop = False
 
     for iteration in range(max_iter):
         await host.guard_context_window(
@@ -262,6 +273,19 @@ async def run_agentic_loop(
 
         violation = _protocol_violation(step, protocol)
         if violation:
+            if repairs_used >= MAX_PROTOCOL_REPAIRS:
+                # The repair budget is spent: finalize rather than send the same correction
+                # again. The capability decides what "finished" looks like from here.
+                await _emit_retry_notice(
+                    stream=stream,
+                    source=source,
+                    stage=stage,
+                    host=host,
+                    violation=violation,
+                )
+                finalize_after_loop = True
+                break
+            repairs_used += 1
             await _emit_retry_notice(
                 stream=stream,
                 source=source,
@@ -282,6 +306,17 @@ async def run_agentic_loop(
             if validate_terminal is not None:
                 violation = await validate_terminal(step.label, step.text)
                 if violation:
+                    if repairs_used >= MAX_PROTOCOL_REPAIRS:
+                        await _emit_retry_notice(
+                            stream=stream,
+                            source=source,
+                            stage=stage,
+                            host=host,
+                            violation=violation,
+                        )
+                        finalize_after_loop = True
+                        break
+                    repairs_used += 1
                     await _emit_retry_notice(
                         stream=stream,
                         source=source,
@@ -368,7 +403,7 @@ async def run_agentic_loop(
             continue
 
         # Defensive fallback for any future label value not covered above.
-        # Do not terminate; repair and retry.
+        # Do not terminate; repair and retry, until the repair budget is spent.
         await _emit_retry_notice(
             stream=stream,
             source=source,
@@ -376,6 +411,10 @@ async def run_agentic_loop(
             host=host,
             violation="unknown_action",
         )
+        if repairs_used >= MAX_PROTOCOL_REPAIRS:
+            finalize_after_loop = True
+            break
+        repairs_used += 1
         _append_repair_messages(
             messages=messages,
             step=step,
@@ -384,9 +423,15 @@ async def run_agentic_loop(
         )
         continue
     else:
+        finalize_after_loop = True
+
+    if finalize_after_loop:
+        # Either the iteration budget or the repair budget ran out. Both end the same way: the
+        # capability's own finish path asks once more (for report and quiz loops that is a
+        # separate, strict call), and nothing loops on the same correction.
         finish_text, did_finish, extra_calls = await host.force_finalize(
             messages=messages,
-            start_iteration=max_iter,
+            start_iteration=iterations_run,
         )
         iterations_run += extra_calls
         final_text = finish_text
@@ -445,6 +490,22 @@ async def _emit_retry_notice(
 
 _REPAIR_PREVIEW_CHARS = 500
 
+#: Hard ceiling on one repair message, whatever a host's copy grows to. The correction is one
+#: instruction to the model, and a long one costs every following call and teaches nothing more.
+REPAIR_MESSAGE_MAX_CHARS = 300
+
+
+def _bounded_repair_message(text: str) -> str:
+    """``text`` clipped to :data:`REPAIR_MESSAGE_MAX_CHARS` on a word boundary when possible."""
+    value = str(text or "").strip()
+    if len(value) <= REPAIR_MESSAGE_MAX_CHARS:
+        return value
+    clipped = value[:REPAIR_MESSAGE_MAX_CHARS]
+    cut = clipped.rfind(" ")
+    if cut > REPAIR_MESSAGE_MAX_CHARS // 2:
+        clipped = clipped[:cut]
+    return clipped.rstrip() + " ..."
+
 
 def _append_repair_messages(
     *,
@@ -459,6 +520,10 @@ def _append_repair_messages(
     Takes the whole step rather than its text so the round's reasoning travels
     with the draft: a repair round is still a round, and a thinking model's
     provider rejects a history that lost it.
+
+    The correction is capped: one short instruction, never a restatement of the
+    protocol. The number of repair rounds is capped too, by
+    :data:`MAX_PROTOCOL_REPAIRS` in ``run_agentic_loop``.
     """
     clipped = str(step.text or "").strip()
     if clipped or step.reasoning_content or step.thinking_blocks:
@@ -473,7 +538,12 @@ def _append_repair_messages(
                 thinking_blocks=list(step.thinking_blocks) or None,
             )
         )
-    messages.append({"role": "user", "content": host.protocol_repair_message(violation)})
+    messages.append(
+        {
+            "role": "user",
+            "content": _bounded_repair_message(host.protocol_repair_message(violation)),
+        }
+    )
 
 
 # Re-export ``Awaitable`` here so consumers needn't import it just to type
