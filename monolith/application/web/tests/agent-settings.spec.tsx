@@ -246,6 +246,29 @@ describe("agent settings page", () => {
     expect(screen.getByText("Paid by your key")).toBeInTheDocument();
   });
 
+  it("names the API provider on the tutor strip the same way as the Provider select", async () => {
+    const { api } = fakeApi({
+      load: vi.fn(async () =>
+        settings({
+          provider: "openai",
+          model: "gpt-4.1-mini",
+          providers: [{ id: "openai", label: "OpenAI", models: ["gpt-4.1-mini"] }],
+        }),
+      ),
+    });
+    renderPage(api);
+
+    const select = (await screen.findByLabelText("Provider")) as HTMLSelectElement;
+    const selected = [...select.options].find((option) => option.value === "openai");
+    expect(selected?.textContent).toBe("OpenAI");
+    await screen.findByText("Tutor uses");
+
+    const strip = document.querySelector('[data-tutor-strip="true"]') as HTMLElement;
+    expect(strip.textContent).toContain("OpenAI");
+    expect(strip.textContent).not.toContain("openai");
+    expect(strip.querySelector(".font-strong")?.textContent).toBe(selected?.textContent);
+  });
+
   it("keeps the key card and endpoint neutral before a provider is chosen", async () => {
     const { api } = fakeApi({
       load: vi.fn(async () =>
