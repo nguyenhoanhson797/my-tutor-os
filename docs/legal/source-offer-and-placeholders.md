@@ -26,19 +26,28 @@ ClamAV. MinIO is part of the desktop app's own local runtime, not the cloud host
 
 The footer used to link to this repository with the label "Source code
 (AGPL-3.0)". It now opens `/licenses` ("Open-source notices"), a neutral page
-that lists the components and their licences with a draft banner. Two problems
-with the old link, kept here because the choice still belongs to counsel:
+that lists the components and their licences. Two problems with the old link,
+kept here because the choice still belongs to counsel:
 
-1. The repository is **private**, so the link was a dead end for every user who
-   is not the owner. A source offer that only the owner can open satisfies
-   nobody, and it is the same class of defect as the 404 links this launch is
-   fixing.
+1. The repository was **private** at the time, so the link was a dead end for
+   every user who was not the owner. A source offer that only the owner can
+   open satisfies nobody, and it is the same class of defect as the 404 links
+   this launch is fixing.
+
+   **Resolution, 2026-12-19:** the repository has been **public** since
+   2026-12-09 (`nguyenhoanhson797/my-tutor-os`, visibility PUBLIC). The owner
+   has decided that this public repository **is the source offer**: it carries
+   the Corresponding Source of the deployed build under the components' own
+   licences, at no charge. The `/licenses` page and the footer keep the neutral
+   "Open-source notices" label and link the upstream source of each component;
+   the repository itself is the offer, so the old dead-end problem is gone.
 2. The label may be inaccurate. AGPL-3.0 §13 applies to a **modified** AGPL
    program that users interact with over a network. MinIO runs unmodified, and
    the application's own licence is Apache-2.0. If counsel agrees that no
    modified AGPL component is served, there is no §13 duty to offer *our*
    source; the duty is to make MinIO's source available, and it already is at
-   its upstream project.
+   its upstream project. The repository being public settles the offer in
+   practice whatever counsel concludes here.
 
    **Supplement, 2026-11-30:** PyMuPDF 2.1 is imported by the service (table
    above). It is a library in the same process as our code, not a separate
@@ -47,15 +56,27 @@ with the old link, kept here because the choice still belongs to counsel:
    what the source offer should then be, is counsel's call. The notices page
    and `THIRD_PARTY_NOTICES.md` now state the fact; they do not decide it.
 
-Do not take this note as legal advice: it is the evidence counsel needs to
-decide which of the two options below applies.
+Do not take this note as legal advice: it is the evidence counsel needs. The
+owner has already decided the practical question (2026-12-19): the **public
+repository is the source offer**. The two wording options below remain for
+counsel to confirm or refine; they no longer depend on a private URL.
 
 ## 2. Wording options
 
-### Option A - an AGPL component is modified, or counsel wants a source offer anyway
+**Owner decision, 2026-12-19: the public repository is the source offer.**
+`nguyenhoanhson797/my-tutor-os` has been public since 2026-12-09, so the
+Corresponding Source of every deployed build is reachable by anyone at no
+charge. The short paragraph in Option A can be used as its explicit wording; the
+`/licenses` page already lists each component and links its upstream project.
+Option B stays available only if counsel concludes that linking PyMuPDF does not
+make the served program "modified" under §13 - and even then the public
+repository stays open.
 
-Publish the Corresponding Source of the deployed build (for example a public
-mirror of this repository or a release archive) and use:
+### Option A - a source offer is required, and the owner has made it
+
+The offer already exists: `https://github.com/nguyenhoanhson797/my-tutor-os`
+carries the Corresponding Source of the deployed build, at no charge, under the
+components' own licences. To make it explicit on the surfaces:
 
 - `/licenses` page: add a "Corresponding source" entry with the **public source
   URL**, and keep the neutral footer label **"Open-source notices"**.
@@ -64,13 +85,14 @@ mirror of this repository or a release archive) and use:
 > MyTutorOS is built on open-source software and runs an AGPL-3.0 component
 > (MinIO). If you interact with this service over a network, you may obtain the
 > Corresponding Source for the version we deploy, at no charge, from
-> **[PUBLIC SOURCE URL]** or by writing to **[PLACEHOLDER: legal contact]**.
+> **https://github.com/nguyenhoanhson797/my-tutor-os** or by writing to
+> **[PLACEHOLDER: legal contact]**.
 > The source is offered under the licences of its components; nothing in these
 > terms restricts rights you have under those licences.
 
 - Privacy policy: no source clause needed; it is not personal-data processing.
 
-### Option B - no source offer, with every component disclosed
+### Option B - no separate source offer, with every component disclosed
 
 Keep the licence facts visible without claiming a duty that does not exist. As
 of 2026-11-30 this option holds only if counsel concludes that linking PyMuPDF
@@ -84,12 +106,16 @@ does not make the served program "modified" under AGPL-3.0 §13.
 - Terms section "Open-source notices" (shipped, placeholder marked).
 
 The page must stay in step with the deployed images. If counsel wants the
-application's own source offered, add it to the page; do not link the private
-repository from the public UI.
+application's own source offered explicitly, add the public repository
+(`https://github.com/nguyenhoanhson797/my-tutor-os`) to the page as the
+"Corresponding source" entry; the repository is public, so linking it from the
+public UI is now correct.
 
-**Recommendation:** Option B only if counsel confirms that linking PyMuPDF does
-not make the served program modified under §13; otherwise Option A with a public
-mirror. Either way, the public UI must not rely on a private URL.
+**Recommendation (updated 2026-12-19):** the repository is public and is the
+source offer, so either option is satisfied in practice. Option B remains the
+lighter wording if counsel confirms that linking PyMuPDF does not make the
+served program modified under §13; otherwise use Option A's paragraph with the
+public URL. No private URL is used anywhere in the public UI.
 
 ## 3. Placeholder inventory
 
@@ -208,13 +234,16 @@ Fixed on top of the PR in `review/legal-gaps`:
   claims an effective date.
 - Privacy gains a children/age section and an international-transfer
   placeholder; terms gain "Changes" and "Contact" sections.
-- The footer no longer says "Source code (AGPL-3.0)" or links the private
+- The footer no longer says "Source code (AGPL-3.0)" or links the then-private
   repository. It says "Open-source notices" and opens `/licenses`, which lists
   the application (Apache-2.0), upstream DeepTutor (Apache-2.0), PyMuPDF and
   MinIO (AGPL-3.0), the LGPL and MPL components, PostgreSQL, Redis, Caddy and
-  ClamAV, all marked as a draft pending counsel.
-- Terms gains an "Open-source notices" section that points at `/licenses` and
-  leaves any source offer to counsel.
+  ClamAV. The draft banner was removed on 2026-12-19 by owner decision, which is
+  not counsel sign-off; the component list still awaits counsel's check.
+- Terms gains an "Open-source notices" section that points at `/licenses`. The
+  owner decided on 2026-12-19 that the public repository (public since
+  2026-12-09) is the source offer; counsel may still choose the explicit
+  paragraph in section 2, Option A.
 
 Left for the owner (not changed):
 
@@ -226,5 +255,6 @@ Left for the owner (not changed):
 - **Footer reach:** the legal footer is on sign-in, sign-up, verify-email,
   invitation and legal pages, not in the signed-in shell. Consider one legal
   link in the Account menu so a signed-in user can reach the documents.
-- **Licence position:** section 1; the label is neutral now, but whether any
-  component needs a source offer is still counsel's call.
+- **Licence position:** section 1; the label is neutral, and the source offer is
+  now satisfied in practice by the public repository, with counsel's wording
+  choice still open.
