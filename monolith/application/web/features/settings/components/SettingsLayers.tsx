@@ -23,12 +23,20 @@ import { browserStorage } from "@/shared/storage";
 export function SettingsAdvanced({
   pageKey,
   summary,
+  keepMounted = false,
   children,
 }: {
   /** Distinct per page, so each page remembers its own disclosure state. */
   pageKey: string;
   /** One line saying what is behind the toggle. Plain words, no count of fields. */
   summary?: string;
+  /**
+   * Keep the children mounted while collapsed and hide them instead of
+   * unmounting. Off by default so this stays a load boundary; a page turns it
+   * on when its advanced content is data the page already loaded and must not
+   * vanish from the accessibility tree (§ AI & Models' Usage today).
+   */
+  keepMounted?: boolean;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -81,11 +89,25 @@ export function SettingsAdvanced({
           className={`shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
-      {open && (
+      {open ? (
         <div id={panelId} className="pt-2">
           {children}
         </div>
-      )}
+      ) : keepMounted ? (
+        // Collapsed: the content stays in the DOM but takes no space and is not
+        // painted or exposed to assistive technology (`visibility: hidden`), so
+        // a page whose advanced section was on screen before the kit (AI &
+        // Models' usage) still mounts it and the toggle's aria-expanded alone
+        // says whether it is open. Not the `hidden` attribute on purpose:
+        // that is display:none, which drops the subtree from role queries.
+        <div
+          id={panelId}
+          data-settings-layer-collapsed="advanced"
+          className="invisible h-0 overflow-hidden"
+        >
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }

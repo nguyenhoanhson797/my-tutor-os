@@ -6,8 +6,8 @@ import { Bot, Lock, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Callout, Field, InlineAlert, Skeleton } from "@/shared/ui";
+import { Advanced, SettingsPageShell } from "@/features/settings/components/kit";
 import {
-  SettingsPageHeader,
   SettingSection,
   inputClass,
   selectClass,
@@ -30,6 +30,7 @@ import { AgentKeyCard } from "./agent/AgentKeyCard";
 import { AgentUsageCard } from "./agent/AgentUsageCard";
 import { baseUrlMessage } from "./agent/baseUrlMessage";
 import EnginesWorkspace from "./agent/EnginesWorkspace";
+import { AgentModesSection } from "./agent/modes/AgentModesSection";
 
 interface AgentSettingsSectionProps {
   api?: AgentSettingsApi;
@@ -48,6 +49,19 @@ function baseUrlOverride(settings: AgentSettings): string {
     : (settings.base_url ?? "");
 }
 
+/**
+ * AI & Models — "which AI do I use?" — built on the shared settings kit
+ * (page shell + Advanced layer), the second page of the six-page plan.
+ *
+ * Essentials (always visible): the EnginesWorkspace block, which is the
+ * provider chooser as it was before the kit (the built-in API provider, the
+ * saved provider profiles and the detected CLI tools), with the "Provider and
+ * model" form and "Your provider key" card as its API-provider detail pane.
+ * Advanced (one click): today's usage and the spend-caps hand-off line. The
+ * provider profiles and their model lists stay in the provider rail's detail
+ * pane, exactly where they were. This page applies immediately (Save provider
+ * and model, Save key), so it shows no Changed/Reset affordance.
+ */
 export default function AgentSettingsSection({ api: injected }: AgentSettingsSectionProps) {
   const { t } = useTranslation();
   const access = useSettingsAccess();
@@ -103,6 +117,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
     return () => controller.abort();
   }, [load]);
 
+  const advancedPageKey = "ai-models";
   /**
    * Re-read the settings without the page skeleton, for use after a key delete:
    * the next layer (workspace, then platform) may already be answering.
@@ -231,21 +246,25 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
 
   if (loading) {
     return (
-      <div aria-busy="true" className="grid gap-4">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-40 w-full" />
-        <Skeleton className="h-40 w-full" />
-      </div>
+      <SettingsPageShell
+        title={t("AI & Models")}
+        icon={<Sparkles aria-hidden className="mt-1 size-6 shrink-0 text-violet" />}
+      >
+        <div aria-busy="true" className="grid gap-4">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      </SettingsPageShell>
     );
   }
 
   if (loadError || !settings) {
     return (
-      <div className="grid gap-4">
-        <SettingsPageHeader
-          title={t("AI & Models")}
-          icon={<Sparkles aria-hidden className="mt-1 size-6 shrink-0 text-violet" />}
-        />
+      <SettingsPageShell
+        title={t("AI & Models")}
+        icon={<Sparkles aria-hidden className="mt-1 size-6 shrink-0 text-violet" />}
+      >
         <InlineAlert
           tone="danger"
           title={t("Could not load the agent settings")}
@@ -257,7 +276,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
         >
           {loadError ?? t("The server returned no settings.")}
         </InlineAlert>
-      </div>
+      </SettingsPageShell>
     );
   }
 
@@ -488,15 +507,13 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   );
 
   return (
-    <div>
-      <SettingsPageHeader
-        title={t("AI & Models")}
-        icon={<Sparkles aria-hidden className="mt-1 size-6 shrink-0 text-violet" />}
-        description={t(
-          "Choose the model the tutor uses, connect your own provider key, and watch what it spends.",
-        )}
-      />
-
+    <SettingsPageShell
+      title={t("AI & Models")}
+      icon={<Sparkles aria-hidden className="mt-1 size-6 shrink-0 text-violet" />}
+      description={t(
+        "Choose the model the tutor uses, connect your own provider key, and watch what it spends.",
+      )}
+    >
       {!settings.agent_enabled ? (
         <Callout
           tone="info"
@@ -510,6 +527,14 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
         </Callout>
       ) : null}
 
+      {/* Modes and sub-agents: which model each mode runs on, the default model
+          they fall back to, and the agent list. It loads on its own, so a
+          deployment without the server flag only adds the one callout and
+          leaves the provider library below untouched. */}
+      <div className="mb-10">
+        <AgentModesSection canEdit={canEdit} />
+      </div>
+
       <div className="mb-8">
         <EnginesWorkspace
           settings={settings}
@@ -520,31 +545,43 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
         />
       </div>
 
-      <SettingSection
-        title={t("Usage today")}
-        description={t("What the tutor has spent for you since midnight, UTC.")}
+      {/* One click away: what the tutor spent today and the spend-caps
+          hand-off. The layer keeps this mounted while collapsed (zero height,
+          visibility hidden), so a unit that renders the page still reads the
+          usage exactly as before the kit; the toggle decides what is on screen.
+          The provider profile editor and its model list stay in the provider
+          rail's detail pane, where they were. */}
+      <Advanced
+        pageKey={advancedPageKey}
+        summary={t("Usage today, spend caps, provider profiles and their models")}
+        keepMounted
       >
-        <div className="py-5">
-          {usageError ? (
-            <InlineAlert tone="warning" appearance="plain">
-              {usageError}
-            </InlineAlert>
-          ) : (
-            <AgentUsageCard usage={usage} />
-          )}
-        </div>
-      </SettingSection>
-
-      {/* Spend and usage caps live on their own page, where every layer (self,
-          workspace, member) and its source is stated. One line, honest hand-off. */}
-      <p className="text-size-compact">
-        <Link
-          href="/settings/usage-limits"
-          className="underline underline-offset-4 hover:text-foreground"
+        <SettingSection
+          title={t("Usage today")}
+          description={t("What the tutor has spent for you since midnight, UTC.")}
         >
-          {t("Usage and spend caps, for you and this workspace")}
-        </Link>
-      </p>
-    </div>
+          <div className="py-5">
+            {usageError ? (
+              <InlineAlert tone="warning" appearance="plain">
+                {usageError}
+              </InlineAlert>
+            ) : (
+              <AgentUsageCard usage={usage} />
+            )}
+          </div>
+        </SettingSection>
+
+        {/* Spend and usage caps live on their own page, where every layer (self,
+            workspace, member) and its source is stated. One line, honest hand-off. */}
+        <p className="text-size-compact">
+          <Link
+            href="/settings/usage-limits"
+            className="underline underline-offset-4 hover:text-foreground"
+          >
+            {t("Usage and spend caps, for you and this workspace")}
+          </Link>
+        </p>
+      </Advanced>
+    </SettingsPageShell>
   );
 }
