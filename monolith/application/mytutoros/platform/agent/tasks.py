@@ -76,6 +76,11 @@ def _merge_usage(prior, current):
             existing = merged.get(key)
             if isinstance(existing, (int, float)) and not isinstance(existing, bool):
                 merged[key] = existing + value
+            elif key not in merged or existing is None:
+                # A counter only the earlier attempt reported (for example cache_read_tokens
+                # when the final attempt's provider sent no cache figures) is still spend and
+                # must not vanish from the merged row.
+                merged[key] = value
     return merged
 
 
