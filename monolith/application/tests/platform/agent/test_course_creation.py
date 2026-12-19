@@ -205,15 +205,18 @@ def test_chat_switches_to_build_without_a_course_creates_on_accept_and_keeps_bui
     ]
     assert [len(m["lessons"]) for m in proposal["course"]["modules"]] == [2, 2]
     assert proposal["ops"][0]["op"] == "create_course"
-    # Staging wrote no course, and the model saw only provider-safe tool names after the switch.
+    # Staging wrote no course, and the model saw only provider-safe tool names. The tool list is
+    # the union the task type may ever use, built once: the create tool is offered from the first
+    # call (this person may create and has no course yet), and the course-bound add_lesson is not
+    # in it at all (there is no course). A switch therefore does not move the list.
     assert {course.id for course in _courses(session, actor)} == existing
     offered = [
         {entry["function"]["name"] for entry in request.get("tools") or []}
         for request in client.requests
     ]
-    assert "propose_create_course" not in offered[0]
-    assert "propose_create_course" in offered[1]
-    assert "propose_add_lesson" not in offered[1]
+    assert offered[0] == offered[1]
+    assert "propose_create_course" in offered[0]
+    assert "propose_add_lesson" not in offered[0]
     assert all("." not in name for names in offered for name in names)
 
     # Accept: the course is created for the accepting person in their own tenant.
@@ -269,8 +272,11 @@ def test_chat_switches_to_build_without_a_course_creates_on_accept_and_keeps_bui
     assert staged["course_id"] == str(created)
     assert [op["op"] for op in staged["ops"]] == ["add_lesson"]
     after_switch = {entry["function"]["name"] for entry in follow.requests[1]["tools"]}
+    # The list is the run's union, unchanged by the switch; with a course bound, add_lesson is in
+    # it and the create tool is not (it only exists while there is no course).
     assert "propose_add_lesson" in after_switch and "propose_create_course" not in after_switch
-    # Once a course exists the create tool is refused, so only one proposal came out of the turn.
+    # The model still asked to create a second course; the gate refuses it, so only one proposal
+    # came out of the turn.
     assert any("not available" in text for text in _tool_texts(follow))
 
     result = accept_proposal(session, actor, UUID(second["id"]), None, 1)
