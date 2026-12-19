@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { BrandLogo, Callout, Heading } from "@/shared/ui";
+import { BrandLogo, Heading } from "@/shared/ui";
 
 import { LegalFooter } from "./LegalPage";
 
@@ -13,7 +13,8 @@ import { LegalFooter } from "./LegalPage";
  * The list is generated from the lockfiles and the deployed image pins; the
  * authoritative table, with versions and the method used to produce it, is
  * monolith/application/THIRD_PARTY_NOTICES.md. Keep the two in step. Counsel
- * still checks it against a release before launch.
+ * still checks it against a release before launch; the owner removed the draft
+ * banner on 2026-12-19, which is not a legal review.
  */
 const COMPONENTS = [
   {
@@ -165,10 +166,6 @@ export function LicensesPage() {
             The open-source software this service runs, the licence each component is published
             under, and where to find its source.
           </p>
-          <Callout tone="warning" title="Draft - pending legal review">
-            Compiled from the lockfiles and the deployed images on 2026-11-30. It is not a legal
-            notice; counsel checks it against each release before launch.
-          </Callout>
         </header>
 
         <table className="w-full text-sm">

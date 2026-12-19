@@ -44,4 +44,12 @@ describe("open-source notices", () => {
     expect(notices).toMatch(/HKUDS\/DeepTutor/);
     expect(notices).toMatch(/Data Intelligence Lab, The University of Hong Kong/);
   });
+
+  it("does not show the removed draft banner on the notices page", () => {
+    // The owner removed the "Draft - pending legal review" banner from
+    // /licenses on 2026-12-19, as was done for privacy and terms on
+    // 2026-12-04. Removing it is not a legal review, so it must not return
+    // and must not be replaced by a claim that the copy was reviewed.
+    expect(read(PAGE)).not.toMatch(/Draft - pending legal review/);
+  });
 });
