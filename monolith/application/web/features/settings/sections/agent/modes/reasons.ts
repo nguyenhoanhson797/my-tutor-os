@@ -47,7 +47,12 @@ export function agentSourceLabel(t: Translate, source: string): string {
   if (source.startsWith("main:")) {
     const mode = source.slice("main:".length);
     const label = mode.charAt(0).toUpperCase() + mode.slice(1);
-    return t("Follows the {{mode}} mode model.", { mode: label });
+    // The mode noun is the same key the card heading uses ("Chat", "Build",
+    // "Teach"): the sentence reads in the reader's language, and a locale
+    // without the key shows the server's own word rather than a raw key.
+    return t("Follows the {{mode}} mode model.", {
+      mode: t(label, { defaultValue: label }),
+    });
   }
   return t("This model is not available right now.");
 }
@@ -56,14 +61,4 @@ export function agentSourceLabel(t: Translate, source: string): string {
 export function bindingTarget(binding: AgentBinding): BindingTarget | null {
   if (!binding) return null;
   return { provider_id: binding.provider_id, model: binding.model };
-}
-
-/** True when a picker target differs from what is stored. */
-export function targetChanged(
-  stored: BindingTarget | null,
-  next: BindingTarget | null,
-): boolean {
-  if (!next) return false;
-  if (!stored) return true;
-  return stored.provider_id !== next.provider_id || stored.model !== next.model;
 }

@@ -48,14 +48,17 @@ export function ModeModelPicker({
   const profile = usable.find((item) => item.id === providerId) ?? null;
   const models = profile?.models ?? [];
   const modelKnown = models.some((item) => item.model_id === model);
-  const known = profile != null && modelKnown;
 
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <select
         aria-label={`${label} provider`}
         className={`${selectClass} min-w-0 max-w-full py-1.5 text-size-compact`}
-        value={known ? providerId : ""}
+        // A stored provider that no longer resolves stays selected: the closed
+        // control then shows the disabled option that names the reason, instead
+        // of reading as "Follow the default" and hiding a binding the server
+        // still holds. An empty provider selects the caller's leading option.
+        value={providerId}
         disabled={disabled || usable.length === 0}
         onChange={(event) => {
           const next = usable.find((item) => item.id === event.target.value);
@@ -64,7 +67,7 @@ export function ModeModelPicker({
         }}
       >
         <option value="">{leading}</option>
-        {!known && providerId ? (
+        {profile == null && providerId ? (
           <option value={providerId} disabled>
             {t("Selected provider is unavailable")} — {reasonLabel(t, reason)}
           </option>
@@ -78,7 +81,9 @@ export function ModeModelPicker({
       <select
         aria-label={`${label} model`}
         className={`${selectClass} min-w-0 max-w-full py-1.5 text-size-compact`}
-        value={known ? model : ""}
+        // Same rule as the provider control: a stored model that is no longer
+        // listed stays selected so the closed control names the reason.
+        value={profile ? model : ""}
         disabled={disabled || !profile || models.length === 0}
         onChange={(event) => {
           if (!profile) return;
