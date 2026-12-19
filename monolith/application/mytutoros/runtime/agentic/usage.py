@@ -79,6 +79,19 @@ class UsageTracker:
         self.completion_tokens += counts["completion_tokens"]
         self.total_tokens += counts["total_tokens"]
         self.calls += 1
+        # One line per model call that reported usage, so cached-token hits are visible in the
+        # run's logs. An estimated or absent frame never reaches here, so it logs nothing.
+        logger.debug(
+            "step usage: model=%s prompt_tokens=%d completion_tokens=%d cached_read_tokens=%d "
+            "cache_creation_tokens=%d call_total_tokens=%d run_total_tokens=%d",
+            model or self.model,
+            counts["prompt_tokens"],
+            counts["completion_tokens"],
+            counts.get("cache_read_input_tokens", 0),
+            counts.get("cache_creation_input_tokens", 0),
+            counts["total_tokens"],
+            self.total_tokens,
+        )
         self._record_agent(
             agent_key,
             model,

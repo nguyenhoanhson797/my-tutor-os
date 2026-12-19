@@ -29,6 +29,7 @@ from mytutoros.runtime.registry.scoped_registry import ScopedToolRegistry
 from . import modes, run_limits, workspace_skills
 from .agent_params import validate_sampling
 from .creation import NOT_A_CREATOR, can_create_course
+from .history import clip_old_tool_results
 from .narration import NarratingBus, Narrator
 from .network_guard import require_safe_endpoint
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
@@ -126,6 +127,26 @@ def reachable_tools(task_type: str) -> frozenset[str]:
     """Every tool a task type could ever use: its base set plus what build mode adds."""
     return PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset()) | BUILD_TOOLS_BY_TASK_TYPE.get(
         task_type, frozenset()
+    )
+
+
+def reachable_in_any_mode(
+    task_type: str, tool_name: str, *, has_course: bool = True, can_create: bool = True
+) -> bool:
+    """Whether *any* mode of this task type may call ``tool_name`` in this run.
+
+    One ``mode.switch`` may run mid-turn, so this is the set the tool-schema list is built from
+    once: the list then never changes, which is what keeps the prompt-cache prefix byte-identical
+    across a switch. ``authorize_tool_call(mode=...)`` still decides each call at dispatch.
+
+    ``has_course`` and ``can_create`` are fixed for the whole run (the task row decides both), so
+    they narrow the list without making it move mid-run; an actor who may never create a course
+    is never shown the create tool, exactly as before.
+    """
+    return any(
+        authorize_tool_call(task_type, tool_name, mode, has_course=has_course)
+        and (can_create or tool_name not in modes.CREATE_TOOL_NAMES)
+        for mode in modes.MODES
     )
 
 
@@ -533,6 +554,10 @@ class _PlatformHost:
         # transaction while the model is running.
         if self._pulse is not None:
             self._pulse()
+        # Older tool results are clipped before the request is built, so the prompt stays
+        # bounded; the newest results, the system message and the first user message are never
+        # touched (see ``history``).
+        clip_old_tool_results(messages)
         # Strictly over the cap: landing exactly on it still leaves the loop free
         # to finish, and ``settle`` then sees no exhaustion flag.
         if self._usage.total_tokens > self._budget.tokens:
@@ -910,13 +935,16 @@ def apply_mode_switch(
     task_type: str,
     inputs: dict[str, Any],
     narrator: Narrator,
-    on_switch: Any,
+    on_switch: Any = None,
 ) -> ToolResult:
     """One ``mode.switch`` request: validate it against this run, then move the run.
 
     Shared by every engine. ``on_switch(target)`` runs after ``run_mode`` has changed and before
-    the status event, so the caller can rebuild whatever depends on the mode (the system prompt
-    and the tool list the next model call sees).
+    the status event, for the caller's own bookkeeping (the flag-on engine records the modes it
+    entered). It is never the place to rebuild a request prefix: the tool loop keeps one system
+    message and one tool-schema list for the whole run, and the gate at dispatch follows
+    ``run_mode``, so a switch costs the prompt cache nothing. The new mode's own rule reaches the
+    model in this tool's result, because the cached system prompt cannot carry it.
     """
     current = run_mode["current"]
     if target not in modes.MODES:
@@ -946,7 +974,8 @@ def apply_mode_switch(
             success=False,
         )
     run_mode["current"] = target
-    on_switch(target)
+    if on_switch is not None:
+        on_switch(target)
     narrator.status(
         "mode_changed",
         f"Switched to {target} mode",
@@ -954,7 +983,8 @@ def apply_mode_switch(
     )
     return ToolResult(
         content=f"Switched to {target} mode for the rest of this turn. "
-        "The available tools have changed."
+        f"{modes.job_line(target)} The gate now accepts {target} mode's tools and refuses the "
+        "rest of the ones offered."
     )
 
 
@@ -1075,15 +1105,6 @@ async def run_platform_agent(
     narrator = Narrator(emit, context=context)
     run_mode = {"current": modes.mode_for_task_type(task_type)}
     base_prompt = _SYSTEM_PROMPTS.get(task_type, _SYSTEM_PROMPT)
-    initial_messages: list[dict[str, Any]] = [
-        {
-            "role": "system",
-            "content": modes.prompt_for(run_mode["current"], base_prompt, extra=workspace_cards),
-        },
-        {"role": "user", "content": _user_message(task_type, inputs, context, limits)},
-    ]
-    tool_schemas: list[dict[str, Any]] = []
-    names = ToolNames(tool.name for tool in tools)
 
     # Whether the run may edit a course. A write task always has one; a chat has one only when the
     # server bound the conversation's own course to it (``build_course_id`` on the task row, never
@@ -1093,23 +1114,6 @@ async def run_platform_agent(
         if task_type in WRITE_TASK_TYPES
         else course_id is not None and str(course_id) == str(task.get("build_course_id"))
     )
-
-    def schemas_for(mode: str) -> list[dict[str, Any]]:
-        return _ordered_schemas(
-            [
-                names.schema(tool.get_definition().to_openai_schema())
-                for tool in tools
-                if authorize_tool_call(task_type, tool.name, mode, has_course=has_course)
-            ]
-        )
-
-    def on_switch(target: str) -> None:
-        initial_messages[0]["content"] = modes.prompt_for(
-            target, base_prompt, extra=workspace_cards
-        )
-        # The loop holds this list by reference; rewriting it in place is what changes the tool
-        # list the next model call sees.
-        tool_schemas[:] = schemas_for(target)
 
     def switch_mode(target: str, reason: str) -> ToolResult:
         return apply_mode_switch(
@@ -1121,7 +1125,6 @@ async def run_platform_agent(
             task_type=task_type,
             inputs=inputs,
             narrator=narrator,
-            on_switch=on_switch,
         )
 
     # Imported here, not at module scope: the tools package imports this module's allowlist.
@@ -1132,20 +1135,35 @@ async def run_platform_agent(
         ReadSkillTool(lambda: run_mode["current"], extra=workspace_cards),
         SwitchModeTool(switch_mode),
     ]
-    allowed = [
-        tool
-        for tool in tools
-        if authorize_tool_call(task_type, tool.name, run_mode["current"], has_course=has_course)
-    ]
     # Provider-legal function names for this run, built after the mode tools join the list so
     # skill.read and mode.switch are mapped too. The loop's own names keep their dots; the model
     # sees lesson_read and never the dotted form, which some endpoints reject with a 400.
     names = ToolNames(tool.name for tool in tools)
-    tool_schemas.extend(
-        _ordered_schemas(
-            [names.schema(tool.get_definition().to_openai_schema()) for tool in allowed]
-        )
+
+    # The system message and the tool list are built ONCE, from everything any mode of this task
+    # type may reach, and never rewritten: a mode.switch only moves the gate that decides each
+    # call, so the prefix the provider cached survives the switch. The new mode's own rule rides
+    # in the switch tool's result, which is the one thing the model must be told fresh.
+    initial_messages: list[dict[str, Any]] = [
+        {
+            "role": "system",
+            "content": modes.prompt_for(run_mode["current"], base_prompt, extra=workspace_cards),
+        },
+        {"role": "user", "content": _user_message(task_type, inputs, context, limits)},
+    ]
+    tool_schemas: list[dict[str, Any]] = _ordered_schemas(
+        [
+            names.schema(tool.get_definition().to_openai_schema())
+            for tool in tools
+            if reachable_in_any_mode(
+                task_type,
+                tool.name,
+                has_course=has_course,
+                can_create=can_create_course(actor),
+            )
+        ]
     )
+
     usage = usage or UsageTracker()
 
     def usage_summary():

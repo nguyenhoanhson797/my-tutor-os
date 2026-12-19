@@ -331,6 +331,20 @@ _TEACH = AgentMode(
 
 MODE_SPECS = {mode.name: mode for mode in (_CHAT, _BUILD, _TEACH)}
 
+#: One short line per mode for a mode.switch tool result. The tool loop keeps one system message
+#: for the whole run (so the cached prefix never changes), which means the guidance for the mode
+#: the run just entered has to arrive in the switch's own result instead.
+JOB_LINES = {
+    CHAT: "Answer from what the person can read; you cannot change a course here.",
+    BUILD: "Stage every change as a proposal; the person accepts it, not you.",
+    TEACH: "Tutor one learner inside one lesson; never state or guess a quiz answer.",
+}
+
+
+def job_line(mode: str) -> str:
+    """The one-line job of ``mode``, for a switch's tool result."""
+    return JOB_LINES.get(mode, JOB_LINES[DEFAULT_MODE])
+
 
 def mode_for_task_type(task_type: str) -> str:
     return MODE_BY_TASK_TYPE.get(task_type, DEFAULT_MODE)

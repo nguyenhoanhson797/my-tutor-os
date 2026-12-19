@@ -233,7 +233,7 @@ def test_a_builder_run_starts_with_build_tools_and_guidance(monkeypatch):
     assert "quiz-quality" in _system_prompt(client)
 
 
-def test_a_switch_changes_the_next_request_and_emits_one_event(monkeypatch):
+def test_a_switch_keeps_the_request_prefix_byte_identical_and_emits_one_event(monkeypatch):
     _stub(monkeypatch)
     tools = [RecordingTool("outline.read"), RecordingTool("propose.add_block")]
     events = []
@@ -241,16 +241,50 @@ def test_a_switch_changes_the_next_request_and_emits_one_event(monkeypatch):
 
     _run(BUILDER_TASK, tools, client, emit=lambda kind, payload: events.append((kind, payload)))
 
-    first, second = _offered(client, 0), _offered(client, 1)
-    assert "propose.add_block" in first
-    assert "propose.add_block" not in second
-    assert {"outline.read", "skill.read", "mode.switch"} <= second
-    assert "chat mode" in _system_prompt(client, 1)
+    # The schema list and the system message are the cacheable prefix: a switch must not move
+    # either, or every following call re-bills the whole prompt.
+    first, second = client.requests[0], client.requests[1]
+    assert first["tools"] == second["tools"]
+    assert first["messages"][0] == second["messages"][0]
+    assert "build mode" in _system_prompt(client, 1), "the start mode's prompt is the one kept"
+    # The union list the run may ever use is offered once: the write tool stays listed after the
+    # switch to chat, and the gate refuses it at dispatch instead.
+    offered = _offered(client, 1)
+    assert {"outline.read", "propose.add_block", "skill.read", "mode.switch"} <= offered
+    # What the model learns from the switch is the new mode's job, in the tool result itself.
+    tool_text = [
+        str(message.get("content", ""))
+        for message in client.messages[1]
+        if message.get("role") == "tool"
+    ]
+    assert any(
+        "Switched to chat mode" in text and "cannot change a course" in text for text in tool_text
+    )
     changes = [payload for kind, payload in events if kind == "status"]
     assert [payload["code"] for payload in changes] == ["mode_changed"]
     changed = changes[0]
     assert changed["from"] == modes.BUILD and changed["to"] == modes.CHAT
     assert changed["text"] == "Switched to chat mode"
+
+
+def test_a_write_tool_is_refused_after_a_switch_out_of_build(monkeypatch):
+    _stub(monkeypatch)
+    propose = RecordingTool("propose.add_block")
+    client = ScriptedClient(
+        [
+            tool_turn("mode.switch", {"mode": "chat"}, "c1"),
+            tool_turn("propose.add_block", {"lesson_id": "l1"}, "c2"),
+            FINAL_TURN,
+        ]
+    )
+
+    _run(BUILDER_TASK, [RecordingTool("outline.read"), propose], client)
+
+    # Still offered, because the schema list never changes; never run, because the gate reads
+    # the live mode on every call.
+    assert "propose_add_block" in {s["function"]["name"] for s in client.requests[1]["tools"]}
+    assert propose.calls == []
+    assert REFUSAL in _tool_text(client)
 
 
 def test_a_switch_outside_the_targets_is_refused_and_changes_nothing(monkeypatch):
@@ -277,7 +311,7 @@ def _as(monkeypatch, *roles):
     monkeypatch.setattr("mytutoros.platform.identity.service.actor_for_user", lambda *args: actor)
 
 
-def test_a_chat_without_a_course_can_switch_to_build_and_is_offered_only_the_create_tool(
+def test_a_chat_without_a_course_can_switch_to_build_and_the_gate_offers_the_create_tool(
     monkeypatch,
 ):
     _stub(monkeypatch)
@@ -292,13 +326,24 @@ def test_a_chat_without_a_course_can_switch_to_build_and_is_offered_only_the_cre
     _run(HOME_TASK, tools, client)
 
     assert "You are in chat mode" in _system_prompt(client, 0)
-    assert "You are in build mode" in _system_prompt(client, 1)
-    # Chat mode offers no build tool; with no course yet, build mode offers only the one that
-    # starts a course.
-    assert {name for name in _offered(client, 0) if name.startswith("propose.")} == set()
-    assert {name for name in _offered(client, 1) if name.startswith("propose.")} == {
+    # The system message is not rewritten, so it still carries the start mode; the switch result
+    # is what tells the model it now builds, and which of the offered tools the gate will accept.
+    assert _system_prompt(client, 0) == _system_prompt(client, 1)
+    tool_text = [
+        str(message.get("content", ""))
+        for message in client.messages[1]
+        if message.get("role") == "tool"
+    ]
+    assert any(
+        "Switched to build mode" in text and "Stage every change as a proposal" in text
+        for text in tool_text
+    )
+    # The union of what the task type may reach is offered from the first call on: the create
+    # tool, never the course-bound one this run has no course for.
+    assert {name for name in _offered(client, 0) if name.startswith("propose.")} == {
         "propose.create_course"
     }
+    assert _offered(client, 0) == _offered(client, 1)
     assert not any("needs a course" in str(m.get("content", "")) for m in client.messages[1])
 
 
