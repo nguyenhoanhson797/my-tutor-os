@@ -30,6 +30,7 @@ import { AgentKeyCard } from "./agent/AgentKeyCard";
 import { AgentUsageCard } from "./agent/AgentUsageCard";
 import { baseUrlMessage } from "./agent/baseUrlMessage";
 import EnginesWorkspace from "./agent/EnginesWorkspace";
+import { AgentModesSection } from "./agent/modes/AgentModesSection";
 
 interface AgentSettingsSectionProps {
   api?: AgentSettingsApi;
@@ -525,6 +526,14 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
           )}
         </Callout>
       ) : null}
+
+      {/* Modes and sub-agents: which model each mode runs on, the default model
+          they fall back to, and the agent list. It loads on its own, so a
+          deployment without the server flag only adds the one callout and
+          leaves the provider library below untouched. */}
+      <div className="mb-10">
+        <AgentModesSection canEdit={canEdit} />
+      </div>
 
       <div className="mb-8">
         <EnginesWorkspace
