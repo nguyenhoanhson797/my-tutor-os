@@ -775,6 +775,9 @@ def _production_llm(
     ``params`` are the agent's validated sampling parameters (``agent_params.validate_sampling``):
     ``temperature`` replaces the platform default and, on a BYOK run, is kept only when the user
     set it explicitly; ``max_output_tokens`` may only lower the run's cap.
+    Profile/BYOK runs have no ``api_version`` or ``extra_headers``: profile rows and the provider
+    catalog carry neither, so an Azure-style endpoint needs a future profile column/kind, not a
+    code change here.
     """
     sampling = validate_sampling(params)
     effective_reasoning = sampling.get("reasoning_effort") or resolved.reasoning_effort
@@ -792,6 +795,12 @@ def _production_llm(
     model = resolved.model
     api_key = resolved.api_key
     base_url = resolved.base_url
+    # A resolved run has no api_version or extra_headers source: profile rows store only
+    # provider/model/base_url/key, and the provider catalog holds default base URLs only, so
+    # neither an Azure-style API version nor a custom header map is stored or catalogued today.
+    # LLMClientConfig supports both, so wiring them later is a data change (a profile column or
+    # provider kind), not a code change here. reasoning_effort IS carried from the resolved turn
+    # or the validated params above.
     api_version = None
     extra_headers = None
     reasoning_effort = effective_reasoning

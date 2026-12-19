@@ -56,6 +56,14 @@ to another layer), `unsafe_endpoint` (a stored base URL fails the SSRF check aga
 client is built) or `model_without_tools` (the model cannot call tools). BYOK usage is metered with
 `billing = "byok"`; the platform key is unlabelled.
 
+Endpoint safety is checked twice — when the base URL is saved and again immediately before the
+client is built — and BYOK clients use `no_redirect`, so a request cannot follow a redirect to a
+host the check did not see. This lowers SSRF risk but does not eliminate it: the guard resolves
+the host and validates every returned address, then the provider client resolves the host again
+to connect, so a DNS record can change between those two resolutions (a rebind TOCTOU window).
+The check is not an airtight gate; the save-time and connect-time double check plus `no_redirect`
+are the mitigations.
+
 Before enablement, either set `allow_platform_key` for the workspaces that should share the
 platform key or make sure each enabled workspace or member has saved one. Settings and key storage
 work while the agent is off, so this can be prepared in advance.
