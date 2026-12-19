@@ -180,10 +180,6 @@ for (const locale of LOCALES) {
 
 const enApp = appNamespace("en");
 const enKeys = new Set(flattenKeys(enApp));
-const isIdentityOfEn = (key) => {
-  const value = enApp[key];
-  return value === key && !/\{\{/.test(String(value)) && !PLURAL.test(key);
-};
 const isPluralOfEn = (key) => {
   const match = key.match(PLURAL);
   if (!match) return false;
@@ -206,36 +202,50 @@ const isPluralOfEn = (key) => {
   }
 }
 
-// The other locales were compared on app.json only (settings.json was never a
-// cross-locale assertion), and two pre-existing settings asymmetries on main
-// must stay visible rather than block: English identity-only rows that a locale
-// does not carry at all (`Not configured yet`), and locale-authored identity
-// rows English has no row for ("Noch nicht konfiguriert" and friends). Those
-// are reported as coverage; every authored English string, which is a real
-// translation, must exist in every locale, and no locale may invent an authored
-// key English never shipped.
+// The other locales were compared on app.json only before the split (settings
+// was never a cross-locale assertion), and main's settings catalogs carry two
+// pre-existing asymmetries that must stay visible without blocking the split:
+// English's identity-only "Not configured yet" has no de/fr/pl/uk/vi row, and
+// those locales ship their own identity rows English has no key for. Both are
+// pinned by exact key name, so any NEW drift still fails and shrinking a pin is
+// the visible cleanup. Everything else is strict through the merged namespace.
+const PINNED_IDENTITY_GAPS = {
+  de: {
+    missing: ["Not configured yet"],
+    extra: ["Der Standardpfad des Tutors", "Noch nicht konfiguriert"],
+  },
+  fr: {
+    missing: ["Not configured yet"],
+    extra: ["Le parcours par défaut du tuteur", "Pas encore configuré"],
+  },
+  pl: {
+    missing: ["Not configured yet"],
+    extra: ["Domyślna ścieżka korepetytora", "Jeszcze nie skonfigurowano"],
+  },
+  uk: {
+    missing: ["Not configured yet"],
+    extra: ["Шлях за замовчуванням для тьютора", "Ще не налаштовано"],
+  },
+  vi: {
+    missing: ["Not configured yet"],
+    extra: ["Đường dẫn mặc định của gia sư", "Chưa cấu hình"],
+  },
+};
 for (const locale of ["zh", "de", "fr", "pl", "uk", "vi"]) {
   const localeEntries = appNamespace(locale);
   const localeKeys = new Set(flattenKeys(localeEntries));
-  const missingAuthored = [...enKeys]
-    .filter((k) => !isIdentityOfEn(k) && !localeKeys.has(k))
+  const pinned = PINNED_IDENTITY_GAPS[locale] ?? { missing: [], extra: [] };
+  const missingKeys = [...enKeys]
+    .filter((k) => !localeKeys.has(k) && !pinned.missing.includes(k))
     .sort();
-  const extraAuthored = [...localeKeys]
-    .filter((k) => k in enApp === false && !isPluralOfEn(k) && isIdentityOfEn(k) === false)
-    .filter((k) => localeEntries[k] !== k)
+  const extraKeys = [...localeKeys]
+    .filter((k) => !enKeys.has(k) && !isPluralOfEn(k) && !pinned.extra.includes(k))
     .sort();
-  const missingIdentity = [...enKeys].filter((k) => isIdentityOfEn(k) && !localeKeys.has(k)).sort();
-  if (missingAuthored.length || extraAuthored.length) {
+  if (missingKeys.length || extraKeys.length) {
     ok = false;
     console.error(`[i18n:parity] app namespace key mismatch in ${locale}`);
-    for (const k of missingAuthored) console.error(`  - missing: ${k}`);
-    for (const k of extraAuthored) console.error(`  - extra: ${k}`);
-  }
-  if (missingIdentity.length) {
-    console.log(
-      `[i18n:parity] ${locale}: ${missingIdentity.length} English identity-only keys have no ` +
-        `${locale} row (i18next shows the key itself): ${missingIdentity.map((k) => JSON.stringify(k)).join(", ")}`,
-    );
+    for (const k of missingKeys) console.error(`  - missing: ${k}`);
+    for (const k of extraKeys) console.error(`  - extra: ${k}`);
   }
 }
 
