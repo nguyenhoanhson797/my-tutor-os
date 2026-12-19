@@ -4,12 +4,15 @@ The provider usage frame is the only source: a step with no usage reports nothin
 character estimate stands), and a malformed frame is ignored rather than failing the turn. One
 ``debug`` line per step carries the four counters and the running total, so a cached prefix shows
 up as ``cached_read_tokens`` on the steps that re-sent it.
+
+The closing turn is built here rather than reusing the package's shared ``FINAL_TURN``: that
+chunk is a shared object other suites attach usage frames to, and these cases assert on exactly
+which frames the run saw.
 """
 
 from __future__ import annotations
 
 import asyncio
-import copy
 import logging
 from types import SimpleNamespace
 
@@ -18,14 +21,8 @@ import pytest
 from mytutoros.platform.agent import loop as agent_loop
 from mytutoros.runtime.agentic.usage import UsageTracker
 
-from .test_loop_scripted import (
-    FINAL_TURN,
-    TASK,
-    RecordingTool,
-    ScriptedClient,
-    _stub_identity_and_course,
-    _tool_turn,
-)
+from ._scripted import ScriptedClient, text, tool_turn
+from .test_loop_scripted import TASK, RecordingTool, _stub_identity_and_course
 
 USAGE_LOGGER = "mytutoros.runtime.agentic.usage"
 
@@ -57,14 +54,11 @@ def _cache_usage(
     return SimpleNamespace(**values)
 
 
-def _final_with(usage) -> list[SimpleNamespace]:
-    """``FINAL_TURN`` carrying a provider usage frame, so both steps report real counters.
-
-    The module's ``FINAL_TURN`` is shared by every test in the package, so this copies the chunk
-    before attaching a frame rather than mutating the fixture.
-    """
-    turn = [copy.copy(chunk) for chunk in FINAL_TURN]
-    turn[-1].usage = usage
+def _final_with(usage=None) -> list[SimpleNamespace]:
+    """A fresh FINISH turn, optionally carrying a provider usage frame."""
+    turn = [text("``FINISH``\ndone")]
+    if usage is not None:
+        turn[-1].usage = usage
     return turn
 
 
@@ -74,7 +68,7 @@ def _step_lines(caplog) -> list[str]:
 
 def test_a_step_reports_cached_reads_and_the_run_summary_keeps_them(monkeypatch, caplog):
     _stub_identity_and_course(monkeypatch)
-    first = _tool_turn("lesson.read", {"lesson_id": "l1"}, "c1")
+    first = tool_turn("lesson.read", {"lesson_id": "l1"}, "c1")
     first[-1].usage = _cache_usage(prompt=1200, completion=40, cached=900, created=100)
     client = ScriptedClient(
         [first, _final_with(_cache_usage(prompt=1300, completion=20, cached=1200))]
@@ -103,7 +97,7 @@ def test_a_step_reports_cached_reads_and_the_run_summary_keeps_them(monkeypatch,
 
 def test_a_step_without_usage_reports_no_cached_counts_and_logs_nothing(monkeypatch, caplog):
     _stub_identity_and_course(monkeypatch)
-    client = ScriptedClient([_tool_turn("lesson.read", {"lesson_id": "l1"}, "c1"), FINAL_TURN])
+    client = ScriptedClient([tool_turn("lesson.read", {"lesson_id": "l1"}, "c1"), _final_with()])
 
     with caplog.at_level(logging.DEBUG, logger=USAGE_LOGGER):
         outcome = _run(client)
@@ -120,7 +114,7 @@ def test_a_step_without_usage_reports_no_cached_counts_and_logs_nothing(monkeypa
 
 def test_a_malformed_usage_frame_is_ignored_without_failing_the_step(monkeypatch, caplog):
     _stub_identity_and_course(monkeypatch)
-    first = _tool_turn("lesson.read", {"lesson_id": "l1"}, "c1")
+    first = tool_turn("lesson.read", {"lesson_id": "l1"}, "c1")
     first[-1].usage = SimpleNamespace(
         prompt_tokens="not-a-number",
         completion_tokens=[1, 2],
@@ -128,7 +122,7 @@ def test_a_malformed_usage_frame_is_ignored_without_failing_the_step(monkeypatch
         prompt_tokens_details="nonsense",
         cache_read_input_tokens=["x"],
     )
-    client = ScriptedClient([first, FINAL_TURN])
+    client = ScriptedClient([first, _final_with()])
 
     with caplog.at_level(logging.DEBUG, logger=USAGE_LOGGER):
         outcome = _run(client)
@@ -144,14 +138,14 @@ def test_a_malformed_usage_frame_is_ignored_without_failing_the_step(monkeypatch
 
 def test_a_dictionary_frame_with_numeric_strings_is_read_once(monkeypatch, caplog):
     _stub_identity_and_course(monkeypatch)
-    first = _tool_turn("lesson.read", {"lesson_id": "l1"}, "c1")
+    first = tool_turn("lesson.read", {"lesson_id": "l1"}, "c1")
     first[-1].usage = {
         "prompt_tokens": "500",
         "completion_tokens": "50",
         "total_tokens": "550",
         "prompt_tokens_details": {"cached_tokens": "400"},
     }
-    client = ScriptedClient([first, FINAL_TURN])
+    client = ScriptedClient([first, _final_with()])
 
     with caplog.at_level(logging.DEBUG, logger=USAGE_LOGGER):
         outcome = _run(client)
@@ -163,9 +157,9 @@ def test_a_dictionary_frame_with_numeric_strings_is_read_once(monkeypatch, caplo
 
 def test_cached_reads_count_as_prompt_tokens_for_the_run_budget(monkeypatch):
     _stub_identity_and_course(monkeypatch)
-    first = _tool_turn("lesson.read", {"lesson_id": "l1"}, "c1")
+    first = tool_turn("lesson.read", {"lesson_id": "l1"}, "c1")
     first[-1].usage = _cache_usage(prompt=70000, completion=0, cached=69000)
-    client = ScriptedClient([first, FINAL_TURN])
+    client = ScriptedClient([first, _final_with()])
 
     outcome = _run(client, agent_loop.Budget(tokens=60000))
 

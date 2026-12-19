@@ -29,6 +29,7 @@ from mytutoros.runtime.registry.scoped_registry import ScopedToolRegistry
 from . import modes, run_limits, workspace_skills
 from .agent_params import validate_sampling
 from .creation import NOT_A_CREATOR, can_create_course
+from .history import clip_old_tool_results
 from .narration import NarratingBus, Narrator
 from .network_guard import require_safe_endpoint
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
@@ -533,6 +534,10 @@ class _PlatformHost:
         # transaction while the model is running.
         if self._pulse is not None:
             self._pulse()
+        # Older tool results are clipped before the request is built, so the prompt stays
+        # bounded; the newest results, the system message and the first user message are never
+        # touched (see ``history``).
+        clip_old_tool_results(messages)
         # Strictly over the cap: landing exactly on it still leaves the loop free
         # to finish, and ``settle`` then sees no exhaustion flag.
         if self._usage.total_tokens > self._budget.tokens:
