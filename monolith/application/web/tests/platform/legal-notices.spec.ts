@@ -49,7 +49,42 @@ describe("open-source notices", () => {
     // The owner removed the "Draft - pending legal review" banner from
     // /licenses on 2026-12-19, as was done for privacy and terms on
     // 2026-12-04. Removing it is not a legal review, so it must not return
-    // and must not be replaced by a claim that the copy was reviewed.
-    expect(read(PAGE)).not.toMatch(/Draft - pending legal review/);
+    // and must not be replaced by a claim that the copy was reviewed. Match
+    // both the hyphen and the em-dash spelling: all seven locale catalogues
+    // still ship "Draft — pending legal review" (orphaned today), so a banner
+    // restored through t() would use the em dash and slip past a hyphen-only
+    // check.
+    expect(read(PAGE)).not.toMatch(/Draft\s*[—-]\s*pending legal review/);
+  });
+
+  it("shows the public repository as the Corresponding source on the notices page", () => {
+    // The owner decided on 2026-12-19 that the public repository is the source
+    // offer. The notices page has to show it to users, not only the legal doc:
+    // the application row links the repository and a "Corresponding source"
+    // section states the offer in the owner-approved wording.
+    const page = read(PAGE);
+    expect(page).toContain('"https://github.com/nguyenhoanhson797/my-tutor-os"');
+    expect(page).toMatch(/name: "MyTutorOS application"[\s\S]{0,400}href: SOURCE_OFFER_URL/);
+    expect(page).toMatch(/Corresponding source/);
+    expect(page).toMatch(/The source for this application is available at/);
+    expect(page).toMatch(
+      /at no charge\. Each component&apos;s own source is linked in the table above under its\s+licence\. The public repository is the source offer\./,
+    );
+    expect(page).not.toMatch(/deployed build/i);
+    expect(page).not.toMatch(/This repository/);
+    expect(page).not.toMatch(/\[PLACEHOLDER:/);
+    expect(page).not.toMatch(/repository is private|private repository/i);
+    expect(page).not.toMatch(/reviewed by counsel/i);
+  });
+
+  it("keeps the legal-content source-offer note in step with the owner decision", () => {
+    // legal-content.ts used to say counsel still signs off on whether a
+    // further source offer is needed. The owner has decided; the note must
+    // record that and must not bring back the stale sentence.
+    const terms = read(TERMS);
+    expect(terms).toContain("https://github.com/nguyenhoanhson797/my-tutor-os");
+    expect(terms).toMatch(/is the source offer/);
+    expect(terms).not.toMatch(/still signs off on\s*\n?\s*\*?\s*whether a further source offer is needed/);
+    expect(terms).not.toMatch(/\[PLACEHOLDER:/);
   });
 });

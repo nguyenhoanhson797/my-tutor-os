@@ -239,14 +239,17 @@ except the availability claims below.
 | 4 | "Creators build courses with an agent that drafts lessons, quizzes and exercises." | **Supported.** `course_build` is a real task kind with its own budget (`run_limits.py:113`, `course_build.py`). |
 | 5 | "In the desktop version the database, logs and secrets stay in a folder on your own Windows PC; only the AI provider you choose receives your messages." | **Supported by the desktop code, unreachable for a visitor.** `desktop/README.md:48-64` puts PostgreSQL, logs and `secrets/desktop-secrets.json` under `%APPDATA%\MyTutorOS\home`; no third-party analytics exists in `mytutoros/platform/`; Langfuse is off by default (`agent/tracing/__init__.py:3-6`). But no build is released. |
 | 6 | "Enter your own provider key in Settings under AI agent; the desktop version seals it with a key generated on your machine." | **Supported.** The "AI agent" settings page and key card exist (`AgentSettingsSection.tsx:221`, `AgentKeyCard.tsx`); the desktop generates a 32-byte key per home (`desktop/src/secrets.js:26`) and seals with AES-GCM (`keyvault.py`). |
-| 7 | "View the project on GitHub" | **Not supported.** The repository is private (`gh repo view`: `"visibility":"PRIVATE"`), so a public visitor gets a 404. The page's own comment admits this. |
+| 7 | "View the project on GitHub" | **Stale at the time; fixed since.** The check found the repository private (`gh repo view`: `"visibility":"PRIVATE"`), so a public visitor would get a 404. The repository has been public since 2026-12-09 (`nguyenhoanhson797/my-tutor-os`, visibility PUBLIC), so the link now works for any visitor. The current `landing/index.html` carries no GitHub link or "View the project" text at all, so there is nothing left to fail on this row. |
 | 8 | "Nothing here can be downloaded yet, and no dates are set." | **Supported.** |
 | 9 | "For Windows. It runs MyTutorOS on your own computer. No installer has been released yet." | **Supported.** `desktop/` has `electron-builder.yml` but no published artifact. |
 | 10 | "Use MyTutorOS in your browser on servers we run. Not available yet." | **Unverified, not contradicted.** `monolith/deploy/` has a free-tier runbook; I did not check a live host. |
 | 11 | "Contact: to be confirmed before launch." | **Honest placeholder**, no claim. |
 
-**Unsupported landing claims: 2** (#2 and #7), plus 1 unverifiable (#10). **Unsupported
-pricing claims: 0, because there is no pricing copy to check.**
+**Unsupported landing claims: 1** (#2). Row #7 ("View the project on GitHub")
+was unsupported when this note was written (then private) and is no longer
+present on the page: the repository has been public since 2026-12-09 and the
+current landing page carries no GitHub link. Plus 1 unverifiable (#10).
+**Unsupported pricing claims: 0, because there is no pricing copy to check.**
 
 ## Promised or documented but enforced nowhere
 
@@ -296,8 +299,9 @@ pricing claims: 0, because there is no pricing copy to check.**
    page may promise more on the platform key. If a paid tier must exceed them, the change
    is to `SPECS[...].ceiling` plus a plan-aware rail — not to the page.
 3. **Fix the two landing claims.** Remove or reword "Four things the product does today"
-   (say what a visitor can do today: nothing downloadable yet, desktop in progress) and
-   stop linking a private repository from a public page until it is public. Both are one
+   (say what a visitor can do today: nothing downloadable yet, desktop in progress).
+   The other one, the GitHub link, is no longer a problem: the repository has been
+   public since 2026-12-09 and the landing page no longer links it. Both are one
    line each and do not depend on anything else.
 
 ## Not covered here

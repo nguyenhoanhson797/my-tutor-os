@@ -37,17 +37,18 @@ kept here because the choice still belongs to counsel:
    **Resolution, 2026-12-19:** the repository has been **public** since
    2026-12-09 (`nguyenhoanhson797/my-tutor-os`, visibility PUBLIC). The owner
    has decided that this public repository **is the source offer**: it carries
-   the Corresponding Source of the deployed build under the components' own
-   licences, at no charge. The `/licenses` page and the footer keep the neutral
+   this application's source; each component's own source is linked from
+   `/licenses`. The `/licenses` page and the footer keep the neutral
    "Open-source notices" label and link the upstream source of each component;
-   the repository itself is the offer, so the old dead-end problem is gone.
+   the repository is public, so the old dead-end problem is gone.
 2. The label may be inaccurate. AGPL-3.0 §13 applies to a **modified** AGPL
    program that users interact with over a network. MinIO runs unmodified, and
    the application's own licence is Apache-2.0. If counsel agrees that no
    modified AGPL component is served, there is no §13 duty to offer *our*
    source; the duty is to make MinIO's source available, and it already is at
-   its upstream project. The repository being public settles the offer in
-   practice whatever counsel concludes here.
+   its upstream project. The repository being public would satisfy the offer
+   if counsel confirms that linking PyMuPDF does not make the served program
+   modified.
 
    **Supplement, 2026-11-30:** PyMuPDF 2.1 is imported by the service (table
    above). It is a library in the same process as our code, not a separate
@@ -64,19 +65,20 @@ counsel to confirm or refine; they no longer depend on a private URL.
 ## 2. Wording options
 
 **Owner decision, 2026-12-19: the public repository is the source offer.**
-`nguyenhoanhson797/my-tutor-os` has been public since 2026-12-09, so the
-Corresponding Source of every deployed build is reachable by anyone at no
-charge. The short paragraph in Option A can be used as its explicit wording; the
-`/licenses` page already lists each component and links its upstream project.
-Option B stays available only if counsel concludes that linking PyMuPDF does not
-make the served program "modified" under §13 - and even then the public
-repository stays open.
+`nguyenhoanhson797/my-tutor-os` has been public since 2026-12-09. It carries
+this application's source; each component's own source is linked from
+`/licenses`. The short paragraph in Option A can be used as its explicit
+wording; the `/licenses` page already lists each component and links its
+upstream project. Option B stays available only if counsel concludes that
+linking PyMuPDF does not make the served program "modified" under §13 - and
+even then the public repository stays open.
 
 ### Option A - a source offer is required, and the owner has made it
 
 The offer already exists: `https://github.com/nguyenhoanhson797/my-tutor-os`
-carries the Corresponding Source of the deployed build, at no charge, under the
-components' own licences. To make it explicit on the surfaces:
+carries this application's source, at no charge, under the components' own
+licences; each component's own source is linked from `/licenses`. To make it
+explicit on the surfaces:
 
 - `/licenses` page: add a "Corresponding source" entry with the **public source
   URL**, and keep the neutral footer label **"Open-source notices"**.
@@ -111,11 +113,12 @@ application's own source offered explicitly, add the public repository
 "Corresponding source" entry; the repository is public, so linking it from the
 public UI is now correct.
 
-**Recommendation (updated 2026-12-19):** the repository is public and is the
-source offer, so either option is satisfied in practice. Option B remains the
-lighter wording if counsel confirms that linking PyMuPDF does not make the
-served program modified under §13; otherwise use Option A's paragraph with the
-public URL. No private URL is used anywhere in the public UI.
+**Recommendation (updated 2026-12-19):** the repository is public and the
+owner has made it the source offer, so the offer is in place whichever wording
+counsel prefers. Option B remains the lighter wording if counsel confirms that
+linking PyMuPDF does not make the served program modified under §13; otherwise
+use Option A's paragraph with the public URL. No private URL is used anywhere
+in the public UI.
 
 ## 3. Placeholder inventory
 
@@ -165,8 +168,10 @@ The owner supplied the values for #1-#5 and #7-#11, and they are now in
 The owner accepted the copy on 2026-12-04 and the draft banner was removed by
 that decision. That is not counsel sign-off: legal review is still outstanding,
 and `LEGAL_EFFECTIVE_DATE_CONFIRMED` stays false so no effective date is shown.
-#6 (model provider name), #12 (source offer), #13 (image audit), #15 (consent
-evidence) and #16 (backend consent event) are still open as described above.
+#6 (model provider name), #12 (counsel's confirmation of the notices and
+wording), #13 (image audit), #15 (consent evidence) and #16 (backend consent
+event) are still open as described above. The source offer itself is no longer
+open: the owner decided on 2026-12-19 that the public repository is the offer.
 
 Other questions still open in the text but not marked with a `[PLACEHOLDER]`
 marker: whether GDPR/UK GDPR applies at all (the policy says "where the GDPR
@@ -256,5 +261,5 @@ Left for the owner (not changed):
   invitation and legal pages, not in the signed-in shell. Consider one legal
   link in the Account menu so a signed-in user can reach the documents.
 - **Licence position:** section 1; the label is neutral, and the source offer is
-  now satisfied in practice by the public repository, with counsel's wording
+  the public repository by owner decision of 2026-12-19, with counsel's wording
   choice still open.
