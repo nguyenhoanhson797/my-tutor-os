@@ -3,8 +3,8 @@
 Light PR. Branch: `nguyenhoanhson797/item530-activity-drawer-followups`.
 
 - Base at rebase time: `origin/main` `53994fdb3be9b50a4fefda8bc5d81f8b4d88225b` (my fork point was `2a086fb4c`; the rebase was `git rebase --onto origin/main 2a086fb4c`).
-- Product commit: `ac5f95eae30a1e01ada20e4485ae9c02242a8357` — `fix(activity-drawer): scope the live tail to the active task and count kinds client-side (item 530)`.
-- After the rebase, `origin/main` moved again by two commits (`094dc8e38` docs/operations runbook, `cfd5eb839` backend liveness probe). Neither touches the web tree, so the branch was left as it was (per the coordinator's instruction not to rebase for it); the PR diff is still the five web files below.
+- Product commits: `ac5f95eae` (`fix(activity-drawer): scope the live tail to the active task and count kinds client-side (item 530)`) and `37df34c39` (`fix(activity-drawer): extract the live tail hook and visible-row fold to stay under the file-size budget (item 530)`, the CI follow-up: the first head failed `Web static checks` because the drawer reached 706 lines; the guard is 700 and was not baselined). The drawer is now 659 lines.
+- After the rebase, `origin/main` moved again (`094dc8e38` docs runbook, `cfd5eb839` backend liveness probe, and later commits). None touches the web tree, so the branch was left as it was (per the coordinator's instruction not to rebase for it).
 
 ## The two defects, quoted from the QA report
 
@@ -38,9 +38,19 @@ Before: a chat/teach session with a running turn showed only that turn's events.
   - `truncated`: true only when more server pages/cursor remain.
   - `total`: the exact match count when the walk exhausted the server (every server row was inspected), otherwise the honest lower bound `"<collected>+"`.
 - No kinds filter: unchanged single request, server total, `next`, `truncated`.
-- `AgentActivityDrawer.tsx` `loadMorePage` (`:585-597`): a kinds-filtered page's total is accumulated over the rows already loaded (appending `"+"` only while more pages remain); the row log update now stores the `appendAll` fork instead of returning the same wrapper, because the appended page did not move the `rows` memo until a later identity change (the new Load-more test caught this).
+- `AgentActivityDrawer.tsx` `loadMorePage`: a kinds-filtered page's total is accumulated over the rows already loaded (appending `"+"` only while more pages remain); the row log update now stores the `appendAll` fork instead of returning the same wrapper, because the appended page did not move the `rows` memo until a later identity change (the new Load-more test caught this).
+- The live-tail subscription lives in `shared/agent-activity/useActivityLiveTail.ts` and the visible-row fold in `shared/agent-activity/visibleRows.ts`, extracted unchanged from the drawer to keep it under the 700-line guard.
 
 Before: header could read the server's pre-filter total (e.g. every `status` row) while fewer rows were drawn. After: the header never exceeds the drawn rows; pages are filled by the bounded walk; the count is exact when the walk ends the server, else a lower bound.
+
+### Follow-up after CI: file-size guard
+
+The first PR head failed `Web static checks` at `size:check` (`AgentActivityDrawer.tsx 706 lines (not baselined)`). Instead of baselining it, the two pure pieces were extracted next to the drawer, with the same behaviour and imports updated:
+
+- `shared/agent-activity/useActivityLiveTail.ts`: the live-tail subscription effect (task pointer choice, last-seq, queue push and new-event count).
+- `shared/agent-activity/visibleRows.ts`: the visible-row fold (collapsed session/turn/block/sub-agent sets over the tree).
+
+The drawer calls both, is now 659 lines, and `node ./scripts/file-size.mjs` passes.
 
 ## Tests
 
@@ -48,6 +58,7 @@ Commands (from `monolith/application/web`, Node 22.16.0 via nvm, `--maxWorkers=1
 
 - `npx vitest run tests/agent-activity/http-adapter.spec.ts` -> **17 passed**.
 - `npx vitest run tests/agent-activity/drawer.spec.tsx` -> **22 passed**.
+- `npx vitest run tests/agent-activity/drawer.spec.tsx tests/agent-activity/http-adapter.spec.ts` (final code) -> **2 files / 39 passed**.
 - `npx vitest run tests/agent-activity/model.spec.ts` (neighbour; passed as part of the 2-file run below) -> **24 passed** (`http-adapter` + `model` together: 2 files / 41 tests).
 - `npx vitest run tests/agent-activity/perf.spec.ts` (neighbour) -> **4 passed**.
 
@@ -69,8 +80,8 @@ Vitest worker-startup transient (known here): attempt 1 over the four files fail
 
 ## Typecheck and lint
 
-- `npx tsc --noEmit -p tsconfig.json` (Node 22.16.0): first run -> exit 2 with `tests/agent-activity/http-adapter.spec.ts(276,38)` and `(303,38)` `TS2304: Cannot find name 'rowKindOf'`; added the missing import and reran -> **exit 0** (final run also exit 0, empty output).
-- `npx eslint shared/agent-activity/adapter.ts shared/agent-activity/httpAdapter.ts shared/ui/AgentActivityDrawer.tsx tests/agent-activity/drawer.spec.tsx tests/agent-activity/http-adapter.spec.ts` -> **exit 0, no findings**. The full `npm run lint` was not run: eslint on just these five files already took about 15 minutes on this loaded machine.
+- `npx tsc --noEmit -p tsconfig.json` (Node 22.16.0): first run -> exit 2 with `tests/agent-activity/http-adapter.spec.ts(276,38)` and `(303,38)` `TS2304: Cannot find name 'rowKindOf'`; added the missing import and reran -> **exit 0**. After the file-size extraction: one intermediate run failed on a duplicate import / the not-yet-restored module (both fixed), and the final run on the committed tree -> **exit 0** (empty output).
+- `npx eslint` on the changed files (5, then 7 after the extraction) -> **exit 0, no findings**. The full `npm run lint` was not run: eslint on just these files already takes minutes on this loaded machine.
 
 ## RAM samples (GB free, Win32_OperatingSystem.FreePhysicalMemory, immediately before each stage; gate 3.0 GB)
 
@@ -96,20 +107,31 @@ Vitest worker-startup transient (known here): attempt 1 over the four files fail
 | lint (5 files) | 4.800 | exit 0 |
 | final typecheck | 3.885 | exit 0 |
 | model retry (neighbour) | 3.323 | worker startup failure (transient) |
-| after (02:25) | 5.314 | idle |
+| typecheck (after extraction) | 4.468 | exit 0 |
+| vitest drawer + http-adapter | 4.457 | 2 files / 39 passed |
+| lint (7 files) | 4.705 | exit 0 |
+| typecheck (intermediate, duplicate import) | 4.671 | exit 2, fixed |
+| typecheck (intermediate, module not yet restored) | 4.718 | exit 2, fixed |
+| typecheck (final) | 4.733 | exit 0 |
+| vitest drawer + http-adapter (final) | 4.743 | 2 files / 39 passed |
+| lint (7 files, final) | 4.733 | exit 0 |
+| after | 5.314 | idle |
 
 Earlier pending-once samples while other lanes ran: 1.444 GB (22:37), 1.827 GB (00:36).
 
 ## Diffstat
 
-`git diff --stat origin/main...HEAD` (base `53994fdb3`) -> **5 files, +457/-43**:
+`git diff --stat 53994fdb3 HEAD -- monolith/application/web` -> **7 files, +573/-96** (the PR's
+three-dot diff also carries this evidence record):
 
 ```
- .../web/shared/agent-activity/adapter.ts           |   7 +
- .../web/shared/agent-activity/httpAdapter.ts       | 120 +++++++----
- .../web/shared/ui/AgentActivityDrawer.tsx          |  35 +++-
- .../web/tests/agent-activity/drawer.spec.tsx       | 222 +++++++++++++++++++++
- .../web/tests/agent-activity/http-adapter.spec.ts  | 116 +++++++++++
+ shared/agent-activity/adapter.ts              |   7 +
+ shared/agent-activity/httpAdapter.ts          | 120 +++++----
+ shared/agent-activity/useActivityLiveTail.ts  |  56 +++++
+ shared/agent-activity/visibleRows.ts          |  54 ++++
+ shared/ui/AgentActivityDrawer.tsx             |  94 +++-----
+ tests/agent-activity/drawer.spec.tsx          | 222 +++++++++++++
+ tests/agent-activity/http-adapter.spec.ts     | 116 +++++++
 ```
 
 No style, locale, lockfile or `lib/llm-options` change.
@@ -119,9 +141,10 @@ No style, locale, lockfile or `lib/llm-options` change.
 - Only the light lane ran locally: typecheck, targeted vitest and eslint on the changed files. The full vitest suite, `npm run build`, `perf:check`, browser evidence and Docker/backend are CI-covered and were not run here. No `npm ci` (node_modules was already installed and `package.json`/`package-lock.json` are unchanged versus `origin/main`).
 - Shell default Node here is 26.5.1; every command above was run with Node 22.16.0 on PATH to match CI.
 - The forks-worker startup transient appeared several times (logged above); the CI run on the PR head is the independent check.
-- The branch is two `origin/main` commits behind at the time of writing (docs + backend liveness); no web file is touched by them.
+- The branch is behind `origin/main` at the time of writing (docs, backend liveness and later PRs); no web file is touched by them.
+- The first PR head failed `Web static checks` on the file-size guard (706 lines); the follow-up commit extracts two pure modules and the drawer is 659 lines, so the guard passes locally. The new head's CI is the final check.
 - One hung recursive `Get-ChildItem` (PID 12344) and leftover interrupted `tsc` runs (PIDs 23412, 9792, 25748, 19800, 21196, 25664) were killed by exact PID.
 
 ## Teardown
 
-No servers, Docker, browser stack or worktrees were started or touched (mako/PR #550 and the other lanes stayed frozen). Only the PIDs listed above were stopped; the tree is clean at `ac5f95eae30a1e01ada20e4485ae9c02242a8357`.
+No servers, Docker, browser stack or worktrees were started or touched (mako/PR #550 and the other lanes stayed frozen). Only the PIDs listed above were stopped; the tree is clean at `37df34c39e5705cb9d87a70727c69d242f091c0e`.
