@@ -1,0 +1,11 @@
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/mako/monolith/application/web
+
+ ❯ tests/shared-blocks/block-view.spec.tsx (24 tests | 1 failed) 10859ms
+     × drops a tab-encoded protocol-relative link in markdown 10018ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 23 passed (24)
+   Start at  20:29:54
+   Duration  14.55s (transform 500ms, setup 420ms, import 643ms, tests 10.86s, environment 1.57s)
+

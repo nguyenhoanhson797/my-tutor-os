@@ -1,0 +1,89 @@
+{
+  "budgets": [
+    {
+      "route": "/learn/today",
+      "requestPath": "/learn/today",
+      "routeRawBytes": 133665,
+      "routeKb": 131,
+      "budgetKb": 214,
+      "pass": true
+    },
+    {
+      "route": "/learn/courses/[enrollmentId]/lessons/[lessonId]",
+      "requestPath": "/learn/courses/perf-budget/lessons/perf-lesson",
+      "routeRawBytes": 116021,
+      "routeKb": 113,
+      "budgetKb": 321,
+      "pass": true
+    },
+    {
+      "route": "/settings/[section]",
+      "requestPath": "/settings/agents",
+      "routeRawBytes": 113514,
+      "routeKb": 111,
+      "budgetKb": 117,
+      "pass": true
+    },
+    {
+      "route": "/discover",
+      "requestPath": "/discover",
+      "routeRawBytes": 46543,
+      "routeKb": 45,
+      "budgetKb": 45,
+      "pass": true
+    },
+    {
+      "route": "/create/courses/[courseId]/[tab]",
+      "requestPath": "/create/courses/perf-budget/builder",
+      "routeRawBytes": 147742,
+      "routeKb": 144,
+      "budgetKb": 1230,
+      "pass": true
+    },
+    {
+      "route": "/learn/courses",
+      "requestPath": "/learn/courses",
+      "routeRawBytes": 36350,
+      "routeKb": 35,
+      "budgetKb": 37,
+      "pass": true
+    },
+    {
+      "route": "/learn/progress",
+      "requestPath": "/learn/progress",
+      "routeRawBytes": 15725,
+      "routeKb": 15,
+      "budgetKb": 15,
+      "pass": true
+    },
+    {
+      "route": "/learn/planner",
+      "requestPath": "/learn/planner",
+      "routeRawBytes": 64185,
+      "routeKb": 63,
+      "budgetKb": 65,
+      "pass": true
+    }
+  ],
+  "lesson": {
+    "routeKb": 113,
+    "budgetKb": 321,
+    "initialChunkCount": 24,
+    "initialRawKb": 1358,
+    "initialTransferKb": 414.1,
+    "initialDecodedKb": 1358,
+    "transferKb": 39,
+    "decodedKb": 113.3,
+    "markdownChunksInInitialGraph": [],
+    "mermaidChunksInInitialGraph": []
+  },
+  "appShellKb": 689,
+  "markdownFamily": [
+    "8214.799b8ca6cf558e8e.js:93.8KB"
+  ],
+  "mermaidFamily": [
+    "1ba63609.849520e6ba8a9226.js:113.5KB",
+    "3721.6238776248307e20.js:344.5KB",
+    "4004.f3c6b81b2b3ca173.js:61KB"
+  ]
+}

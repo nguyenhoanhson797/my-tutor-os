@@ -1,0 +1,14 @@
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/mako/monolith/application/web
+
+ ❯ tests/shared-blocks/block-view.spec.tsx (24 tests | 4 failed) 30702ms
+     × renders the 'rich_text' block from its fixture 10016ms
+     × renders the 'image' block from its fixture 10016ms
+     × drops a tab-encoded protocol-relative link in markdown 10012ms
+     × shows the block text as written until the Markdown chunk arrives 7ms
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 20 passed (24)
+   Start at  20:27:53
+   Duration  33.91s (transform 504ms, setup 464ms, import 610ms, tests 30.70s, environment 1.44s)
+

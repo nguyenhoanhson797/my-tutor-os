@@ -1,0 +1,181 @@
+{
+  "measuredAt": "2026-12-20T14:02:24.243Z",
+  "head": "6c822ae34b17a4fe73a5859e39df33b359cd9d0a",
+  "note": "Production build of item 474 PR-C (branch nguyenhoanhson797/item474-prc-lesson-faces). Route budget rows reproduce scripts/route_budgets.mjs math exactly (HTML script chunks minus framework and root app shell intersection, raw file bytes, KB rounded). Route constants are unchanged.",
+  "routeBudgets": {
+    "rows": [
+      {
+        "route": "/learn/today",
+        "requestPath": "/learn/today",
+        "routeRawBytes": 133665,
+        "routeKb": 131,
+        "budgetKb": 214,
+        "pass": true
+      },
+      {
+        "route": "/learn/courses/[enrollmentId]/lessons/[lessonId]",
+        "requestPath": "/learn/courses/perf-budget/lessons/perf-lesson",
+        "routeRawBytes": 116021,
+        "routeKb": 113,
+        "budgetKb": 321,
+        "pass": true
+      },
+      {
+        "route": "/settings/[section]",
+        "requestPath": "/settings/agents",
+        "routeRawBytes": 113514,
+        "routeKb": 111,
+        "budgetKb": 117,
+        "pass": true
+      },
+      {
+        "route": "/discover",
+        "requestPath": "/discover",
+        "routeRawBytes": 46543,
+        "routeKb": 45,
+        "budgetKb": 45,
+        "pass": true
+      },
+      {
+        "route": "/create/courses/[courseId]/[tab]",
+        "requestPath": "/create/courses/perf-budget/builder",
+        "routeRawBytes": 147742,
+        "routeKb": 144,
+        "budgetKb": 1230,
+        "pass": true
+      },
+      {
+        "route": "/learn/courses",
+        "requestPath": "/learn/courses",
+        "routeRawBytes": 36350,
+        "routeKb": 35,
+        "budgetKb": 37,
+        "pass": true
+      },
+      {
+        "route": "/learn/progress",
+        "requestPath": "/learn/progress",
+        "routeRawBytes": 15725,
+        "routeKb": 15,
+        "budgetKb": 15,
+        "pass": true
+      },
+      {
+        "route": "/learn/planner",
+        "requestPath": "/learn/planner",
+        "routeRawBytes": 64185,
+        "routeKb": 63,
+        "budgetKb": 65,
+        "pass": true
+      }
+    ],
+    "appShellRawBytes": 705599,
+    "appShellKb": 689,
+    "rootShellBudgetKb": 1369
+  },
+  "heavyFamilies": {
+    "markdown": [
+      {
+        "path": "static/chunks/8214.799b8ca6cf558e8e.js",
+        "name": "8214.799b8ca6cf558e8e.js",
+        "rawBytes": 96043,
+        "rawKb": 93.8
+      }
+    ],
+    "mermaid": [
+      {
+        "path": "static/chunks/1ba63609.849520e6ba8a9226.js",
+        "name": "1ba63609.849520e6ba8a9226.js",
+        "rawBytes": 116179,
+        "rawKb": 113.5
+      },
+      {
+        "path": "static/chunks/3721.6238776248307e20.js",
+        "name": "3721.6238776248307e20.js",
+        "rawBytes": 352753,
+        "rawKb": 344.5
+      },
+      {
+        "path": "static/chunks/4004.f3c6b81b2b3ca173.js",
+        "name": "4004.f3c6b81b2b3ca173.js",
+        "rawBytes": 62457,
+        "rawKb": 61
+      }
+    ]
+  },
+  "lessonRoute": {
+    "requestPath": "/learn/courses/perf-budget/lessons/perf-lesson",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "budgetKb": 321,
+    "budgetPass": true,
+    "initialChunkCount": 24,
+    "initialRawBytes": 1390551,
+    "initialRawKb": 1358,
+    "initialTransferBytes": 424059,
+    "initialTransferKb": 414.1,
+    "initialDecodedBytes": 1390551,
+    "initialDecodedKb": 1358,
+    "routeOnly": {
+      "chunkCount": 6,
+      "rawBytes": 116021,
+      "rawKb": 113,
+      "gzipBytes": 39289,
+      "gzipKb": 38.4,
+      "transferBytes": 39962,
+      "transferKb": 39,
+      "decodedBytes": 116021,
+      "decodedKb": 113.3,
+      "chunks": [
+        {
+          "name": "loading-3c75ad025ca997fe.js",
+          "path": "static/chunks/app/(settings)/loading-3c75ad025ca997fe.js",
+          "rawKb": 0.9,
+          "gzipKb": 0.3,
+          "transferKb": 0.9
+        },
+        {
+          "name": "3573-4be40194920dbade.js",
+          "path": "static/chunks/3573-4be40194920dbade.js",
+          "rawKb": 9,
+          "gzipKb": 3,
+          "transferKb": 3
+        },
+        {
+          "name": "9276-951e76da366d4c54.js",
+          "path": "static/chunks/9276-951e76da366d4c54.js",
+          "rawKb": 14.1,
+          "gzipKb": 5.5,
+          "transferKb": 5.5
+        },
+        {
+          "name": "1629-2092ce2c24fe979c.js",
+          "path": "static/chunks/1629-2092ce2c24fe979c.js",
+          "rawKb": 7.4,
+          "gzipKb": 2.9,
+          "transferKb": 2.9
+        },
+        {
+          "name": "6360-793d552c177dbad4.js",
+          "path": "static/chunks/6360-793d552c177dbad4.js",
+          "rawKb": 40.2,
+          "gzipKb": 12.7,
+          "transferKb": 12.7
+        },
+        {
+          "name": "page-e0292068638a94e8.js",
+          "path": "static/chunks/app/(product)/learn/courses/[enrollmentId]/lessons/[lessonId]/page-e0292068638a94e8.js",
+          "rawKb": 41.7,
+          "gzipKb": 13.9,
+          "transferKb": 13.9
+        }
+      ]
+    },
+    "shellChunkCount": 13,
+    "shellRawKb": 689,
+    "markdownChunksInInitialGraph": [],
+    "mermaidChunksInInitialGraph": []
+  }
+}

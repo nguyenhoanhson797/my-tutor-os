@@ -1,0 +1,201 @@
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/shared-blocks/block-view.spec.tsx > BlockView > renders the 'rich_text' block from its fixture
+TestingLibraryElementError: Unable to find an element with the text: Plain text. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_blocks_57ed46"[39m
+      [33mdata-surface[39m=[32m"pane"[39m
+    [36m>[39m
+      [36m<p>[39m
+        [0mPlain text body[0m
+      [36m</p>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_blocks_57ed46"[39m
+      [33mdata-surface[39m=[32m"pane"[39m
+    [36m>[39m
+      [36m<p>[39m
+        [0mPlain text body[0m
+      [36m</p>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/shared-blocks/block-view.spec.tsx:55:25
+     53|   it.each(fixtures)('renders the $block.type block from its fixture', …
+     54|     const { container } = render(<BlockView block={block} mode="learne…
+     55|     expect(await screen.findByText(label)).toBeInTheDocument()
+       |                         ^
+     56|     await markdownSettled(container)
+     57|     expect(container.textContent).toContain(label)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/shared-blocks/block-view.spec.tsx > BlockView > renders the 'image' block from its fixture
+TestingLibraryElementError: Unable to find an element with the text: Diagram of cells. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_blocks_57ed46"[39m
+      [33mdata-surface[39m=[32m"pane"[39m
+    [36m>[39m
+      [36m<figure>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_missing_57ed46"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-triangle-alert"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M12 9v4"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M12 17h.01"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [36m<p>[39m
+            [0mImage unavailable. Diagram of cells[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</figure>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_blocks_57ed46"[39m
+      [33mdata-surface[39m=[32m"pane"[39m
+    [36m>[39m
+      [36m<figure>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_missing_57ed46"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-triangle-alert"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M12 9v4"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M12 17h.01"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [36m<p>[39m
+            [0mImage unavailable. Diagram of cells[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</figure>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/shared-blocks/block-view.spec.tsx:55:25
+     53|   it.each(fixtures)('renders the $block.type block from its fixture', …
+     54|     const { container } = render(<BlockView block={block} mode="learne…
+     55|     expect(await screen.findByText(label)).toBeInTheDocument()
+       |                         ^
+     56|     await markdownSettled(container)
+     57|     expect(container.textContent).toContain(label)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/shared-blocks/block-view.spec.tsx > BlockView > drops a tab-encoded protocol-relative link in markdown
+TestingLibraryElementError: Unable to find an element with the text: bad link. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_blocks_57ed46"[39m
+      [33mdata-surface[39m=[32m"pane"[39m
+    [36m>[39m
+      [36m<p>[39m
+        [0m[bad link](/	/evil.example/)[0m
+      [36m</p>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_blocks_57ed46"[39m
+      [33mdata-surface[39m=[32m"pane"[39m
+    [36m>[39m
+      [36m<p>[39m
+        [0m[bad link](/	/evil.example/)[0m
+      [36m</p>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/shared-blocks/block-view.spec.tsx:136:25
+    134|     }
+    135|     const { container } = render(<BlockView block={block} mode="learne…
+    136|     expect(await screen.findByText('bad link')).toBeInTheDocument()
+       |                         ^
+    137|     await markdownSettled(container)
+    138|     expect(container.querySelector('a[href*="evil"]')).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/shared-blocks/block-view.spec.tsx > BlockView > shows the block text as written until the Markdown chunk arrives
+AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+ ❯ tests/shared-blocks/block-view.spec.tsx:152:74
+    150|     }
+    151|     const { container } = render(<BlockView block={block} mode="learne…
+    152|     expect(container.querySelector('.whitespace-pre-line')?.textConten…
+       |                                                                          ^
+    153|     expect(await screen.findByText('First step')).toBeInTheDocument()
+    154|     await markdownSettled(container)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
