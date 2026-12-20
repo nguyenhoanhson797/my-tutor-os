@@ -1,0 +1,9 @@
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/darter/monolith/application/web
+
+
+ Test Files  9 passed (9)
+      Tests  80 passed (80)
+   Start at  17:50:04
+   Duration  31.25s (transform 6.81s, setup 14.31s, import 24.05s, tests 18.48s, environment 52.96s)
+

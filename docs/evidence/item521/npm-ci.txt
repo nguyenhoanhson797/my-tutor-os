@@ -1,0 +1,16 @@
+npm warn deprecated hast@1.0.0: Renamed to rehype
+
+added 1205 packages, and audited 1206 packages in 11m
+
+396 packages are looking for funding
+  run `npm fund` for details
+
+36 vulnerabilities (16 moderate, 18 high, 2 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.

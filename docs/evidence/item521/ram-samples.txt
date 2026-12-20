@@ -1,0 +1,39 @@
+ram_before_npm_ci_gb=5.86391448974609
+npm_ci_exit=0
+ram_before_typecheck_gb=5.8624153137207
+typecheck_exit=0
+ram_before_vitest_gb=5.88794708251953
+vitest_exit=1
+ram_before_vitest_retry_gb=6.02276611328125
+vitest_exit=0
+ram_before_lint_gb=5.9867057800293
+lint_exit=0
+ram_before_build_gb=6.0707893371582
+build_exit=0
+ram_before_perf_check_gb=6.07583618164062
+perf_check_exit=0
+2026-12-20T17:30:51.2716063+07:00 before browser free_gb=5.858
+browser_run_exit=1 pid=13324
+2026-12-20T17:33:33.4701149+07:00 before browser-rerun1 free_gb=5.726
+browser_run_exit=1 pid=20204
+2026-12-20T17:36:26.6437438+07:00 before browser-rerun2 free_gb=5.858
+browser_run_exit=1 pid=12936
+2026-12-20T17:39:46 before browser-rerun3 free_gb=6.118
+browser_run_exit=0 pid=5384
+2026-12-20T17:42:23 before browser-rerun4 free_gb=5.757
+browser_run_exit=0 pid=13972
+2026-12-20T17:45:26 final_head_before_typecheck free_gb=6.165
+final_head_typecheck_exit=0
+2026-12-20T17:46:59 final_head_before_vitest free_gb=6.265
+final_head_vitest_exit=1
+2026-12-20T17:50:01 final_head_before_vitest_retry1 free_gb=6.258
+final_head_vitest_retry1_exit=0
+2026-12-20T17:50:49 final_head_before_lint free_gb=6.242
+final_head_lint_exit=0
+2026-12-20T17:55:40 final_head_before_build free_gb=6.003
+final_head_build_exit=0
+2026-12-20T17:59:51 final_head_before_perf_check free_gb=6.38
+final_head_perf_check_exit=0
+2026-12-20T18:00:16 final_head_before_browser free_gb=6.463
+final_head_browser_run_exit=0 pid=11512
+2026-12-20T18:01:56 after_teardown free_gb=6.411
