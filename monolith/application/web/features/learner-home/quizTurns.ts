@@ -1,4 +1,4 @@
-import type { QuizAnswer, QuizResult } from "@/shared/chat/quiz";
+import type { QuizAnswer, QuizResult, QuizTurnState } from "@/shared/chat/quiz";
 
 import type { ChatMessage } from "./chatTypes";
 
@@ -34,12 +34,57 @@ export function withUngradedQuizzesFailed() {
       : messages;
 }
 
-/** The learner submits a card: it locks at once. Only a card not already submitted is locked. */
+/**
+ * A quiz submit the server never accepted: no turn exists to grade it, so the card drops the
+ * locked answers and shows the failure while its questions stay open to edit and send again.
+ */
+export function withQuizSubmitFailed(quizId: string) {
+  return (messages: ChatMessage[]): ChatMessage[] =>
+    messages.map(message =>
+      message.quiz?.card.quiz_id === quizId && !message.quiz.result
+        ? { ...message, quiz: { card: message.quiz.card, failed: true } }
+        : message,
+    );
+}
+
+/** The session state after a rejected submit: nothing is waiting to be graded, so the card is open. */
+export function withQuizSubmitFailedState(quizId: string) {
+  return (previous: QuizTurnState): QuizTurnState => {
+    if (previous.results[quizId]) return previous;
+    const submitted = { ...previous.submitted };
+    delete submitted[quizId];
+    return { ...previous, submitted, failed: { ...previous.failed, [quizId]: true } };
+  };
+}
+
+/** The session state when a submitted turn ends with no verdict: every open card is marked failed. */
+export function withUngradedFailedState(previous: QuizTurnState): QuizTurnState {
+  const open = Object.keys(previous.submitted).filter(
+    quizId => !previous.results[quizId] && !previous.failed[quizId],
+  );
+  if (!open.length) return previous;
+  const failed = { ...previous.failed };
+  for (const quizId of open) failed[quizId] = true;
+  return { ...previous, failed };
+}
+
+/** The session state when a submit (or resubmit) starts: it waits for a grade and its failure clears. */
+export function withQuizSubmittedState(quizId: string, answers: QuizAnswer[]) {
+  return (previous: QuizTurnState): QuizTurnState => {
+    const failed = { ...previous.failed };
+    delete failed[quizId];
+    return { ...previous, submitted: { ...previous.submitted, [quizId]: answers }, failed };
+  };
+}
+
+/** The learner submits a card: it locks at once, and a retry clears its previous failure. */
 export function withQuizAnswers(quizId: string, answers: QuizAnswer[]) {
   return (messages: ChatMessage[]): ChatMessage[] =>
     messages.map(message =>
-      message.quiz?.card.quiz_id === quizId && !message.quiz.answers
-        ? { ...message, quiz: { ...message.quiz, answers } }
+      message.quiz?.card.quiz_id === quizId &&
+      !message.quiz.result &&
+      (!message.quiz.answers || message.quiz.failed)
+        ? { ...message, quiz: { ...message.quiz, answers, failed: false } }
         : message,
     );
 }

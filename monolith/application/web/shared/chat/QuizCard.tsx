@@ -28,7 +28,9 @@ function verdictLabel(verdict: QuizVerdict["verdict"], t: TFn): string {
  * A quiz the agent presented in the chat. The learner picks a choice or types a short answer
  * for every question; Submit stays off until each one is answered and no turn is running. After
  * Submit the card locks, shows "Checking...", then each question's verdict, feedback and a link
- * to the lesson block it came from, with the score. Text from the model is rendered as plain text.
+ * to the lesson block it came from, with the score. A submit the server rejected unlocks the card
+ * with the failure shown and "Try again", keeping the learner's edits. Text from the model is
+ * rendered as plain text.
  *
  * One component serves every surface: the home chat, the lesson dock and the guided lesson
  * thread. `compact` tightens it for the narrow dock; `disabled` closes a card whose turn a later
@@ -207,7 +209,7 @@ export function QuizCard({
               aria-describedby={complete ? undefined : `${titleId}-hint`}
               onClick={submit}
             >
-              {t("Submit")}
+              {failed ? t("Try again") : t("Submit")}
             </Button>
             {!complete ? (
               <p id={`${titleId}-hint`} className="text-xs text-muted-foreground">
