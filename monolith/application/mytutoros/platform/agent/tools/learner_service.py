@@ -412,7 +412,11 @@ _CLOZE_WORD = re.compile(r"[A-Za-z][A-Za-z-]{4,}")
 
 
 def _generated_question(block, index):
-    """A short-answer question made from a lesson passage, with the passage as its source."""
+    """A short-answer question made from a lesson passage, with the passage as its source.
+
+    The question is chat-only: it has no lesson quiz block (``block_type: None``), so grading
+    never submits it as a learning attempt.
+    """
     data = block.get("data") or {}
     text = str(data.get("markdown") or "")
     text = re.sub(r"```.*?(?:```|\Z)", " ", text, flags=re.S)
@@ -562,7 +566,9 @@ def grade_quiz(session, actor, quiz_id, answers):
     The key never leaves this function. A choice is graded against the stored key; a short answer
     against the accepted spellings. An answer that maps to a lesson quiz block is also submitted
     through the learning service, so the attempt appears in the learner's record exactly as one
-    from the lesson page would.
+    from the lesson page would. Only answers that map to a lesson quiz block are submitted through
+    the learning service; questions generated from a lesson passage (``block_type: None``) are
+    graded in chat only, with ``recorded`` false and no ``Attempt`` row.
     """
     from mytutoros.platform.learning.models import LearnerQuiz, utcnow
     from mytutoros.platform.learning.service import submit_attempt
@@ -601,6 +607,8 @@ def grade_quiz(session, actor, quiz_id, answers):
         elif block_type == "quiz.fill_blank":
             response = {"text": str(answer.get("text") or "")}
         else:
+            # Generated passage questions have no lesson quiz block, so they stay chat-only and
+            # ``recorded`` remains False.
             response = None
         if response is not None and answer:
             try:

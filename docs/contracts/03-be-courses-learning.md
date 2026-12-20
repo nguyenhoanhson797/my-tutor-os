@@ -419,6 +419,7 @@ Policy-controlled `feedback` rules:
 - `GET /attempts` (`list_attempts`):
   - When `assessment_policy.feedback == "after_completion"` AND the target `lesson_id` is in `enrollment.completed_lesson_ids`, projects `{"message": "Correct" if attempt.passed else "Incorrect", "correct": attempt.passed}` plus `"explanation": explanation` when non-empty.
   - Otherwise returns the stored `attempt.feedback` (with `correct` and `explanation` still hidden until the target lesson completes).
+- Chat quiz grading (`quiz.grade` / `learner_service.grade_quiz`) calls `submit_attempt` only for answers that map to a lesson `quiz.*` block; questions generated from a `rich_text` passage have no lesson quiz block, are graded in chat, return `"recorded": false`, and create no `Attempt` row (so mastery and lesson progress count only block-backed attempts).
 
 **`NoteView`** (`GET/PUT /enrollments/{enrollment_id}/notes/{block_id}` `200`):
 ```json
