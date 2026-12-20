@@ -26,6 +26,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot 'release-lock.ps1')
+. (Join-Path $PSScriptRoot 'staged-runtime-gate.ps1')
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 0.0.2, got '$Version'." }
 $desktop = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -98,18 +99,17 @@ try {
             finally { Pop-Location }
         }
 
-        # 2b. Entry-module gate (item 130): the staged runtime must import every product entry
-        # module listed in scripts/runtime-entry-modules.txt. Optional features import lazily
+        # 2b. Entry-module gate: the staged runtime must import every product entry module
+        # listed in scripts/runtime-entry-modules.txt. Optional features import lazily
         # (course build, deepagents), so a lock that drops one ships green and fails only on
-        # the owner's machine; this step makes that impossible. It runs on a reused runtime
-        # (-SkipRuntime) too, because the modules are what the installer will carry.
-        Write-Step 'checking the staged runtime imports the product entry modules'
-        Push-Location $desktop
-        try {
-            & node (Join-Path $PSScriptRoot 'check-runtime-modules.mjs')
-            if ($LASTEXITCODE -ne 0) { throw 'the staged runtime cannot import a product entry module (see the check above); the release is blocked' }
-        }
-        finally { Pop-Location }
+        # the owner's machine. A fresh build was already gated by prepare-runtime before it
+        # wrote runtime.7z and deleted the staged trees; a reused extracted runtime
+        # (-SkipRuntime) is gated here, and an archive-only runtime says the check is skipped.
+        $runtimeRoot = if (-not $env:MYTUTOROS_RUNTIME_DIR) { Join-Path $desktop 'runtime' }
+        elseif ([IO.Path]::IsPathRooted($env:MYTUTOROS_RUNTIME_DIR)) { $env:MYTUTOROS_RUNTIME_DIR }
+        else { Join-Path $desktop $env:MYTUTOROS_RUNTIME_DIR }
+        Invoke-StagedRuntimeGate -RuntimeRoot $runtimeRoot -Desktop $desktop `
+            -Checker (Join-Path $PSScriptRoot 'check-runtime-modules.mjs')
 
         # 3. Installer: NSIS, unsigned, no publishing by electron-builder itself.
         # The local binary is called directly, not through `npm exec --`: npm 10.9.2 answers flags

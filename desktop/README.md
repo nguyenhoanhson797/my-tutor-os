@@ -266,6 +266,11 @@ pwsh scripts/release.ps1 -Version 0.0.2 -Publish   # only with explicit intent: 
   checks `latest.yml` (version, file name and SHA-512) against the installer, and writes
   `desktop/dist/release/<version>/` with the installer, `latest.yml`, its blockmap and
   `SHA256SUMS.txt`.
+- The entry-module gate runs on the loose runtime tree inside `prepare-runtime`, before it writes
+  `runtime.7z` and deletes `python/` and `app-src/`. Step 2b of `release.ps1` therefore checks a
+  staged python tree only when one is there (a reused runtime under `-SkipRuntime`); with only
+  `runtime.7z` staged it prints that `prepare-runtime` gated the modules before archiving and
+  skips, and a runtime with neither is refused.
 - The script refuses to start from a working tree with uncommitted changes (the version bump it
   makes itself is the one allowed change): a release is built from a commit, so its tag reproduces
   it. With `-Publish` it also refuses a version that is not newer than the latest published
