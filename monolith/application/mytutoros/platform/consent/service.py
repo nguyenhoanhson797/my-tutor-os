@@ -4,16 +4,19 @@ from mytutoros.platform.consent.models import ConsentRecord
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 
-TEXT_VERSION = "2026-12-08"
+TEXT_VERSION = "2026-12-20"
 SERVICE = "service"
 AI_TUTOR = "ai_tutor"
 PRODUCT_EMAIL = "product_email"
 MARKETPLACE = "marketplace"
+# Stored identifier, not the current age: the purpose id was written when the
+# minimum was 16. Keep it so existing consent rows stay readable; the minimum
+# age itself is 18 since 2026-12-20 (owner decision, item 504 D4).
 AGE_CONFIRMATION = "age_16_plus"
 OPTIONAL_PURPOSES = (AI_TUTOR, PRODUCT_EMAIL, MARKETPLACE)
 MINIMUM_AGE_MESSAGE = (
-    "You must be 16 or older to create an account. Parental or guardian consent is required "
-    "for learners under 16, and this account cannot be created without it."
+    "You must be 18 or older to create an account. Parental or guardian consent is required "
+    "for learners under 18, and this account cannot be created without it."
 )
 
 

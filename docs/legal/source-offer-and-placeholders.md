@@ -161,7 +161,7 @@ The owner supplied the values for #1-#5 and #7-#11, and they are now in
 | #3 email | Brevo, sending as `support@mytutoros.com` |
 | #3 challenge, DNS, email routing | Cloudflare (Turnstile) |
 | #3 transfer basis | Provider SCCs or an equivalent published safeguard; no adequacy claim |
-| #5, #8 minimum age | 16, in both documents |
+| #5, #8 minimum age | 18, in both documents (owner decision 2026-12-20, item 504 D4, superseding the 16 chosen on item 93 for the pilot) |
 | #9 liability cap | The amount paid in the last twelve months (zero while the service is free) |
 | #10 governing law and venue | The law of Viet Nam; the courts of Ho Chi Minh City, Viet Nam |
 

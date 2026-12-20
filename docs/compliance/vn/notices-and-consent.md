@@ -33,7 +33,7 @@ The current policy (`monolith/application/web/features/platform/legal/legal-cont
 | P9 | Rights and how to use them, with the response periods | Law 91 Art. 4; Decree 356 Art. 5(1) | **Missing periods**; the copy says "the period the law allows" |
 | P10 | Right to complain to the regulator | Law 91 Art. 4 | Present in general terms; name A05 (Department of Cybersecurity and High-Tech Crime Prevention, Ministry of Public Security) |
 | P11 | Cookies and similar technologies | Law 91 Art. 29 (social networks: users must be able to refuse cookies and choose do-not-track, per LexData's summary) | Present. Turnstile cookie is mentioned |
-| P12 | Children and age | Law 91 Art. 24 | Present: "16 and over". No check, so see section 4 |
+| P12 | Children and age | Law 91 Art. 24 | Present: "18 and over". No check, so see section 4 |
 | P13 | Breach and how the operator tells people | Law 91 Art. 23; Decree 356 Art. 29(2) | **Missing** |
 | P14 | How the policy changes | Decree 356 Art. 5(1) | Present |
 | P15 | Effective date | Decree 356 Art. 6 (clarity) | Present: `LEGAL_EFFECTIVE_DATE = "2026-11-28"`, but `LEGAL_EFFECTIVE_DATE_CONFIRMED = false`. Do not publish with the flag false |
@@ -116,13 +116,13 @@ Backups are not a free exemption. The legal copy says deleted records "disappear
 ### 4.1 Current state
 
 - The sign-up form takes no date of birth and no age (`platform/identity/router.py`, `Signup`, lines 54-60).
-- The legal copy says "The service is intended for users aged 16 and over", with no check (`legal-content.ts`, `AGE`).
+- The legal copy says "The service is intended for users aged 18 and over", with no check (`legal-content.ts`, `AGE`). The owner set 18 on 2026-12-20 (item 504 D4), superseding the 16 chosen earlier.
 - Law 91 Article 24: a child's data is exercised by the legal representative. Publishing a child's private life from age 7 needs the child's and the representative's consent (LexData summary). Decree 356 Article 9 (big data) and the children rules are in the Decree; the age cut-offs must be read from the Vietnamese text.
 
 ### 4.2 What the UI must do (proposal, pending counsel)
 
 1. Ask for **date of birth** at sign-up. Store only "is 16 or over" as a boolean, plus the date of the check, unless counsel says the date is needed. The date is personal data under Decree 356 Art. 3(2).
-2. If the person is under the minimum age, show a notice and stop. Do not create the account. Counsel decides the minimum (the legal copy says 16). The Law 91 summary names 7 as the age for a child's own consent, so a second tier may apply.
+2. If the person is under the minimum age, show a notice and stop. Do not create the account. The owner has set the minimum at 18 (2026-12-20, item 504 D4); counsel may still raise it. The Law 91 summary names 7 as the age for a child's own consent, so a second tier may apply.
 3. For ages between 7 and the minimum, require a guardian's consent (a second account or a verifiable step) before the account is created. The verification method is an open question.
 4. Do not ask for an identity-card image to verify age. LexData's summary of Law 91 Article 29 says social networks may not require photos or videos of identity documents to verify accounts. Counsel to confirm whether that applies to an education product.
 5. The guardian relationship code in `mytutoros/api/routers/multi_user.py` is not mounted in the platform registry (`data-map.md` section 8.12). Do not promise a guardian feature in the UI until it is mounted and reviewed.
@@ -184,4 +184,4 @@ The UI owner builds the notice template now. Sending it needs the runbook (`brea
 5. Whether a backup within its 30-day life satisfies the deletion periods in Decree 356 Art. 5(4).
 6. Whether the general 72-hour rule requires notice to data subjects for all breaches, or only for position and biometric data (Decree 356 Art. 29).
 7. Whether the consent record must survive account deletion, and for how long.
-8. Whether the "16 and over" minimum is enough for an education product with an AI tutor.
+8. Whether the "18 and over" minimum is enough for an education product with an AI tutor.

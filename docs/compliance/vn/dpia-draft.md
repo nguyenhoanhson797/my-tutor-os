@@ -152,7 +152,7 @@ Scale: likelihood (L) and impact (I) are each Low, Medium or High, as the operat
 | R11 | Logs hold IPs and e-mail digests with no stated expiry for unmanaged files | `operations/retention.py` (only `platform-*.jsonl`) | M | M | Redis rate-limit keys expire | Name the log files and set a retention for each |
 | R12 | Cross-border transfer without a dossier | Law 91 Art. 20 (dossier duty, per LexData); Decree 356 Art. 18 | H | H | None | See `ctia-decision.md`: remove the trigger or file the dossier |
 | R13 | Operator is the only staff member and holds all access | Section 1 | H | M | None | Document the access and the protection role; see section 11 |
-| R14 | Children under 16 may sign up | Section 10 | M | H | Legal copy says 16 and over; no check | Decide the age rule and the verification; see `notices-and-consent.md` |
+| R14 | Children under 18 may sign up | Section 10 | M | H | Legal copy says 18 and over; no check | Decide the verification; see `notices-and-consent.md` |
 | R15 | Desktop backups are not encrypted by the desktop code | `data-map.md` section 7 | M | M | **OPEN** | Verify and encrypt, or disclose |
 | R16 | Encryption at rest not verified for the cloud database and object storage | Section 4 | M | H | Not configured in the repo | Verify with the provider; record it |
 
@@ -194,7 +194,7 @@ Decree 356/2025 Article 10 (AI notice and opt-out) is cited from the Decree text
 
 ## 10. Children and sensitive data
 
-- **Children:** Law 91/2025 Article 24 requires the legal representative to exercise the child's rights. Publishing a child's private life needs the child's consent (age 7 and over) and the representative's. The product has no age field, no guardian consent and no check. Legal copy says "16 and over". The operator must decide the age and the method. See `notices-and-consent.md` section 4.
+- **Children:** Law 91/2025 Article 24 requires the legal representative to exercise the child's rights. Publishing a child's private life needs the child's consent (age 7 and over) and the representative's. The product has no age field, no guardian consent and no check. Legal copy says "18 and over" (owner decision, 2026-12-20). The operator must decide the verification method. See `notices-and-consent.md` section 4.
 - **Sensitive data:** Decree 356/2025 Article 4 lists the categories. Free text in notes, memory and agent prompts can contain them. The product does not classify data. Consent for sensitive data must say so (Article 6(4)).
 
 ## 11. Open questions for counsel
@@ -205,7 +205,7 @@ Decree 356/2025 Article 10 (AI notice and opt-out) is cited from the Decree text
 4. **Form 10 and Form 02a/02b.** Confirm the form numbers and content in the Decree appendix (the English translation was not read in full).
 5. **Article numbers.** The English translation of Decree 356/2025 read here was cut off after Article 15 in the fetched text and was then read from a second search result to Article 29. Article 33 for protection personnel comes from LexData's summary of the Law. Confirm each cited article in the Vietnamese text.
 6. **Learner free text.** Does the operator treat learner notes, memory and agent prompts as sensitive data? If yes, what consent wording applies?
-7. **Children.** Does the product target users under 16? If yes, which age and verification method apply under Law 91 Article 24?
+7. **Children.** Does the product target users under 18? If yes, which verification method applies under Law 91 Article 24?
 8. **Operator second factor.** Is a second factor for operator accounts a legal requirement, or a control the operator chooses?
 9. **Vendors.** Are the processing agreements with Google, Brevo, Cloudflare and the model provider sufficient under Decree 356 Article 12 and 18? Do they meet the contract content in Decree 356 Article 7 (for transfers under Law Article 17(1) points a, c and d)?
 9. **Conditional citations.** Decree 356/2025 Article 10 (AI notice and opt-out) and Article 7 (contract content) were read in the Decree text; Law 91 Article 24 and 33(2) were read only in LexData's unofficial summary. Confirm the Vietnamese numbering. Article 7 of the Decree applies to transfers under Law Article 17(1) points a, c and d, not to every transfer.

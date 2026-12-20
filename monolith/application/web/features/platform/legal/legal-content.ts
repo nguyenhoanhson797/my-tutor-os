@@ -60,7 +60,7 @@ const ENTITY = `${LEGAL_ENTITY_NAME}, ${LEGAL_ENTITY_CITY}, ${LEGAL_ENTITY_COUNT
 
 /** The same sentence in both English documents, so the minimum age cannot drift. */
 const AGE =
-  "The service is intended for users aged 16 and over. Sign-up asks you to confirm that you are 16 or older, and we do not create an account if you are not. We do not yet offer a way for a parent or guardian to consent for a younger learner, so accounts for under-16s are not created. We do not knowingly collect personal data from anyone younger. If you believe a child has an account, contact us and we will delete it.";
+  "The service is intended for users aged 18 and over. Sign-up asks you to confirm that you are 18 or older, and we do not create an account if you are not. We do not yet offer a way for a parent or guardian to consent for a younger learner, so accounts for under-18s are not created. We do not knowingly collect personal data from anyone younger. If you believe a child has an account, contact us and we will delete it.";
 
 const PRIVACY: LegalDocument = {
   id: "privacy",
