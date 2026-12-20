@@ -792,6 +792,9 @@ class LoadedTask:
     user_id: UUID
     tenant_id: UUID
     inputs: dict
+    # The authorized job actor (roles and permissions included), so turn-time settings reads
+    # see the same admin/owner status the start gate did. Optional for test stubs.
+    actor: object | None = None
 
 
 class AgentTaskHandler(PhasedJobHandler):
@@ -837,6 +840,7 @@ class AgentTaskHandler(PhasedJobHandler):
             row.user_id,
             row.tenant_id,
             dict(row.inputs),
+            lease.actor,
         )
 
     def _pulse(self, loaded, lease):
@@ -1495,14 +1499,22 @@ class AgentTaskHandler(PhasedJobHandler):
         (no database, no table yet) leaves the provider path in place rather
         than guessing a choice: the choice is a saved setting, and the query is
         scoped to the task row's own tenant and user, so nothing here can cross
-        an actor boundary.
+        an actor boundary. The job's authorized actor carries its roles and
+        permissions, so the admin/owner workspace fallback matches the start gate;
+        a stub without an actor is treated as a member (own row only, item 538).
         """
         from . import cli_backend
         from .settings_service import Actor
 
         try:
             with self._agent_session() as current:
-                actor = Actor(user_id=loaded.user_id, tenant_id=loaded.tenant_id)
+                job_actor = getattr(loaded, "actor", None)
+                actor = Actor(
+                    user_id=loaded.user_id,
+                    tenant_id=loaded.tenant_id,
+                    roles=frozenset(getattr(job_actor, "roles", ()) or ()),
+                    permissions=frozenset(getattr(job_actor, "permissions", ()) or ()),
+                )
                 return cli_backend.saved_choice(current, actor)
         except Exception:
             logger.warning(

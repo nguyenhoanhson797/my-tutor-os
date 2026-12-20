@@ -361,9 +361,10 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
         # snaps back after a save.
         "base_url_override": target_url,
         "base_url_source": resolved.base_url_source,
-        # The tutor's own-account backend choice, from the row a PUT writes — the same row
-        # the provider form edits, so what the screen shows is what a save would change.
-        "tutor_backend": _tutor_backend_view(_target_row(user_row, workspace_row)),
+        # The tutor's own-account backend choice. A personal row wins; a member with no own
+        # row never inherits a workspace CLI choice (item 538), while an admin/owner still
+        # reads the workspace row their save writes.
+        "tutor_backend": _tutor_backend_view(_tutor_backend_row(user_row, workspace_row, actor)),
         "key_source": resolved.key_source,
         "key_last4": resolved.key_last4,
         "key_updated_at": _iso(winning.key_updated_at) if winning is not None else None,
@@ -481,6 +482,20 @@ def _target_row(user_row, workspace_row):
     return user_row if user_row is not None else workspace_row
 
 
+def _tutor_backend_row(user_row, workspace_row, actor):
+    """The row the tutor backend view and saved choice read for this caller.
+
+    A personal row always wins. A caller with no personal row may read the workspace row's
+    choice only when they are a workspace admin (owner/admin or platform operator): choosing
+    a CLI backend is admin-gated at save time, so a member with no own row must not inherit
+    the workspace row's choice on the read or turn path (item 538). An admin with no personal
+    row is unchanged because that workspace row is the one their save writes.
+    """
+    if user_row is not None:
+        return user_row
+    return workspace_row if is_workspace_admin(actor) else None
+
+
 def _tutor_backend_view(row) -> dict:
     """The saved tutor backend of the row a PUT writes, as the wire shape.
 
@@ -509,13 +524,15 @@ def _tutor_backend_view(row) -> dict:
 def saved_tutor_backend(session, actor) -> dict | None:
     """Return this actor's saved CLI tutor choice, or ``None`` for the provider path.
 
-    Read the same winning row as ``settings_view`` and ``save_settings``. Both
-    tenant and user are part of the query, so a workspace or member choice can
-    never cross the task's actor boundary.
+    Read the same winning row as ``settings_view`` (``_tutor_backend_row``): a personal row
+    wins, and a workspace row counts only for a workspace admin with no personal row. A member
+    with no own row therefore gets ``None`` (the provider path), never the workspace row's CLI
+    choice (item 538). Both tenant and user are part of the query, so a workspace or member
+    choice can never cross the task's actor boundary.
     """
     actor = _actor(actor)
     user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
-    choice = _tutor_backend_view(_target_row(user_row, workspace_row))
+    choice = _tutor_backend_view(_tutor_backend_row(user_row, workspace_row, actor))
     return choice if choice.get("kind") == TUTOR_BACKEND_CLI else None
 
 
@@ -523,8 +540,8 @@ def saved_profile_choice(session, actor) -> dict | None:
     """This actor's saved provider-profile tutor choice, or ``None``.
 
     The profile choice lives on the caller's own row only (see ``save_settings``), so this reads
-    the same winning row as ``saved_tutor_backend`` and answers only when that row names a
-    profile. Scoped to the actor's tenant and user like every read here.
+    the row a save writes (``_target_row``) and answers only when that row names a profile.
+    Scoped to the actor's tenant and user like every read here.
     """
     actor = _actor(actor)
     user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
