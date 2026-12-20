@@ -1,0 +1,567 @@
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/mahi/monolith/application/web
+
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > builds the plan into modules in course order, all queued 9ms
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > moves a lesson through its states and counts the committed ones 6ms
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > reads a build whose every lesson failed as 0 percent and failed 2ms
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > keeps the newest agent activity and clears it when the agent goes idle 2ms
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > reads tokens and cost from the usage event 1ms
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > ends as done or cancelled, and a job error is a failure with its code 1ms
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > folds events in seq order whatever order they arrive in 1ms
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > ignores events that are not the build's, and unknown build codes 1ms
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > treats a lesson the plan did not name as its own, under its module 1ms
+ ✓ tests/studio-build/build-events.spec.ts > reduceCourseBuild > knows which states are terminal 3ms
+ ✓ tests/studio-build/build-events.spec.ts > buildSteps > shows the outline alone before any lesson lands 2ms
+ ✓ tests/studio-build/build-events.spec.ts > buildSteps > keeps the lessons step in progress while some lessons are done 1ms
+ ✓ tests/studio-build/build-events.spec.ts > buildSteps > marks the lessons step done and the draft ready for review once the build finishes 1ms
+ ✓ tests/studio-build/build-events.spec.ts > buildSteps > never completes the lessons step while a lesson failed, and names it 1ms
+ ✓ tests/studio-build/build-events.spec.ts > buildSteps > shows only the steps a cancelled build reached 2ms
+ ✓ tests/studio-build/build-events.spec.ts > buildSteps > shows nothing at all for a build that never planned 1ms
+ ✓ tests/studio-build/build-events.spec.ts > buildSteps > does not count a lesson done that the plan did not name 1ms
+ ✓ tests/studio-build/build-events.spec.ts > buildSteps > names up to three failures and counts the rest 1ms
+ ✓ tests/studio-build/build-events.spec.ts > buildSteps > says stopped for the lessons step when the build ended without finishing them 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > covers the 15 success fixtures 7ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > add_block.json 66ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > undo then redo restores content exactly 56ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > undoes sequential dispatches in reverse order and redoes both 16ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > flush sends the queued batch without waiting for the debounce 9ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > makes a second caller wait for the save in flight and report its failure 28ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > batches ops and posts once after 800 ms of idle 10ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > refetches and replays unsent ops on 412 without entering conflict 10ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > sync pulls a revision another writer committed and replays unsent edits on it 10ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > sync drops nothing and reports nothing when the revision has not moved 3ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > preserves edits dispatched while a 412 refetch is in flight 7ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > sets conflict when the unsent ops cannot be replayed on the new revision 8ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > keeps the queue on a network failure and retries it with the next dispatch 8ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > surfaces op_invalid details on 422 without discarding local edits 7ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > surfaces a 401 on load as error, not offline 3ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > surfaces a 403 on load as error, not offline 2ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > surfaces a 404 on load as error, not offline 2ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > surfaces a permission failure on save as error and recovers on the next dispatch 4ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > keeps a 5xx failure retryable and offline 5ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > blocks dispatch while invalid and retains the rejected batch across unmount 11ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > warns before unload while a batch is unsaved 6ms
+ ✓ tests/studio/useCourseDraft.spec.tsx > useCourseDraft > attempts a best-effort flush on unmount and keeps the payload for the next mount 10ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > add_lesson.json 56ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > add_module.json 37ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > append_at_len.json 58ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > move_block.json 42ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > move_lesson.json 69ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > move_module.json 25ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > multi_op.json 38ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > remove_block.json 16ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > remove_lesson.json 36ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > remove_module.json 46ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > update_block.json 33ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > update_block_rename.json 30ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > update_lesson.json 46ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > update_module.json 39ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps success contract > covers multi_op, append_at_len and update_block_rename 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > covers the 19 error fixtures 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > remove_lesson with an unknown id is not_found 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > add_block reusing an existing block id is duplicate_id 3ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > move_module to an index past the end is invalid_index 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > a quiz with no answer is invalid_block, reported at its op index 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > a patch with estimated_minutes 0 is invalid_payload 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > an unknown op name is invalid_payload 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > a quiz with no answer nested in add_lesson is invalid_block 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > a quiz with no answer nested in add_module is invalid_block at its op index 2ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > a negative index is invalid_index 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > move_lesson to the pre-removal length is invalid_index 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > move_block to the pre-removal length is invalid_index 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > update_module patch with position is invalid_payload 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > update_lesson patch with position is invalid_payload 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > update_module patch with blocks is invalid_payload, not invalid_block 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > update_lesson patch with block is invalid_payload, not invalid_block 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > add_module with an op-level blocks key is invalid_payload, not invalid_block 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > remove_block with an op-level blocks key is invalid_payload, not invalid_block 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > unknown id with a negative index is not_found because the id check runs first 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > duplicate id with a negative index is duplicate_id because the id check runs first 1ms
+ ✓ tests/studio/applyOps.spec.ts > applyOps error contract > classifies the four patch and op-level block keys as invalid_payload 1ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes add_block.json 3ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes add_lesson.json 3ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes add_module.json 3ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes append_at_len.json 2ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes move_block.json 3ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes move_lesson.json 7ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes move_module.json 2ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes multi_op.json 2ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes remove_block.json 2ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes remove_lesson.json 1ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes remove_module.json 2ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes update_block.json 1ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes update_block_rename.json 1ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes update_lesson.json 2ms
+ ✓ tests/studio/applyOps.spec.ts > invertOps contract > undoes update_module.json 2ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > covers the 11 block types the draft_ops fixtures do not exercise 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > callout normalises like the Python schema 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > image normalises like the Python schema 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > file_embed normalises like the Python schema 0ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > video normalises like the Python schema 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > code normalises like the Python schema 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > diagram normalises like the Python schema 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > quiz.single_choice normalises like the Python schema 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > quiz.multiple_choice normalises like the Python schema 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > quiz.fill_blank normalises like the Python schema 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > flashcards normalises like the Python schema 1ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > reflection normalises like the Python schema 0ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > divider normalises like the Python schema 0ms
+ ✓ tests/studio/applyOps.spec.ts > block schema defaults > quote normalises like the Python schema 0ms
+ ✓ tests/studio/applyOps.spec.ts > block envelope parity > drops explicit null presentation, completionPolicy and sourceRefs 1ms
+ ✓ tests/studio/applyOps.spec.ts > block envelope parity > accepts an asset video with an empty url like Python 1ms
+ ✓ tests/studio/applyOps.spec.ts > block envelope parity > invalid_block wins when a block error and an op-level extra coexist 1ms
+ ✓ tests/studio/applyOps.spec.ts > block envelope parity > invalid_block wins when a parent extra and a nested block error coexist 1ms
+ ✓ tests/studio/applyOps.spec.ts > markdown entity safety > rejects encoded https image like Python html.unescape 1ms
+ ✓ tests/studio/applyOps.spec.ts > markdown entity safety > rejects encoded javascript scheme like Python html.unescape 1ms
+ ✓ tests/studio/applyOps.spec.ts > markdown entity safety > keeps the original entity text after a safe check 1ms
+ ✓ tests/studio/applyOps.spec.ts > authoring metadata defaults > fills course defaults, lesson topics and omits null difficulty 3ms
+ ✓ tests/studio/applyOps.spec.ts > authoring metadata defaults > normalises supplied authoring metadata 2ms
+ ✓ tests/studio/applyOps.spec.ts > authoring metadata defaults > accepts difficulty and topics through update patches and supports undo 2ms
+ ✓ tests/studio/applyOps.spec.ts > authoring metadata defaults > rejects topics on update_module and null topics on update_lesson 1ms
+ ✓ tests/studio/applyOps.spec.ts > normalized single-block updates > match the generic path and keep untouched blocks identical 3ms
+ ✓ tests/studio/applyOps.spec.ts > normalized single-block updates > reports not_found like the generic path 1ms
+ ✓ tests/studio/builder-layout.spec.tsx > builder panel preferences > keeps one key per learner, with an anonymous fallback 8ms
+ ✓ tests/studio/builder-layout.spec.tsx > builder panel preferences > defaults the left panel from 1024px and the right one from 1440px 2ms
+ ✓ tests/studio/builder-layout.spec.tsx > builder panel preferences > reads the saved choice and returns null for anything it cannot use 3ms
+ ✓ tests/studio/builder-layout.spec.tsx > builder panel preferences > writes the choice and reports a failed write instead of throwing 1ms
+ ✓ tests/studio/builder-layout.spec.tsx > builder focus shortcut > is Ctrl+. off macOS and ⌘+. on it, with exact modifiers 2ms
+ ✓ tests/studio/builder-layout.spec.tsx > BuilderLayoutProvider on a desktop-width window > restores the saved panel state after mount 153ms
+ ✓ tests/studio/builder-layout.spec.tsx > BuilderLayoutProvider on a desktop-width window > remembers a toggled panel per learner and keeps focus out of storage 480ms
+ ✓ tests/studio/builder-layout.spec.tsx > BuilderLayoutProvider on a desktop-width window > still toggles when the browser blocks storage 33ms
+ ✓ tests/studio/builder-layout.spec.tsx > BuilderLayoutProvider on a desktop-width window > opens a closed panel without closing an open one, for a link that targets it 58ms
+ ✓ tests/studio/builder-layout.spec.tsx > BuilderLayoutProvider on a desktop-width window > toggles focus with Ctrl+. and leaves it with Escape 13ms
+ ✓ tests/studio/builder-layout.spec.tsx > BuilderLayoutProvider on a desktop-width window > ignores the shortcuts while the builder is not on screen 5ms
+ ✓ tests/studio/builder-layout.spec.tsx > BuilderLayoutProvider on a desktop-width window > does not let Escape leave focus while a popup has focus 12ms
+ ✓ tests/studio/builder-layout.spec.tsx > BuilderLayoutProvider on a narrow window > starts with both panels closed and opens one drawer at a time, without storing it 42ms
+ ✓ tests/studio/builder-layout.spec.tsx > BuilderLayoutProvider on a narrow window > closes an open drawer with Escape 27ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel > shows the agents and every planned lesson with its live state 1314ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel > offers cancel while the build runs, and retry once lessons failed 423ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel > says plainly when the build could not run, and when progress is reconnecting 43ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel > shows tokens and cost from the usage event 49ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel > the chat variant keeps the summary and leaves the lesson grid to the builder 37ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel > the pending state before the first event reads as queued, not as an error 31ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel build steps > shows the outline as done and the lessons step in progress once the plan exists 111ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel build steps > keeps the lessons step in progress while some lessons are still writing 102ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel build steps > reaches the review step, ready for the author, when every lesson is done 107ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel build steps > never completes the lessons step when a lesson failed, and names it 103ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel build steps > pluralises the failure count 73ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel build steps > names at most three failed lessons and counts the rest 79ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel build steps > shows only the steps a cancelled build reached 70ms
+ ✓ tests/studio-build/build-panel.spec.tsx > BuildingCoursePanel build steps > shows no step summary at all before the plan lands 37ms
+ ✓ tests/studio/tabs.spec.tsx > CourseTab cover upload > shows Scanning until the cover is approved, then reports it 359ms
+ ✓ tests/studio/tabs.spec.tsx > PreviewTab > never shows answers or explanations 51ms
+ ✓ tests/studio/tabs.spec.tsx > PreviewTab > resolves uploaded assets so images render, without treating the course id as a cursor 44ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > offers prompt chips and an input on an idle builder 368ms
+ ✓ tests/studio/tabs.spec.tsx > PreviewTab > keeps the course description in a compact disclosure instead of a second header row 174ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > asks, drafts and shows the quiz through the learner block renderer, not as JSON 130ms
+ ✓ tests/studio/tabs.spec.tsx > PreviewTab > lists modules and lessons in the outline and switches the lesson on click 111ms
+ ✓ tests/studio/tabs.spec.tsx > PreviewTab > gives every outline row a 40px phone target 51ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > Keep accepts the proposal once and pulls the committed draft in place 105ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > Discard discards the proposal and writes nothing 97ms
+ ✓ tests/studio/tabs.spec.tsx > PreviewTab > collapses the outline into a drawer below lg and leaves the lesson the full width 133ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > Stop cancels the task and leaves no proposal 79ms
+ ✓ tests/studio/tabs.spec.tsx > ReleaseHistory > lists added, changed and removed blocks in the latest diff 77ms
+ ✓ tests/studio/tabs.spec.tsx > PublishAction > validates first and links each issue to its block 82ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > a 409 from Keep says the lesson changed, offers Ask again and never offers Keep 129ms
+ ✓ tests/studio/tabs.spec.tsx > PublishAction > publishes with the fresh revision after validation passes 53ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > disables only the input when the agent is unavailable and says why 58ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > shows a select-a-lesson state and a disabled input with no lesson 50ms
+ ✓ tests/studio/tabs.spec.tsx > SettingsTab > explains a public course needs a listing and saves visibility 127ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > shows a pending proposal again after a reload 55ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > names the limit a refused draft hit and offers fewer questions 60ms
+ ✓ tests/studio/ai-assist-panel.spec.tsx > AI Assist panel > shows the unfinished state when a task ends with no proposal, and Retry asks again 56ms
+ ✓ tests/studio/tabs.spec.tsx > SettingsTab > picks a common licence from a list and saves the same identifier string 164ms
+ ✓ tests/studio/tabs.spec.tsx > SettingsTab > keeps a licence outside the list under Other, shows it, and saves an edit to it 143ms
+ ✓ tests/studio/tabs.spec.tsx > SettingsTab > reveals the text field for Other without saving until the identifier changes 80ms
+ ✓ tests/studio/tabs.spec.tsx > SettingsTab > merges a license switch into the stored license, not the one from the last render 101ms
+ ✓ tests/studio/tabs.spec.tsx > SettingsTab > shows the saved license again when saving the picked one fails 95ms
+ ✓ tests/studio/tabs.spec.tsx > SettingsTab > has one Release history heading and a sentence for the empty sharing list 60ms
+ ✓ tests/studio/tabs.spec.tsx > SettingsTab > deletes the course from the studio and returns to My Courses with a toast 110ms
+ ✓ tests/studio/tabs.spec.tsx > Publish guard > refuses a blocked draft without flushing or opening the confirmation 14ms
+ ✓ tests/studio/tabs.spec.tsx > Publish guard > does not validate when the pending batch fails to save 49ms
+ ✓ tests/studio/tabs.spec.tsx > DraftStatusBanner > names the rejected reason in plain language instead of the server code 13ms
+ ✓ tests/studio/tabs.spec.tsx > Listing latest release > submits the newest release and names its state 55ms
+ ✓ tests/studio/builder-deferral.spec.tsx > the studio's source graph > tabs/CourseTab.tsx never reaches BlockNote or dnd-kit statically 4987ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > shows the course, module and lesson as a breadcrumb 387ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > shows only the course in the breadcrumb when nothing is selected 64ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > leaves navigation and the account to the shell's top bar 63ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > names the course page with a single h1 47ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > names the settings page with a single h1 55ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > names the preview page with a single h1 42ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > leaves a builder with a lesson selected the one h1 its lesson heading supplies 41ms
+ ✓ tests/studio/builder-deferral.spec.tsx > the studio's source graph > tabs/SettingsTab.tsx never reaches BlockNote or dnd-kit statically 5288ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > names the builder when no lesson is selected 35ms
+ ✓ tests/studio/builder-deferral.spec.tsx > the studio's source graph > tabs/PreviewTab.tsx never reaches BlockNote or dnd-kit statically 405ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > navigates to Course settings from the overflow menu 135ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > offers a Builder tab from the course, settings and preview pages 113ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > marks the Builder tab as the current section while already in the builder 79ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > returns to the builder from the overflow menu 87ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > focuses the More actions trigger before an overflow drawer action 82ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > starts a new course from the overflow menu 110ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > follows undo and redo availability from the overflow menu 128ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > keeps the section switch and the actions in one header row 49ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > shows no save time until a save timestamp exists 26ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > shows real minutes since the last save 44ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > disables Save draft while the draft cannot accept a batch 75ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > enables Publish and runs it when the user is verified and the draft is valid 39ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > disables Publish with the verification reason when the user is unverified 42ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > disables Publish with the validation message when the draft has errors 48ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > shows a success toast after a save that resolves 78ms
+ ✓ tests/product-shell/studio-shell.spec.tsx > StudioShell > does not report success when the save fails 88ms
+ ✓ tests/studio/paths.spec.tsx > CreatePathDialog > asks only for a title and sends the editor's defaults 645ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > renders the saved items in order with their notes 247ms
+ ✓ tests/studio/builder-deferral.spec.tsx > the studio's source graph > tabs/StudioTabView.tsx never reaches BlockNote or dnd-kit statically 115ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > reorders items with the keyboard and saves the new order with If-Match 470ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > offers only published releases in the picker and never a draft 525ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > edits a step note and removes an item through the save 326ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > shows a conflict state and reloads when the server revision moved 290ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > shows the automated listing check results when the marketplace refuses the path 153ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > submits a path listing and shows it live with a public link 199ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > keeps a path without a listing unlisted and says so 62ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > disables adding courses at the backend limit of 30 items 511ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > deletes an unlisted path from the editor and returns to My Paths 251ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > reports a listed path honestly instead of deleting it 231ms
+ ✓ tests/studio/paths.spec.tsx > PathEditor > renders a read-only notice for a path the caller does not manage 59ms
+ × tests/studio/canvas.spec.tsx > BlockCanvas > renders the lesson hero and the learner look 16915ms
+   → Unable to find role="heading" and name "Lesson 1"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"css-dev-only-do-not-override-1y106cm ant-app css-var-root"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"css-dev-only-do-not-override-1y106cm ant-app css-var-root"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ tests/studio/builder-deferral.spec.tsx > the studio's source graph > StudioCourseShell.tsx never reaches BlockNote or dnd-kit statically 2047ms
+ ✓ tests/studio/builder-deferral.spec.tsx > the studio's source graph > keeps every builder module out of the frame every studio tab mounts 73ms
+ ✓ tests/studio/builder-deferral.spec.tsx > the studio's source graph > still reaches BlockNote and dnd-kit once the builder tab's own chunk loads 5659ms
+ ✓ tests/studio/builder-deferral.spec.tsx > the studio's source graph > keeps the canvas module free of dnd-kit; the drag context is its own module 57ms
+ ✓ tests/studio/builder-deferral.spec.tsx > what a non-builder tab evaluates > loads no builder module for the Course tab 3441ms
+ ✓ tests/studio/builder-deferral.spec.tsx > what a non-builder tab evaluates > loads no builder module for the Settings tab 86ms
+ ✓ tests/studio/builder-deferral.spec.tsx > what a non-builder tab evaluates > loads no builder module for the Preview tab 66ms
+ × tests/studio/canvas.spec.tsx > BlockCanvas > renders a quiz in the quiz panel and never adds a Check Answer button 10054ms
+   → Unable to find an element with the text: What does a response return?. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"css-dev-only-do-not-override-1y106cm ant-app css-var-root"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"css-dev-only-do-not-override-1y106cm ant-app css-var-root"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > duplicates, moves and deletes a block from the hover bar 677ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > reorders a block with Space, arrow keys and Space 162ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > maps a palette drop onto add_block at the drop index 2ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > offers an add-lesson action for an empty module 69ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > offers Add module when the course has no modules 62ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > keeps both panels as drawers below their breakpoints, and as columns above them 109ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > gives the 390 left drawer a modal focus contract and returns focus to its opener 173ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > keeps the 1440 outline column a plain static column 61ms
+ ✓ tests/studio/editors.spec.tsx > inline editors > edits a quiz prompt, options, correct answer and explanation 743ms
+ ✓ tests/studio/editors.spec.tsx > inline editors > adds and reorders flashcard cards 494ms
+ ✓ tests/studio/editors.spec.tsx > inline editors > switches the callout variant 188ms
+stderr | tests/studio/editors.spec.tsx > all block editors > mounts an editor for every block type
+[BlockNote] This page's viewport meta tag is missing "interactive-widget=resizes-content" in its content attribute. Add it to ensure proper mobile functionality, e.g. <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">. See https://www.blocknotejs.org/docs/getting-started#mobile-compatibility for more information
+
+ ✓ tests/studio/editors.spec.tsx > inline editors > opens the author's uploads and lists an approved asset with no course parent 276ms
+ ✓ tests/studio/editors.spec.tsx > all block editors > mounts an editor for every block type 588ms
+ ✓ tests/studio/editors.spec.tsx > one editing surface per block > edits the block exactly once, on the canvas 119ms
+ ✓ tests/studio/editors.spec.tsx > one editing surface per block > keeps a single rich text surface for a rich text block, on the canvas 119ms
+ ✓ tests/studio/editors.spec.tsx > editor value synchronisation > re-syncs the video URL when the draft changes outside the field 48ms
+ ✓ tests/studio/editors.spec.tsx > editor value synchronisation > re-syncs rich text when the draft value changes (undo) 73ms
+ ✓ tests/studio/editors.spec.tsx > uploads a lesson asset from the library and attaches the approved file 319ms
+ ✓ tests/studio/editors.spec.tsx > inline editing and the rendered block agree > types in the canvas, dispatches one op, and the block keeps the value 174ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > renders 150 blocks without super-linear cost 4269ms
+ ✓ tests/studio/canvas.spec.tsx > blocked canvas > hides block actions while the draft is blocked 79ms
+ ✓ tests/studio/asset-drop.spec.tsx > drop transfer helpers > separates file drags from text drags 4ms
+ ✓ tests/studio/asset-drop.spec.tsx > drop transfer helpers > reports dropped folders and lists the files in order 2ms
+ ✓ tests/studio/drag-index.spec.ts > insertIndex > moves an item down one boundary without overshooting 4ms
+ ✓ tests/studio/drag-index.spec.ts > insertIndex > appends at the trailing zone 1ms
+ ✓ tests/studio/drag-index.spec.ts > insertIndex > moves an item up without shifting 1ms
+ ✓ tests/studio/drag-index.spec.ts > insertIndex > treats the zone on either side of the dragged item as a no-op 1ms
+ ✓ tests/studio/drag-index.spec.ts > insertIndex > has no move for a single item and rejects zones outside the list 1ms
+ ✓ tests/studio/drag-index.spec.ts > canvas reorder against the real applyOps > drops A in the zone before C 4ms
+ ✓ tests/studio/drag-index.spec.ts > canvas reorder against the real applyOps > appends A at the trailing zone 1ms
+ ✓ tests/studio/drag-index.spec.ts > canvas reorder against the real applyOps > drops C before A 1ms
+ ✓ tests/studio/drag-index.spec.ts > canvas reorder against the real applyOps > drops C before B 1ms
+ ✓ tests/studio/drag-index.spec.ts > canvas reorder against the real applyOps > is a no-op when dropped in place 1ms
+ ✓ tests/studio/drag-index.spec.ts > canvas reorder against the real applyOps > is a no-op for a single block, including the trailing zone 1ms
+ ✓ tests/studio/drag-index.spec.ts > outline reorder against the real applyOps > drops L1 in the zone before L3 1ms
+ ✓ tests/studio/drag-index.spec.ts > outline reorder against the real applyOps > drops L1 in the trailing zone 1ms
+ ✓ tests/studio/drag-index.spec.ts > outline reorder against the real applyOps > drops L3 before L1 1ms
+ ✓ tests/studio/drag-index.spec.ts > outline reorder against the real applyOps > is a no-op when dropped in place 0ms
+ ✓ tests/studio/drag-index.spec.ts > outline reorder against the real applyOps > is a no-op for a single lesson 0ms
+ ✓ tests/studio/drag-index.spec.ts > outline reorder against the real applyOps > appends when the lesson is dropped on another module 0ms
+ ✓ tests/studio/drag-index.spec.ts > outline reorder against the real applyOps > inserts before the hovered lesson in another module 0ms
+ ✓ tests/studio/asset-drop.spec.tsx > upload surface drops > uploads a dropped file through the same request as the picker 102ms
+ ✓ tests/studio/asset-drop.spec.tsx > upload surface drops > keeps the first file on a single-value surface and says so 25ms
+ ✓ tests/studio/asset-drop.spec.tsx > upload surface drops > names how many files the first-only surface ignored 7ms
+ ✓ tests/studio/asset-drop.spec.tsx > upload surface drops > refuses a folder before anything is written 5ms
+ ✓ tests/studio/asset-drop.spec.tsx > upload surface drops > ignores a text drag without an error 4ms
+stderr | tests/studio/asset-drop.spec.tsx
+A suspended resource finished loading inside a test, but the event was not wrapped in act(...).
+
+When testing, code that resolves suspended data should be wrapped into act(...):
+
+act(() => {
+  /* finish loading suspended data */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ tests/studio/asset-drop.spec.tsx > upload surface drops > uploads every file dropped on the asset library 67ms
+ ✓ tests/studio/asset-drop.spec.tsx > the window drop guard > swallows a file dropped outside an upload surface, so the window does not navigate 4ms
+ ✓ tests/studio/asset-drop.spec.tsx > the window drop guard > does not swallow a file dropped on an upload surface 3ms
+ ✓ tests/studio/asset-drop.spec.tsx > the window drop guard > leaves a bare file input's native drop alone 5ms
+ ✓ tests/studio/asset-drop.spec.tsx > the window drop guard > leaves text and link drags alone 2ms
+ ✓ tests/studio/asset-drop.spec.tsx > the window drop guard > does not swallow a file dropped on the composer 3ms
+ ✓ tests/studio-build/course-build-pill.spec.tsx > courseBuildPillState > reads queued before the plan, running with the folded percent, and done at the end 9ms
+ ✓ tests/studio-build/course-build-pill.spec.tsx > courseBuildPillState > reads a terminal build with failed lessons as the failed pill, in the same run 2ms
+ ✓ tests/studio-build/course-build-pill.spec.tsx > the builder build pill > shows Building with its percent, and opens the drawer pre-filtered to the build task 408ms
+ ✓ tests/studio-build/course-build-pill.spec.tsx > the builder build pill > shows Built once every lesson is done 57ms
+ ✓ tests/studio-build/course-build-pill.spec.tsx > the builder build pill > shows the failed count for a finished build with failures, opening that same run 112ms
+ ✓ tests/studio-build/course-build-pill.spec.tsx > the builder build pill > shows Queued with 0% before the first build event lands 19ms
+ ✓ tests/studio-build/course-build-pill.spec.tsx > the builder build pill > renders nothing when the course has never been built 9ms
+ ✓ tests/studio-build/proposal-build-line.spec.tsx > the build line on an accepted course card > opens the chat panel from the line, and the panel shows the agents and the progress 607ms
+ ✓ tests/studio-build/proposal-build-line.spec.tsx > the build line on an accepted course card > reloads with its line from the stored proposal, and asks the server for nothing to accept 115ms
+ ✓ tests/studio-build/proposal-build-line.spec.tsx > the build line on an accepted course card > shows no line for a stored accepted card that kept no build id 11ms
+ ✓ tests/studio-build/proposal-build-line.spec.tsx > the build line on an accepted course card > follows a retry to the new build task, so the panel and the line track the new build 362ms
+ ✓ tests/studio-build/proposal-build-line.spec.tsx > readProposal keeps the build id > reads build.task_id from the stored payload, and is null without one 1ms
+ ✓ tests/studio/properties.spec.tsx > InspectorPanel lesson settings > edits the lesson title and estimated minutes 1372ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > stays hidden until a text block is focused 1109ms
+ ✓ tests/studio/properties.spec.tsx > InspectorPanel lesson settings > changes difficulty 327ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > offers bold, italic, link, list, code and more, and no block actions 553ms
+ ✓ tests/studio/properties.spec.tsx > InspectorPanel lesson settings > adds objectives as a bulleted list 171ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > applies a format to the focused editor 193ms
+ ✓ tests/studio/properties.spec.tsx > InspectorPanel lesson settings > picks prerequisites from the outline only 134ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > keeps focus in the editor when a format button is pressed 184ms
+ ✓ tests/studio/properties.spec.tsx > InspectorPanel lesson settings > shows lesson settings without block tabs when no block is selected 203ms
+ ✓ tests/studio/properties.spec.tsx > InspectorPanel block settings > keeps the block content on the canvas and points there 79ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > makes the overflow formats reachable without leaving the bar 271ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > renders collapsible modules with lesson and assessment counts 2481ms
+ ✓ tests/studio/properties.spec.tsx > InspectorPanel block settings > edits visibility, completion mode and required in Settings 358ms
+ ✓ tests/studio/properties.spec.tsx > InspectorPanel block settings > maps the Style tab onto the block presentation tone 147ms
+ ✓ tests/studio/inline-editing-renders.spec.tsx > one block edit, one repaint > does not re-render the sibling blocks when a block commits a keystroke 2005ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > applies a link from the compact dialog 379ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > marks the selected lesson row with aria-current 403ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > gives every builder outline control a 40px phone target while staying compact from lg 370ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > labels a quiz-only lesson as an assessment 117ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > dismisses on Escape and on a pointer down outside the text surface 185ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > moves a lesson with the keyboard: Space to pick up, arrows to move, Space to drop 280ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > drags a lesson to another module 2ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > drags a module to a new position (dropping on the following module is a no-op) 2ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > renames a lesson inline 181ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > asks for confirmation before deleting a lesson 412ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > keeps add and delete actions visible without hover 282ms
+ ✓ tests/studio/agent-flag.spec.tsx > the builder's agent flag > opens the inspector on AI Assist from ?agent=1 4241ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > adds modules and lessons through the dispatch 294ms
+ ✓ tests/studio/outline.spec.tsx > OutlineTree > refuses add, delete, rename and keyboard drag while the draft is blocked 550ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > steps the block action bar aside while a text editor holds focus 2142ms
+ ✓ tests/studio/agent-flag.spec.tsx > the builder's agent flag > opens on Settings without the flag 577ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > draft history shortcuts > follows canUndo and canRedo from the keyboard 202ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > draft history shortcuts > leaves the browser's own undo alone inside a text field 97ms
+ ✓ tests/studio/agent-flag.spec.tsx > the builder's agent flag > no longer renders the placeholder sentence the flag used to show 565ms
+ ✓ tests/product-shell/studio-one-bar.spec.tsx > one bar per studio surface > draws only the studio bar on the course surface 1626ms
+ ✓ tests/product-shell/studio-one-bar.spec.tsx > one bar per studio surface > draws only the studio bar on the builder surface 398ms
+ ✓ tests/product-shell/studio-one-bar.spec.tsx > one bar per studio surface > draws only the studio bar on the settings surface 394ms
+ ✓ tests/product-shell/studio-one-bar.spec.tsx > one bar per studio surface > draws only the studio bar on the preview surface 323ms
+ ✓ tests/product-shell/studio-one-bar.spec.tsx > one bar per studio surface > keeps search, account, settings and notifications in the overflow on course 398ms
+ ✓ tests/product-shell/studio-one-bar.spec.tsx > one bar per studio surface > keeps search, account, settings and notifications in the overflow on builder 445ms
+ ✓ tests/product-shell/studio-one-bar.spec.tsx > one bar per studio surface > keeps search, account, settings and notifications in the overflow on settings 367ms
+ ✓ tests/product-shell/studio-one-bar.spec.tsx > one bar per studio surface > keeps search, account, settings and notifications in the overflow on preview 321ms
+ ✓ tests/studio/preview-shell.spec.tsx > the preview inside the studio shell > names the lesson in the one studio bar instead of a truncated crumb trail 1233ms
+ ✓ tests/studio/studio-tabs-deferred.spec.tsx > the tabs that do not run the builder > paints the Course details card 2380ms
+ ✓ tests/studio/studio-tabs-deferred.spec.tsx > the tabs that do not run the builder > paints the Settings sections 277ms
+ ✓ tests/studio/studio-tabs-deferred.spec.tsx > the tabs that do not run the builder > paints the learner preview through the Markdown path, not BlockNote 182ms
+ ✓ tests/studio/studio-tabs-deferred.spec.tsx > the tabs that do not run the builder > keeps the tab switch's unknown-tab sentence 44ms
+ ✓ tests/studio/lesson-hero.spec.tsx > LessonHero > shows the lesson pill, the title and the first objective as the intro 608ms
+ ✓ tests/studio/lesson-hero.spec.tsx > LessonHero > falls back to the course description when the lesson has no objectives 24ms
+ ✓ tests/studio/lesson-hero.spec.tsx > LessonHero > shows estimated time, difficulty and the objective count the author set 40ms
+ ✓ tests/studio/lesson-hero.spec.tsx > LessonHero > uses the singular for one objective 15ms
+ ✓ tests/studio/lesson-hero.spec.tsx > LessonHero > does not repeat the block count the canvas footer already shows 40ms
+ ✓ tests/studio/lesson-hero.spec.tsx > LessonHero > shows no meta for an empty lesson with no description 32ms
+ ✓ tests/studio/lesson-hero.spec.tsx > LessonHero > is a purple gradient card with a decorative illustration 17ms
+ × tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > shows the committed blocks and keeps an edit typed while the refresh is in flight 15041ms
+   → Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ✓ tests/studio/inspector-panel.spec.tsx > InspectorPanel > offers Settings, Style and AI Assist tabs for the selected block 974ms
+ ✓ tests/studio/inspector-panel.spec.tsx > InspectorPanel > starts on the block's settings and never on its content 184ms
+ ✓ tests/studio/inspector-panel.spec.tsx > InspectorPanel > moves between Settings and Style without keeping content on screen 251ms
+ ✓ tests/studio/inspector-panel.spec.tsx > InspectorPanel > points every block's content to the canvas instead of opening a second editor 78ms
+ ✓ tests/studio/inspector-panel.spec.tsx > InspectorPanel > shows lesson settings, an AI Assist tab and no block tabs when no block is selected 150ms
+ ✓ tests/studio/inspector-panel.spec.tsx > InspectorPanel > no longer repeats the Content Blocks palette that the library already offers 93ms
+ ✓ tests/studio/builder-bar-controls.spec.tsx > the builder's bar controls > arrive on the builder tab once its chunk loads 2456ms
+ ✓ tests/studio/builder-bar-controls.spec.tsx > the builder's bar controls > stay off a non-builder tab's bar 281ms
+ ✓ tests/studio/server-tabs-module.spec.tsx > studio tab route server dependencies > imports STUDIO_TABS from a module without the use client directive 8ms
+ ✓ tests/studio/server-tabs-module.spec.tsx > studio tab route server dependencies > keeps STUDIO_TABS a real array the server can call .find on 3ms
+ ✓ tests/studio/server-tabs-module.spec.tsx > studio tab route server dependencies > renders the matched tab and 404s an unknown tab 82ms
+ ✓ tests/studio-build/course-build-poll.spec.tsx > useCourseBuild polling > polls only the event log once per tick, never the task view, and stops when done 67ms
+ ✓ tests/studio/block-library.spec.tsx > BlockLibrary > offers four category tabs, none selected, with every section visible 1052ms
+ ✓ tests/studio/block-library.spec.tsx > BlockLibrary > filters to one section when a tab is selected and clears when it is selected again 481ms
+ ✓ tests/studio/block-library.spec.tsx > BlockLibrary > maps the Basic tab to the Content section 182ms
+ ✓ tests/studio/block-library.spec.tsx > BlockLibrary > searches inside the active tab and reports an empty result 211ms
+ ✓ tests/studio/block-library.spec.tsx > BlockLibrary > lays the tiles out three to a row 173ms
+ ✓ tests/studio/block-library.spec.tsx > BlockLibrary > still inserts a block while a tab is selected 218ms
+ ✓ tests/studio/block-library.spec.tsx > BlockLibrary > disables every tile while the draft is blocked 193ms
+ ✓ tests/studio-build/activity-build-row.spec.ts > the chat timeline shows one row for a course build > collapses every course_build code into a single row, updated in place 12ms
+ ✓ tests/studio-build/activity-build-row.spec.ts > the chat timeline shows one row for a course build > finishes the row when the build is done or cancelled 2ms
+ ✓ tests/studio-build/activity-build-row.spec.ts > the chat timeline shows one row for a course build > leaves other status codes as their own rows 2ms
+ ✓ tests/studio/start-learning-after-publish.spec.tsx > StartLearningAfterPublish > enrolls in the just-published release and opens the course 528ms
+ ✓ tests/studio/start-learning-after-publish.spec.tsx > StartLearningAfterPublish > stays on the page when the enrollment fails 45ms
+ ✓ tests/studio/start-learning-after-publish.spec.tsx > StartLearningAfterPublish > shows the enrollment failure and a busy button while it runs 42ms
+ ✓ tests/studio/rich-text.spec.ts > rich text markdown round-trip > keeps lists, links, code and math 229ms
+ ✓ tests/studio/rich-text.spec.ts > rich text markdown round-trip > drops raw HTML and script protocols 26ms
+ ✓ tests/studio/rich-text.spec.ts > rich text markdown round-trip > sanitises HTML without an editor 1ms
+ ✓ tests/studio/create-course-dialog.spec.tsx > CreateCourseDialog > hides Create with AI until the agent panel exists 483ms
+ ✓ tests/studio/create-course-dialog.spec.tsx > CreateCourseDialog > offers Create with AI when the agent is available and opens the builder with the panel 217ms
+stderr | tests/studio/create-course-dialog.spec.tsx
+A suspended resource finished loading inside a test, but the event was not wrapped in act(...).
+
+When testing, code that resolves suspended data should be wrapped into act(...):
+
+act(() => {
+  /* finish loading suspended data */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+A suspended resource finished loading inside a test, but the event was not wrapped in act(...).
+
+When testing, code that resolves suspended data should be wrapped into act(...):
+
+act(() => {
+  /* finish loading suspended data */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ tests/studio/create-course-dialog.spec.tsx > CreateCourseDialog > creates a blank course and opens the course tab 145ms
+ × tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > does not remount the builder when the build finishes, so unsaved edits stay and the course is read once 15022ms
+   → Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ✓ tests/design/overlay-utility.spec.ts > overlay colour key > bg-overlay compiles to the overlay token 164ms
+ ✓ tests/design/overlay-utility.spec.ts > overlay colour key > shared/ui/Dialog.tsx paints its scrim with bg-overlay 21ms
+ ✓ tests/design/overlay-utility.spec.ts > overlay colour key > features/settings/components/SettingsTourOverlay.tsx paints its scrim with bg-overlay 48ms
+ ✓ tests/design/overlay-utility.spec.ts > overlay colour key > features/studio/canvas/CanvasDnd.tsx paints its scrim with bg-overlay 18ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > shows the committed blocks and keeps an edit typed while the refresh is in flight
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/studio-build/builder-committed-lessons.spec.tsx:134:3
+    132|
+    133| describe("the builder while a course build commits lessons", () => {
+    134|   it("shows the committed blocks and keeps an edit typed while the ref…
+       |   ^
+    135|     let revision = 4;
+    136|     let content = plannedLesson();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > does not remount the builder when the build finishes, so unsaved edits stay and the course is read once
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/studio-build/builder-committed-lessons.spec.tsx:216:3
+    214|   });
+    215|
+    216|   it("does not remount the builder when the build finishes, so unsaved…
+       |   ^
+    217|     let courseReads = 0;
+    218|     let posts = 0;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/studio/canvas.spec.tsx > BlockCanvas > renders the lesson hero and the learner look
+TestingLibraryElementError: Unable to find role="heading" and name "Lesson 1"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"css-dev-only-do-not-override-1y106cm ant-app css-var-root"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"css-dev-only-do-not-override-1y106cm ant-app css-var-root"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/studio/canvas.spec.tsx:80:20
+     78|     renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockI…
+     79|     expect(
+     80|       await screen.findByRole("heading", { level: 1, name: "Lesson 1" …
+       |                    ^
+     81|     ).toBeInTheDocument();
+     82|     expect(screen.getByRole("heading", { name: "How HTTP works" })).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/studio/canvas.spec.tsx > BlockCanvas > renders a quiz in the quiz panel and never adds a Check Answer button
+TestingLibraryElementError: Unable to find an element with the text: What does a response return?. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"css-dev-only-do-not-override-1y106cm ant-app css-var-root"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"css-dev-only-do-not-override-1y106cm ant-app css-var-root"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/studio/canvas.spec.tsx:89:33
+     87|   it("renders a quiz in the quiz panel and never adds a Check Answer b…
+     88|     renderWorkspace(<BlockCanvas />, { content: fixture(), lessonId: "…
+     89|     const panel = (await screen.findByText("What does a response retur…
+       |                                 ^
+     90|     expect(panel?.className).toMatch(/quiz/);
+     91|     expect(screen.queryByRole("button", { name: /check answer/i })).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  2 failed | 34 passed (36)
+      Tests  4 failed | 381 passed (385)
+   Start at  15:26:53
+   Duration  337.24s (transform 41.96s, setup 151.67s, import 1332.25s, tests 143.00s, environment 629.11s)
+
+EXIT=1

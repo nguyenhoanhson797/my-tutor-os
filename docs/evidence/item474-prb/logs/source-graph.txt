@@ -1,0 +1,23 @@
+StudioTabView (static): 101 modules, 0 heavy refs
+StudioCourseShell (static): 93 modules, 0 heavy refs
+BuilderTab (static): 1 modules, 0 heavy refs
+BuilderTab (+dynamic): 148 modules, 10 heavy refs
+   features/studio/outline/OutlineTree.tsx -> @dnd-kit/core
+   features/studio/outline/OutlineTree.tsx -> @dnd-kit/sortable
+   features/studio/outline/OutlineRows.tsx -> @dnd-kit/sortable
+   features/studio/builder/BlockLibrary.tsx -> @dnd-kit/core
+   features/studio/canvas/CanvasDnd.tsx -> @dnd-kit/core
+   features/studio/canvas/DropZone.tsx -> @dnd-kit/core
+   features/studio/canvas/CanvasBlock.tsx -> @dnd-kit/core
+   features/studio/editors/RichTextEditor.tsx -> @blocknote/react
+   features/studio/editors/RichTextEditor.tsx -> @blocknote/core/style.css
+   features/studio/editors/richText.ts -> @blocknote/core
+canvas/BlockCanvas.tsx (static): 66 modules, 0 heavy refs
+canvas/CanvasDnd.tsx (static): 99 modules, 6 heavy refs
+   features/studio/canvas/CanvasDnd.tsx -> @dnd-kit/core
+   features/studio/canvas/DropZone.tsx -> @dnd-kit/core
+   features/studio/canvas/CanvasBlock.tsx -> @dnd-kit/core
+   features/studio/editors/RichTextEditor.tsx -> @blocknote/react
+   features/studio/editors/RichTextEditor.tsx -> @blocknote/core/style.css
+   features/studio/editors/richText.ts -> @blocknote/core
+app route page (static): 103 modules, 0 heavy refs

@@ -1,31 +1,37 @@
 import "./setup";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BlockCanvas, paletteDropOp } from "@/features/studio/canvas/BlockCanvas";
 import { BuilderLayoutProvider, useBuilderLayout } from "@/features/studio/layout/BuilderLayout";
 import { block, contentOf, lesson, makeDraft, module, renderWorkspace, workspace } from "./helpers";
+import { canvasSettled, stubViewport } from "./lazy-canvas";
 import type { AuthorBlock } from "@/shared/contracts/platform";
 
+/**
+ * The canvas resolves its drag context from its own chunk, so each test waits
+ * for the canvas landmark before reading the blocks (`canvasSettled`). The
+ * shared setup's `matchMedia` is a spy that `restoreAllMocks` removes between
+ * tests, and the layout provider reads it on mount, so it is installed again
+ * here. `canvasSettled` runs inside `act`, so it flushes the chunk in a way React
+ * accepts as part of the render.
+ */
+beforeEach(() => {
+  stubViewport();
+});
+
+// The canvas facade loads the drag context with next/dynamic, and that chunk
+// pulls the builder's editor graph (@blocknote/react, ProseMirror, ...). Its
+// first transform under vitest is slow on a cold worker; warm it here, outside
+// the per-test timeout, so the first test's dynamic render is not racing the
+// 10 s async-util deadline.
+beforeAll(async () => {
+  await import("@/features/studio/canvas/CanvasDnd");
+}, 120_000);
+
+/** The panels are columns from 1024px (left) and 1440px (right). */
 function stubWide(matches: boolean) {
-  const original = window.matchMedia;
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    writable: true,
-    value: (query: string) => ({
-      ...original(query),
-      matches,
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }),
-  });
-  return () => {
-    Object.defineProperty(window, "matchMedia", {
-      configurable: true,
-      writable: true,
-      value: original,
-    });
-  };
+  stubViewport(() => matches);
+  return () => stubViewport();
 }
 
 function DrawerHarness() {
@@ -76,20 +82,20 @@ function manyBlocks(count: number): AuthorBlock[] {
 }
 
 describe("BlockCanvas", () => {
-  it("renders the lesson hero and the learner look", () => {
+  it("renders the lesson hero and the learner look", async () => {
     const content = fixture();
     renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: null });
     expect(
-      screen.getByRole("heading", { level: 1, name: "Lesson 1" }),
+      await screen.findByRole("heading", { level: 1, name: "Lesson 1" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "How HTTP works" })).toBeInTheDocument();
     // The old footer row ("Lesson body · 3 blocks") is gone: the canvas ends at its content.
     expect(screen.queryByText("Lesson body")).toBeNull();
   });
 
-  it("renders a quiz in the quiz panel and never adds a Check Answer button", () => {
+  it("renders a quiz in the quiz panel and never adds a Check Answer button", async () => {
     renderWorkspace(<BlockCanvas />, { content: fixture(), lessonId: "l1" });
-    const panel = screen.getByText("What does a response return?").closest("fieldset");
+    const panel = (await screen.findByText("What does a response return?")).closest("fieldset");
     expect(panel?.className).toMatch(/quiz/);
     expect(screen.queryByRole("button", { name: /check answer/i })).toBeNull();
   });
@@ -101,7 +107,7 @@ describe("BlockCanvas", () => {
       lessonId: "l1",
       blockId: "b2",
     });
-    const duplicate = screen.getByRole("button", { name: "Duplicate block" });
+    const duplicate = await screen.findByRole("button", { name: "Duplicate block" });
     fireEvent.click(duplicate);
     expect(draft.dispatch).toHaveBeenLastCalledWith([
       expect.objectContaining({
@@ -133,7 +139,7 @@ describe("BlockCanvas", () => {
       lessonId: "l1",
       blockId: "b1",
     });
-    const handle = screen.getAllByRole("button", { name: "Drag block" })[0];
+    const [handle] = await screen.findAllByRole("button", { name: "Drag block" });
     handle.focus();
     fireEvent.keyDown(handle, { key: " ", code: "Space" });
     fireEvent.keyDown(handle, { key: "ArrowDown", code: "ArrowDown" });
@@ -156,10 +162,10 @@ describe("BlockCanvas", () => {
     ]);
   });
 
-  it("offers an add-lesson action for an empty module", () => {
+  it("offers an add-lesson action for an empty module", async () => {
     const content = contentOf([module("m1", "Empty module", 0, [])]);
     const { draft } = renderWorkspace(<BlockCanvas />, { content, lessonId: null });
-    fireEvent.click(screen.getByRole("button", { name: "Add lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add lesson" }));
     expect(draft.dispatch).toHaveBeenLastCalledWith([
       expect.objectContaining({
         op: "add_lesson",
@@ -170,9 +176,9 @@ describe("BlockCanvas", () => {
     ]);
   });
 
-  it("offers Add module when the course has no modules", () => {
+  it("offers Add module when the course has no modules", async () => {
     const { draft } = renderWorkspace(<BlockCanvas />, { content: contentOf([]), lessonId: null });
-    expect(screen.getByText("Start your outline")).toBeInTheDocument();
+    expect(await screen.findByText("Start your outline")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add module" }));
     expect(draft.dispatch).toHaveBeenLastCalledWith([
       expect.objectContaining({
@@ -183,13 +189,13 @@ describe("BlockCanvas", () => {
     ]);
   });
 
-  it("keeps both panels as drawers below their breakpoints, and as columns above them", () => {
+  it("keeps both panels as drawers below their breakpoints, and as columns above them", async () => {
     const content = fixture();
     renderWorkspace(
       <BlockCanvas leftRail={<p>Library rail</p>} rightRail={<p>Inspector rail</p>} />,
       { content, lessonId: "l1" },
     );
-    const library = screen.getByText("Library rail").parentElement;
+    const library = (await screen.findByText("Library rail")).parentElement;
     const inspector = screen.getByText("Inspector rail").parentElement;
     expect(library?.className).toContain("absolute");
     expect(library?.className).toContain("lg:static");
@@ -202,7 +208,7 @@ describe("BlockCanvas", () => {
     expect(screen.queryByText("Lesson body")).toBeNull();
   });
 
-  it("gives the 390 left drawer a modal focus contract and returns focus to its opener", () => {
+  it("gives the 390 left drawer a modal focus contract and returns focus to its opener", async () => {
     const restore = stubWide(false);
     try {
       const content = fixture();
@@ -211,7 +217,8 @@ describe("BlockCanvas", () => {
           {workspace(<DrawerHarness />, { content, lessonId: "l1" })}
         </BuilderLayoutProvider>,
       );
-      const opener = screen.getByRole("button", { name: "More actions" });
+      const opener = await screen.findByRole("button", { name: "More actions" });
+      await canvasSettled();
       opener.focus();
       fireEvent.click(opener);
 
@@ -240,7 +247,7 @@ describe("BlockCanvas", () => {
     }
   });
 
-  it("keeps the 1440 outline column a plain static column", () => {
+  it("keeps the 1440 outline column a plain static column", async () => {
     const restore = stubWide(true);
     try {
       render(
@@ -251,6 +258,7 @@ describe("BlockCanvas", () => {
           })}
         </BuilderLayoutProvider>,
       );
+      await canvasSettled();
       const column = document.getElementById("builder-outline");
       expect(column).not.toBeNull();
       expect(column).not.toHaveAttribute("role");
@@ -261,7 +269,7 @@ describe("BlockCanvas", () => {
     }
   });
 
-  it("renders 150 blocks without super-linear cost", () => {
+  it("renders 150 blocks without super-linear cost", async () => {
     const large = contentOf([
       module("m1", "Module 1", 0, [lesson("l1", "Large lesson", 0, manyBlocks(150))]),
     ]);
@@ -273,20 +281,24 @@ describe("BlockCanvas", () => {
     // 10x larger lesson may not cost more than the ratio below, which still
     // catches quadratic work but scales with the machine. Warm the path first
     // and keep the best of three so one GC pause cannot decide the test.
-    const measure = (content: typeof large) => {
-      renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: null }).unmount();
+    const measure = async (content: typeof large) => {
+      const warm = renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: null });
+      await canvasSettled();
+      warm.unmount();
       let best = Number.POSITIVE_INFINITY;
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const started = performance.now();
         const view = renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: null });
+        await canvasSettled();
         best = Math.min(best, performance.now() - started);
         view.unmount();
       }
       return best;
     };
-    const smallMs = measure(small);
-    const largeMs = measure(large);
+    const smallMs = await measure(small);
+    const largeMs = await measure(large);
     const final = renderWorkspace(<BlockCanvas />, { content: large, lessonId: "l1", blockId: null });
+    await canvasSettled();
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(150);
     expect(largeMs).toBeLessThan(Math.max(1200, smallMs * 14));
     final.unmount();
@@ -294,10 +306,11 @@ describe("BlockCanvas", () => {
 });
 
 describe("blocked canvas", () => {
-  it("hides block actions while the draft is blocked", () => {
+  it("hides block actions while the draft is blocked", async () => {
     const content = fixture();
     const draft = { ...makeDraft(content), status: "conflict" as const };
     renderWorkspace(<BlockCanvas />, { content, draft, lessonId: "l1", blockId: "b1" });
+    await canvasSettled();
     expect(screen.queryByRole("button", { name: "Delete block" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Duplicate block" })).toBeNull();
     expect(draft.dispatch).not.toHaveBeenCalled();

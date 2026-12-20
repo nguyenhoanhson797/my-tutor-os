@@ -2,12 +2,20 @@ import "./setup";
 import { useCallback, useState } from "react";
 import { App } from "antd";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { BlockCanvas } from "@/features/studio/canvas/BlockCanvas";
 import { StudioProvider } from "@/features/studio/StudioContext";
 import { applyOps, type CourseContent, type DraftOp } from "@/features/studio/draft/applyOps";
 import type { AuthorBlock } from "@/shared/contracts/platform";
 import { block, contentOf, lesson, makeDraft, module } from "./helpers";
+import { canvasSettled, stubViewport } from "./lazy-canvas";
+
+// The canvas is a next/dynamic chunk; warm it outside the per-test timeout so
+// the first dynamic render does not race the 10 s async-util deadline on a cold
+// vitest worker (item 474 PR-B).
+beforeAll(async () => {
+  await import("@/features/studio/canvas/CanvasDnd");
+}, 120_000);
 
 const renders = vi.hoisted(() => new Map<string, number>());
 
@@ -82,9 +90,13 @@ function StatefulCanvas({ initial }: { initial: CourseContent }) {
 }
 
 describe("one block edit, one repaint", () => {
-  it("does not re-render the sibling blocks when a block commits a keystroke", () => {
+  it("does not re-render the sibling blocks when a block commits a keystroke", async () => {
+    // The canvas is its own chunk (item 474 PR-B): settle it inside act, then
+    // count the paints it produced, then drive one keystroke.
+    stubViewport();
     renders.clear();
     render(<StatefulCanvas initial={manyHeadings(20)} />);
+    await canvasSettled();
 
     // Every unselected block painted once on mount; the selected one is edited
     // in place, so it has no learner view at all.

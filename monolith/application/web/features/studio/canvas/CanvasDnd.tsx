@@ -1,0 +1,277 @@
+"use client";
+
+import { Fragment, useCallback, useRef, useState } from "react";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/shared/ui/antd";
+import { useDrawerFocus } from "@/shared/ui/useDrawerFocus";
+import { BookOpen, PanelLeftOpen, PanelRightOpen, Plus } from "lucide-react";
+import type { BlockType } from "@/shared/contracts/platform";
+import { createBlock } from "../model";
+import { useStudio } from "../StudioContext";
+import { draftBlocked } from "../draftStatus";
+import { CanvasBlock } from "./CanvasBlock";
+import { DropZone } from "./DropZone";
+import { LessonHero } from "../builder/LessonHero";
+import { FloatingFormatBar } from "../toolbar/FloatingFormatBar";
+import { useBuilderLayout } from "../layout/BuilderLayout";
+import {
+  CanvasEmptyState,
+  resolveBlockDrag,
+  VideoBlockDialog,
+  type BlockCanvasProps,
+} from "./canvasCore";
+
+/**
+ * Side panels. At 1024px and up the left panel is a column that collapses to a
+ * thin rail; below that it is a drawer. The right panel is a column from 1440px
+ * and an overlay drawer below it, with a rail at 1024px and up while closed.
+ * Both panels stay mounted in one place, so the same state drives every width.
+ */
+const LEFT_PANEL =
+  "absolute inset-y-0 left-0 z-30 flex min-h-0 w-block-drawer flex-col border-r border-border bg-card shadow-raised lg:static lg:w-[var(--layout-studio-outline-width)] lg:shadow-none";
+const RIGHT_PANEL =
+  "absolute inset-y-0 right-0 z-30 flex min-h-0 w-block-drawer flex-col border-l border-border bg-card shadow-raised 2xl:static 2xl:w-[var(--layout-studio-inspector-width)] 2xl:shadow-none";
+const RAIL = "hidden w-12 shrink-0 flex-col items-center gap-2 bg-card py-2 lg:flex";
+const SCRIM = "absolute inset-0 z-20 bg-overlay";
+
+/**
+ * The canvas: the drag context, its two rails and the lesson column. It is the
+ * only module in the studio that mounts `DndContext`, so it is kept apart from
+ * `BlockCanvas.tsx`: the drag outcomes, empty states and dialogs live in
+ * `canvasCore.tsx`, which the builder tab and its tests read (via the
+ * `BlockCanvas.tsx` facade) without pulling `@dnd-kit/*` into a surface that
+ * never drags anything.
+ */
+export function CanvasDnd({ leftRail, rightRail }: BlockCanvasProps) {
+  const { t } = useTranslation();
+  const { draft, lessonId, blockId, selectedLesson } = useStudio();
+  const blocked = draftBlocked(draft.status);
+  const dispatch = draft.dispatch;
+  const { outlineOpen, settingsOpen, focus, wide, toggleOutline, toggleSettings } =
+    useBuilderLayout();
+  const outlineRef = useRef<HTMLElement>(null);
+  const outlineDrawer = Boolean(leftRail) && outlineOpen && !focus && !wide;
+  useDrawerFocus(outlineRef, outlineDrawer);
+  const [dragging, setDragging] = useState(false);
+  const [videoAt, setVideoAt] = useState<number | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+  );
+  const lesson = selectedLesson;
+
+  // Stable across draft content changes: the block cards are memoized, and a
+  // new callback identity per keystroke would re-render all of them.
+  const addBlockAt = useCallback(
+    (type: BlockType, index: number) => {
+      if (!lessonId || blocked) return;
+      if (type === "video") {
+        setVideoAt(index);
+        return;
+      }
+      dispatch([
+        {
+          op: "add_block",
+          lesson_id: lessonId,
+          block: createBlock(type),
+          index,
+        },
+      ]);
+    },
+    [blocked, dispatch, lessonId],
+  );
+  const insertAt = useCallback(
+    (index: number, type: BlockType) => addBlockAt(type, index),
+    [addBlockAt],
+  );
+
+  if (!lesson || !lessonId) {
+    return <CanvasEmptyState />;
+  }
+
+  const blocks = lesson.lesson.blocks;
+  const lessonTotal =
+    draft.content?.modules.reduce((total, module) => total + module.lessons.length, 0) ?? 0;
+
+  function handleDragEnd(event: DragEndEvent) {
+    setDragging(false);
+    if (!lesson || blocked) return;
+    const { active, over } = event;
+    if (!over) return;
+    const activeData = active.data.current as
+      | { kind?: string; blockType?: BlockType }
+      | undefined;
+    const overData = over.data.current as
+      | { kind?: string; lessonId?: string; index?: number }
+      | undefined;
+    if (activeData?.kind === "palette" && activeData.blockType && overData) {
+      if (overData.lessonId !== lessonId) return;
+      addBlockAt(activeData.blockType, overData.index ?? blocks.length);
+      return;
+    }
+    const ops = resolveBlockDrag(
+      lesson,
+      { id: String(active.id), data: active.data.current },
+      { id: String(over.id), data: over.data.current },
+    );
+    if (ops.length > 0) draft.dispatch(ops);
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={() => setDragging(true)}
+      onDragCancel={() => setDragging(false)}
+      onDragEnd={handleDragEnd}
+    >
+      <div className="relative flex min-h-0 flex-1">
+        {leftRail && !focus ? (
+          outlineOpen ? (
+            <>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                className={`${SCRIM} lg:hidden`}
+                onClick={toggleOutline}
+              />
+              <aside
+                ref={outlineRef}
+                id="builder-outline"
+                aria-label={t("Block Library")}
+                role={outlineDrawer ? "dialog" : undefined}
+                aria-modal={outlineDrawer ? true : undefined}
+                tabIndex={outlineDrawer ? -1 : undefined}
+                onKeyDown={
+                  outlineDrawer
+                    ? event => {
+                        if (event.key !== "Escape") return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        toggleOutline();
+                      }
+                    : undefined
+                }
+                className={LEFT_PANEL}
+              >
+                {leftRail}
+              </aside>
+            </>
+          ) : (
+            <div className={`${RAIL} border-r border-border`}>
+              <Button
+                type="text"
+                aria-label={t("Show block library")}
+                aria-expanded={false}
+                icon={<PanelLeftOpen className="h-4 w-4" aria-hidden="true" />}
+                onClick={toggleOutline}
+              />
+            </div>
+          )
+        ) : null}
+
+        <div className="flex min-w-0 flex-1 flex-col bg-card">
+          <section
+            aria-label={t("Block canvas")}
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+          >
+            <div className="mx-auto w-full px-5 py-6 sm:px-8 sm:py-8">
+              <div className="mx-auto w-full max-w-content-feature">
+                <LessonHero
+                  lesson={lesson}
+                  courseDescription={draft.content?.description}
+                  lessonTotal={lessonTotal}
+                />
+              </div>
+              <ol className="mx-auto mt-7 w-full space-y-5">
+                {blocks.length === 0 ? (
+                  <li className="mx-auto w-full max-w-reading rounded-card border border-dashed border-border p-10 text-center">
+                    <BookOpen
+                      className="mx-auto size-icon-md text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {t("No blocks yet. Add a block from the content palette or drag one onto the canvas.")}
+                    </p>
+                    <Button
+                      className="mt-3"
+                      type="primary"
+                      disabled={blocked}
+                      icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => addBlockAt("rich_text", 0)}
+                    >
+                      {t("Add text block")}
+                    </Button>
+                    <Button
+                      className="mt-3"
+                      disabled={blocked}
+                      onClick={() => addBlockAt("video", 0)}
+                    >
+                      {t("Insert video")}
+                    </Button>
+                  </li>
+                ) : (
+                  blocks.map((block, index) => (
+                    <Fragment key={block.id}>
+                      {dragging ? <DropZone lessonId={lessonId} index={index} /> : null}
+                      <CanvasBlock
+                        block={block}
+                        lessonId={lessonId}
+                        index={index}
+                        total={blocks.length}
+                        selected={block.id === blockId}
+                        insertAt={insertAt}
+                      />
+                    </Fragment>
+                  ))
+                )}
+                {blocks.length > 0 && dragging ? (
+                  <DropZone lessonId={lessonId} index={blocks.length} />
+                ) : null}
+              </ol>
+            </div>
+          </section>
+        </div>
+
+        {rightRail && !focus ? (
+          settingsOpen ? (
+            <>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                className={`${SCRIM} 2xl:hidden`}
+                onClick={toggleSettings}
+              />
+              <aside id="builder-inspector" aria-label={t("Inspector")} className={RIGHT_PANEL}>
+                {rightRail}
+              </aside>
+            </>
+          ) : (
+            <div className={`${RAIL} border-l border-border`}>
+              <Button
+                type="text"
+                aria-label={t("Show inspector")}
+                aria-expanded={false}
+                icon={<PanelRightOpen className="h-4 w-4" aria-hidden="true" />}
+                onClick={toggleSettings}
+              />
+            </div>
+          )
+        ) : null}
+      </div>
+
+      <FloatingFormatBar />
+
+      <VideoBlockDialog at={videoAt} onClose={() => setVideoAt(null)} />
+    </DndContext>
+  );
+}

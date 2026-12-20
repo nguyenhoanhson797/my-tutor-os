@@ -1,6 +1,6 @@
 import "./setup";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { FloatingFormatBar } from "@/features/studio/toolbar/FloatingFormatBar";
 import { BlockCanvas } from "@/features/studio/canvas/BlockCanvas";
 import {
@@ -10,6 +10,14 @@ import {
 } from "@/features/studio/toolbar/format-context";
 import { useDraftHistoryShortcuts } from "@/features/studio/draft/useDraftHistoryShortcuts";
 import { block, contentOf, lesson, makeDraft, module, renderWorkspace } from "./helpers";
+import { canvasSettled, stubViewport } from "./lazy-canvas";
+
+// The canvas is a next/dynamic chunk; warm it outside the per-test timeout so
+// the first dynamic render does not race the 10 s async-util deadline on a cold
+// vitest worker (item 474 PR-B).
+beforeAll(async () => {
+  await import("@/features/studio/canvas/CanvasDnd");
+}, 120_000);
 
 function fixture() {
   return contentOf([
@@ -154,7 +162,9 @@ describe("FloatingFormatBar", () => {
 
   // The failure this pins: on a phone the block's action bar and the format bar
   // stack on top of each other at the top edge of the block being edited.
-  it("steps the block action bar aside while a text editor holds focus", () => {
+  it("steps the block action bar aside while a text editor holds focus", async () => {
+    // The canvas is a chunk of its own (item 474 PR-B): wait for it, then read.
+    stubViewport();
     renderWorkspace(
       <RichTextFormatProvider>
         <Editor target={targetWith()} />
@@ -162,6 +172,7 @@ describe("FloatingFormatBar", () => {
       </RichTextFormatProvider>,
       { content: fixture(), lessonId: "l1", blockId: "b1" },
     );
+    await canvasSettled();
     const addAfter = () => screen.queryByRole("button", { name: "Add block after" });
     expect(addAfter()).not.toBeNull();
 

@@ -1,0 +1,689 @@
+{
+  "serverPid": 22544,
+  "port": 61100,
+  "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or owner data contacted.",
+  "blocknoteChunkFamily": [
+    "3717.37c153f08b78233b.js",
+    "54a60aa6.84310bb4f406167e.js",
+    "70e0d97a.3b97bcfd91db3463.js"
+  ],
+  "dndKitChunkFamily": [
+    "6409-8b21a44d2d0450ff.js"
+  ],
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "tabs": {
+    "desktop": {
+      "course": {
+        "tab": "course",
+        "route": "/create/courses/course-1/course",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/studio-course-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/course",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "hasStudioBar": true,
+        "hasSections": true,
+        "hasCanvas": false,
+        "hasOutline": false,
+        "hasInspector": false,
+        "hasBlockLibraryTab": false,
+        "hasRichTextEditor": false,
+        "placeholderStatus": null,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "chunkCount": 21,
+        "blocknoteChunksRequested": [],
+        "dndKitChunksRequested": [],
+        "apiCalls": [
+          "GET /api/v1/ui/bootstrap",
+          "GET /api/v1/agent/courses/course-1/build",
+          "GET /api/v1/courses/course-1"
+        ],
+        "unseededApiCalls": [],
+        "consoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "settings": {
+        "tab": "settings",
+        "route": "/create/courses/course-1/settings",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/studio-settings-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/settings",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "hasStudioBar": true,
+        "hasSections": true,
+        "hasCanvas": false,
+        "hasOutline": false,
+        "hasInspector": false,
+        "hasBlockLibraryTab": false,
+        "hasRichTextEditor": false,
+        "placeholderStatus": null,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "chunkCount": 21,
+        "blocknoteChunksRequested": [],
+        "dndKitChunksRequested": [],
+        "apiCalls": [
+          "GET /api/v1/ui/bootstrap",
+          "GET /api/v1/agent/courses/course-1/build",
+          "GET /api/v1/courses/course-1",
+          "GET /api/v1/courses/course-1/grants",
+          "GET /api/v1/courses/course-1/releases",
+          "GET /api/v1/catalog/my-listings"
+        ],
+        "unseededApiCalls": [],
+        "consoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "preview": {
+        "tab": "preview",
+        "route": "/create/courses/course-1/preview",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/studio-preview-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/preview",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "hasStudioBar": true,
+        "hasSections": true,
+        "hasCanvas": false,
+        "hasOutline": false,
+        "hasInspector": false,
+        "hasBlockLibraryTab": false,
+        "hasRichTextEditor": false,
+        "placeholderStatus": null,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "chunkCount": 21,
+        "blocknoteChunksRequested": [],
+        "dndKitChunksRequested": [],
+        "apiCalls": [
+          "GET /api/v1/ui/bootstrap",
+          "GET /api/v1/agent/courses/course-1/build",
+          "GET /api/v1/courses/course-1/preview",
+          "GET /api/v1/courses/course-1",
+          "GET /api/v1/assets"
+        ],
+        "unseededApiCalls": [],
+        "consoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "builder": {
+        "tab": "builder",
+        "route": "/create/courses/course-1/builder",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "screenshot": "screenshots/studio-builder-1440.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/builder",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "hasStudioBar": true,
+        "hasSections": true,
+        "hasCanvas": true,
+        "hasOutline": true,
+        "hasInspector": true,
+        "hasBlockLibraryTab": true,
+        "hasRichTextEditor": false,
+        "placeholderStatus": null,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "chunkCount": 32,
+        "blocknoteChunksRequested": [
+          "70e0d97a.3b97bcfd91db3463.js",
+          "54a60aa6.84310bb4f406167e.js",
+          "3717.37c153f08b78233b.js"
+        ],
+        "dndKitChunksRequested": [
+          "6409-8b21a44d2d0450ff.js"
+        ],
+        "apiCalls": [
+          "GET /api/v1/ui/bootstrap",
+          "GET /api/v1/agent/courses/course-1/build",
+          "GET /api/v1/courses/course-1"
+        ],
+        "unseededApiCalls": [],
+        "consoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    },
+    "mobile": {
+      "course": {
+        "tab": "course",
+        "route": "/create/courses/course-1/course",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/studio-course-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/course",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "hasStudioBar": true,
+        "hasSections": true,
+        "hasCanvas": false,
+        "hasOutline": false,
+        "hasInspector": false,
+        "hasBlockLibraryTab": false,
+        "hasRichTextEditor": false,
+        "placeholderStatus": null,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "chunkCount": 21,
+        "blocknoteChunksRequested": [],
+        "dndKitChunksRequested": [],
+        "apiCalls": [
+          "GET /api/v1/ui/bootstrap",
+          "GET /api/v1/agent/courses/course-1/build",
+          "GET /api/v1/courses/course-1"
+        ],
+        "unseededApiCalls": [],
+        "consoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "settings": {
+        "tab": "settings",
+        "route": "/create/courses/course-1/settings",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/studio-settings-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/settings",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "hasStudioBar": true,
+        "hasSections": true,
+        "hasCanvas": false,
+        "hasOutline": false,
+        "hasInspector": false,
+        "hasBlockLibraryTab": false,
+        "hasRichTextEditor": false,
+        "placeholderStatus": null,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "chunkCount": 21,
+        "blocknoteChunksRequested": [],
+        "dndKitChunksRequested": [],
+        "apiCalls": [
+          "GET /api/v1/ui/bootstrap",
+          "GET /api/v1/agent/courses/course-1/build",
+          "GET /api/v1/courses/course-1",
+          "GET /api/v1/courses/course-1/grants",
+          "GET /api/v1/courses/course-1/releases",
+          "GET /api/v1/catalog/my-listings"
+        ],
+        "unseededApiCalls": [],
+        "consoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "preview": {
+        "tab": "preview",
+        "route": "/create/courses/course-1/preview",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/studio-preview-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/preview",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "hasStudioBar": true,
+        "hasSections": true,
+        "hasCanvas": false,
+        "hasOutline": false,
+        "hasInspector": false,
+        "hasBlockLibraryTab": false,
+        "hasRichTextEditor": false,
+        "placeholderStatus": null,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "chunkCount": 21,
+        "blocknoteChunksRequested": [],
+        "dndKitChunksRequested": [],
+        "apiCalls": [
+          "GET /api/v1/ui/bootstrap",
+          "GET /api/v1/agent/courses/course-1/build",
+          "GET /api/v1/courses/course-1/preview",
+          "GET /api/v1/courses/course-1",
+          "GET /api/v1/assets"
+        ],
+        "unseededApiCalls": [],
+        "consoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "builder": {
+        "tab": "builder",
+        "route": "/create/courses/course-1/builder",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "screenshot": "screenshots/studio-builder-390.png",
+        "status": 200,
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/builder",
+        "mainCount": 1,
+        "mainId": "platform-main",
+        "hasStudioBar": true,
+        "hasSections": true,
+        "hasCanvas": true,
+        "hasOutline": false,
+        "hasInspector": false,
+        "hasBlockLibraryTab": false,
+        "hasRichTextEditor": false,
+        "placeholderStatus": null,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "chunkCount": 32,
+        "blocknoteChunksRequested": [
+          "70e0d97a.3b97bcfd91db3463.js",
+          "54a60aa6.84310bb4f406167e.js",
+          "3717.37c153f08b78233b.js"
+        ],
+        "dndKitChunksRequested": [
+          "6409-8b21a44d2d0450ff.js"
+        ],
+        "apiCalls": [
+          "GET /api/v1/ui/bootstrap",
+          "GET /api/v1/agent/courses/course-1/build",
+          "GET /api/v1/courses/course-1"
+        ],
+        "unseededApiCalls": [],
+        "consoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    }
+  },
+  "placeholder": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "route": "/create/courses/course-1/builder",
+      "status": 200,
+      "initialChunkCount": 26,
+      "delayedChunkCount": 14,
+      "placeholderDuring": {
+        "statusText": "Loading…",
+        "containerHeight": 851,
+        "skeletonHeight": 160,
+        "canvasPresent": false
+      },
+      "after": {
+        "placeholderGone": true,
+        "canvasSectionHeight": 851,
+        "canvasRootHeight": 851,
+        "horizontalOverflow": false
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "route": "/create/courses/course-1/builder",
+      "status": 200,
+      "initialChunkCount": 26,
+      "delayedChunkCount": 14,
+      "placeholderDuring": {
+        "statusText": "Loading…",
+        "containerHeight": 795,
+        "skeletonHeight": 160,
+        "canvasPresent": false
+      },
+      "after": {
+        "placeholderGone": true,
+        "canvasSectionHeight": 795,
+        "canvasRootHeight": 795,
+        "horizontalOverflow": false
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "ok": true
+    }
+  },
+  "tabSwitch": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "tab": "course",
+          "url": "/create/courses/course-1/course",
+          "selectorFound": true
+        },
+        {
+          "tab": "builder",
+          "url": "/create/courses/course-1/builder",
+          "selectorFound": true
+        },
+        {
+          "tab": "settings",
+          "url": "/create/courses/course-1/settings",
+          "selectorFound": true
+        },
+        {
+          "tab": "preview",
+          "url": "/create/courses/course-1/preview",
+          "selectorFound": true
+        }
+      ],
+      "expectedUrls": [
+        "/create/courses/course-1/course",
+        "/create/courses/course-1/builder",
+        "/create/courses/course-1/settings",
+        "/create/courses/course-1/preview"
+      ],
+      "chunkCount": 32,
+      "pageErrors": [],
+      "consoleErrors": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "steps": [
+        {
+          "tab": "course",
+          "url": "/create/courses/course-1/course",
+          "selectorFound": true
+        },
+        {
+          "tab": "builder",
+          "url": "/create/courses/course-1/builder",
+          "selectorFound": true
+        },
+        {
+          "tab": "settings",
+          "url": "/create/courses/course-1/settings",
+          "selectorFound": true
+        },
+        {
+          "tab": "preview",
+          "url": "/create/courses/course-1/preview",
+          "selectorFound": true
+        }
+      ],
+      "expectedUrls": [
+        "/create/courses/course-1/course",
+        "/create/courses/course-1/builder",
+        "/create/courses/course-1/settings",
+        "/create/courses/course-1/preview"
+      ],
+      "chunkCount": 32,
+      "pageErrors": [],
+      "consoleErrors": [],
+      "ok": true
+    }
+  },
+  "builderKeyboard": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "checks": {
+        "focusShortcut": true,
+        "panelToggles": true,
+        "dragReorder": true,
+        "inspector": true,
+        "noErrors": true
+      },
+      "before": {
+        "focusPressed": "false",
+        "focusButton": true,
+        "outlinePresent": true,
+        "inspectorPresent": true,
+        "hasCanvas": true
+      },
+      "focusOn": {
+        "focusPressed": "true",
+        "focusButton": true,
+        "outlinePresent": false,
+        "inspectorPresent": false,
+        "hasCanvas": true
+      },
+      "focusOff": {
+        "focusPressed": "false",
+        "focusButton": true,
+        "outlinePresent": true,
+        "inspectorPresent": true,
+        "hasCanvas": true
+      },
+      "toggles": [
+        {
+          "step": "hideOutline",
+          "state": {
+            "focusPressed": "false",
+            "focusButton": true,
+            "outlinePresent": false,
+            "inspectorPresent": true,
+            "hasCanvas": true
+          }
+        },
+        {
+          "step": "showOutline",
+          "state": {
+            "focusPressed": "false",
+            "focusButton": true,
+            "outlinePresent": true,
+            "inspectorPresent": true,
+            "hasCanvas": true
+          }
+        },
+        {
+          "step": "hideInspector",
+          "state": {
+            "focusPressed": "false",
+            "focusButton": true,
+            "outlinePresent": true,
+            "inspectorPresent": false,
+            "hasCanvas": true
+          }
+        },
+        {
+          "step": "showInspector",
+          "state": {
+            "focusPressed": "false",
+            "focusButton": true,
+            "outlinePresent": true,
+            "inspectorPresent": true,
+            "hasCanvas": true
+          }
+        }
+      ],
+      "inspector": {
+        "present": true,
+        "blockSettings": true,
+        "text": "Settings Style AI Assist Heading A section title inside the lesson. Block settings Visibility Learner visible Learner vi"
+      },
+      "outlineStructure": {
+        "text": "Block Library Structure Course Outline Getting started 2 lessons 1 Welcome to algebra 2 Variables in practice Add module",
+        "controls": 18
+      },
+      "handleFocused": {
+        "tag": "BUTTON",
+        "role": "button",
+        "ariaLabel": "Drag block",
+        "text": ""
+      },
+      "handlePressed": "true",
+      "opsCalls": [
+        "{\"ops\":[{\"op\":\"move_block\",\"id\":\"30000000-0000-4000-8000-000000000001\",\"lesson_id\":\"20000000-0000-4000-8000-000000000001\",\"index\":1}]}"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "checks": {
+        "focusShortcut": true,
+        "panelToggles": true,
+        "dragReorder": true,
+        "inspector": true,
+        "noErrors": true
+      },
+      "before": {
+        "focusPressed": "false",
+        "focusButton": true,
+        "outlinePresent": false,
+        "inspectorPresent": false,
+        "hasCanvas": true
+      },
+      "focusOn": {
+        "focusPressed": "true",
+        "focusButton": true,
+        "outlinePresent": false,
+        "inspectorPresent": false,
+        "hasCanvas": true
+      },
+      "focusOff": {
+        "focusPressed": "false",
+        "focusButton": true,
+        "outlinePresent": false,
+        "inspectorPresent": false,
+        "hasCanvas": true
+      },
+      "overflowItems": [
+        "Course details",
+        "Builder",
+        "Course settings",
+        "Preview lesson",
+        "Undo",
+        "Redo",
+        "Save draft",
+        "Show block library",
+        "Show inspector",
+        "Focus mode",
+        "Search the marketplace",
+        "Account",
+        "Settings",
+        "Notifications",
+        "Create course"
+      ],
+      "toggles": [
+        {
+          "step": "showOutline",
+          "state": {
+            "focusPressed": "false",
+            "focusButton": true,
+            "outlinePresent": true,
+            "inspectorPresent": false,
+            "hasCanvas": true
+          }
+        },
+        {
+          "step": "escapeOutline",
+          "state": {
+            "focusPressed": "false",
+            "focusButton": true,
+            "outlinePresent": false,
+            "inspectorPresent": false,
+            "hasCanvas": true
+          }
+        },
+        {
+          "step": "showInspector",
+          "state": {
+            "focusPressed": "false",
+            "focusButton": true,
+            "outlinePresent": false,
+            "inspectorPresent": true,
+            "hasCanvas": true
+          }
+        },
+        {
+          "step": "escapeInspector",
+          "state": {
+            "focusPressed": "false",
+            "focusButton": true,
+            "outlinePresent": false,
+            "inspectorPresent": false,
+            "hasCanvas": true
+          }
+        }
+      ],
+      "inspector": {
+        "present": false,
+        "blockSettings": true,
+        "text": ""
+      },
+      "handleFocused": {
+        "tag": "BUTTON",
+        "role": "button",
+        "ariaLabel": "Drag block",
+        "text": ""
+      },
+      "handlePressed": "true",
+      "opsCalls": [
+        "{\"ops\":[{\"op\":\"move_block\",\"id\":\"30000000-0000-4000-8000-000000000001\",\"lesson_id\":\"20000000-0000-4000-8000-000000000001\",\"index\":1}]}"
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "ok": true
+    }
+  },
+  "failures": []
+}
