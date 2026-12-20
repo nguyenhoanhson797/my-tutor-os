@@ -85,6 +85,34 @@ it("links the Google button to the product sign-in start route on both pages", (
   );
 });
 
+it("sends consent=1 from the sign-up Google button only when both required boxes are ticked", () => {
+  render(<AuthPage mode="signup" />);
+  const google = () => screen.getByRole("link", { name: "Continue with Google" });
+  const service = () => screen.getByRole("checkbox", { name: /I agree to the/ });
+  const age = () => screen.getByRole("checkbox", { name: /I am 18 years old or older/ });
+
+  // Unticked sends no flag, so a brand-new Google account stays refused.
+  expect(google()).toHaveAttribute("href", "/api/v1/auth/google/start");
+  fireEvent.click(service());
+  expect(google()).toHaveAttribute("href", "/api/v1/auth/google/start");
+  fireEvent.click(age());
+  expect(google()).toHaveAttribute("href", "/api/v1/auth/google/start?consent=1");
+  fireEvent.click(service());
+  expect(google()).toHaveAttribute("href", "/api/v1/auth/google/start");
+});
+
+it("keeps Google sign-in without a consent flag even after boxes would be ticked on sign-up", () => {
+  const { unmount } = render(<AuthPage mode="signup" />);
+  fireEvent.click(screen.getByRole("checkbox", { name: /I agree to the/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /I am 18 years old or older/ }));
+  unmount();
+  render(<AuthPage mode="signin" />);
+  expect(screen.getByRole("link", { name: "Continue with Google" })).toHaveAttribute(
+    "href",
+    "/api/v1/auth/google/start",
+  );
+});
+
 it("replaces a signed-in visitor for the product instead of rendering the form", () => {
   sessionState.session = signedInSession;
   render(<AuthPage mode="signin" />);
