@@ -85,6 +85,13 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   const shownError =
     error ?? authErrorMessage(urlError, undefined, {}, (key, values) => t(key, values));
   const turnstileKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? "";
+  // A first Google sign-in creates an account, so the backend only accepts it when
+  // the same two required boxes as the email path are ticked here. Unticked must
+  // send no flag at all, so a new Google account stays refused. Sign-in is unchanged.
+  const googleStartHref =
+    signup && consent.serviceAccepted && consent.ageConfirmed
+      ? "/api/v1/auth/google/start?consent=1"
+      : "/api/v1/auth/google/start";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -357,7 +364,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
         )}
         {!recovery && !checkEmail ? (
           <>
-            <Button variant="secondary" block href="/api/v1/auth/google/start">
+            <Button variant="secondary" block href={googleStartHref}>
               {t("Continue with Google")}
             </Button>
             <p className={styles.consent}>
