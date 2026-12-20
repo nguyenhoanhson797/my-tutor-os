@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import sessionmaker
 
 from mytutoros.platform import liveness
@@ -34,6 +35,18 @@ class _Broken:
 
     def __call__(self):
         raise OSError("connection refused")
+
+
+class _PoolBusy:
+    """A session factory whose pool checkout times out, like a probe connection still busy."""
+
+    kw = {}
+
+    def configure(self, info):
+        self.info = info
+
+    def __call__(self):
+        raise PoolTimeoutError("QueuePool limit of size 1 overflow 0 reached")
 
 
 class _Hanging:
@@ -155,6 +168,14 @@ def test_a_hanging_database_answers_within_the_deadline_and_starts_no_second_pro
     factory.release.set()
 
 
+def test_a_busy_probe_pool_is_inconclusive_and_not_a_failed_database():
+    ok, detail = liveness.database_ready(_app_state(_PoolBusy()))
+
+    # The probe's own checkout timed out, which is not an answer about the database.
+    assert ok is None
+    assert detail == "no answer in time"
+
+
 def test_an_inconclusive_answer_is_not_cached_for_the_full_failure_window(monkeypatch):
     app = _app_state(_sqlite_factory())
     started = []
@@ -229,6 +250,29 @@ def test_the_probe_uses_its_own_bounded_pool_instead_of_the_application_pool(mon
         target = getattr(app.state, "liveness_probe_target", None)
         if target is not None:
             target[0].dispose()
+
+
+def test_create_app_sets_the_probe_factory_instead_of_falling_back_to_the_application_pool(
+    tmp_path, monkeypatch
+):
+    application_engine = create_engine("sqlite://")
+    probe_engine = create_engine("sqlite://")
+    monkeypatch.setattr(
+        "mytutoros.platform.app.make_engine", lambda _url, **_kwargs: application_engine
+    )
+    # The startup database probe runs in a worker thread; a SQLite connection made there
+    # cannot be closed from this one. The probe engine is what this arm checks anyway.
+    monkeypatch.setattr("mytutoros.platform.app.require_database_ready", lambda _factory: None)
+    monkeypatch.setattr(liveness, "make_probe_engine", lambda _url: probe_engine)
+    try:
+        app = _app(None, tmp_path, database_url="postgresql+psycopg://user:secret@db:5432/app")
+
+        probe = getattr(app.state, "database_probe", None)
+        assert probe is not None, "create_app must set app.state.database_probe"
+        assert probe is not app.state.session_factory
+    finally:
+        application_engine.dispose()
+        probe_engine.dispose()
 
 
 def _app(factory, tmp_path, *, rate_limiter=None, **settings_overrides):
