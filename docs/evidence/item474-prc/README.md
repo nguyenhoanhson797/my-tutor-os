@@ -1,20 +1,36 @@
 # Item 474 PR-C evidence - item 483 (lesson Guided/Read split, deferred react-markdown, non-blocking /lesson-settings)
 
 Branch: `nguyenhoanhson797/item474-prc-lesson-faces`. Worktree: `D:/orca/workspaces/my-tutor-os/mako`.
-Base: rebased onto `origin/main` @ `8da746cdd340c32e9e642bf5d280f59e1f9c94ab` (#546 activity drawer; #547 merged before it) with
-`git rebase --onto origin/main d3bd6c37 nguyenhoanhson797/item474-prc-lesson-faces`, replaying only this branch's one commit.
-`git merge-base --is-ancestor origin/main HEAD` exits 0. `git diff --stat origin/main HEAD` before the evidence commit listed exactly the 8 intended files.
+Base: rebased onto current `origin/main` @ `9590e89a7` (#547 quiz-card, which merged while this slot was running) with
+`git rebase --onto origin/main 8da746cdd340c32e9e642bf5d280f59e1f9c94ab nguyenhoanhson797/item474-prc-lesson-faces`,
+replaying only this branch's three commits (`8da746cdd` was this branch's own fork point, so nothing from #547 was replayed or
+dropped). `git merge-base --is-ancestor origin/main HEAD` exits 0. `git diff --name-status origin/main HEAD` lists exactly the 8
+intended code files plus `docs/evidence/item474-prc/`, and nothing from `docs/evidence/item522/`.
 
-Commits on the branch (the first is the rebased feature commit, the second records work done during this heavy slot):
+Commits on the branch after the rebase (final head `152f2bc55`):
 
 | Commit | What |
 |---|---|
-| `6c822ae34b17a4fe73a5859e39df33b359cd9d0a` | perf(lesson): split Guided and Read faces, defer react-markdown, never gate the lesson on /lesson-settings |
-| `87a0017c1` (final head) | fix(lesson): keep keyboard focus on the view switch across a face switch (found by this slot's browser pass), plus the `MarkdownFallback` extraction and two deterministic block-view assertions |
+| `e8df4c5f4` | perf(lesson): split Guided and Read faces, defer react-markdown, never gate the lesson on /lesson-settings |
+| `ad4269604` | fix(lesson): keep keyboard focus on the view switch across a face switch (found by this slot's browser pass), plus the `MarkdownFallback` extraction and two deterministic block-view assertions |
+| `152f2bc55` | docs(evidence): record item 474 PR-C lesson faces heavy-slot proof (this directory) |
 
-Every heavy number below was measured **from the working tree whose code is identical to `87a0017c1`**: the production build
-(`logs/build2.txt`, `Compiled successfully in 41s`) compiled that tree, so `git diff` between the build and this head is empty
-for source. The measured JSONs record `head: 6c822ae34` because they ran before the commit that recorded those same files.
+Every heavy number below was measured on the working tree of the **pre-rebase** head `87a0017c1`, before the rebase onto the new
+main. That is sound because `git diff --stat 87a0017c1 ad4269604 -- monolith/application/web` shows only the five
+`features/learner-home/*` and `shared/chat/*` files that came in with #547: none of this branch's own files differ, so the rebase
+replayed them without touching a byte of the code that was built and measured. The production build (`logs/build2.txt`,
+`Compiled successfully in 41s`) compiled that identical code. The measured JSONs record `head: 6c822ae34` because they ran
+before the commits that recorded those same files.
+
+SHA map, so the recorded head values can be followed across the rebase — every row is the same source bytes:
+
+| Logged as | What it is |
+|---|---|
+| `6c822ae34` | feature commit before the focus fix; what the measurement JSONs recorded (`git rev-parse HEAD` at run time) |
+| `87a0017c1` | feature commit + focus fix, pre-rebase; the code the build and browser run 4 actually compiled/ran |
+| `e8df4c5f4`, `ad4269604` | the same two commits replayed onto `origin/main` `9590e89a7` |
+| `152f2bc55` | final branch head: the two commits above plus this evidence directory |
+
 No route budget constant was changed (`scripts/route_budgets.mjs` untouched); no locale key was added (the fallback reuses
 "Loading…"); no `lib/llm-options` import; design tokens only.
 
