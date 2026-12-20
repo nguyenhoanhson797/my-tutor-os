@@ -59,7 +59,7 @@ function builtinThemes(): Record<string, ResolvedTheme> {
 }
 
 function listingOf(
-  theme: Pick<ThemeDefinition, "id" | "label" | "description" | "hasDark">,
+  theme: Pick<ThemeDefinition, "id" | "label" | "description"> & { hasDark: boolean },
   builtin: boolean,
 ): ThemeListing {
   return {
@@ -74,7 +74,11 @@ function listingOf(
 /** Built-ins in picker order, then registered runtime themes. */
 export function listThemes(): ThemeListing[] {
   const builtins = builtinThemes();
-  const listing = THEME_IDS.map((id) => listingOf(builtins[id], true));
+  // A ResolvedTheme carries `dark` (its dark roles or null); the listing wants
+  // `hasDark`, exactly as the pre-split runtime computed it here.
+  const listing = THEME_IDS.map((id) =>
+    listingOf({ ...builtins[id], hasDark: builtins[id].dark !== null }, true),
+  );
   for (const entry of listRuntimeThemeEntries()) listing.push(listingOf(entry.definition, false));
   return listing;
 }
