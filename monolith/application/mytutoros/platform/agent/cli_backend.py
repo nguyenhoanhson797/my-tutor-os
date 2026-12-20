@@ -106,8 +106,9 @@ TUTOR_SYSTEM_PROMPT = (
 def saved_choice(session, actor) -> dict | None:
     """The actor's saved CLI tutor choice (``{"id", "model"}``), or ``None``.
 
-    Delegates to the settings service, which reads the same winning row the
-    settings view and save path use, scoped to the actor's own tenant and user.
+    Delegates to the settings service, which reads the actor's own row and only falls back
+    to the workspace row for a workspace admin with no personal row (item 538), scoped to
+    the actor's own tenant and user.
     """
     from .settings_service import saved_tutor_backend
 

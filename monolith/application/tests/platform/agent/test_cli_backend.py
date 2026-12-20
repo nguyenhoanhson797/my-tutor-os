@@ -761,8 +761,9 @@ def test_a_saved_choice_never_crosses_tenant_or_user(planner_db):
 
     session, actor, outsider, *_rest = planner_db
     # Real rows from the fixture: two signed-up users in two tenants.
-    mine = Actor(user_id=actor.user_id, tenant_id=actor.tenant_id)
-    stranger = Actor(user_id=outsider.user_id, tenant_id=outsider.tenant_id)
+    owner = Actor(actor.user_id, actor.tenant_id, frozenset({"owner"}))
+    member = Actor(actor.user_id, actor.tenant_id, frozenset({"learner"}))
+    stranger = Actor(outsider.user_id, outsider.tenant_id)
     session.add(
         AgentModelSettings(
             id=uuid4(),
@@ -775,11 +776,14 @@ def test_a_saved_choice_never_crosses_tenant_or_user(planner_db):
     )
     session.flush()
 
-    assert cli_backend.saved_choice(session, mine) == {
+    # Item 538: the owner/admin with no own row still reads the workspace CLI choice,
+    # while a member in the same workspace with no own row gets the provider path.
+    assert cli_backend.saved_choice(session, owner) == {
         "kind": "cli",
         "id": "claude",
         "model": None,
     }
+    assert cli_backend.saved_choice(session, member) is None
     assert cli_backend.saved_choice(session, stranger) is None
 
     session.add(
@@ -800,8 +804,92 @@ def test_a_saved_choice_never_crosses_tenant_or_user(planner_db):
         "id": "codex",
         "model": "gpt-5.5",
     }
-    assert cli_backend.saved_choice(session, mine) == {
+    assert cli_backend.saved_choice(session, owner) == {
         "kind": "cli",
         "id": "claude",
         "model": None,
     }
+    assert cli_backend.saved_choice(session, member) is None
+
+
+class _RowsResult:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def all(self):
+        return list(self._rows)
+
+
+class _RowsSession:
+    """The one read ``saved_tutor_backend`` makes: ``load_rows`` -> ``session.scalars``."""
+
+    def __init__(self, rows):
+        self._rows = rows
+
+    def scalars(self, _statement):  # noqa: ARG002
+        return _RowsResult(self._rows)
+
+
+def _worker_saved_backend(monkeypatch, rows, *, user_id, tenant_id, actor):
+    from contextlib import nullcontext
+
+    handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
+    monkeypatch.setattr(handler, "_agent_session", lambda: nullcontext(_RowsSession(rows)))
+    loaded = SimpleNamespace(task_id=uuid4(), user_id=user_id, tenant_id=tenant_id, actor=actor)
+    return handler._saved_tutor_backend(loaded)
+
+
+def test_the_turn_path_does_not_inherit_workspace_cli_without_an_admin_actor(monkeypatch):
+    """Item 538: the worker reads the saved CLI choice with the job actor's admin/owner role."""
+    workspace = AgentModelSettings(
+        id=uuid4(),
+        tenant_id=uuid4(),
+        scope="workspace",
+        tutor_backend_kind="cli",
+        tutor_backend_id="claude",
+        tutor_backend_model=None,
+    )
+    user_id = uuid4()
+    tenant_id = workspace.tenant_id
+    member_actor = SimpleNamespace(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        roles=frozenset({"learner"}),
+        permissions=frozenset(),
+    )
+    owner_actor = SimpleNamespace(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        roles=frozenset({"owner"}),
+        permissions=frozenset(),
+    )
+
+    assert (
+        _worker_saved_backend(
+            monkeypatch,
+            [workspace],
+            user_id=user_id,
+            tenant_id=tenant_id,
+            actor=member_actor,
+        )
+        is None
+    )
+    # A stub loaded without an actor is treated as a member, never as an admin.
+    assert (
+        _worker_saved_backend(
+            monkeypatch,
+            [workspace],
+            user_id=user_id,
+            tenant_id=tenant_id,
+            actor=None,
+        )
+        is None
+    )
+    # The desktop/single-user owner and workspace admins still read the workspace choice.
+    assert _worker_saved_backend(
+        monkeypatch,
+        [workspace],
+        user_id=user_id,
+        tenant_id=tenant_id,
+        actor=owner_actor,
+    ) == {"kind": "cli", "id": "claude", "model": None}

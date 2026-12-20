@@ -1074,6 +1074,64 @@ def test_the_view_reports_the_user_row_choice_over_the_workspace_row():
     assert body["tutor_backend"] == {"kind": "cli", "id": "claude", "model": None}
 
 
+def test_a_member_with_no_own_row_does_not_inherit_a_workspace_cli_choice():
+    """Item 538: the CLI choice is admin-gated at save; a member with no own row gets provider."""
+    workspace = _workspace_row(tutor_backend_kind="cli", tutor_backend_id="claude")
+    session = FakeSession(scalars_rows=[workspace])
+    assert settings_service.saved_tutor_backend(session, member()) is None
+
+    view_session = FakeSession(scalars_sequence=[[workspace], []], scalar_rows=[None, None])
+    body = settings_view(view_session, member(), environ=ENV)
+    assert body["tutor_backend"] == {"kind": "provider", "profile_id": None}
+
+
+@pytest.mark.parametrize("role", ("admin", "owner"))
+def test_an_admin_with_no_own_row_still_reads_the_workspace_cli_choice(role):
+    workspace = _workspace_row(tutor_backend_kind="cli", tutor_backend_id="claude")
+    session = FakeSession(scalars_rows=[workspace])
+    assert settings_service.saved_tutor_backend(session, member(role)) == {
+        "kind": "cli",
+        "id": "claude",
+        "model": None,
+    }
+
+    view_session = FakeSession(scalars_sequence=[[workspace], []], scalar_rows=[None, None])
+    body = settings_view(view_session, member(role), environ=ENV)
+    assert body["tutor_backend"] == {"kind": "cli", "id": "claude", "model": None}
+
+
+def test_a_platform_operator_with_no_own_row_still_reads_the_workspace_cli_choice():
+    workspace = _workspace_row(tutor_backend_kind="cli", tutor_backend_id="claude")
+    session = FakeSession(scalars_rows=[workspace])
+    assert settings_service.saved_tutor_backend(session, operator()) == {
+        "kind": "cli",
+        "id": "claude",
+        "model": None,
+    }
+
+
+def test_a_member_with_their_own_provider_row_keeps_the_provider_path():
+    user = _model_row(provider="openai", model="gpt-4o-mini")
+    workspace = _workspace_row(tutor_backend_kind="cli", tutor_backend_id="claude")
+    session = FakeSession(scalars_rows=[user, workspace])
+    assert settings_service.saved_tutor_backend(session, member()) is None
+
+
+def test_an_admin_with_their_own_cli_row_reads_their_own_choice():
+    user = _model_row(
+        tutor_backend_kind="cli",
+        tutor_backend_id="codex",
+        tutor_backend_model="gpt-5.5",
+    )
+    workspace = _workspace_row(tutor_backend_kind="cli", tutor_backend_id="claude")
+    session = FakeSession(scalars_rows=[user, workspace])
+    assert settings_service.saved_tutor_backend(session, member("admin")) == {
+        "kind": "cli",
+        "id": "codex",
+        "model": "gpt-5.5",
+    }
+
+
 def test_an_unknown_backend_is_refused_against_what_detection_reports():
     session = _save_session(_workspace_row())
     with pytest.raises(PlatformError) as refused:
