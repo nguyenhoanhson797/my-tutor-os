@@ -4,12 +4,16 @@ One page for the launch: what the owner must provide or click, how the test host
 sized on a free tier, what the backup and restore plan is, and what alerts must be
 live before anyone outside the owner gets the URL.
 
-Status: **not provisioned**. No account, resource, domain or key was created while
-writing this. Everything below is a click list for the owner plus what the operator
-does afterwards.
+Status: **partly provisioned**. Email is live: the service sends real mail today
+(direct SMTP through Brevo on port 587 STARTTLS, `From: support@mytutoros.com`,
+no reply-to override, so replies go to that address). Everything else below is
+still a click list: no Oracle account, VM, bucket, Turnstile widget, OAuth client
+or Sentry project was created while writing this.
 
-Related: `docs/operations/CLOUD_MVP_RUNBOOK.md` (server steps, deploy, rollback) and
-`monolith/deploy/IMAGES.md` (pinned images).
+Related: `docs/operations/CLOUD_MVP_RUNBOOK.md` (server steps, deploy, rollback),
+`docs/operations/MAIL_RELAY_SETUP_mytutoros.md` (mail, current state) and
+`monolith/deploy/IMAGES.md` (pinned images). Re-read this page before launch:
+the mail lines were verified on 2026-12-20 and the rest is unstarted.
 
 ---
 
@@ -313,10 +317,32 @@ Sentry settings worth setting on day one: separate projects for `api` and `web`,
 
 ## 8. Not provisioned, on purpose
 
-No Oracle account, VM, bucket, DNS record, Turnstile widget, OAuth client or Sentry
-project was created while writing this. The free tiers above are verified limits, not
-reservations: capacity and prices change, and Oracle ARM capacity in particular can
-refuse to hand out an instance for hours.
+Email is the exception and is already live (see the status at the top). Everything
+else was not created while writing this: no Oracle account, VM, bucket, Turnstile
+widget, OAuth client or Sentry project. The free tiers above are verified limits,
+not reservations: capacity and prices change, and Oracle ARM capacity in particular
+can refuse to hand out an instance for hours.
+
+## 8a. Mail: provisioned, and what that means for this checklist
+
+The sending path is direct SMTP from the API container through Brevo on port 587
+with STARTTLS, `From: support@mytutoros.com`, and no reply-to override, so replies
+go to that address. No relay container is deployed; `PLATFORM_MAIL_RELAY_URL` is
+empty, and the relay design in `MAIL_RELAY_SETUP_mytutoros.md` stays unexecuted.
+
+- Step 5 in section 3 (SMTP account and sender domain) is therefore **done** for
+  the current host: the account exists, the domain's SPF and DKIM are published,
+  and the SMTP credentials are installed in the deployment env file. Nothing about
+  it needs repeating unless mail moves to a new host.
+- Still worth doing before testers arrive: confirm in the mail provider's own UI
+  that the sender is verified, confirm the support inbox is actually monitored,
+  and read one received message's authentication results (SPF, DKIM, DMARC) rather
+  than trusting DNS alone. DMARC is currently `p=none`, monitor only - not
+  enforcement.
+- The inbound side is separate from sending: `support@` mail is routed by the DNS
+  provider's email routing, not by the app and not by Brevo.
+- If mail ever needs an audit trail independent of the app logs, note that the
+  product does not persist a per-message delivery record today.
 
 ## 9. Open items this checklist cannot close
 

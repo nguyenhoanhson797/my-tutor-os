@@ -5,7 +5,7 @@ One page, in click order, for the mail relay reviewed in
 is a small HTTPS service that turns three fixed identity mails into Brevo
 messages, so no mail credential ever ships in the installer.
 
-## Live state (verified 2026-12-20)
+## Live state (verified 2026-12-20; re-read before launch)
 
 Production mail does **not** go through the relay. It sends **direct SMTP** from
 the API container on the production host:
