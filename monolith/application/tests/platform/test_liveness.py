@@ -56,6 +56,7 @@ class _Hanging:
 
 class _Counting:
     """Fails, but counts how often it was asked."""
+
     kw = {}
 
     def __init__(self):
@@ -157,7 +158,9 @@ def test_a_hanging_database_answers_within_the_deadline_and_starts_no_second_pro
 def test_an_inconclusive_answer_is_not_cached_for_the_full_failure_window(monkeypatch):
     app = _app_state(_sqlite_factory())
     started = []
-    monkeypatch.setattr(liveness, "_probe_with_deadline", lambda _app: started.append(1) or (None, "no"))
+    monkeypatch.setattr(
+        liveness, "_probe_with_deadline", lambda _app: started.append(1) or (None, "no")
+    )
     assert liveness.database_ready(app)[0] is None
 
     # Inside the inconclusive window the late answer is reused, so a poller cannot stampede.
@@ -215,7 +218,9 @@ def test_the_probe_uses_its_own_bounded_pool_instead_of_the_application_pool(mon
         # statement timeout and the connect timeout can be read back.
         cells = [cell.cell_contents for cell in probe_engine.pool._creator.__closure__]
         connect_args = next(cell for cell in cells if hasattr(cell, "get") and "options" in cell)
-        assert connect_args["options"] == f"-cstatement_timeout={liveness.PROBE_STATEMENT_TIMEOUT_MS}"
+        assert (
+            connect_args["options"] == f"-cstatement_timeout={liveness.PROBE_STATEMENT_TIMEOUT_MS}"
+        )
         assert connect_args["connect_timeout"] == liveness.PROBE_CONNECT_TIMEOUT_SECONDS
         # One probe target per app, so two polls cannot create two pools.
         assert liveness._probe_factory(app) is probe_factory
