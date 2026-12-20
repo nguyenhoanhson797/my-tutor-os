@@ -73,7 +73,7 @@ Each item is a separate, unticked checkbox, with its own text. The form submits 
 | C3 | Required | "I agree that MyTutorOS stores my name, email address and learning records on servers outside Viet Nam, as described in the Privacy Policy." | Art. 9 (consent), with the cross-border notice; only if the GCP stack stays | Yes, unless the VPS move is complete. If the VPS is in Viet Nam, delete C3 |
 | C4 | Optional | "I agree that the AI tutor may send my messages and notes to [named provider] to answer me. This is optional." | Art. 9 (consent per purpose); Decree 356 Art. 10 | No. Shown only when the agent is on |
 | C5 | Optional | "I agree to receive product emails from MyTutorOS." | Art. 9 (consent per purpose); marketing needs its own consent (Decree 356 Art. 6) | No. Not in the pilot unless the operator adds marketing |
-| C6 | Required when the user is under 16 | Guardian consent, see section 4 | Art. 24 | Only for under-16 accounts |
+| C6 | Required when the user is under 18 | Guardian consent, see section 4 | Art. 24 | Only for under-18 accounts |
 
 Sign-up also needs the sensitive-data notice (section 5) above the submit button.
 
@@ -121,7 +121,7 @@ Backups are not a free exemption. The legal copy says deleted records "disappear
 
 ### 4.2 What the UI must do (proposal, pending counsel)
 
-1. Ask for **date of birth** at sign-up. Store only "is 16 or over" as a boolean, plus the date of the check, unless counsel says the date is needed. The date is personal data under Decree 356 Art. 3(2).
+1. Ask for **date of birth** at sign-up. Store only "is 18 or over" as a boolean, plus the date of the check, unless counsel says the date is needed. The date is personal data under Decree 356 Art. 3(2).
 2. If the person is under the minimum age, show a notice and stop. Do not create the account. The owner has set the minimum at 18 (2026-12-20, item 504 D4); counsel may still raise it. The Law 91 summary names 7 as the age for a child's own consent, so a second tier may apply.
 3. For ages between 7 and the minimum, require a guardian's consent (a second account or a verifiable step) before the account is created. The verification method is an open question.
 4. Do not ask for an identity-card image to verify age. LexData's summary of Law 91 Article 29 says social networks may not require photos or videos of identity documents to verify accounts. Counsel to confirm whether that applies to an education product.
