@@ -27,8 +27,9 @@ did not fit, not because the machine was busy.
 
 ### Containers (limits and reality)
 
-Limits are declared in the deployed compose file and confirmed per container with
-`docker inspect` (`HostConfig.Memory`):
+Limits are declared in the deployed compose file (and, except for the redis container, in
+`monolith/deploy/compose.market.yaml` on `main`), confirmed per container with `docker
+inspect` (`HostConfig.Memory`), and measured against the cgroup accounting:
 
 | Service | Limit | Actual (cgroup `memory.current`) | Share of limit |
 |---|---|---|---|
@@ -146,16 +147,36 @@ during the window the site answers nothing.
 
 ## 4. Deployed compose differs from the repository
 
-While measuring, the deployed compose file was compared with
-`monolith/deploy/compose.market.yaml` in this repository. They are **not the same file**:
-the deployed copy carries four `mem_limit` lines (64m caddy, 384m api, 256m postgres,
-64m redis) and 227 lines; the repository copy has no `mem_limit` at all and 200 lines.
+The deployed file (227 lines) was diffed against `monolith/deploy/compose.market.yaml` on
+`main` (208 lines). Seven differences, and they are not cosmetic:
 
-So the memory ceilings that this whole document is about are **not in version control**.
-Anyone reading the repository sees a stack with no limits. That discrepancy is worth
-fixing on its own, as a small change reviewed against the deployed file rather than
-guessed at, and it is deliberately **not** fixed here: the deployed copy may carry other
-host-specific edits that a blind copy would lose.
+| # | Deployed | `main` | Host-specific? |
+|---|---|---|---|
+| 1 | `./landing:/srv/landing:ro` (line 50) | `../../landing:/srv/landing:ro` (line 52) | **Yes, path.** The host keeps the landing site beside the compose file because the deploy directory is not inside the repo checkout. The repo's relative path is correct for a checkout and wrong on the host. |
+| 2 | `PLATFORM_REDIS_URL` set to the redis service (line 90) | commented out (line 92) | **No, a real divergence.** `main` deliberately runs no Redis and keeps rate limits in PostgreSQL. The host runs Redis. |
+| 3 | `redis:` service with `mem_limit: 64m`, `cpus: "0.05"` (lines 190-208) | absent | Same divergence as 2. |
+| 4 | `redis_data` volume (line 223) | absent | Same divergence as 2. |
+| 5 | api `depends_on` includes `redis` (line 131) | absent | Same divergence as 2. |
+| 6 | Header comment says the guardrails are "applied to this live file" | names the guardrail change instead | Comment only, but it documents the divergence above. |
+| 7 | Header omits the "no redis" line | has it | Comment only, same cause. |
+
+The memory ceilings themselves are **not** a divergence, and an earlier draft of this
+note claimed they were: caddy 64m, api 384m, and postgres 256m, with their `cpus` shares,
+are all present and identical on `main`. Only the redis container's 64m ceiling exists
+solely on the host, because only the host runs redis. So the 768 MB that matters here is
+768 MB on `main` too, and this note's arithmetic stands either way.
+
+The real divergence is Redis: `main` is the no-Redis profile and the host runs Redis. That
+is worth reconciling on its own, but it is not a blind copy in either direction — copying
+the deployed file over `main` would add a Redis service the repo has deliberately removed,
+and copying `main` over the deployed file would stop the running stack's rate limiter and
+break the landing mount. Reconciling it means deciding which profile the host should run,
+which is a decision, not a sync.
+
+Also note that `main` is not the only version of this file: the development checkout on
+the owner's machine has a *third* version (200 lines, no `mem_limit` at all, redis present),
+and its local `main` is not an ancestor of `origin/main`. Any future comparison must read
+the file from `origin/main` explicitly, as this section did, rather than from a working copy.
 
 ## 5. Price
 
