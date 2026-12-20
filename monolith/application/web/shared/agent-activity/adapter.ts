@@ -53,7 +53,14 @@ export interface ActivitySession {
   title: string | null;
   courseId?: string;
   lessonId?: string;
+  /** A build session's own task id for a direct run read; unset for chat/teach sessions. */
   taskId?: string;
+  /**
+   * The session's active task for the live tail only: scopes the
+   * `/agent/tasks/{id}/stream` subscription (and a run summary read), never
+   * the session event listing.
+   */
+  liveTailTaskId?: string;
   startedAt: string;
   endedAt?: string;
   /**

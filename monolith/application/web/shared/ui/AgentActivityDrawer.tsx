@@ -49,6 +49,8 @@ import {
 } from "@/shared/agent-activity/model";
 import { ActivityRowLog } from "@/shared/agent-activity/rowLog";
 import { useActivityCatalog } from "@/shared/agent-activity/useActivityCatalog";
+import { useActivityLiveTail } from "@/shared/agent-activity/useActivityLiveTail";
+import { visibleRowsOf } from "@/shared/agent-activity/visibleRows";
 import { nextWindowSize, WINDOW_SIZE, windowRows } from "@/shared/agent-activity/window";
 
 export interface AgentActivityDrawerProps {
@@ -232,24 +234,18 @@ export function AgentActivityDrawer({
     };
   }, [adapter, session, kindFilter, debounced, retryToken]);
 
-  // The live tail of the current task. A build session carries `taskId`; a chat
-  // session's turn is the task its first event names, so the tail follows the
-  // newest task the page actually loaded. It is rebuilt when the session, the
-  // pause state or the loaded row count changes (a new row moves `after`).
-  useEffect(() => {
-    if (!session || paused) return;
-    const taskId = session.taskId ?? events?.find(event => event.taskId)?.taskId;
-    if (!taskId) return;
-    const lastSeq = (events ?? []).reduce(
-      (max, event) => (event.taskId === taskId ? Math.max(max, event.seq) : max),
-      0,
-    );
-    return adapter.subscribe({ sessionId: session.id, taskId, after: { seq: lastSeq } }, event => {
-      queue.current.push(event);
-      setNewCount(count => count + 1);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `loadedCount` is the rebuild signal, not the whole array
-  }, [adapter, loadedCount, paused, session]);
+  // The live tail of the current task, kept out of this file (the file-size
+  // budget): it follows the session's active task first, then a build task id,
+  // then the newest task the loaded page names.
+  useActivityLiveTail({
+    adapter,
+    session,
+    events,
+    paused,
+    queue,
+    setNewCount,
+    rebuildKey: loadedCount,
+  });
 
   // While following, queued events append and the list stays at the tail.
   useEffect(() => {
@@ -278,46 +274,12 @@ export function AgentActivityDrawer({
     [filteredRows, locale, session, total, truncated],
   );
 
-  // Rows to draw, in visual (group) order: a collapsed session hides its
-  // turns, a collapsed turn hides its segments, a collapsed block hides its
-  // rows, and a collapsed sub-agent group hides every event whose own
-  // `spanId` is that span (its own start/finish included, except the group
-  // row itself), with a nested delegation hiding with its parent. The group
-  // headers themselves always stay, so a collapsed tree is still navigable.
-  const visibleRows = useMemo(() => {
-    const hiddenSpans = new Set<string>();
-    for (const row of tree.rows) {
-      if (row.kind !== "subagent" || row.event.type !== "agent.started" || !collapsed.has(row.key)) continue;
-      if (row.event.spanId) hiddenSpans.add(row.event.spanId);
-    }
-    const rowVisible = (row: ActivityRow) => {
-      // The sub-agent group row that carries the collapse control always stays.
-      if (row.kind === "subagent" && row.event.type === "agent.started" && collapsed.has(row.key)) return true;
-      if (hiddenSpans.has(row.event.spanId)) return false;
-      // A nested span whose parent span is hidden hides too.
-      return !(row.event.parentSpanId && hiddenSpans.has(row.event.parentSpanId));
-    };
-    const visible: ActivityRow[] = [];
-    let sessionCollapsed = false;
-    for (const group of tree.groups) {
-      if (group.level === "session") {
-        sessionCollapsed = collapsedGroups.has(group.key);
-        continue;
-      }
-      if (group.level !== "turn") {
-        sessionCollapsed = false;
-        continue;
-      }
-      if (sessionCollapsed || collapsedGroups.has(group.key)) continue;
-      for (const segment of group.segments ?? [{ key: null, title: null, rows: group.rows }]) {
-        if (segment.key !== null && collapsedGroups.has(`${group.key}>${segment.key}`)) continue;
-        for (const row of segment.rows) {
-          if (rowVisible(row)) visible.push(row);
-        }
-      }
-    }
-    return visible;
-  }, [collapsed, collapsedGroups, tree]);
+  // Rows to draw, in visual (group) order; the fold is pure and lives in
+  // `visibleRows.ts` so this file stays inside the size budget.
+  const visibleRows = useMemo(
+    () => visibleRowsOf(tree, collapsed, collapsedGroups),
+    [collapsed, collapsedGroups, tree],
+  );
 
   // The window slices the rows in their stored order (not segment order), so
   // the first window still reaches every block's opening rows; segments then
@@ -569,13 +531,23 @@ export function AgentActivityDrawer({
       )
       .then(page => {
         if (!page) return;
+        const loadedBefore = events?.length ?? 0;
         setEvents(current => [...(current ?? []), ...page.items]);
         setRowLog(current => {
           if (!current) return new ActivityRowLog(page.items);
-          for (const item of page.items) current.append(item);
-          return current;
+          // `appendAll` returns a fresh wrapper identity: React and the `rows`
+          // memo only see the appended rows through it.
+          return current.appendAll(page.items);
         });
-        setTotal(page.total);
+        // A kinds-filtered page reports the matches of its own walk, so the
+        // whole-session count adds what earlier pages already drew; the server
+        // total is still whole-session when no kinds filter is active.
+        const loadedTotal: number | `${number}+` = kindFilter.length
+          ? page.truncated
+            ? (`${loadedBefore + page.items.length}+` as `${number}+`)
+            : loadedBefore + page.items.length
+          : page.total;
+        setTotal(loadedTotal);
         setTruncated(Boolean(page.truncated));
         setNextCursor(page.next);
       })

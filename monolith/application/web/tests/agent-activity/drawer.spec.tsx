@@ -2,9 +2,28 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 
+const platformMock = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  stream: vi.fn(),
+}));
+
+vi.mock("@/shared/api/platform", () => ({
+  platformFetch: (path: string, options?: unknown) =>
+    options === undefined ? platformMock.fetch(path) : platformMock.fetch(path, options),
+  openEventStream: (path: string, options?: unknown) =>
+    options === undefined ? platformMock.stream(path) : platformMock.stream(path, options),
+}));
+
 import { initI18n } from "@/i18n/init";
 import { AgentActivityDrawer } from "@/shared/ui/AgentActivityDrawer";
+import { createHttpActivityAdapter } from "@/shared/agent-activity/httpAdapter";
 import { createFixtureAdapter } from "@/shared/agent-activity/fixture";
+import type {
+  ActivityEvent,
+  ActivityEventsPage,
+  AgentActivityAdapter,
+  LoadEventsQuery,
+} from "@/shared/agent-activity/adapter";
 import { rowKindOf } from "@/shared/agent-activity/model";
 
 /**
@@ -100,6 +119,73 @@ describe("the drawer shell", () => {
     );
     await waitFor(() => expect(screen.getAllByText("review_rejected").length).toBeGreaterThan(0));
   });
+
+  it.each(["chat", "teach"] as const)(
+    "a %s session with an active task lists every turn without taskId and tails the active task",
+    async mode => {
+      const base = createFixtureAdapter(rowKindOf, { eventCount: 40 });
+      const at = "2026-11-21T07:02:11.000Z";
+      const sessionEvents: ActivityEvent[] = [
+        { taskId: "task-turn-1", seq: 1, at, type: "thinking", spanId: "task-turn-1", payload: { text: "older turn thought" } },
+        { taskId: "task-turn-2", seq: 1, at, type: "run.started", spanId: "task-turn-2", payload: { model: "m1" } },
+        { taskId: "task-turn-2", seq: 2, at, type: "thinking", spanId: "task-turn-2", payload: { text: "active turn thought" } },
+      ];
+      const loadEvents = vi.fn(async (query: LoadEventsQuery): Promise<ActivityEventsPage> => {
+        const rows = query.taskId ? sessionEvents.filter(event => event.taskId === query.taskId) : sessionEvents;
+        return { items: rows, truncated: false, total: rows.length };
+      });
+      const subscribeSpy = vi.fn(base.subscribe);
+      const adapter: AgentActivityAdapter = {
+        ...base,
+        listSessions: async () => ({
+          items: [
+            {
+              id: mode === "chat" ? "conv-active" : "conv-teach-active",
+              mode,
+              title: "Active session",
+              startedAt: at,
+              liveTailTaskId: "task-turn-2",
+              counts: { events: 3, turns: 2 },
+            },
+          ],
+          truncated: false,
+        }),
+        loadEvents,
+        subscribe: subscribeSpy,
+      };
+      render(
+        <AgentActivityDrawer
+          adapter={adapter}
+          scope="session"
+          id={mode === "chat" ? "conv-active" : "conv-teach-active"}
+          mode={mode}
+          onClose={vi.fn()}
+        />,
+      );
+      const tree = await screen.findByRole("tree", { name: "Events" });
+      // Both turns render: the listing is the whole session, not the active turn.
+      await waitFor(() => {
+        expect(within(tree).getByText("older turn thought")).toBeTruthy();
+        expect(within(tree).getByText("active turn thought")).toBeTruthy();
+      });
+      const firstLoad = loadEvents.mock.calls[0][0];
+      expect(firstLoad.sessionId).toBe(mode === "chat" ? "conv-active" : "conv-teach-active");
+      expect(firstLoad).not.toHaveProperty("taskId");
+      expect(firstLoad.taskId).toBeUndefined();
+      // The live tail follows the session's active task.
+      await waitFor(() =>
+        expect(subscribeSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            sessionId: mode === "chat" ? "conv-active" : "conv-teach-active",
+            taskId: "task-turn-2",
+          }),
+          expect.any(Function),
+        ),
+      );
+      expect(subscribeSpy.mock.calls.every(([query]) => query.taskId === "task-turn-2")).toBe(true);
+      expect(base.listenerCount()).toBe(1);
+    },
+  );
 
   it("shows a teach session's model.call row", async () => {
     mount({ sessionId: "conv-lesson-21nov", mode: "teach" });
@@ -315,6 +401,142 @@ describe("the drawer shell", () => {
     await waitFor(() => expect(adapter.listenerCount()).toBe(1));
     unmount();
     expect(adapter.listenerCount()).toBe(0);
+  });
+
+  it("shows the exact filtered row count as the header when the kinds walk exhausts the server", async () => {
+    let preFilterRows: unknown[] = [];
+    platformMock.fetch.mockReset();
+    platformMock.stream.mockReset();
+    platformMock.stream.mockResolvedValue({ body: null });
+    const at = "2026-11-21T07:02:11.000Z";
+    platformMock.fetch.mockImplementation(async (path: string) => {
+      if (String(path).startsWith("/agent/activity/sessions?")) {
+        preFilterRows = [
+          { task_id: "task-build-9", seq: 1, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-1", title: "Practice", state: "writing" }, created_at: at },
+          { task_id: "task-build-9", seq: 2, type: "status", payload: { code: "mode.switch", text: "switched mode" }, created_at: at },
+          { task_id: "task-build-9", seq: 3, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-2", title: "Review", state: "failed", reason: "review_rejected" }, created_at: at },
+        ];
+        return {
+          sessions: [
+            {
+              id: "task-build-9",
+              mode: "build",
+              title: "Build nine",
+              status: "running",
+              started_at: at,
+              active_task_id: "task-build-9",
+            },
+          ],
+          next_cursor: null,
+        };
+      }
+      if (String(path).includes("/events")) {
+        return {
+          events: preFilterRows,
+          next_cursor: null,
+          truncated: false,
+          total: 3,
+        };
+      }
+      return { events: [], next_cursor: null, truncated: false, total: 0 };
+    });
+    render(
+      <AgentActivityDrawer
+        adapter={createHttpActivityAdapter()}
+        scope="session"
+        id="task-build-9"
+        mode="build"
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByRole("tree", { name: "Events" });
+    await userEvent.click(screen.getByRole("button", { name: /Kinds/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "lesson" }));
+    const dialog = screen.getByRole("dialog", { name: "Agent activity" });
+    const header = dialog.querySelector("header");
+    expect(header).toBeTruthy();
+    await waitFor(() => {
+      // Two lesson rows match out of the server's three `status` rows: the
+      // header never shows the server's pre-filter total.
+      expect(within(header as HTMLElement).getByText("2")).toBeTruthy();
+      expect(within(dialog).getByRole("tree", { name: "Events" }).querySelectorAll('[role="treeitem"]')).toHaveLength(2);
+    });
+  });
+
+  it("counts a kinds-filtered first page as a lower bound and appends the next page on Load more", async () => {
+    platformMock.fetch.mockReset();
+    platformMock.stream.mockReset();
+    platformMock.stream.mockResolvedValue({ body: null });
+    const at = "2026-11-21T07:02:11.000Z";
+    const cursors = ["", "c2", "c3", "c4"];
+    platformMock.fetch.mockImplementation(async (path: string) => {
+      if (String(path).startsWith("/agent/activity/sessions?")) {
+        return {
+          sessions: [
+            {
+              id: "task-build-10",
+              mode: "build",
+              title: "Build ten",
+              status: "running",
+              started_at: at,
+              active_task_id: "task-build-10",
+            },
+          ],
+          next_cursor: null,
+        };
+      }
+      const cursor = new URL(`http://x${path}`).searchParams.get("cursor") ?? "";
+      const index = cursors.indexOf(cursor);
+      if (index !== -1) {
+        return {
+          events: [
+            { task_id: "task-build-10", seq: index + 1, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-1", title: "Practice", state: "writing" }, created_at: at },
+            { task_id: "task-build-10", seq: 100 + index, type: "status", payload: { code: "mode.switch", text: `switched ${index}` }, created_at: at },
+          ],
+          next_cursor: `c${index + 2}`,
+          truncated: true,
+          total: 8,
+        };
+      }
+      // Fifth server page (after "Load more"): the server is exhausted.
+      return {
+        events: [
+          { task_id: "task-build-10", seq: 6, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-2", title: "Review", state: "done" }, created_at: at },
+          { task_id: "task-build-10", seq: 7, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-2", title: "Review", state: "done" }, created_at: at },
+        ],
+        next_cursor: null,
+        truncated: false,
+        total: 8,
+      };
+    });
+    render(
+      <AgentActivityDrawer
+        adapter={createHttpActivityAdapter()}
+        scope="session"
+        id="task-build-10"
+        mode="build"
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByRole("tree", { name: "Events" });
+    await userEvent.click(screen.getByRole("button", { name: /Kinds/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "lesson" }));
+    const dialog = screen.getByRole("dialog", { name: "Agent activity" });
+    const header = dialog.querySelector("header") as HTMLElement;
+    await waitFor(() => {
+      // Four matching rows after the bounded walk; more server pages remain.
+      expect(within(header).getByText("4+")).toBeTruthy();
+      expect(within(dialog).getByRole("tree", { name: "Events" }).querySelectorAll('[role="treeitem"]')).toHaveLength(4);
+    });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Load more" }));
+    await waitFor(() => {
+      expect(within(dialog).getByRole("tree", { name: "Events" }).querySelectorAll('[role="treeitem"]')).toHaveLength(6);
+      expect(within(header).getByText("6")).toBeTruthy();
+      expect(within(dialog).queryByRole("button", { name: "Load more" })).toBeNull();
+    });
+    const lastCall = platformMock.fetch.mock.calls.map(([path]) => String(path)).at(-1) ?? "";
+    expect(lastCall).toContain("cursor=c5");
+    expect(lastCall).toContain("kinds=status");
   });
 
   it("searches server-side and shows the server's total", async () => {
