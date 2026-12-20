@@ -119,8 +119,37 @@ describe("the lesson bootstrap", () => {
     expect(requested("/enrollments/e1/notes/h1")).toHaveLength(0);
   });
 
-  it("keeps every individual read for a server without the aggregate (404)", async () => {
-    mount({ bootstrap: false });
+  it("reads attempts on its own when the aggregate's attempts domain failed (QA B2)", async () => {
+    // The server answers a failed domain as null; the page must degrade, not crash.
+    mount({ bootstrap: true, bootstrapOverrides: { attempts: null } });
+    render(
+      <LessonSessionProvider enrollmentId="e1" lessonId="l1">
+        <SessionProbe />
+      </LessonSessionProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    // The standalone attempts read, as the page made it before the aggregate.
+    await waitFor(() => expect(requested("/enrollments/e1/attempts")).toHaveLength(1));
+  });
+
+  it("reads each block's note on its own when the aggregate's notes domain failed (QA B2)", async () => {
+    mount({ bootstrap: true, bootstrapOverrides: { notes: null } });
+    render(
+      <LessonSessionProvider enrollmentId="e1" lessonId="l1">
+        <SessionProbe />
+      </LessonSessionProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    // The per-block note read, as the fallback path already made it; the page still draws.
+    await waitFor(() =>
+      expect(screen.getByTestId("note-h1")).toHaveTextContent("Private note on h1"),
+    );
+    expect(requested("/enrollments/e1/notes/h1")).toHaveLength(1);
+  });
+
+  it("keeps every individual read for a server without the aggregate (404)", async () => {    mount({ bootstrap: false });
     render(
       <LessonSessionProvider enrollmentId="e1" lessonId="l1">
         <SessionProbe />
@@ -172,6 +201,42 @@ describe("the lesson bootstrap", () => {
     });
     // Still one probe of the missing aggregate for the whole page.
     expect(requested(bootstrapPath())).toHaveLength(1);
+  });
+});
+
+describe("a settled tutor turn with the page-load reuse on", () => {
+  it("appears in the thread after refresh (QA B1)", async () => {
+    // The aggregate is answered as a snapshot, as a real HTTP response is. The fake backend
+    // hands out its live arrays, which would make even a cached answer look fresh.
+    const backend = createBackend({ bootstrap: true, lead: "only_when_asked", view: "tutor" });
+    vi.mocked(platformFetch).mockImplementation(async (path: string, init?: Init) => {
+      const value = await backend.respond(path, init);
+      return (
+        String(path).includes("/bootstrap") ? JSON.parse(JSON.stringify(value)) : value
+      ) as never;
+    });
+    render(<LessonExperience enrollmentId="e1" lessonId="l1" initialMode="tutor" />);
+    const log = await screen.findByRole("log");
+    // The thread opened from the aggregate: nothing was read for it separately.
+    expect(requested("/agent/lesson-threads/e1/l1")).toHaveLength(0);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+    await within(log).findByText("Two angles add to 90 degrees.");
+
+    const composer = screen.getByRole("textbox", {
+      name: "Ask the AI Companion about this lesson…",
+    });
+    fireEvent.change(composer, { target: { value: "Why?" } });
+    fireEvent.keyDown(composer, { key: "Enter", code: "Enter", keyCode: 13 });
+    await waitFor(() => expect(backend.tasks()).toHaveLength(1));
+
+    // The settled turn was stored, so the refresh must read it instead of reusing the
+    // page-load answer: the user line and the reply stay on screen.
+    await waitFor(() =>
+      expect(requested("/agent/lesson-threads/e1/l1").length).toBeGreaterThan(0),
+    );
+    expect(await within(log).findByText("Tutor reply.")).toBeInTheDocument();
+    expect(within(log).getByText("Why?")).toBeInTheDocument();
   });
 });
 

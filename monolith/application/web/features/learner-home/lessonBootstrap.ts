@@ -26,10 +26,12 @@ import type {
  * - `release`: GET /releases/{release_id} (the enrollment's pinned release)
  * - `lesson`: GET /enrollments/{id}/lessons/{lessonId}
  * - `attempts`: GET /enrollments/{id}/attempts?lesson_id=…&limit=100, `{items, next_cursor}`
- *   (always present; `items: []` for a lesson with no quiz block)
+ *   (always present; `items: []` for a lesson with no quiz block), or null when that
+ *   domain failed server-side
  * - `notes`: the learner's note record for every block of this lesson that has one, keyed by
  *   block id, each exactly GET /enrollments/{id}/notes/{block_id}; a block absent from the map
- *   has no note record, so the page reads no note on its own
+ *   has no note record, so the page reads no note on its own. Null when that domain failed
+ *   server-side, and the page then reads each block's note on its own.
  * - `thread`: GET /agent/lesson-threads/{id}/{lessonId}
  * - `lesson_settings`: GET /lesson-settings
  *
@@ -43,8 +45,8 @@ export interface LessonBootstrapView {
   enrollment: EnrollmentView | null;
   release: CourseReleaseView | null;
   lesson: LessonReaderView | null;
-  attempts: { items: AttemptView[]; next_cursor: string | null };
-  notes: Record<string, PrivateNoteView>;
+  attempts: { items: AttemptView[]; next_cursor: string | null } | null;
+  notes: Record<string, PrivateNoteView> | null;
   thread: LessonThreadView;
   lesson_settings: LessonSettingsView;
 }
@@ -108,6 +110,14 @@ const MAX_ENTRIES = 8;
 export function resetLessonBootstrapCache() {
   bootstrapUnavailable = false;
   entries.clear();
+}
+
+/**
+ * Forget one lesson's remembered read. A refresh after a turn has newer data than the
+ * cached aggregate, so the entry must not answer a later mount within the reuse window.
+ */
+export function invalidateLessonBootstrap(enrollmentId: string, lessonId: string) {
+  entries.delete(keyFor(enrollmentId, lessonId));
 }
 
 /** Test seam: force the page-load reuse on (`true`) or off (`false`); `undefined` restores the default. */

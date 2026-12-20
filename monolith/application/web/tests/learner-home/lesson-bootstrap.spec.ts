@@ -9,6 +9,7 @@ import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import type { LessonSettingsView } from "@/features/learner-home/types";
 import {
   fetchLessonBootstrap,
+  invalidateLessonBootstrap,
   isLessonBootstrapView,
   LessonBootstrapUnavailable,
   prefetchLessonBootstrap,
@@ -60,6 +61,8 @@ afterEach(() => {
 describe("isLessonBootstrapView", () => {
   it("accepts the contract and refuses a body missing any key", () => {
     expect(isLessonBootstrapView(bootstrapBody())).toBe(true);
+    // A failed domain is a null key, not a missing one: still the contract.
+    expect(isLessonBootstrapView({ ...bootstrapBody(), attempts: null, notes: null })).toBe(true);
     for (const key of Object.keys(bootstrapBody())) {
       const body = bootstrapBody() as Record<string, unknown>;
       delete body[key];
@@ -146,7 +149,25 @@ describe("prefetchLessonBootstrap", () => {
       new PlatformApiError(404, { code: "not_found", message: "no route" } as never),
     );
     await expect(prefetchLessonBootstrap("e1", "l2")).resolves.toBe(false);
-  });});
+  });
+
+  it("forgets one lesson's read when invalidated, so the next read is fresh", async () => {
+    vi.mocked(platformFetch).mockResolvedValue(bootstrapBody() as never);
+    await fetchLessonBootstrap("e1", "l1");
+    await fetchLessonBootstrap("e1", "l1");
+    expect(paths()).toHaveLength(1);
+
+    invalidateLessonBootstrap("e1", "l1");
+    await fetchLessonBootstrap("e1", "l1");
+    expect(paths()).toHaveLength(2);
+
+    // Another lesson's read is untouched by it.
+    await fetchLessonBootstrap("e1", "l2");
+    invalidateLessonBootstrap("e1", "l1");
+    await fetchLessonBootstrap("e1", "l2");
+    expect(paths()).toHaveLength(3);
+  });
+});
 
 describe("readLessonBootstrap", () => {
   it("answers a section from the aggregate", async () => {

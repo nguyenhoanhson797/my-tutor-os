@@ -111,18 +111,29 @@ export function toStoredTurns(view: LessonThreadView): StoredTurn[] {
   });
 }
 
+const threadPath = (enrollmentId: string, lessonId: string) =>
+  `/agent/lesson-threads/${encodeURIComponent(enrollmentId)}/${encodeURIComponent(lessonId)}`;
+
+/** The first read of a lesson rides the lesson bootstrap, like every other mount read. */
 async function fetchTurns(enrollmentId: string, lessonId: string): Promise<StoredTurn[]> {
   const { readLessonBootstrap } = await import("@/features/learner-home/lessonBootstrap");
   const view = await readLessonBootstrap({
     enrollmentId,
     lessonId,
     section: "thread",
-    read: () =>
-      platformFetch<LessonThreadView>(
-        `/agent/lesson-threads/${encodeURIComponent(enrollmentId)}/${encodeURIComponent(lessonId)}`,
-      ),
+    read: () => platformFetch<LessonThreadView>(threadPath(enrollmentId, lessonId)),
     pick: bootstrap => bootstrap.thread as LessonThreadView,
   });
+  return toStoredTurns(view);
+}
+
+/**
+ * A fresh thread read that never reuses the lesson bootstrap's page-load answer. After a
+ * turn settles the stored turns changed, and a reused snapshot would resolve "success"
+ * with the thread as it was - which clears the live messages the stored turn replaces.
+ */
+async function fetchFreshTurns(enrollmentId: string, lessonId: string): Promise<StoredTurn[]> {
+  const view = await platformFetch<LessonThreadView>(threadPath(enrollmentId, lessonId));
   return toStoredTurns(view);
 }
 
@@ -154,9 +165,15 @@ export function useLessonThread(enrollmentId: string, lessonId: string): LessonT
   const refresh = useCallback(async () => {
     const startedFor = `${enrollmentId}/${lessonId}`;
     try {
-      const turns = await fetchTurns(enrollmentId, lessonId);
+      // A refresh follows a turn, so it never reuses the page-load bootstrap answer
+      // (item 472 slice 2): it reads the stored thread directly, as the page did before.
+      const turns = await fetchFreshTurns(enrollmentId, lessonId);
       if (!mounted.current || currentKey.current !== startedFor) return false;
       setState({ key: startedFor, status: "ready", turns });
+      // The cached aggregate still holds the thread from before the turn; drop it so a
+      // later mount within the reuse window does not draw the stale thread back.
+      const { invalidateLessonBootstrap } = await import("@/features/learner-home/lessonBootstrap");
+      invalidateLessonBootstrap(enrollmentId, lessonId);
       return true;
     } catch {
       if (mounted.current && currentKey.current === startedFor) {
