@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { PanelLeftClose, PanelLeftOpen, PanelRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -196,6 +196,7 @@ export function LessonExperience({
 }) {
   const settings = useLessonSettings();
   const [chosen, setChosen] = useState<LessonMode | null>(initialMode ?? null);
+  const pendingFocus = useRef<LessonMode | null>(null);
   // The learner's saved view, once /lesson-settings has answered. A pending or
   // failed read leaves it null, so the Guided default stays.
   const savedView = settings.status === "loading" ? null : settings.view;
@@ -214,7 +215,35 @@ export function LessonExperience({
     url.searchParams.set("mode", next);
     url.hash = blockId ? `block-${blockId}` : "";
     window.history.replaceState(null, "", url.toString());
+    // The control the learner just used belongs to the face that unmounts, so
+    // without this the browser drops focus to <body> and a keyboard or screen
+    // reader user loses their place. The same switch in the new face keeps it.
+    pendingFocus.current = next;
   }
+
+  // Moves focus to the new face's own view switch, once that face has mounted.
+  // The face may still be loading its chunk, so this probes for a few frames.
+  useEffect(() => {
+    const next = pendingFocus.current;
+    if (!next) return;
+    let attempts = 0;
+    let frame = 0;
+    const place = () => {
+      const radio = document.querySelector<HTMLInputElement>(
+        `input[type="radio"][value="${next}"]`,
+      );
+      if (radio) {
+        pendingFocus.current = null;
+        radio.focus();
+        return;
+      }
+      if (attempts >= 120) return; // ~2s at 60fps: give up quietly, never trap focus
+      attempts += 1;
+      frame = requestAnimationFrame(place);
+    };
+    frame = requestAnimationFrame(place);
+    return () => cancelAnimationFrame(frame);
+  }, [mode]);
 
   return (
     <LessonSessionProvider enrollmentId={enrollmentId} lessonId={lessonId}>

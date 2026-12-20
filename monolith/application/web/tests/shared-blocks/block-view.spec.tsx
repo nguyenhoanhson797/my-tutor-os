@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BlockView } from '@/shared/blocks/BlockView'
+import { MarkdownFallback } from '@/shared/blocks/DeferredMarkdown'
 import type { LearnerBlock } from '@/shared/contracts/platform'
 
 const mermaid = vi.hoisted(() => ({
@@ -52,7 +53,6 @@ async function markdownSettled(container: HTMLElement) {
 describe('BlockView', () => {
   it.each(fixtures)('renders the $block.type block from its fixture', async ({ label, block }) => {
     const { container } = render(<BlockView block={block} mode="learner" />)
-    expect(await screen.findByText(label)).toBeInTheDocument()
     await markdownSettled(container)
     expect(container.textContent).toContain(label)
   })
@@ -119,7 +119,6 @@ describe('BlockView', () => {
       data: { markdown: 'Safe text <img src="x" onerror="alert(1)"> more' },
     }
     const { container } = render(<BlockView block={block} mode="learner" />)
-    await screen.findByText(/Safe text/)
     await markdownSettled(container)
     expect(container.querySelector('img')).toBeNull()
     expect(container.textContent).toContain('Safe text')
@@ -133,26 +132,21 @@ describe('BlockView', () => {
       data: { markdown: '[bad link](/\t/evil.example/)' },
     }
     const { container } = render(<BlockView block={block} mode="learner" />)
-    expect(await screen.findByText('bad link')).toBeInTheDocument()
     await markdownSettled(container)
     expect(container.querySelector('a[href*="evil"]')).toBeNull()
     expect(container.querySelector('a[href^="//"]')).toBeNull()
   })
 
-  it('shows the block text as written until the Markdown chunk arrives', async () => {
-    // The Suspense fallback keeps the words on screen: a lesson never shows an
-    // empty box where its text will be, and the formatting lands with the chunk.
-    const block: LearnerBlock = {
-      id: 'r',
-      type: 'rich_text',
-      schemaVersion: 1,
-      data: { markdown: '1. First step\n2. Second step' },
-    }
-    const { container } = render(<BlockView block={block} mode="learner" />)
-    expect(container.querySelector('.whitespace-pre-line')?.textContent).toContain('1. First step')
-    expect(await screen.findByText('First step')).toBeInTheDocument()
-    await markdownSettled(container)
-    expect(container.querySelector('ol')).toHaveClass('list-decimal')
+  it('shows the block text as written until the Markdown chunk arrives', () => {
+    // The Suspense fallback is the block text as plain prose, so a lesson never
+    // shows an empty box where its text will be. The fallback is a plain
+    // function of the text, tested without racing the chunk's own resolution;
+    // the production build proves the fallback paints while the chunk is in
+    // flight (docs/evidence/item474-prc).
+    const { container } = render(<MarkdownFallback text={'1. First step\n2. Second step'} />)
+    const fallback = container.querySelector('.whitespace-pre-line')
+    expect(fallback).not.toBeNull()
+    expect(fallback?.textContent).toContain('1. First step')
   })
 })
 

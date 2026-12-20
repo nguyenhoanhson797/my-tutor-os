@@ -14,9 +14,14 @@ import { lazy, Suspense } from 'react'
  */
 const LearnerMarkdown = lazy(() => import('./LearnerMarkdown'))
 
+/** The words themselves, while the renderer chunk is on its way. */
+export function MarkdownFallback({ text }: { text: string }) {
+  return <p className="whitespace-pre-line">{text}</p>
+}
+
 export function LazyMarkdown({ text }: { text: string }) {
   return (
-    <Suspense fallback={<p className="whitespace-pre-line">{text}</p>}>
+    <Suspense fallback={<MarkdownFallback text={text} />}>
       <LearnerMarkdown text={text} />
     </Suspense>
   )

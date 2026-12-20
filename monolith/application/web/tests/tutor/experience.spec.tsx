@@ -353,4 +353,21 @@ describe("the faces are split", () => {
     // The document draws Markdown blocks, so the renderer chunk loads with it.
     await waitFor(() => expect(MarkdownProbe).toHaveBeenCalled());
   });
+
+  it("keeps keyboard focus on the view switch across a face switch", async () => {
+    mount({ view: "tutor" }, "tutor");
+    const guided = await screen.findByRole("radio", { name: "Guided" });
+    guided.focus();
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Read" }));
+    expect(await screen.findByRole("button", { name: "Mark lesson read" })).toBeInTheDocument();
+
+    // The control that was used belongs to the face that just unmounted: focus
+    // must land on the same switch in the new face instead of falling to <body>.
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Read" })).toHaveFocus());
+
+    fireEvent.click(screen.getByRole("radio", { name: "Guided" }));
+    expect(await screen.findByRole("log")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Guided" })).toHaveFocus());
+  });
 });
