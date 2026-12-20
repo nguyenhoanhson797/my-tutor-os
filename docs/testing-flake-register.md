@@ -41,6 +41,7 @@ cross-check main for file existence at classification time.
 | 3 | `monolith/application/tests/runtime/test_macos_command_launcher.py::test_macos_command_launcher_forwards_home_and_arguments` | 2026-12-13 | `da2345ee` (cross-check) | nightly 48953256323 | tutor-devops | triage-d1ii row 16; `failures-extract.txt` | 2027-01-12 | recorded |
 | 4 | `monolith/application/tests/scripts/test_pre_commit_hook.py::test_hook_stops_when_repo_hygiene_fails` | 2026-12-13 | `da2345ee` (cross-check) | nightly 48953256323 | tutor-devops | triage-d1ii row 17; `failures-extract.txt` | 2027-01-12 | recorded |
 | 5 | `monolith/application/web/tests/agent-settings.spec.tsx` — suite-level unhandled `act()` error from `features/settings/sections/agent/EnginesWorkspace.tsx:155`, attributed to a different test each run | 2026-12-20 | `4bfb61970` | PR #550 run 50639092747 job 156254968965; run 50638001055 job 156251501613 | tutor-devops | PR #550 CI comment `7888660700`; `logs/` in #550 | 2027-01-19 | recorded |
+| 6 | `monolith/application/web/tests/learner-home/agent-home.spec.tsx` — bare `findByText` waits on streaming home-chat turns, attributed to a different test each run | 2026-12-20 | `7b1b13c0` | runs 50644660792, 50638678566, 50602564049, 50138133340 (attempt-1 shard job lists) | tutor-ui (fix) / tutor-devops (register) | 4 failures in 300 attempt-1 shard jobs = 1.33%; 4 of 80 runs = 5.0% | 2027-01-19 | recorded |
 
 ### Row notes
 
@@ -83,6 +84,32 @@ cross-check main for file existence at classification time.
    conversation id and brings the cards back") — different file, different symptom, recorded so
    the two are not conflated. Next step: reproduce under load, then give the async effect a
    cancellation guard (or make the act guard scope-aware) rather than loosening the guard.
+6. **learner-home agent-home bare `findByText` waits** — the recurrence is at **file level, not per
+   test**, which is why this is one row and not four: no single test meets the "three flakes of one
+   test in 30 days" threshold. Four failures, each a different arm of
+   `tests/learner-home/agent-home.spec.tsx`, each on a head whose only change since a green run was
+   unrelated: "posts a home chat turn from a starter prompt and docks the day to" (run 50644660792 @
+   `7b1b13c0`), "starts a new chat with a fresh conversation id and brings the cards back" (run
+   50638678566 @ `1f5f82ee`), "lists a new chat under History once its first turn has finished" (run
+   50602564049 @ `ad6a3c61`), "moves focus to the composer after New chat" (run 50138133340 @
+   `88934ff0`). Rate measured by QA over the attempt-1 job lists: **4 agent-home failures / 300
+   attempt-1 shard jobs = 1.33%**, and **4 of 80 push runs = 5.0%**. Method note that matters more than
+   the number: the default jobs API cannot establish this rate, because attempt 2 replaces attempt 1
+   there and the failures vanish — the denominator has to come from
+   `actions/runs/{id}/attempts/1/jobs`. Mechanism: the failing waits are bare `findByText` calls
+   against testing-library's **1 s default** (this file has 81 `findBy*` and only 3 with an explicit
+   timeout), while the neighbouring waits in the same spec pass `{ timeout: 5000 }` (`:559-564`); under
+   shard contention a streaming home-chat turn does not settle inside 1 s, so whichever assertion is
+   waiting at that moment fails. That is a suite-level load race of the same shape as row 5, and the
+   two are kept separate on purpose: different file, different mechanism, no merged counts — remove
+   the four arms and `EnginesWorkspace` still fails, and the reverse. Next step: **harden, do not
+   quarantine** — give those waits the same explicit 5000 ms the neighbouring arms already use. The
+   timeout-increase rule (needs recorded load evidence) is satisfied by the 4-in-300 measurement
+   above. Do **not** raise the global 15 s `testTimeout`, and do not skip anything: the home-chat path
+   is where the drawer and turn-flow regressions surface first. Caveat carried from QA against our own
+   recommendation: a 5 s wait only hides the race if the turn genuinely settles — if an arm is ever
+   seen failing at 5 s, that is a **product slowness signal** and comes back to QA rather than raising
+   the number again.
 
 ## Appending rows
 
