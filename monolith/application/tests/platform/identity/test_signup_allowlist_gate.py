@@ -8,6 +8,7 @@ existing integration suite (marked, skipped without a test database).
 """
 
 from datetime import datetime, timezone
+import json
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -17,6 +18,7 @@ from sqlalchemy.orm import sessionmaker
 
 from mytutoros.platform.app import create_app
 from mytutoros.platform.config import ConfigError, PlatformSettings
+from mytutoros.platform.consent.models import ConsentRecord
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity import allowlist, google
 from mytutoros.platform.identity.models import ExternalIdentity, Membership, SignupAllowlist, User
@@ -138,7 +140,7 @@ def test_a_first_google_sign_in_walks_the_same_gate():
 
     row = SignupAllowlist(email="stranger@example.test")
     invited = FakeSession(allow_row=row)
-    user, _tenant = google.sign_in_user(invited, claims, _settings())
+    user, _tenant = google.sign_in_user(invited, claims, _settings(), consent=True)
     assert user.email == "stranger@example.test"
     assert row.consumed_user_id == user.id
 
@@ -207,3 +209,39 @@ def test_the_shared_address_form_and_the_row_view():
         allowlist.validate_address("not-an-address")
     with pytest.raises(PlatformError):
         allowlist.validate_address("")
+
+
+def test_a_new_google_account_without_consent_is_refused():
+    claims = {"sub": "google-sub-1", "email": "stranger@example.test", "email_verified": True}
+    row = SignupAllowlist(email="stranger@example.test")
+    fake = FakeSession(allow_row=row)
+    with pytest.raises(PlatformError) as raised:
+        google.sign_in_user(fake, claims, _settings())
+    assert raised.value.code == "age_requirement_not_met"
+    assert raised.value.status_code == 403
+    assert _users(fake) == [], "no account is created before consent is confirmed"
+
+
+def test_a_new_google_account_with_consent_records_the_signup_consents():
+    claims = {"sub": "google-sub-1", "email": "stranger@example.test", "email_verified": True}
+    row = SignupAllowlist(email="stranger@example.test")
+    fake = FakeSession(allow_row=row)
+    user, _tenant = google.sign_in_user(fake, claims, _settings(), consent=True)
+    assert user.email == "stranger@example.test"
+    granted = {
+        record.purpose: record.granted for record in fake.added if isinstance(record, ConsentRecord)
+    }
+    assert granted["service"] is True
+    assert granted["age_16_plus"] is True
+    assert granted["ai_tutor"] is False  # optional purposes are present, not granted
+
+
+def test_sealed_state_carries_consent_and_an_old_cookie_reads_as_none():
+    sealed = google.seal_state("state", "nonce", "verifier", "key", now=1000, consent=True)
+    assert google.open_state(sealed, "key", now=1000)["consent"] is True
+    sealed_off = google.seal_state("state", "nonce", "verifier", "key", now=1000)
+    assert google.open_state(sealed_off, "key", now=1000)["consent"] is False
+    payload = {"state": "state", "nonce": "nonce", "verifier": "verifier", "exp": 1600}
+    body = google._b64(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode())
+    older = f"{body}.{google._mac(body, 'key')}"
+    assert not google.open_state(older, "key", now=1000).get("consent")

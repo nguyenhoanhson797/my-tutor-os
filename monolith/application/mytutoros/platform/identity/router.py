@@ -384,7 +384,7 @@ def _google_redirect_uri(settings):
 
 
 @router.get("/auth/google/start")
-def google_start(request: Request):
+def google_start(request: Request, consent: int = 0):
     settings = _google_settings(request)
     discovery = google.fetch_discovery()
     state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
@@ -394,7 +394,7 @@ def google_start(request: Request):
     response = RedirectResponse(url, status_code=302)
     response.set_cookie(
         GOOGLE_COOKIE,
-        google.seal_state(state, nonce, verifier, settings.signing_key),
+        google.seal_state(state, nonce, verifier, settings.signing_key, consent=bool(consent)),
         max_age=google.STATE_TTL_SECONDS,
         httponly=True,
         secure=not settings.insecure_loopback_cookies,
@@ -436,9 +436,27 @@ def google_callback(
             authenticated_user_id = load_session(session, session_token).user_id
         except PlatformError:
             authenticated_user_id = None
-    user, tenant = google.sign_in_user(
-        session, claims, settings, authenticated_user_id=authenticated_user_id
-    )
+    try:
+        user, tenant = google.sign_in_user(
+            session,
+            claims,
+            settings,
+            authenticated_user_id=authenticated_user_id,
+            consent=bool(sealed.get("consent")),
+        )
+    except PlatformError as exc:
+        if exc.code != "age_requirement_not_met":
+            raise
+        # A brand-new Google account needs the 18+/terms confirmation first.
+        # Send the person to the sign-up page that shows those boxes rather
+        # than a JSON error a browser navigation cannot explain.
+        response = RedirectResponse(
+            settings.public_base_url.rstrip("/") + "/signup?error=age_requirement_not_met",
+            status_code=302,
+        )
+        response.delete_cookie(GOOGLE_COOKIE, path=callback_path_for(redirect_uri))
+        response.headers["Cache-Control"] = "no-store"
+        return response
     response = RedirectResponse(settings.public_base_url.rstrip("/") + "/", status_code=302)
     old = request.cookies.get("mt_session")
     if old:
