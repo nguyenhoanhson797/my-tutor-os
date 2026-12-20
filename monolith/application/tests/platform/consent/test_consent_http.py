@@ -176,6 +176,8 @@ def test_under_eighteen_is_refused_and_no_account_is_created(app, pg_factory):
     body = refused.json()
     assert body["code"] == "age_requirement_not_met"
     assert "18 or older" in body["message"]
+    # The refusal must not promise a parental-consent route that does not exist yet.
+    assert "do not offer" in body["message"].lower()
     assert "cannot be created" in body["message"].lower()
     with pg_factory() as session:
         assert session.scalar(select(User).where(User.email == email)) is None
