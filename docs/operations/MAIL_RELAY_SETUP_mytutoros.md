@@ -5,11 +5,10 @@ One page, in click order, for the mail relay reviewed in
 is a small HTTPS service that turns three fixed identity mails into Brevo
 messages, so no mail credential ever ships in the installer.
 
-## Live state (verified 2026-12-20, item 533)
+## Live state (verified 2026-12-20)
 
 Production mail does **not** go through the relay. It sends **direct SMTP** from
-the API container on the GCP host `mtos-marketplace` (`34.59.101.37`, the
-`/opt/mtos` market profile):
+the API container on the production host:
 
 | Setting | Live value |
 | --- | --- |
@@ -17,7 +16,7 @@ the API container on the GCP host `mtos-marketplace` (`34.59.101.37`, the
 | `PLATFORM_SMTP_PORT` | `587` (STARTTLS; the adapter never sends plaintext) |
 | `PLATFORM_SMTP_FROM` | `support@mytutoros.com` |
 | `PLATFORM_SMTP_REPLY_TO` | empty, so replies go to `From` (`support@`) |
-| Credentials | installed in `/opt/mtos/.env`; never printed, never in this page |
+| Credentials | installed in the deployment env file; never printed, never in this page |
 | `PLATFORM_MAIL_RELAY_URL` | empty |
 
 - No relay container is deployed (`monolith/relay` is not running on that host),
@@ -31,15 +30,13 @@ the API container on the GCP host `mtos-marketplace` (`34.59.101.37`, the
   the owner; this page does not restate per-message `Authentication-Results`,
   which are read on the received copy instead.
 - DNS for `mytutoros.com` is live (read from public DNS on 2026-12-20):
-  - ownership `TXT` at `@`: `brevo-code:…`
-  - SPF, a single record:
+  - an SPF record that already includes Brevo's sending IP ranges:
     `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`
-  - DKIM `brevo1._domainkey` / `brevo2._domainkey`: CNAMEs to
-    `b1|b2.mytutoros-com.dkim.brevo.com` with published RSA keys
-  - DMARC: `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com` — **monitor only,
-    no enforcement**
-  - MX: `route1|route2|route3.mx.cloudflare.net` (Cloudflare Email Routing), so
-    inbound `support@` reaches the owner's monitored mailbox, not Brevo
+  - two DKIM selectors published by Brevo, as CNAMEs to Brevo's key hosts
+  - DMARC: `p=none` with aggregate reports going to Brevo's report mailbox —
+    **monitor only, no enforcement**
+  - MX: Cloudflare Email Routing, so inbound `support@` reaches the owner's
+    monitored mailbox, not Brevo
 - Not claimed here: Brevo's own "verified sender" state for `support@` is
   confirmed in the Brevo UI by the owner, not by DNS or this page.
 
@@ -105,11 +102,11 @@ click-order record, with the live values named where they are known.
 
 | Purpose | Type | Name | Value |
 | --- | --- | --- | --- |
-| DKIM 1 | CNAME | `brevo1._domainkey` (live name) | `b1.mytutoros-com.dkim.brevo.com` |
-| DKIM 2 | CNAME | `brevo2._domainkey` (live name) | `b2.mytutoros-com.dkim.brevo.com` |
-| Ownership | TXT | `@` | `brevo-code:…` (live value redacted here) |
-| SPF | TXT | `@` | `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all` (live) |
-| DMARC | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com` (live; monitor only) |
+| DKIM 1 | CNAME | the first selector name Brevo shows | the value Brevo shows |
+| DKIM 2 | CNAME | the second selector name Brevo shows | the value Brevo shows |
+| Ownership | TXT | `@` | `brevo-code:` followed by the value Brevo shows |
+| SPF | TXT | `@` | `v=spf1 include:<the include Brevo shows> ~all` |
+| DMARC | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:<a mailbox that is read>` |
 
 Things that bite in practice:
 
@@ -133,7 +130,7 @@ Things that bite in practice:
    relay design is not used. Sender verification is confirmed in the Brevo UI by
    the owner, not by DNS.
 6. Create an SMTP key under *SMTP & API -> SMTP* ("verify on the page"). The
-   key is shown once. The live deployment stores it in `/opt/mtos/.env` as
+   key is shown once. The live deployment stores it in its private env file as
    `PLATFORM_SMTP_USERNAME` / `PLATFORM_SMTP_PASSWORD`; the relay path would use
    `RELAY_BREVO_LOGIN` / `RELAY_BREVO_KEY` with `RELAY_BREVO_FROM` set to the
    sender.
