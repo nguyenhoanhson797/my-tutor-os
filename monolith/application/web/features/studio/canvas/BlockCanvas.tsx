@@ -22,16 +22,34 @@ import type { DragNode } from "./dragNodes";
 
 export type { DragNode } from "./dragNodes";
 
+export interface BlockCanvasProps {
+  /** Left rail rendered inside the same drag context (block library / outline). */
+  leftRail?: React.ReactNode;
+  /** Right rail rendered inside the same drag context (inspector). */
+  rightRail?: React.ReactNode;
+}
+
 /**
- * The canvas is loaded through `next/dynamic` (see `CanvasDnd`), the way Next
- * expects a client-only component to cross a module boundary. Everything else
- * here — the drag outcomes, the empty states, the video dialog — needs no
- * window and stays in this module, so `BuilderTab` can import them without
- * dragging `@dnd-kit/*` into its graph.
+ * The canvas: the drag context, its two rails and the lesson column. It is the
+ * only module in the studio that mounts `DndContext`, which is why it lives in
+ * `CanvasDnd.tsx` on its own. This module keeps everything that needs no
+ * window — the drag outcomes, the empty states, the video dialog — plus a
+ * lazily loaded `BlockCanvas` facade for callers that render the canvas
+ * without the builder workspace (the studio specs do).
+ *
+ * The builder workspace imports `CanvasDnd` directly because it is already
+ * inside the builder's deferred chunk (item 474 PR-B): once that chunk lands
+ * the canvas paints in the same pass, so the Builder tab has one loading
+ * placeholder, not two.
  */
-export const CanvasDnd = dynamic(() => import("./CanvasDnd").then(module => module.CanvasDnd), {
-  ssr: false,
-});
+const LazyCanvasDnd = dynamic(
+  () => import("./CanvasDnd").then(module => module.CanvasDnd),
+  { ssr: false },
+);
+
+export function BlockCanvas(props: BlockCanvasProps) {
+  return <LazyCanvasDnd {...props} />;
+}
 
 /** Palette drop outcome: inserts the dragged block type at the drop index. */
 export function paletteDropOp(

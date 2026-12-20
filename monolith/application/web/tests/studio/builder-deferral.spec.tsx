@@ -1,10 +1,9 @@
 import "./setup";
 import fs from "node:fs";
 import path from "node:path";
-import { App } from "antd";
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { contentOf, lesson, makeDraft, module } from "./helpers";
+import { contentOf, lesson, module, renderWorkspace } from "./helpers";
 import { stubViewport } from "./lazy-canvas";
 
 /**
@@ -50,12 +49,16 @@ interface Edge {
   dynamic: boolean;
 }
 
-/** Every specifier a module imports or re-exports; `dynamic` marks `import(...)`. */
+/**
+ * Every specifier a module imports or re-exports; `dynamic` marks `import(...)`.
+ * Type-only forms (`import type`, `export type`) are erased at build time, so
+ * they put nothing in a bundle and are skipped.
+ */
 function importsOf(file: string): Edge[] {
   const source = fs.readFileSync(file, "utf8");
   const found: Edge[] = [];
   const patterns: [RegExp, boolean][] = [
-    [/(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?(?:[^'"`;]*?\s+from\s+)?["']([^"']+)["']/g, false],
+    [/(?:^|\n)\s*(?:import|export)\s+(?!type\s)(?:[^'"`;]*?\s+from\s+)?["']([^"']+)["']/g, false],
     [/(?:^|\n)\s*import\s+["']([^"']+)["']/g, false],
     [/import\s*\(\s*["']([^"']+)["']\s*\)/g, true],
   ];
@@ -134,23 +137,28 @@ describe("the studio's source graph", () => {
   });
 
   it("still reaches BlockNote and dnd-kit once the builder tab's own chunk loads", () => {
-    const { heavy } = graph(studio("tabs/BuilderTab.tsx"), true);
+    const { modules, heavy } = graph(studio("tabs/BuilderTab.tsx"), true);
+    expect(names(modules)).toContain("builder/BuilderWorkspace.tsx");
     expect(heavy.some(item => item.includes("@blocknote/"))).toBe(true);
     expect(heavy.some(item => item.includes("@dnd-kit/"))).toBe(true);
   });
 
-  it("keeps the drag outcomes importable without dnd-kit", () => {
-    // BlockCanvas exports paletteDropOp/resolveBlockDrag and is what the
-    // workspace and its tests import; the drag context is the deferred module.
-    expect(graph(studio("canvas/BlockCanvas.tsx")).heavy).toEqual([]);
-    const context = graph(studio("canvas/CanvasDnd.tsx"), true);
-    expect(context.heavy.some(item => item.includes("@dnd-kit/core"))).toBe(true);
+  it("keeps the canvas module free of dnd-kit; the drag context is its own module", () => {
+    // BlockCanvas.tsx exports paletteDropOp, resolveBlockDrag and the canvas
+    // facade the studio specs import. Locally it must stay free of dnd-kit: the
+    // drag context is only reached through the dynamic import in the facade.
+    const canvas = graph(studio("canvas/BlockCanvas.tsx"));
+    expect(canvas.heavy).toEqual([]);
+    expect(names(canvas.modules)).not.toContain("canvas/CanvasDnd.tsx");
+    // The builder workspace is already inside the deferred builder chunk, so it
+    // imports CanvasDnd directly and paints the canvas in the same pass.
+    expect(graph(studio("canvas/CanvasDnd.tsx"), true).heavy.some(item => item.includes("@dnd-kit/core"))).toBe(true);
   });
 });
 
 const loaded: string[] = [];
 const requested: string[] = [];
-const content = contentOf([module("m1", "Module 1", 0, [lesson("l1", "Lesson 1", 0, [])])]);
+const content = contentOf([module("m1", "Module 1", 0, [lesson("l1", "Lesson 1", 0)])]);
 
 // These factories run only when a module is evaluated, so a tab that pulled a
 // builder module in records it here.
@@ -192,35 +200,47 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/shared/api/platform", async importOriginal => ({
   ...(await importOriginal<typeof import("@/shared/api/platform")>()),
-  platformFetch: vi.fn(async (path: string) => {
-    requested.push(path);
+  platformFetch: vi.fn(async (pathname: string) => {
+    requested.push(pathname);
+    if (pathname === "/courses/course/preview") {
+      return {
+        id: "course",
+        tenant_id: "tenant",
+        title: "Course title",
+        description: "",
+        revision: 3,
+        modules: [
+          {
+            id: "m1",
+            title: "Module 1",
+            position: 0,
+            lessons: [
+              {
+                id: "l1",
+                title: "Lesson 1",
+                position: 0,
+                blocks: [
+                  {
+                    id: "p1",
+                    type: "rich_text",
+                    schemaVersion: 1,
+                    visibility: "learner",
+                    data: { markdown: "First lesson body" },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+    }
+    if (pathname.startsWith("/courses/course/releases")) return { items: [], next_cursor: null };
+    if (pathname.startsWith("/courses/course/grants")) return { items: [], next_cursor: null };
+    if (pathname.startsWith("/catalog/my-listings")) return { items: [], next_cursor: null };
+    if (pathname.startsWith("/assets")) return { items: [], next_cursor: null };
     return null;
   }),
 }));
-
-vi.mock("@/features/platform/identity/SessionProvider", () => ({
-  useOptionalPlatformSession: () => ({ session: { user: { id: "u1" } } }),
-  usePlatformSession: () => ({ session: { user: { id: "u1" } } }),
-}));
-
-vi.mock("@/features/studio/StudioContext", async importOriginal => {
-  const actual = await importOriginal<typeof import("@/features/studio/StudioContext")>();
-  return {
-    ...actual,
-    useStudio: () => ({
-      courseId: "course",
-      draft: makeDraft(content),
-      lessonId: "l1",
-      blockId: null,
-      selectLesson: vi.fn(),
-      selectBlock: vi.fn(),
-      reload: vi.fn(),
-      sync: vi.fn().mockResolvedValue(undefined),
-      selectedLesson: null,
-      selectedBlock: null,
-    }),
-  };
-});
 
 describe("what a non-builder tab evaluates", () => {
   beforeEach(() => {
@@ -235,31 +255,20 @@ describe("what a non-builder tab evaluates", () => {
 
   it("loads no builder module for the Course tab", async () => {
     const { StudioTabView } = await import("@/features/studio/tabs/StudioTabView");
-    render(
-      <App>
-        <StudioTabView tab="course" />
-      </App>,
-    );
+    renderWorkspace(<StudioTabView tab="course" />, { content });
     expect(await screen.findByRole("heading", { name: "Course details" })).toBeInTheDocument();
   });
 
   it("loads no builder module for the Settings tab", async () => {
     const { StudioTabView } = await import("@/features/studio/tabs/StudioTabView");
-    render(
-      <App>
-        <StudioTabView tab="settings" />
-      </App>,
-    );
+    renderWorkspace(<StudioTabView tab="settings" />, { content });
     expect(await screen.findByText("Release history")).toBeInTheDocument();
   });
 
   it("loads no builder module for the Preview tab", async () => {
     const { StudioTabView } = await import("@/features/studio/tabs/StudioTabView");
-    render(
-      <App>
-        <StudioTabView tab="preview" />
-      </App>,
-    );
+    renderWorkspace(<StudioTabView tab="preview" />, { content });
+    expect(await screen.findByText("First lesson body")).toBeInTheDocument();
     await waitFor(() =>
       expect(requested.some(request => request === "/courses/course/preview")).toBe(true),
     );

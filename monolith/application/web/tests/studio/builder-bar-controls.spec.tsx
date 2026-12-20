@@ -1,12 +1,12 @@
 import "./setup";
 import { App } from "antd";
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StudioCourseShell } from "@/features/studio/StudioCourseShell";
 import { BuilderTab } from "@/features/studio/tabs/BuilderTab";
 import { contentOf, lesson, module } from "./helpers";
-import { canvasSettled, stubViewport } from "./lazy-canvas";
+import { canvasSettled, stubViewport, warmBuilderChunks } from "./lazy-canvas";
 
 /**
  * The builder tab's own bar controls — the lesson picker and the panel/focus
@@ -57,6 +57,12 @@ function draft() {
     ]).modules,
   };
 }
+
+beforeAll(async () => {
+  // The builder tab, its workspace and the bar controls are next/dynamic
+  // chunks; warm them outside the per-test timeout (item 474 PR-B).
+  await warmBuilderChunks();
+}, 120_000);
 
 beforeEach(() => {
   stubViewport();

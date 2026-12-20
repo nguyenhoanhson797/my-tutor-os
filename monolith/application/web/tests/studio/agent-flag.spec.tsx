@@ -1,14 +1,14 @@
 import "../studio/setup";
 import { App } from "antd";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderTab } from "@/features/studio/tabs/BuilderTab";
 import { StudioProvider } from "@/features/studio/StudioContext";
 import { BuilderLayoutProvider } from "@/features/studio/layout/BuilderLayout";
 import { makeDraft } from "../studio/helpers";
 import { contentOf, lesson, module } from "../studio/helpers";
-import { canvasSettled } from "./lazy-canvas";
+import { canvasSettled, warmBuilderChunks } from "./lazy-canvas";
 
 const api = vi.hoisted(() => vi.fn());
 const search = vi.hoisted(() => ({ params: new URLSearchParams() }));
@@ -85,6 +85,12 @@ function mountBuilder() {
     </App>,
   );
 }
+
+beforeAll(async () => {
+  // The builder tab, its workspace and the bar controls are next/dynamic
+  // chunks; warm them outside the per-test timeout (item 474 PR-B).
+  await warmBuilderChunks();
+}, 120_000);
 
 beforeEach(() => {
   stubWideViewport();

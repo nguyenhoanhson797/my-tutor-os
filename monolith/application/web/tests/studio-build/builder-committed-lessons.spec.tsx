@@ -1,12 +1,12 @@
 import "../studio/setup";
 import { App } from "antd";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StudioCourseShell } from "@/features/studio/StudioCourseShell";
 import { BuilderTab } from "@/features/studio/tabs/BuilderTab";
 import { contentOf, lesson, module } from "../studio/helpers";
-import { canvasSettled, stubViewport } from "../studio/lazy-canvas";
+import { stubViewport } from "../studio/lazy-canvas";
 import { applyOps, type CourseContent, type DraftOp } from "@/features/studio/draft/applyOps";
 import type { BuildEventLike } from "@/shared/course-build/buildEvents";
 
@@ -109,6 +109,22 @@ async function advance(ms: number) {
   await flushAsync();
 }
 
+/**
+ * The builder tab, its workspace and the bar controls are next/dynamic chunks
+ * (item 474 PR-B). These tests run on fake timers, so testing-library's waitFor
+ * never polls; flush the dynamic imports with vi's async timer advance instead
+ * (the chunk modules are warmed in beforeAll, so they resolve in microtasks).
+ */
+async function settleBuilder() {
+  for (let turn = 0; turn < 12; turn += 1) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+      await Promise.resolve();
+    });
+    if (document.querySelector('[aria-label="Block canvas"]')) break;
+  }
+}
+
 function mountBuilder() {
   return render(
     <App>
@@ -118,6 +134,16 @@ function mountBuilder() {
     </App>,
   );
 }
+
+beforeAll(async () => {
+  // The builder tab, the workspace behind it and the bar's builder-only
+  // controls are next/dynamic chunks. Warm them outside the per-test timeout:
+  // the first transform of the editor graph is slow under vitest, and these
+  // tests run on fake timers.
+  await import("@/features/studio/builder/BuilderWorkspace");
+  await import("@/features/studio/layout/BuilderBarControls");
+  await import("@/features/studio/builder/LessonSwitcher");
+}, 120_000);
 
 beforeEach(() => {
   // The shell reads the viewport on mount, and the shared setup's matchMedia spy
@@ -174,7 +200,7 @@ describe("the builder while a course build commits lessons", () => {
 
     mountBuilder();
     await flushAsync();
-    await canvasSettled();
+    await settleBuilder();
 
     // The draft is the older revision: the lesson is planned but has no blocks yet.
     expect(screen.getByText(/No blocks yet\./)).toBeInTheDocument();
@@ -246,7 +272,7 @@ describe("the builder while a course build commits lessons", () => {
 
     mountBuilder();
     await flushAsync();
-    await canvasSettled();
+    await settleBuilder();
     await advance(2000);
 
     // The log already showed the lesson done, so the builder loads committed blocks.

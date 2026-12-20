@@ -12,7 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/antd";
 import { useDrawerFocus } from "@/shared/ui/useDrawerFocus";
-import { PanelLeftOpen, PanelRightOpen, Plus } from "lucide-react";
+import { BookOpen, PanelLeftOpen, PanelRightOpen, Plus } from "lucide-react";
 import type { BlockType } from "@/shared/contracts/platform";
 import { createBlock } from "../model";
 import { useStudio } from "../StudioContext";
@@ -22,14 +22,12 @@ import { DropZone } from "./DropZone";
 import { LessonHero } from "../builder/LessonHero";
 import { FloatingFormatBar } from "../toolbar/FloatingFormatBar";
 import { useBuilderLayout } from "../layout/BuilderLayout";
-import { CanvasEmptyState, resolveBlockDrag, VideoBlockDialog } from "./BlockCanvasModel";
-
-export interface BlockCanvasProps {
-  /** Left rail rendered inside the same drag context (block library / outline). */
-  leftRail?: React.ReactNode;
-  /** Right rail rendered inside the same drag context (inspector). */
-  rightRail?: React.ReactNode;
-}
+import {
+  CanvasEmptyState,
+  resolveBlockDrag,
+  VideoBlockDialog,
+  type BlockCanvasProps,
+} from "./BlockCanvas";
 
 /**
  * Side panels. At 1024px and up the left panel is a column that collapses to a

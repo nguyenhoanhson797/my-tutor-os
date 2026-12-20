@@ -1,6 +1,6 @@
 import "./setup";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BlockCanvas, paletteDropOp } from "@/features/studio/canvas/BlockCanvas";
 import { BuilderLayoutProvider, useBuilderLayout } from "@/features/studio/layout/BuilderLayout";
 import { block, contentOf, lesson, makeDraft, module, renderWorkspace, workspace } from "./helpers";
@@ -18,6 +18,15 @@ import type { AuthorBlock } from "@/shared/contracts/platform";
 beforeEach(() => {
   stubViewport();
 });
+
+// The canvas facade loads the drag context with next/dynamic, and that chunk
+// pulls the builder's editor graph (@blocknote/react, ProseMirror, ...). Its
+// first transform under vitest is slow on a cold worker; warm it here, outside
+// the per-test timeout, so the first test's dynamic render is not racing the
+// 10 s async-util deadline.
+beforeAll(async () => {
+  await import("@/features/studio/canvas/CanvasDnd");
+}, 120_000);
 
 /** The panels are columns from 1024px (left) and 1440px (right). */
 function stubWide(matches: boolean) {

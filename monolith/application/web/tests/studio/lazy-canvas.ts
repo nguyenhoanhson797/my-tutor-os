@@ -37,3 +37,16 @@ export function stubViewport(matches: (query: string) => boolean = () => false):
     })),
   });
 }
+
+/**
+ * Warm the builder's deferred chunks before a spec's first test. On a cold
+ * vitest worker the first transform of the builder graph (@blocknote/react,
+ * ProseMirror, Tiptap) is slow enough to race a test's 10 s async-util deadline,
+ * and a fake-timer test cannot wait for real I/O. Call from `beforeAll` with a
+ * generous timeout.
+ */
+export async function warmBuilderChunks(): Promise<void> {
+  await import("@/features/studio/builder/BuilderWorkspace");
+  await import("@/features/studio/layout/BuilderBarControls");
+  await import("@/features/studio/builder/LessonSwitcher");
+}

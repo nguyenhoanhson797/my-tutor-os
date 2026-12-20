@@ -12,7 +12,9 @@ const config = requireFromWebRoot("./tailwind.config.js") as Config;
 const SCRIM_FILES = [
   "shared/ui/Dialog.tsx",
   "features/settings/components/SettingsTourOverlay.tsx",
-  "features/studio/canvas/BlockCanvas.tsx",
+  // The builder canvas drag context paints both rails' scrims (the canvas body
+  // moved here from BlockCanvas.tsx in item 474 PR-B).
+  "features/studio/canvas/CanvasDnd.tsx",
 ];
 
 describe("overlay colour key", () => {

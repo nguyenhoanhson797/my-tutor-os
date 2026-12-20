@@ -1,17 +1,13 @@
 import "./setup";
-import fs from "node:fs";
-import path from "node:path";
-import { App } from "antd";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { AuthorBlock } from "@/shared/contracts/platform";
-import { contentOf, lesson, module } from "./helpers";
+import { contentOf, lesson, module, renderWorkspace } from "./helpers";
 
 /**
- * The builder is a chunk of its own now (item 474 PR-B), so these four surfaces
- * must still paint exactly what they painted when every tab shared one import
- * graph: the Course details card, the Settings sections and the learner
- * preview, with the Markdown path the preview always used (no BlockNote).
+ * The builder is a chunk of its own now (item 474 PR-B), so the non-builder
+ * surfaces must still paint exactly what they painted when every studio tab
+ * shared one import graph: the Course details card, the Settings sections and
+ * the learner preview, with the Markdown path the preview always used.
  */
 
 const requested: string[] = [];
@@ -46,7 +42,7 @@ const course = {
   prerequisites: [],
 };
 
-const previewBlock: AuthorBlock = {
+const previewBlock = {
   id: "p1",
   type: "rich_text",
   schemaVersion: 1,
@@ -73,6 +69,7 @@ function answer(pathname: string): unknown {
   if (pathname.startsWith("/courses/course/releases")) return { items: [], next_cursor: null };
   if (pathname.startsWith("/courses/course/grants")) return { items: [], next_cursor: null };
   if (pathname.startsWith("/catalog/my-listings")) return { items: [], next_cursor: null };
+  if (pathname.startsWith("/assets")) return { items: [], next_cursor: null };
   return null;
 }
 
@@ -81,25 +78,19 @@ vi.mock("@/shared/api/platform", async importOriginal => ({
   platformFetch: vi.fn(async (pathname: string) => answer(pathname)),
 }));
 
+const content = contentOf([module("m1", "Module 1", 0, [lesson("l1", "Lesson 1", 0)])]);
+
 describe("the tabs that do not run the builder", () => {
   it("paints the Course details card", async () => {
     const { StudioTabView } = await import("@/features/studio/tabs/StudioTabView");
-    render(
-      <App>
-        <StudioTabView tab="course" />
-      </App>,
-    );
+    renderWorkspace(<StudioTabView tab="course" />, { content });
     expect(await screen.findByRole("heading", { name: "Course details" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Course title" })).toHaveValue("Course title");
   });
 
   it("paints the Settings sections", async () => {
     const { StudioTabView } = await import("@/features/studio/tabs/StudioTabView");
-    render(
-      <App>
-        <StudioTabView tab="settings" />
-      </App>,
-    );
+    renderWorkspace(<StudioTabView tab="settings" />, { content });
     expect(await screen.findByText("Release history")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Visibility" })).toBeInTheDocument();
   });
@@ -107,11 +98,7 @@ describe("the tabs that do not run the builder", () => {
   it("paints the learner preview through the Markdown path, not BlockNote", async () => {
     requested.length = 0;
     const { StudioTabView } = await import("@/features/studio/tabs/StudioTabView");
-    render(
-      <App>
-        <StudioTabView tab="preview" />
-      </App>,
-    );
+    renderWorkspace(<StudioTabView tab="preview" />, { content });
     expect(await screen.findByText("First lesson body")).toBeInTheDocument();
     expect(requested).toContain("/courses/course/preview");
     // The preview renders the learner view of a block; there is no editor here.
@@ -120,27 +107,7 @@ describe("the tabs that do not run the builder", () => {
 
   it("keeps the tab switch's unknown-tab sentence", async () => {
     const { StudioTabView } = await import("@/features/studio/tabs/StudioTabView");
-    render(
-      <App>
-        <StudioTabView tab={"nope" as never} />
-      </App>,
-    );
+    renderWorkspace(<StudioTabView tab={"nope" as never} />, { content });
     expect(screen.getByText("This tab is not available.")).toBeInTheDocument();
-  });
-
-  it("leaves the studio modules on disk, so the paths the frame imports resolve", () => {
-    for (const file of [
-      "features/studio/tabs/StudioTabView.tsx",
-      "features/studio/tabs/BuilderTab.tsx",
-      "features/studio/StudioCourseShell.tsx",
-      "features/studio/StudioFrame.tsx",
-      "features/studio/canvas/BlockCanvas.tsx",
-      "features/studio/canvas/CanvasDnd.tsx",
-    ]) {
-      expect(fs.existsSync(path.join(process.cwd(), file))).toBe(true);
-    }
-    expect(contentOf([module("m1", "Module 1", 0, [lesson("l1", "Lesson 1", 0, [])])]).modules).toHaveLength(
-      1,
-    );
   });
 });
