@@ -27,7 +27,7 @@ import {
   resolveBlockDrag,
   VideoBlockDialog,
   type BlockCanvasProps,
-} from "./BlockCanvas";
+} from "./canvasCore";
 
 /**
  * Side panels. At 1024px and up the left panel is a column that collapses to a
@@ -45,9 +45,10 @@ const SCRIM = "absolute inset-0 z-20 bg-overlay";
 /**
  * The canvas: the drag context, its two rails and the lesson column. It is the
  * only module in the studio that mounts `DndContext`, so it is kept apart from
- * `BlockCanvas.tsx`: that file carries the drag outcomes and the empty states,
- * which the builder tab and its tests read, and importing them must not pull
- * `@dnd-kit/*` into a surface that never drags anything.
+ * `BlockCanvas.tsx`: the drag outcomes, empty states and dialogs live in
+ * `canvasCore.tsx`, which the builder tab and its tests read (via the
+ * `BlockCanvas.tsx` facade) without pulling `@dnd-kit/*` into a surface that
+ * never drags anything.
  */
 export function CanvasDnd({ leftRail, rightRail }: BlockCanvasProps) {
   const { t } = useTranslation();
