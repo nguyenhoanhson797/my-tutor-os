@@ -5,10 +5,10 @@ sized on a free tier, what the backup and restore plan is, and what alerts must 
 live before anyone outside the owner gets the URL.
 
 Status: **partly provisioned**. Everything else below is still a click list for
-the free-tier test host: no Oracle account, VM, Turnstile widget or Sentry project
-was created while writing this. Mail and Google sign-in are already configured on
-the live marketplace host (`app.mytutoros.com`), so those steps are only needed
-for a new host.
+the free-tier test host: no Oracle account, VM, bucket, Turnstile widget or Sentry
+project was created while writing this. Mail and Google sign-in are already
+configured on the live marketplace host (`app.mytutoros.com`), so those steps are
+only needed for a new host.
 
 Related: `docs/operations/CLOUD_MVP_RUNBOOK.md` (server steps, deploy, rollback),
 `docs/operations/MAIL_RELAY_SETUP_mytutoros.md` (mail, current state) and
@@ -318,11 +318,12 @@ Sentry settings worth setting on day one: separate projects for `api` and `web`,
 
 ## 8. Not provisioned for the free-tier test host
 
-Email is the exception and is already live (see the status at the top). Everything
-else was not created while writing this: no Oracle account, VM, bucket, Turnstile
-widget, OAuth client or Sentry project. The free tiers above are verified limits,
-not reservations: capacity and prices change, and Oracle ARM capacity in particular
-can refuse to hand out an instance for hours.
+Email and Google sign-in are the exceptions and are already live on the existing
+marketplace host (see the status at the top). Everything else was not created while
+writing this: no Oracle account, VM, bucket, Turnstile widget or Sentry project.
+The free tiers above are verified limits, not reservations: capacity and prices
+change, and Oracle ARM capacity in particular can refuse to hand out an instance
+for hours.
 
 ## 8a. Mail: provisioned, and what that means for this checklist
 
