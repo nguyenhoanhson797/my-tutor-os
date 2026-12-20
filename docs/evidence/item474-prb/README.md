@@ -1,10 +1,10 @@
 # Item 474 PR-B evidence - item 483 (builder tabs defer BlockNote / Inspector / Outline / dnd-kit)
 
-Branch: `nguyenhoanhson797/item474-prb-builder-tabs`. Base: rebased onto `origin/main` @ `5f838812917710483f8bafbd6e9898b00e073af5` (at rebase time); while the heavy checks ran, `main` advanced to `55a2efa2` with only non-web files changed (`agent/MANIFEST.md`, `docs`, `desktop`, backend `policy.py` + a backend test). The PR is opened against current `main` without another rebase because the local shared shallow boundary prevents a normal rebase; the web tree is identical either way.
+Branch: `nguyenhoanhson797/item474-prb-builder-tabs`. PR: https://github.com/nguyenhoanhson797/my-tutor-os/pull/544. Base: rebased onto `origin/main` @ `5f838812917710483f8bafbd6e9898b00e073af5` (at rebase time); while the heavy checks ran, `main` advanced to `55a2efa2` with only non-web files changed (`agent/MANIFEST.md`, `docs`, `desktop`, backend `policy.py` + a backend test). The PR is opened against current `main` without another rebase because the local shared shallow boundary prevents a normal rebase; the web tree is identical either way.
 
-Source/test commits on the branch: `1c82dd83` (refactor: load the builder on the builder tab only), `36c87c1f` (tests: pin the deferred builder and wait for its chunk), `449bfeec` (tests: cover the builder's deferred bar controls), `175a8a26` (docs: record pending heavy slot), `6602d347` (fix: keep `canvas/BlockCanvas.tsx` as the canvas module path), plus the commit that adds this evidence directory (`docs/evidence/item474-prb/`).
+Source/test commits on the branch: `1c82dd83` (refactor: load the builder on the builder tab only), `36c87c1f` (tests: pin the deferred builder and wait for its chunk), `449bfeec` (tests: cover the builder's deferred bar controls), `175a8a26` (docs: record pending heavy slot), `6602d347` (fix: keep `canvas/BlockCanvas.tsx` as the canvas module path), `64b446ef` (fix: load canvas outcomes from `canvasCore.tsx` to avoid a module cycle), plus the evidence commit(s) that add/refresh `docs/evidence/item474-prb/`.
 
-All numbers below are measured on this machine on the production build of this branch unless marked as baseline. No route budget constant was changed (`scripts/route_budgets.mjs` diff is empty). No new locale key was added; the placeholder reuses the existing "Loading…" string.
+All numbers below are measured on this machine on the final production build of this branch (rebuilt after `64b446ef`; the build before that fix had identical chunk names/sizes and route numbers) unless marked as baseline. No route budget constant was changed (`scripts/route_budgets.mjs` diff is empty). No new locale key was added; the placeholder reuses the existing "Loading…" string.
 
 ## What changed
 
@@ -15,8 +15,9 @@ Every studio tab used to import `BuilderTab` statically, so `features/studio/can
 | `features/studio/tabs/StudioTabView.tsx` | Course/Settings/Preview stay static; Builder goes through `next/dynamic` (`ssr: false`) with a `role="status"` "Loading…" placeholder (`shared/ui` Skeleton, `aria-busy="true"`). |
 | `features/studio/tabs/BuilderTab.tsx` | Thin tab: one `next/dynamic` import of the workspace, `ssr: false`. Names no builder module statically. |
 | `features/studio/builder/BuilderWorkspace.tsx` | The old `BuilderTab` body (canvas, palette, inspector, outline, build strip, `?agent=1` handling) - the one module naming the builder's imports. |
-| `features/studio/canvas/BlockCanvas.tsx` | Drag outcomes (`paletteDropOp`, `resolveBlockDrag`), `CanvasEmptyState`, `VideoBlockDialog`, `useCanvasSelection`, and a `next/dynamic` facade for `CanvasDnd`. No dnd-kit import. This path is kept as the canvas module path (typecheck + existing imports depend on `BlockCanvasProps`). |
-| `features/studio/canvas/CanvasDnd.tsx` | `DndContext`, sensors, the two rails, the canvas column and the format bar (the old canvas body). |
+| `features/studio/canvas/canvasCore.tsx` | Shared canvas outcomes/dialogs (`paletteDropOp`, `resolveBlockDrag`, `CanvasEmptyState`, `VideoBlockDialog`, `useCanvasSelection`, `BlockCanvasProps`). No dnd-kit import; breaks the facade/drag-context module cycle flagged by dependency-cruiser. |
+| `features/studio/canvas/BlockCanvas.tsx` | Re-exports the outcomes, `BlockCanvasProps` and `DragNode` from `canvasCore.tsx` and keeps the lazy `BlockCanvas` facade (`next/dynamic` of `CanvasDnd`, `ssr: false`). No dnd-kit import. This path stays the canvas module path (typecheck + existing spec imports). |
+| `features/studio/canvas/CanvasDnd.tsx` | `DndContext`, sensors, the two rails, the canvas column and the format bar, and all dnd-kit imports; imports the helpers + `BlockCanvasProps` from `./canvasCore`. |
 | `features/studio/canvas/dragNodes.ts` | `DragNode` type, so the outcomes do not need dnd-kit. |
 | `features/studio/StudioFrame.tsx` + `StudioCourseShell.tsx` | The frame moved; the old path re-exports it (`StudioCourseShell`, `StudioCourseShellProps`, `tabFromPath`). The bar's `LessonSwitcher` and `BuilderBarControls` are `next/dynamic` (`ssr: false`), so only the builder tab fetches them. |
 
@@ -33,7 +34,7 @@ Out-of-scope slices were not touched: `features/player`, `features/tutor`, `feat
 | `features/studio/StudioCourseShell.tsx` | 23 modules, 0 | 93 modules, 0 |
 | `features/studio/tabs/BuilderTab.tsx` (static) | - | 1 module, 0 |
 | `features/studio/tabs/BuilderTab.tsx` (+ dynamic) | - | 148 modules, **10** heavy refs |
-| `features/studio/canvas/BlockCanvas.tsx` (static) | - | 65 modules, 0 |
+| `features/studio/canvas/BlockCanvas.tsx` (static) | - | 66 modules, 0 |
 | `features/studio/canvas/CanvasDnd.tsx` (static) | - | 99 modules, 6 heavy refs |
 | `app/(create)/create/courses/[courseId]/[tab]/page.tsx` (static) | - | 103 modules, 0 |
 
@@ -43,7 +44,7 @@ The same assertion is a spec (`tests/studio/builder-deferral.spec.tsx`, first bl
 
 ## Route budgets (production build + `perf:check`, constants unchanged)
 
-ONE production build on this branch (`logs/build.txt`, EXIT=0). `npm run perf:check` -> all 9 rows OK, EXIT=0 (`logs/perf-check.txt`; exact bytes in `chunk-metrics.json`).
+Production build on the final head (`logs/build.txt`; a first build before the `64b446ef` cycle fix produced identical chunk names/sizes and route numbers, then CI static checks flagged the cycle; the final build after the fix is the one recorded here). `npm run perf:check` -> all 9 rows OK, EXIT=0 (`logs/perf-check.txt`; exact bytes in `chunk-metrics.json`).
 
 | Route | Raw KB | Exact bytes | Budget KB | Result |
 |---|---:|---:|---:|---|
@@ -77,7 +78,7 @@ Heavy total: **813 KB raw / 250 KB gzip** (the 6.4 KB `app/(public)/licenses/pag
 
 ## Browser evidence + keyboard self-test
 
-`browser-evidence.mjs` (hidden `next start` on a free local port, headless Chromium, all `/api/**` requests fulfilled by Playwright seeds; no backend, database, Docker stack or owner data contacted). Run 3 (PID 16344) exited 0 with `failures: []`, output `browser-evidence.json`, 18 screenshots in `screenshots/` at **1440x900** and **390x844**. Logs `logs/browser-evidence.txt` / `.err.txt` are empty (clean exit).
+`browser-evidence.mjs` (hidden `next start` on a free local port, headless Chromium, all `/api/**` requests fulfilled by Playwright seeds; no backend, database, Docker stack or owner data contacted). Final run 4 on the final build (PID 22752, port 61100) exited 0 with `failures: []`, output `browser-evidence.json`, 18 screenshots in `screenshots/` at **1440x900** and **390x844**. Logs `logs/browser-evidence.txt` / `.err.txt` are empty (clean exit).
 
 | Tab | JS chunks requested after load | BlockNote chunks | dnd-kit chunks | Canvas present | Horizontal overflow | Errors |
 |---|---:|---:|---:|---|---|---|
@@ -98,7 +99,7 @@ All 8 tab renders returned HTTP 200, one `main#platform-main`, the studio bar an
 - Selecting a block shows Inspector "Block settings" on desktop (heading block settings text verified); Structure tab shows the outline text and the Block Library tab is present.
 - Drag handle: focus -> `Space` (aria-pressed true) -> `ArrowDown` -> `Space` posts `{"ops":[{"op":"move_block","id":"30000000-0000-4000-8000-000000000001","lesson_id":"20000000-0000-4000-8000-000000000001","index":1}]}` and handle `aria-pressed` returns false. Screenshot `keyboard-builder-{1440,390}.png`.
 
-Seeds use UUID ids for modules/lessons/blocks because the `move_block` draft op validates UUID payloads. The first two browser runs failed inside the evidence script (wrong preview selector; placeholder/focus/op checks needing UUID seeds); run 3 above is the corrected passing run.
+Seeds use UUID ids for modules/lessons/blocks because the `move_block` draft op validates UUID payloads. Runs 1-2 failed inside the evidence script (wrong preview selector; placeholder/focus/op checks needing UUID seeds); run 3 passed before the cycle fix, and run 4 on the final build repeated every check with `failures: []` and the same heights/ops recorded here.
 
 
 ## Checks (local, hidden spawns)
@@ -107,9 +108,9 @@ Seeds use UUID ids for modules/lessons/blocks because the `move_block` draft op 
 - `npm run typecheck` exit 0 (`Generating route types... Types generated successfully`); `next-env.d.ts` was restored to the committed version after the run. Log `logs/typecheck.txt`.
 - `npm run lint` exit 0, 0 errors, 111 warnings, none in the files changed by this branch. Log `logs/lint.txt`.
 - `npm run test:node` exit 0: 329 tests, 0 fail. Log `logs/test-node.txt`.
-- Targeted vitest on the final code: `node node_modules/vitest/vitest.mjs run tests/studio tests/studio-build tests/product-shell/studio-one-bar.spec.tsx tests/product-shell/studio-shell.spec.tsx tests/design/overlay-utility.spec.ts --maxWorkers=3` -> **36 files passed, 385 tests passed, 0 failed** (182.7 s). Log `logs/vitest-final.txt`.
+- Targeted vitest on the final code (after `64b446ef`): `node node_modules/vitest/vitest.mjs run tests/studio tests/studio-build tests/product-shell/studio-one-bar.spec.tsx tests/product-shell/studio-shell.spec.tsx tests/design/overlay-utility.spec.ts --maxWorkers=3` -> **36 files passed, 385 tests passed, 0 failed** (80.7 s). Log `logs/vitest-final.txt`.
 - Earlier targeted runs (kept for the record): `logs/vitest-targeted.txt` (36 files, 381 pass / 4 fail: `canvas.spec.tsx` cold-load timeout and `builder-committed-lessons.spec.tsx` fake-timer waitFor), `logs/vitest-rerun1.txt` (canvas fixed; 28/30 pass, builder-committed-lessons still timing out), `logs/vitest-rerun2.txt` (`builder-committed-lessons` 2/2 pass after `settleBuilder`). The final run above is on the final code after all fixes.
-- Static guards on final code (`logs/static-checks.txt`): `node ./scripts/feature-boundaries.mjs` passed (47 known edges, 0 new); `node ./scripts/file-size.mjs` passed (710 files, 0 baselined >700); `node --test tests/route-groups.test.ts` 6/6 pass (route budgets at published constants); `git diff --check` clean. Logs `logs/source-graph.txt`, `logs/measure-chunks.txt`.
+- Static guards on final code (`logs/static-checks.txt`): `node ./scripts/feature-boundaries.mjs` passed (47 known edges, 0 new); `node ./scripts/file-size.mjs` passed (711 files, 0 baselined >700); dependency-cruiser architecture check passed (775 modules, 2,316 dependencies, no violations); `node --test tests/route-groups.test.ts` 6/6 pass (route budgets at published constants); `git diff --check` clean. Logs `logs/source-graph.txt`, `logs/measure-chunks.txt`.
 - Full `npm run test:unit` was NOT run locally (optional; CI shards cover it). No `scripts/check-pr.ps1` was run in this slot.
 
 ## Tests written
@@ -129,7 +130,8 @@ Seeds use UUID ids for modules/lessons/blocks because the `move_block` draft op 
 - The bar's lesson picker and panel controls on the builder tab are `ssr: false` and hydrate with the builder chunk.
 - `CanvasBlock`'s drag handle calls dnd-kit's `listeners.onKeyDown` before the canvas's own keyboard reorder, so a focus that did not start a dnd-kit drag still reorders through the canvas path, while a dnd-kit drag places through the pointer sensor. Both paths can dispatch the same move; no assertion changed.
 - The full `npm run test:unit` suite was not run locally in this slot (optional; RAM was held by unrelated processes during the window). CI shards cover it. The final 36-file studio/product-shell/overlay vitest selection and `test:node` were run on the final code.
-- The third browser run (the passing one) was spawned while free RAM read **2.91 GB**, below the 3.0 GB gate; it completed cleanly. Earlier heavy stages started at 3.3-7.1 GB (see RAM record). This is a gate deviation, disclosed rather than hidden.
+- The third browser run (passing, before the cycle-fix build) was spawned while free RAM read **2.91 GB**, below the 3.0 GB gate; it completed cleanly. The final browser run 4 (on the final build) started at 7.72 GB, and all other heavy stages started at 3.3-7.7 GB (see RAM record). The 2.91 GB spawn is a gate deviation, disclosed rather than hidden.
+- CI's first run failed Web static checks on dependency-cruiser `no-circular`: `BlockCanvas.tsx` -> `CanvasDnd.tsx` -> `BlockCanvas.tsx`. Fixed in `64b446ef` by moving the shared outcomes/dialogs to `canvasCore.tsx` (`CanvasDnd` imports them from there; `BlockCanvas` re-exports them and keeps the lazy facade). A second production build on the fixed head produced identical chunk names/sizes and route numbers; final vitest (36 files / 385 tests), `test:node`, lint and browser run 4 were re-run on that head.
 - `main` advanced from `5f838812` to `55a2efa2` during the heavy slot with only non-web changes; the local branch remains based on `5f838812` (rebase attempt was aborted due the shared shallow boundary replaying unrelated history) and the PR is opened against current `main`.
 
 ## Self-judge
@@ -137,7 +139,7 @@ Seeds use UUID ids for modules/lessons/blocks because the `move_block` draft op 
 - Goal met by measurement: builder route initial JS **260 KB / 1230 KB** (was 1207-1211 KB, ~4.65x reduction); all four studio tabs serve an 8-chunk / 266 KB route graph with 0 BlockNote and 0 dnd-kit in the initial HTML; non-builder tabs request 0 BlockNote and 0 dnd-kit chunks after load; only the builder tab requests the 3 BlockNote/ProseMirror/Tiptap chunks + 1 dnd-kit chunk (813 KB raw / 250 KB gzip) after hydration.
 - All 9 route budget rows pass with `scripts/route_budgets.mjs` untouched; discover 45/45 and progress 15/15 remain the tight rows.
 - Browser + keyboard proof passes at 1440x900 and 390x844 with `failures: []`: four tabs render, placeholder height matches canvas, tab switching works, focus shortcut/panel toggles/drag-handle Space-arrow reorder work, no console/page errors, no horizontal overflow, no unseeded API calls.
-- Tests: final targeted vitest selection and `test:node` (329 pass) pass on final code; typecheck/lint/build pass. Logs are in `logs/`.
+- Test: full targeted vitest selection (36 files / 385 tests) and `test:node` (329 pass) pass on final code; typecheck/lint/build/architecture pass. Logs are in `logs/`.
 - Risks accepted: a brief accessible "Loading…" placeholder replaces the builder on first paint; builder bar controls hydrate after the workspace chunk on that tab only; current route-budget slack on discover/progress is tight, so future additions to those routes must stay lazy or move chunks deliberately.
 
 ## Not verified
@@ -156,16 +158,23 @@ Heavy jobs ran hidden only (`Start-Process -WindowStyle Hidden`; evidence server
 |---|---:|
 | `npm ci` | 3.79 |
 | `typecheck` | 3.30 |
-| production build | 3.63 (session sample also read 3.62 just before) |
-| `perf:check` | 3.69 |
+| production build (first, before cycle fix) | 3.63 |
+| `perf:check` (first) | 3.69 |
 | browser run 1 (script error) | 3.51 |
 | browser run 2 (script error) | 3.66 |
-| browser run 3 (passing) | **2.91 (below 3.0 gate; disclosed)** |
-| `test:node` (final) | 6.06 |
-| targeted vitest (final) | 7.11 |
+| browser run 3 (passing, before cycle fix) | **2.91 (below 3.0 gate; disclosed)** |
+| production build (final, after `64b446ef`) | 7.68 |
+| `perf:check` (final) | 7.70 |
+| `measure-chunks` (final) | 7.67 |
+| browser run 4 (final, passing) | 7.72 |
+| final targeted vitest (before cycle-fix rerun) | 7.11 |
+| final targeted vitest (after `64b446ef`) | 7.73 |
+| `test:node` (final) | 6.06 / 7.70 |
+| `lint` (final) | 7.69 |
 
-`logs/ram-samples.txt` holds the samples from build onward (`before-build`, `before-perf-check`, `before-browser*`, `before-test-node`, `before-vitest-final`); the npm-ci/typecheck numbers were recorded in the session log before that file was created. Unrelated processes held 1.8-3.7 GB during the window (a gitnexus MCP node and intermittent chrome/node from another script); none were killed or touched.
+`logs/ram-samples.txt` holds the samples from build onward (`before-build`, `before-perf-check`, `before-browser*`, `before-test-node`, `before-vitest-final`, plus the cycle-fix `*-fix` samples and `after-teardown-final`); the npm-ci/typecheck numbers were recorded in the session log before that file was created. Unrelated processes held 1.8-3.7 GB during the window (a gitnexus MCP node and intermittent chrome/node from another script); none were killed or touched.
 
 Own spawned PIDs (all hidden, all completed; tracked in `D:/temp/opencode/prb-pids.txt`):
-- npm ci 11692; typecheck 14984/18236; targeted vitest 20076/15996/23016/4040; lint 19980; build 22792; perf-check 3472; measure-chunks 19076; browser runs 3968/14088/16344; test-node 14632; final targeted vitest 8572.
-- Teardown verification (after all checks and final vitest): every own PID in the list above is gone (`Get-Process` for each returns nothing); the evidence server port 60829 is free (`Get-NetTCPConnection -LocalPort 60829` empty); no process command line matches `item474-prb`, `my-tutor-os\mahi`, `next start`, or `60829` (only the checking shell itself); `git status` is clean after the evidence commit. No other worktree, `D:/temp/qa-desktop`, `D:/temp/opencode/build051`, or owner postgres port 47432 was touched. Final free-RAM sample after teardown and before committing: **7.65 GB** (`after-teardown` in `logs/ram-samples.txt`).
+- npm ci 11692; typecheck 14984/18236; targeted vitest 20076/15996/23016/4040; lint 19980; first build 22792; perf-check 3472; measure-chunks 19076; browser runs 3968/14088/16344; test-node 14632; final targeted vitest 8572.
+- Cycle-fix / final evidence round: typecheck 704 and 17568; focused vitest 13288; final build 21080; measure-chunks 14456; browser run 4 22752; final targeted vitest 19172; test-node 15424; lint 15680.
+- Teardown verification (after all checks and final runs): every own PID in the lists above is gone (`Get-Process` for each returns nothing); the evidence server ports 60829 and 61100 are free (`Get-NetTCPConnection` empty for both); no non-shell process command line matches `item474-prb`, `my-tutor-os\mahi`, `next start`, `60829` or `61100`; `git status` is clean after the evidence commit. No other worktree, `D:/temp/qa-desktop`, `D:/temp/opencode/build051`, or owner postgres port 47432 was touched. Final free-RAM sample after teardown and before committing: **7.64 GB** (`after-teardown-final` in `logs/ram-samples.txt`).

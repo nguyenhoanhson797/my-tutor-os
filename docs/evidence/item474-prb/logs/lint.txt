@@ -1,8 +1,4 @@
 
-> opentutor-web@1.0.0 lint
-> eslint .
-
-
 D:\orca\workspaces\my-tutor-os\mahi\monolith\application\web\app\(auth)\login\page.tsx
   105:27  warning  Avoid literal UI text in JSX attribute 'placeholder'. Use t("...") instead  i18n/no-literal-ui-text
 
@@ -156,5 +152,3 @@ D:\orca\workspaces\my-tutor-os\mahi\monolith\application\web\tests\design\antd-s
 
 ✖ 111 problems (0 errors, 111 warnings)
   0 errors and 4 warnings potentially fixable with the `--fix` option.
-
-EXIT=0

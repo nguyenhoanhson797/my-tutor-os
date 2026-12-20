@@ -1,6 +1,6 @@
 {
-  "serverPid": 22524,
-  "port": 60829,
+  "serverPid": 22544,
+  "port": 61100,
   "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or owner data contacted.",
   "blocknoteChunkFamily": [
     "3717.37c153f08b78233b.js",

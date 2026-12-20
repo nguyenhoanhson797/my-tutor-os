@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-20T09:02:30.696Z",
+  "measuredAt": "2026-12-20T09:39:32.865Z",
   "baseRevision": "5f838812917710483f8bafbd6e9898b00e073af5",
   "note": "Production build of item 474 PR-B (branch nguyenhoanhson797/item474-prb-builder-tabs). Route budget rows reproduce scripts/route_budgets.mjs math (HTML script chunks minus framework and root app shell intersection, raw file bytes, KB rounded). Tab rows use the same exclusion for the four studio tabs.",
   "routeBudgets": {
