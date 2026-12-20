@@ -523,12 +523,17 @@ a {
 
 .hero-note {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   margin-top: 26px;
   color: var(--color-text-muted);
   font-size: 15px;
   font-weight: 700;
+}
+
+/* The note wraps to two or three lines on a phone; keep the dot on the first line. */
+.hero-note .status-dot {
+  margin-top: 0.4em;
 }
 
 @media (min-width: 1000px) {
@@ -1809,72 +1814,132 @@ a {
   }
 }
 
-/* ---------- Availability ---------- */
+/* ---------- Download ---------- */
 
-.soon {
+.download {
   padding: 72px 0 24px;
 }
 
-.soon-panel {
+.download .section-head {
+  margin-bottom: 32px;
+}
+
+.dl-grid {
   display: grid;
-  gap: 32px;
-  padding: 32px 24px;
+  gap: 20px;
+}
+
+.dl-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 22px 26px;
   border: 2px solid var(--color-ink);
   border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-control);
+}
+
+.dl-card.is-live {
   background: var(--color-surface-subtle);
   box-shadow: var(--shadow-raised);
 }
 
-.soon-copy {
+.dl-card h3 {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.dl-card p {
+  color: var(--color-text-muted);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.dl-head {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
-.soon-copy h2 {
-  margin-top: 18px;
-  font-size: clamp(1.8rem, 1.2rem + 2.2vw, 2.6rem);
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-
-.soon-copy .btn {
-  margin-top: 26px;
-}
-
-.soon-list {
+.dl-icon {
   display: grid;
-  gap: 16px;
-  align-content: center;
-}
-
-.soon-item {
-  padding: 20px 22px 22px;
+  place-items: center;
+  width: 54px;
+  height: 54px;
   border: 2px solid var(--color-ink);
   border-radius: var(--radius-card);
-  background: var(--color-surface);
+  background: var(--color-brand-soft);
+  box-shadow: var(--shadow-control);
+  color: var(--color-brand-soft-foreground);
 }
 
-.soon-item h3 {
-  margin-top: 12px;
-  font-size: 20px;
-  line-height: 1.25;
+.dl-icon .mark {
+  width: 28px;
+  height: 28px;
 }
 
-.soon-item p {
-  margin-top: 6px;
+/* Brand glyphs are solid shapes, so they fill rather than stroke. */
+.mark {
+  display: inline-block;
+  flex: none;
+  fill: currentColor;
+  stroke: none;
+}
+
+.dl-btn {
+  margin-top: 4px;
+}
+
+.dl-btn + .dl-note {
+  margin-top: 0;
+}
+
+.dl-note {
+  font-size: 14.5px;
+  color: var(--color-text-subtle);
+}
+
+/* "Upcoming": the card stays readable, but the control is visibly not a link. */
+.dl-card.is-upcoming .dl-icon {
+  background: var(--color-surface-muted);
   color: var(--color-text-muted);
+  box-shadow: none;
+}
+
+.btn.is-disabled,
+.btn.is-disabled:hover,
+.btn.is-disabled:active {
+  border-style: dashed;
+  background: var(--color-surface-muted);
+  box-shadow: none;
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  transform: none;
+}
+
+@media (min-width: 760px) {
+  .dl-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+}
+
+.dl-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 26px;
+  color: var(--color-text-muted);
+  font-size: 16px;
 }
 
 @media (min-width: 900px) {
-  .soon {
+  .download {
     padding-top: 96px;
-  }
-
-  .soon-panel {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 48px;
-    padding: 48px;
   }
 }
 
@@ -2079,7 +2144,10 @@ a {
   margin-top: 4px;
 }
 
-.placeholder-note {
+/* The "who wrote this" note on the legal pages: same shape as the old placeholder
+   note, but it states the owner's acceptance rather than announcing a placeholder. */
+.legal-note {
+  margin-bottom: 22px;
   padding: 14px 18px;
   border: 2px solid var(--color-ink);
   border-radius: var(--radius-card);
