@@ -2144,7 +2144,10 @@ a {
   margin-top: 4px;
 }
 
-.placeholder-note {
+/* The "who wrote this" note on the legal pages: same shape as the old placeholder
+   note, but it states the owner's acceptance rather than announcing a placeholder. */
+.legal-note {
+  margin-bottom: 22px;
   padding: 14px 18px;
   border: 2px solid var(--color-ink);
   border-radius: var(--radius-card);

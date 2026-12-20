@@ -15,7 +15,7 @@ It follows `prefers-color-scheme` for the app's pop dark palette.
 | Path | What it is |
 | --- | --- |
 | `index.html` | Home page: header, hero with a product-style illustration, four-up strip, four product sections (authoring studio, guided lessons with the outline map, AI tutor, marketplace), how it works, download (Windows live, macOS upcoming, GitHub), FAQ, footer |
-| `privacy.html`, `terms.html` | Short placeholder legal pages (not lawyer-reviewed). Only the header, footer and head were restyled; the text is the owner's and has not been rewritten |
+| `privacy.html`, `terms.html` | The owner-written privacy statement and terms, not lawyer-reviewed, accepted by the owner for the pilot on 2026-12-20 (18+). Header, footer and head are the landing's own; the body covers this site, the Windows desktop preview and the planned hosted version |
 | `styles.css` | The only stylesheet: tokens, layout and every illustration. No inline `style=""` and no `<style>` blocks anywhere, because the CSP has no `'unsafe-inline'` |
 | `brand/` | Brand files copied from `monolith/application/web/public/brand/`: `favicon-symbol.svg` (the mark, also the favicon), `dark-logo.svg` (the mark on dark), `color-word.svg` and `dark-word.svg` (wordmark), `favicon-32x32.png`, `apple-touch-icon.png` |
 | `fonts/` | `lexend-latin.woff2` and `nunito-latin.woff2`: the variable latin subsets the app ships |
@@ -80,11 +80,14 @@ are done.
 - **Support mailbox.** `support@mytutoros.com` is the owner's chosen address, but the mailbox is
   not live yet. It is a hard deploy precondition: `docs/operations/launch/OPEN_QUESTIONS.md`
   item 4.
-- **Privacy and terms text.** Both pages are short drafts. They need review by a lawyer before
-  launch.
-- **No source or licence line.** The pages do not state a licence. `terms.html` points at the
-  `LICENSE` file in the repository, and the repository is private today, so the landing page
-  does not link to it. Add a source or licence line only when the owner decides what to say.
+- **Privacy and terms text.** Resolved for the pilot: the owner accepted this owner-written text
+  (not lawyer-reviewed) on 2026-12-20, with 18+ as the age for the pilot. The pages state that
+  and carry no effective date, matching the in-app policy, which also has no confirmed date.
+  Do not add a placeholder banner or a legal-review claim; only counsel review, if the owner
+  later buys it, replaces this statement.
+- **Source and licence line.** `terms.html` links the public repository and names the application's
+  licence (Apache-2.0) plus third-party licences. The repository has been public since
+  2026-12-09, so the link works for any visitor.
 
 ## Serving it later
 
