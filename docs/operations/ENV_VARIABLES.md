@@ -74,6 +74,7 @@ placeholder.
 | `PLATFORM_AGENT_ENGINE` | template default | `tool_loop` | `langgraph` routes only the task types in `PLATFORM_AGENT_LANGGRAPH_TASKS` through the LangGraph adapter. |
 | `PLATFORM_AGENT_LANGGRAPH_TASKS` | template default | `home_chat` | Comma-separated task types for the `langgraph` engine. |
 | `PLATFORM_AGENT_BACKENDS_ENABLED` | template default | `false` | Read-only detection of the own-account backends (claude/codex/agy/opencode). While `false` or unset, `GET /api/v1/agent/backends` returns 404. Also gates saving the tutor's backend choice through `PUT /agent/settings` (`tutor_backend` answers the `disabled` field error while off). The desktop local profile sets it `true` (`desktop/src/config.js`); shared/cloud profiles keep it off. The web section additionally needs the bundle built with `NEXT_PUBLIC_AGENT_BACKENDS_SETTINGS=true`. |
+| `PLATFORM_AGENT_ACTIVITY_ENABLED` | template default | `false` | The activity drawer's history API. While `false` or unset, `GET /api/v1/agent/activity/sessions` and `GET /api/v1/agent/activity/sessions/{id}/events` return 404. The desktop local profile sets it `true` (`desktop/src/config.js`); shared/cloud profiles keep it off. |
 
 ## Off by default: Langfuse tracing
 

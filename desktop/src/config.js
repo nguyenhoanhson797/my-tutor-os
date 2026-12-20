@@ -182,6 +182,10 @@ function platformEnv(
     // local profile, so it is on here. The web bundle must also be built with
     // NEXT_PUBLIC_AGENT_BACKENDS_SETTINGS=true for the section to mount.
     PLATFORM_AGENT_BACKENDS_ENABLED: "true",
+    // The activity drawer's history API (item 79/521; the routes answer 404 unless this
+    // is on). A local-profile feature like the backends above: shared/cloud deployments
+    // keep the default (off) and stay dark.
+    PLATFORM_AGENT_ACTIVITY_ENABLED: "true",
     PLATFORM_AGENT_KEY_ENCRYPTION_KEY: secrets.agentKeyEncryptionKey,
   };
 }
