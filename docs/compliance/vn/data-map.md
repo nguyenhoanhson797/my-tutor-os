@@ -143,7 +143,7 @@ These are facts the operator must decide or fix. They are not fixed in this pack
 9. **Logs.** The retention helper only manages `platform-*.jsonl` (`operations/retention.py`). No writer of that pattern was found in a search of `mytutoros/`. `monolith/deploy/Dockerfile.api` runs uvicorn with no explicit access-log flag. `monolith/deploy/Caddyfile` has no `log` directive; whether the deployed Caddy writes an access log is **OPEN**. The client IP appears in Turnstile's `remoteip` and in Redis rate-limit keys (`login-ip:<ip>`, `signup-ip:<ip>`, `platform/clientip.py`).
 10. **Backups are encrypted with `age`** (`monolith/deploy/scripts/backup.sh`). The ledger and staged-object register are excluded from the backup on purpose. The backup contains every table, including ones the deletion inventory does not cover (gap 1). Counsel should confirm the 30-day backup retention is the right basis.
 11. **Redis** stores rate-limit counters keyed on e-mail digests and IP addresses (`platform/ratelimit.py`, `identity/router.py` lines 240-423). `KEY_PREFIX = "mt:rl:"`. Redis is in the `core` network with no internet route (`monolith/deploy/compose.prod.yaml`); in the managed profile Redis is an external service (`PLATFORM_REDIS_URL`), so its location is **OPEN**.
-12. **The age gate is not in the code.** `Signup` takes `email`, `password`, `display_name` and an optional challenge token (`identity/router.py`, lines 54-60). No date of birth, age or guardian field was found in the platform tree. The legal copy says "16 and over" (`legal-content.ts`, `AGE`). A `guardian` router exists in `mytutoros/api/routers/multi_user.py`, but it is not in the platform registry mounted by `platform/app.py` (lines 236-301). Whether the legacy app mounts it is **OPEN**.
+12. **The age gate is not in the code.** `Signup` takes `email`, `password`, `display_name` and an optional challenge token (`identity/router.py`, lines 54-60). No date of birth, age or guardian field was found in the platform tree. The legal copy says "18 and over" (`legal-content.ts`, `AGE`). A `guardian` router exists in `mytutoros/api/routers/multi_user.py`, but it is not in the platform registry mounted by `platform/app.py` (lines 236-301). Whether the legacy app mounts it is **OPEN**.
 13. **No stored consent record.** A search of `mytutoros/platform/` for `consent`, `terms_version`, `privacy_version` and `accepted_terms` returned no model or route. The sign-up checkbox (`web/features/platform/legal/SignupConsent.tsx`, `required`) is enforced in the browser only. Decree 356/2025 Article 6(2) requires the controller to store consent and to carry the burden of proving it.
 14. **No withdrawal or objection route.** A search for `withdraw`, `restrict_processing` and `object_to` in the platform code found no endpoint. Law 91/2025 Article 10 (summarised by LexData) and Decree 356/2025 Article 5(2) require one. The account deletion route (`/account/delete`) is the only stop-processing path found.
 15. **No request log for data subjects.** No table or workflow records a request, its 2-working-day acknowledgement or its deadline (Decree 356/2025 Article 5(1) requires "clear processes, procedures, and forms").
@@ -162,7 +162,7 @@ Any row in sections 2-5 that holds free text may contain sensitive data. Consent
 
 ## 10. Children
 
-The product has no age field. Law 91/2025/QH15 Article 24 applies to children. The legal copy states "16 and over" with no check. Counsel must decide the minimum age and the verification method. See `notices-and-consent.md` section 4.
+The product has no age field. Law 91/2025/QH15 Article 24 applies to children. The legal copy states "18 and over" with no check; the owner set 18 on 2026-12-20 (item 504 D4). Counsel may still raise it and must decide the verification method. See `notices-and-consent.md` section 4.
 
 ## 11. Open questions for counsel
 
@@ -171,5 +171,5 @@ See `dpia-draft.md` section 11 for the full list. The items that block this map 
 1. Which LLM provider, if any, a hosted deployment uses, and where that provider processes data.
 2. Where Brevo and Cloudflare process data (contract terms, not code).
 3. Whether the mail relay is hosted in Viet Nam or abroad.
-4. Whether Article 24 (children) applies to learners under 16 and what age the product will set.
+4. Whether Article 24 (children) applies to learners under 18 and what verification method the product will use.
 5. The legal basis for funnel events and the Turnstile IP.

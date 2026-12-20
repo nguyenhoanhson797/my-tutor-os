@@ -77,7 +77,7 @@ export function SignupConsent({
         checked={value.ageConfirmed}
         onChange={checked => onChange({ ...value, ageConfirmed: checked })}
       >
-        <span>{t("I am 16 years old or older.")}</span>
+        <span>{t("I am 18 years old or older.")}</span>
       </Checkbox>
       <Checkbox
         name="ai_tutor_consent"

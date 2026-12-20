@@ -62,7 +62,7 @@ class Signup(Credentials):
     challenge_token: str | None = Field(default=None, max_length=2048)
     # One entry per optional purpose the person ticked. Absent means none: no box is pre-ticked.
     optional_consents: list[str] = Field(default_factory=list, max_length=3)
-    # Self-declared: the person is 16 or older. Required; the server refuses any other value.
+    # Self-declared: the person is 18 or older. Required; the server refuses any other value.
     age_confirmed: bool | None = None
 
 
