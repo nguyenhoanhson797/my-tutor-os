@@ -138,7 +138,11 @@ def _id_token(key, nonce, email):
 
 
 def _start(client, prefix=""):
-    response = client.get(prefix + "/api/v1/auth/google/start", follow_redirects=False)
+    response = client.get(
+        prefix + "/api/v1/auth/google/start",
+        params={"consent": 1},
+        follow_redirects=False,
+    )
     assert response.status_code == 302, response.text
     query = parse_qs(urlparse(response.headers["location"]).query)
     return response, query["state"][0], query["nonce"][0]

@@ -83,7 +83,7 @@ Add a `consent_records` table (new, not in the repo today) with: `user_id`, `pur
 
 ### 2.4 Google sign-in
 
-The Google button text "By continuing with Google, you agree to our Terms of Service" (`AuthPage.tsx`) is an acceptance of terms, not consent. Google accounts also go through the sign-up path (`identity/google.py`, `_new_personal_account`). The Google path must show the same C1-C3 boxes before the account is created. The current flow creates the account on the callback and does not show consent first. **Fix before launch.**
+The Google button text "By continuing with Google, you agree to our Terms of Service" (`AuthPage.tsx`) is an acceptance of terms, not consent. Google accounts also go through the sign-up path (`identity/google.py`, `_new_personal_account`). The Google path must show the same C1-C3 boxes before the account is created. The backend now refuses to create a new account on the callback unless the sign-up consent (18+ and terms) was confirmed before the Google redirect and carried in the sealed OAuth state (`/auth/google/start?consent=1`); when it was, the callback stores the same consent rows as the email path. The sign-in/sign-up page must send that flag from its existing boxes (follow-up with the web UI), and an existing account still signs in unchanged.
 
 ### 2.5 Withdrawal
 
@@ -168,7 +168,7 @@ The UI owner builds the notice template now. Sending it needs the runbook (`brea
 - [ ] C4 appears only when the agent is on, and is unticked by default.
 - [ ] The consent record is written with the text version, and a test reads it back.
 - [ ] Withdrawing C4 in Settings stops the agent from using the person's data in the next request.
-- [ ] Google sign-up shows C1-C3 before the account is created.
+- [ ] Google sign-up shows C1-C3 before the account is created. (Backend gate and consent record are in; the web page sending `consent=1` from its boxes is pending.)
 - [ ] The age question is asked before account creation, and an under-age person is stopped.
 - [ ] The request log records the 2-working-day acknowledgement and the due date for each request type.
 - [ ] The export includes `platform_learning_quizzes` and `platform_ui_preferences` (`data-map.md` section 8.16).

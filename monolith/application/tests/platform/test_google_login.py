@@ -5,11 +5,12 @@ import uuid
 from authlib.jose import JsonWebKey, jwt
 from fastapi.testclient import TestClient
 import pytest
+from sqlalchemy import select
 
 from mytutoros.platform.app import create_app
 from mytutoros.platform.config import PlatformSettings
 from mytutoros.platform.identity import google
-from mytutoros.platform.identity.models import ExternalIdentity
+from mytutoros.platform.identity.models import ExternalIdentity, User
 
 pytestmark = pytest.mark.integration
 
@@ -93,8 +94,12 @@ def _id_token(key, nonce, email, *, sub="google-sub-1", verified=True, aud=CLIEN
     return jwt.encode({"alg": "RS256", "kid": "test-kid"}, payload, key).decode()
 
 
-def _start(client):
-    response = client.get("/api/v1/auth/google/start", follow_redirects=False)
+def _start(client, consent=False):
+    response = client.get(
+        "/api/v1/auth/google/start",
+        params={"consent": 1} if consent else None,
+        follow_redirects=False,
+    )
     assert response.status_code == 302, response.text
     query = parse_qs(urlparse(response.headers["location"]).query)
     return query["state"][0], query["nonce"][0]
@@ -158,7 +163,7 @@ def test_desktop_public_client_needs_no_secret(pg_factory, tmp_path, fake_google
     email = f"{uuid.uuid4().hex}@example.test"
     app = _app(pg_factory, tmp_path, client_secret=None)
     with TestClient(app) as client:
-        state, nonce = _start(client)
+        state, nonce = _start(client, consent=True)
         done = _callback(client, state, fake_google, nonce=nonce, email=email)
         assert done.status_code == 302
         assert client.get("/api/v1/auth/session").json()["user"]["email"] == email
@@ -177,7 +182,7 @@ def test_start_uses_the_loopback_callback_uri_the_desktop_serves(pg_factory, tmp
 def test_new_google_account_is_created_verified_and_signed_in(pg_factory, tmp_path, fake_google):
     email = f"{uuid.uuid4().hex}@example.test"
     with TestClient(_app(pg_factory, tmp_path)) as client:
-        state, nonce = _start(client)
+        state, nonce = _start(client, consent=True)
         done = _callback(client, state, fake_google, nonce=nonce, email=email)
         assert done.status_code == 302
         assert done.headers["location"] == "http://localhost:3000/"
@@ -268,7 +273,7 @@ def test_returning_google_identity_signs_into_the_same_account(pg_factory, tmp_p
     email = f"{uuid.uuid4().hex}@example.test"
     app = _app(pg_factory, tmp_path)
     with TestClient(app) as client:
-        state, nonce = _start(client)
+        state, nonce = _start(client, consent=True)
         _callback(client, state, fake_google, nonce=nonce, email=email)
         first = client.get("/api/v1/auth/session").json()["user"]["id"]
         state, nonce = _start(client)
@@ -304,3 +309,53 @@ def test_id_token_signed_by_another_key_is_rejected(pg_factory, tmp_path, fake_g
         )
         assert denied.status_code == 401
         assert denied.json()["code"] == "unauthenticated"
+
+
+def test_new_google_account_without_consent_redirects_to_signup_and_creates_nothing(
+    pg_factory, tmp_path, fake_google
+):
+    email = f"{uuid.uuid4().hex}@example.test"
+    with TestClient(_app(pg_factory, tmp_path)) as client:
+        state, nonce = _start(client)
+        done = _callback(client, state, fake_google, nonce=nonce, email=email)
+        assert done.status_code == 302
+        assert done.headers["location"] == (
+            "http://localhost:3000/signup?error=age_requirement_not_met"
+        )
+        cleared = [
+            header
+            for header in done.headers.get_list("set-cookie")
+            if header.startswith("mt_google=")
+        ]
+        assert cleared and all("Max-Age=0" in header for header in cleared)
+        assert client.get("/api/v1/auth/session").json()["user"] is None
+    with pg_factory() as session:
+        assert session.scalar(select(User).where(User.email == email)) is None
+
+
+def test_new_google_account_with_consent_records_signup_consents(pg_factory, tmp_path, fake_google):
+    email = f"{uuid.uuid4().hex}@example.test"
+    with TestClient(_app(pg_factory, tmp_path)) as client:
+        state, nonce = _start(client, consent=True)
+        done = _callback(client, state, fake_google, nonce=nonce, email=email)
+        assert done.status_code == 302
+        assert done.headers["location"] == "http://localhost:3000/"
+        user = client.get("/api/v1/auth/session").json()["user"]
+        assert user["email"] == email
+        items = client.get("/api/v1/consent").json()["items"]
+        assert items["service"]["granted"] is True
+        assert items["age_16_plus"]["granted"] is True
+
+
+def test_returning_google_identity_signs_in_without_consent(pg_factory, tmp_path, fake_google):
+    email = f"{uuid.uuid4().hex}@example.test"
+    app = _app(pg_factory, tmp_path)
+    with TestClient(app) as client:
+        state, nonce = _start(client, consent=True)
+        _callback(client, state, fake_google, nonce=nonce, email=email)
+        first = client.get("/api/v1/auth/session").json()["user"]["id"]
+        state, nonce = _start(client)
+        done = _callback(client, state, fake_google, nonce=nonce, email=email)
+        assert done.status_code == 302
+        assert done.headers["location"] == "http://localhost:3000/"
+        assert client.get("/api/v1/auth/session").json()["user"]["id"] == first

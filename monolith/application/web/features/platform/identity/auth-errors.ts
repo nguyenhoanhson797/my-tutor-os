@@ -39,6 +39,8 @@ function authError(
       return {
         key: "This email already has a password account that is not verified. Sign in with that password and verify the email, then use Google again.",
       };
+    case "age_requirement_not_met":
+      return { key: "You must be 18 or older to create an account." };
     case "challenge_failed":
       return { key: "The security check did not pass. Complete it again and retry." };
     case "rate_limited":

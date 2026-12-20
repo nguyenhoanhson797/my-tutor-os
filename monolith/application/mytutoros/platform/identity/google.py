@@ -80,11 +80,12 @@ def _mac(body, key):
     return _b64(hmac.new(key.encode(), body.encode(), hashlib.sha256).digest())
 
 
-def seal_state(state, nonce, verifier, key, now=None):
+def seal_state(state, nonce, verifier, key, now=None, consent=False):
     payload = {
         "state": state,
         "nonce": nonce,
         "verifier": verifier,
+        "consent": bool(consent),
         "exp": int(now or time.time()) + STATE_TTL_SECONDS,
     }
     body = _b64(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode())
@@ -167,7 +168,7 @@ def _link(session, user, subject, email):
     session.flush()
 
 
-def sign_in_user(session, claims, settings=None, *, authenticated_user_id=None):
+def sign_in_user(session, claims, settings=None, *, authenticated_user_id=None, consent=False):
     subject = str(claims["sub"])
     email = str(claims.get("email", "")).strip().casefold()
     if "@" not in email or len(email) > 320:
@@ -208,11 +209,25 @@ def sign_in_user(session, claims, settings=None, *, authenticated_user_id=None):
             gated = settings is not None and allowlist.invite_only(settings)
             if gated:
                 allowlist.require_invite(session, email)
+            # Imported here to keep this module out of the consent service's
+            # import graph. (Item 544.)
+            from mytutoros.platform.consent import service as consent_service
+
+            if consent is not True:
+                # A first Google sign-in creates an account, so it needs the same
+                # confirmed 18+/terms consent the email path requires before
+                # anything is created.
+                raise PlatformError(
+                    "age_requirement_not_met",
+                    consent_service.MINIMUM_AGE_MESSAGE,
+                    status_code=403,
+                )
             name = str(claims.get("name") or email.split("@")[0]).strip()[:120] or "Learner"
             user = _new_personal_account(session, email, name)
             _link(session, user, subject, email)
             if gated:
                 allowlist.consume_invite(session, email, user.id)
+            consent_service.record_signup(session, user.id, optional=set(), age_confirmed=True)
     if user is None or user.disabled or user.deleted_at:
         raise PlatformError("unauthenticated", "Google sign-in failed", status_code=401)
     tenant_id = session.scalar(
