@@ -763,7 +763,8 @@ def test_a_saved_choice_never_crosses_tenant_or_user(planner_db):
     # Real rows from the fixture: two signed-up users in two tenants.
     owner = Actor(actor.user_id, actor.tenant_id, frozenset({"owner"}))
     member = Actor(actor.user_id, actor.tenant_id, frozenset({"learner"}))
-    stranger = Actor(outsider.user_id, outsider.tenant_id)
+    # The outsider owns their own row; an owner/admin actor may read an own CLI row (item 548).
+    stranger = Actor(outsider.user_id, outsider.tenant_id, frozenset({"owner"}))
     session.add(
         AgentModelSettings(
             id=uuid4(),
@@ -889,6 +890,51 @@ def test_the_turn_path_does_not_inherit_workspace_cli_without_an_admin_actor(mon
     assert _worker_saved_backend(
         monkeypatch,
         [workspace],
+        user_id=user_id,
+        tenant_id=tenant_id,
+        actor=owner_actor,
+    ) == {"kind": "cli", "id": "claude", "model": None}
+
+
+def test_the_turn_path_ignores_a_demoted_learners_own_cli_row(monkeypatch):
+    """Item 548: an own CLI choice saved as admin does not survive a demotion to learner."""
+    user_id = uuid4()
+    tenant_id = uuid4()
+    own = AgentModelSettings(
+        id=uuid4(),
+        tenant_id=tenant_id,
+        user_id=user_id,
+        scope="user",
+        tutor_backend_kind="cli",
+        tutor_backend_id="claude",
+        tutor_backend_model=None,
+    )
+    member_actor = SimpleNamespace(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        roles=frozenset({"learner"}),
+        permissions=frozenset(),
+    )
+    owner_actor = SimpleNamespace(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        roles=frozenset({"owner"}),
+        permissions=frozenset(),
+    )
+
+    assert (
+        _worker_saved_backend(
+            monkeypatch,
+            [own],
+            user_id=user_id,
+            tenant_id=tenant_id,
+            actor=member_actor,
+        )
+        is None
+    )
+    assert _worker_saved_backend(
+        monkeypatch,
+        [own],
         user_id=user_id,
         tenant_id=tenant_id,
         actor=owner_actor,

@@ -338,6 +338,7 @@ def _model_limits_view(policy, *, byok, rails) -> dict:
 
 
 def settings_view(session, actor, *, settings=None, environ=None) -> dict:
+    raw_actor = actor
     actor = _actor(actor)
     settings = settings or PlatformSettings()
     user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
@@ -361,10 +362,13 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
         # snaps back after a save.
         "base_url_override": target_url,
         "base_url_source": resolved.base_url_source,
-        # The tutor's own-account backend choice. A personal row wins; a member with no own
-        # row never inherits a workspace CLI choice (item 538), while an admin/owner still
-        # reads the workspace row their save writes.
-        "tutor_backend": _tutor_backend_view(_tutor_backend_row(user_row, workspace_row, actor)),
+        # The tutor's own-account backend choice. Only a caller who may drive a local CLI right
+        # now reads one (item 548); within that, a personal row wins, a member with no own row
+        # never inherits a workspace CLI choice (item 538), and an admin/owner still reads the
+        # workspace row their save writes.
+        "tutor_backend": _tutor_backend_view(
+            _tutor_backend_row(user_row, workspace_row, raw_actor)
+        ),
         "key_source": resolved.key_source,
         "key_last4": resolved.key_last4,
         "key_updated_at": _iso(winning.key_updated_at) if winning is not None else None,
@@ -482,18 +486,56 @@ def _target_row(user_row, workspace_row):
     return user_row if user_row is not None else workspace_row
 
 
+def _may_drive_cli(actor) -> bool:
+    """Whether ``actor`` may drive a local CLI tutor backend right now (item 548).
+
+    True for a workspace admin (owner/admin role or platform operator permissions, the same
+    predicate the save gate uses; the desktop local owner is created with role ``owner``) or for
+    a caller that carries no workspace roles/permissions but an ``is_admin``/``role`` attribute
+    judged admin by ``may_drive_local_cli``. Anything else, including a missing attribute or an
+    error while evaluating the gate, fails closed: driving a host CLI is never opened by default.
+    """
+    try:
+        if is_workspace_admin(actor):
+            return True
+        # A caller that already carries workspace roles/permissions (the Actor shape every
+        # workspace request and job uses) is judged on those alone. Only a caller with no such
+        # attributes but an ``is_admin``/``role`` attribute (e.g. a TokenPayload-shaped caller)
+        # is handed to the shared subagent CLI gate.
+        if hasattr(actor, "roles") or hasattr(actor, "permissions"):
+            return False
+        if getattr(actor, "is_admin", None) is None and not hasattr(actor, "role"):
+            return False
+        from mytutoros.services.subagent.access import may_drive_local_cli
+
+        return bool(may_drive_local_cli(actor))
+    except Exception:
+        return False
+
+
 def _tutor_backend_row(user_row, workspace_row, actor):
     """The row the tutor backend view and saved choice read for this caller.
 
-    A personal row always wins. A caller with no personal row may read the workspace row's
-    choice only when they are a workspace admin (owner/admin or platform operator): choosing
-    a CLI backend is admin-gated at save time, so a member with no own row must not inherit
-    the workspace row's choice on the read or turn path (item 538). An admin with no personal
-    row is unchanged because that workspace row is the one their save writes.
+    A caller who may not drive a local CLI right now (``_may_drive_cli``: a demoted member, or an
+    actor with no admin role/permission) never reads a CLI choice, even when their own personal
+    row still holds one saved while they were an admin (item 548): both readers then give the
+    provider default. A personal provider-profile choice is the provider path, not a CLI, and
+    stays visible to its owner (R1b). A caller who may drive a CLI keeps the #551 rule: a
+    personal row wins, and a caller with no personal row may read the workspace row's choice only
+    when they are a workspace admin (owner/admin or platform operator). A member with no own row
+    never inherits the workspace row's choice on the read or turn path (item 538). An admin with
+    no personal row is unchanged because that workspace row is the one their save writes.
     """
-    if user_row is not None:
+    if _may_drive_cli(actor):
+        if user_row is not None:
+            return user_row
+        return workspace_row if is_workspace_admin(actor) else None
+    if (
+        user_row is not None
+        and getattr(user_row, "tutor_backend_kind", None) == TUTOR_BACKEND_PROFILE
+    ):
         return user_row
-    return workspace_row if is_workspace_admin(actor) else None
+    return None
 
 
 def _tutor_backend_view(row) -> dict:
@@ -524,15 +566,17 @@ def _tutor_backend_view(row) -> dict:
 def saved_tutor_backend(session, actor) -> dict | None:
     """Return this actor's saved CLI tutor choice, or ``None`` for the provider path.
 
-    Read the same winning row as ``settings_view`` (``_tutor_backend_row``): a personal row
-    wins, and a workspace row counts only for a workspace admin with no personal row. A member
-    with no own row therefore gets ``None`` (the provider path), never the workspace row's CLI
-    choice (item 538). Both tenant and user are part of the query, so a workspace or member
-    choice can never cross the task's actor boundary.
+    Read the same winning row as ``settings_view`` (``_tutor_backend_row``): only a caller who
+    may drive a local CLI right now reads a CLI choice at all (item 548), then a personal row
+    wins and a workspace row counts only for a workspace admin with no personal row. A member
+    therefore gets ``None`` (the provider path), never a personal CLI choice saved before a
+    demotion or the workspace row's CLI choice (items 538/548). Both tenant and user are part of
+    the query, so a workspace or member choice can never cross the task's actor boundary.
     """
+    raw_actor = actor
     actor = _actor(actor)
     user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
-    choice = _tutor_backend_view(_tutor_backend_row(user_row, workspace_row, actor))
+    choice = _tutor_backend_view(_tutor_backend_row(user_row, workspace_row, raw_actor))
     return choice if choice.get("kind") == TUTOR_BACKEND_CLI else None
 
 
