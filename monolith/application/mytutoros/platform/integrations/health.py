@@ -36,6 +36,12 @@ def _database(app):
     from mytutoros.platform.liveness import database_ready
 
     ok, detail = database_ready(app)
+    if ok is None:
+        # The probe had not answered by its deadline. That is not evidence the database
+        # refused, so it must not mark a CRITICAL seam failed: a one-second stall used to
+        # become ten seconds of HTTP 503 here. It is still not a healthy answer, so the
+        # response is degraded rather than ok.
+        return "degraded", detail
     return ("ok", "reachable") if ok else ("failed", detail)
 
 
