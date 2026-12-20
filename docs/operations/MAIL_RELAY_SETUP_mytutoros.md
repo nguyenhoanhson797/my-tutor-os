@@ -1,13 +1,51 @@
-# Mail relay setup: mytutoros.com (owner checklist)
+# Mail relay setup: mytutoros.com (owner checklist + live state)
 
 One page, in click order, for the mail relay reviewed in
 [PR #131](https://github.com/nguyenhoanhson797/my-tutor-os/pull/131). The relay
 is a small HTTPS service that turns three fixed identity mails into Brevo
 messages, so no mail credential ever ships in the installer.
 
-Status: **not provisioned**. No Brevo account, DNS record, VPS, domain setting or
-deploy existed when this page was written. Every numbered step is something the
-owner does next; nothing below is a "done" claim.
+## Live state (verified 2026-12-20)
+
+Production mail does **not** go through the relay. It sends **direct SMTP** from
+the API container on the production host:
+
+| Setting | Live value |
+| --- | --- |
+| `PLATFORM_SMTP_HOST` | `smtp-relay.brevo.com` |
+| `PLATFORM_SMTP_PORT` | `587` (STARTTLS; the adapter never sends plaintext) |
+| `PLATFORM_SMTP_FROM` | `support@mytutoros.com` |
+| `PLATFORM_SMTP_REPLY_TO` | empty, so replies go to `From` (`support@`) |
+| Credentials | installed in the deployment env file; never printed, never in this page |
+| `PLATFORM_MAIL_RELAY_URL` | empty |
+
+- No relay container is deployed (`monolith/relay` is not running on that host),
+  so sections 3-6 below are still an unexecuted design record.
+- SMTP authentication was proven from the host and from inside the API container
+  on 2026-12-20 (`EHLO`, `STARTTLS`, `AUTH` all accepted).
+- One test message was sent through the product's own `SmtpMailSender`
+  (`mytutoros/platform/identity/email.py`) at 2026-12-20 14:12:00Z, `From:
+  support@mytutoros.com`, and Brevo accepted it for delivery (`SEND_OK`, no
+  refused recipients). Delivery to the destination inbox was reported back by
+  the owner; this page does not restate per-message `Authentication-Results`,
+  which are read on the received copy instead.
+- DNS for `mytutoros.com` is live (read from public DNS on 2026-12-20):
+  - an SPF record that already includes Brevo's sending IP ranges:
+    `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`
+  - two DKIM selectors published by Brevo, as CNAMEs to Brevo's key hosts
+  - DMARC: `p=none` with aggregate reports going to Brevo's report mailbox —
+    **monitor only, no enforcement**
+  - MX: Cloudflare Email Routing, so inbound `support@` reaches the owner's
+    monitored mailbox, not Brevo
+- Not claimed here: Brevo's own "verified sender" state for `support@` is
+  confirmed in the Brevo UI by the owner, not by DNS or this page.
+
+Open, small items: whether `support@` is truly monitored (it is the reply
+address while `PLATFORM_SMTP_REPLY_TO` is empty), and raising DMARC past `p=none`
+after a clean report period.
+
+Sections 1-6 keep the relay design as written; the paragraph above is the live
+truth where they disagree.
 
 Contract, request shape, limits and revocation: `docs/operations/MAIL_RELAY.md`
 and `monolith/relay/README.md`, which land with PR #131. This page does not
@@ -16,6 +54,10 @@ repeat them.
 ---
 
 ## 1. Names to reserve
+
+**Historical (relay design).** The live deployment uses `support@mytutoros.com`
+as the sender and has no `relay.` record; see "Live state" above. The table below
+records what the relay path would need.
 
 | Name | Purpose | Created when |
 | --- | --- | --- |
@@ -27,18 +69,25 @@ repeat them.
 
 No DNS record is created for `app.`, `marketplace.` or `api.` in this page.
 
-**Why `no-reply@`:** the relay renders three fixed templates and the only
-variable is an opaque token, so there is nothing to reply to. A reply goes
-nowhere on purpose, which keeps an unread inbox out of the support path. A
-monitored sender such as `support@mytutoros.com` can be added later as its own
-verified sender if the owner wants replies.
+**Why `no-reply@` in the relay design:** the relay renders three fixed templates
+and the only variable is an opaque token, so there is nothing to reply to. A
+reply goes nowhere on purpose, which keeps an unread inbox out of the support
+path.
 
-DMARC reports need a mailbox that is actually read, so `rua=` uses the owner's
-own address, not `no-reply@`.
+**What shipped instead:** `support@mytutoros.com` is the sender on direct SMTP,
+with a monitored inbound path, because support replies are wanted. `no-reply@`
+is not in use.
+
+DMARC reports need a mailbox that is actually read; the live record points
+`rua=` at Brevo's aggregate-report mailbox.
 
 ---
 
 ## 2. Brevo: account and domain authentication
+
+**Live (2026-12-20):** the Brevo account exists, `mytutoros.com` is authenticated
+on it, and the records below are published. What follows is kept as the
+click-order record, with the live values named where they are known.
 
 1. Create a Brevo account. Free is enough at this volume (300 mails/day; the
    relay's global daily default is 250). Confirm the plan on the page.
@@ -53,11 +102,11 @@ own address, not `no-reply@`.
 
 | Purpose | Type | Name | Value |
 | --- | --- | --- | --- |
-| DKIM 1 | CNAME | the first name Brevo shows (usually `mail._domainkey`) | `<copy from Brevo>` |
-| DKIM 2 | CNAME | the second name Brevo shows (usually `mail2._domainkey`) | `<copy from Brevo>` |
-| Ownership | TXT | `@` (`mytutoros.com`) | `brevo-code:<copy from Brevo>` |
+| DKIM 1 | CNAME | the first selector name Brevo shows | the value Brevo shows |
+| DKIM 2 | CNAME | the second selector name Brevo shows | the value Brevo shows |
+| Ownership | TXT | `@` | `brevo-code:` followed by the value Brevo shows |
 | SPF | TXT | `@` | `v=spf1 include:<the include Brevo shows> ~all` |
-| DMARC | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:<owner's mailbox>; adkim=r; aspf=r; pct=100` |
+| DMARC | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:<a mailbox that is read>` |
 
 Things that bite in practice:
 
@@ -73,14 +122,18 @@ Things that bite in practice:
 - Enter names in short form. A doubled zone name
   (`mail._domainkey.mytutoros.com.mytutoros.com`) is the usual silent failure.
 - DMARC starts at `p=none` and stays there for about a week of clean reports.
-  Move to `p=quarantine` only after that, and `p=reject` later still.
+  Move to `p=quarantine` only after that, and `p=reject` later still. The live
+  record is still at `p=none`.
 
-5. Verify the sender: add `no-reply@mytutoros.com` as a sender and click the
-   confirmation link Brevo mails to it. The address must receive that one
-   message; after that it is send-only.
+5. Verify the sender: the live sender is `support@mytutoros.com`, added as a
+   sender in Brevo with its confirmation link clicked. `no-reply@` from the
+   relay design is not used. Sender verification is confirmed in the Brevo UI by
+   the owner, not by DNS.
 6. Create an SMTP key under *SMTP & API -> SMTP* ("verify on the page"). The
-   key is shown once. `RELAY_BREVO_LOGIN` is the SMTP login Brevo shows (usually
-   the account email); `RELAY_BREVO_FROM` is `no-reply@mytutoros.com`.
+   key is shown once. The live deployment stores it in its private env file as
+   `PLATFORM_SMTP_USERNAME` / `PLATFORM_SMTP_PASSWORD`; the relay path would use
+   `RELAY_BREVO_LOGIN` / `RELAY_BREVO_KEY` with `RELAY_BREVO_FROM` set to the
+   sender.
 
 ---
 
@@ -173,8 +226,8 @@ git checkout main && git pull        # relay code arrives with PR #131
 docker build -t mytutoros-mail-relay monolith/relay
 ```
 
-PR #131 is still in review, so this step works once it merges; until then build
-from that PR's branch head instead.
+PR #131 has since merged, so the relay code is on `main` and this step works as
+written. The relay is still not deployed anywhere (see "Live state").
 
 The image listens on **8080**, one uvicorn worker, as uid 10001 (from the
 Dockerfile). One worker is deliberate: nonces and counters are in memory.
@@ -352,10 +405,17 @@ for dev; no mail credential goes into a build.
 
 - Confirm the OVHcloud region list and the VPS price at checkout, and which
   Ubuntu LTS is offered.
-- Choose the DMARC `rua` mailbox: it must be read, so not `no-reply@`.
-- Whether a monitored `support@mytutoros.com` sender is wanted later.
-- Whether the default caps (5/hour per install, 250/day global) fit; they are
-  env settings, not code.
+- Choose the DMARC `rua` mailbox if it should leave Brevo's aggregate mailbox;
+  it must be read.
+- Whether the direct-SMTP arrangement stays the permanent design or the relay
+  path (sections 3-6) is still wanted for installer-delivered desktops. Today
+  the desktop app can point at either; nothing ships a mail credential in the
+  installer.
+- Confirm in the Brevo UI that `support@mytutoros.com` is a verified sender, and
+  that its inbound mailbox is monitored.
+- Whether the default relay caps (5/hour per install, 250/day global) fit; they
+  are env settings, not code.
 
-Nothing in this page was executed while writing it; every provider-side label
-or price marked "verify on the page" must be read on the provider's own page.
+Nothing in sections 3-6 was executed: every provider-side label or price marked
+"verify on the page" must be read on the provider's own page. The live state at
+the top of this page is the part that was verified, on 2026-12-20.
