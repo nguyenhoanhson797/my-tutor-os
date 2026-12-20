@@ -232,13 +232,22 @@ export function AgentActivityDrawer({
     };
   }, [adapter, session, kindFilter, debounced, retryToken]);
 
-  // The live tail of the current task. A build session carries `taskId`; a chat
-  // session's turn is the task its first event names, so the tail follows the
-  // newest task the page actually loaded. It is rebuilt when the session, the
-  // pause state or the loaded row count changes (a new row moves `after`).
+  // The live tail of the current task: the session's active task when it has
+  // one, else a build session's own task id, else the newest task the loaded
+  // page names. A chat/teach session's listing stays whole-session while the
+  // tail follows its running turn. It is rebuilt when the session, the pause
+  // state or the loaded row count changes (a new row moves `after`).
   useEffect(() => {
     if (!session || paused) return;
-    const taskId = session.taskId ?? events?.find(event => event.taskId)?.taskId;
+    let newestLoadedTaskId: string | undefined;
+    for (let index = (events?.length ?? 0) - 1; index >= 0; index -= 1) {
+      const candidate = events?.[index]?.taskId;
+      if (candidate) {
+        newestLoadedTaskId = candidate;
+        break;
+      }
+    }
+    const taskId = session.liveTailTaskId ?? session.taskId ?? newestLoadedTaskId;
     if (!taskId) return;
     const lastSeq = (events ?? []).reduce(
       (max, event) => (event.taskId === taskId ? Math.max(max, event.seq) : max),
@@ -569,13 +578,23 @@ export function AgentActivityDrawer({
       )
       .then(page => {
         if (!page) return;
+        const loadedBefore = events?.length ?? 0;
         setEvents(current => [...(current ?? []), ...page.items]);
         setRowLog(current => {
           if (!current) return new ActivityRowLog(page.items);
-          for (const item of page.items) current.append(item);
-          return current;
+          // `appendAll` returns a fresh wrapper identity: React and the `rows`
+          // memo only see the appended rows through it.
+          return current.appendAll(page.items);
         });
-        setTotal(page.total);
+        // A kinds-filtered page reports the matches of its own walk, so the
+        // whole-session count adds what earlier pages already drew; the server
+        // total is still whole-session when no kinds filter is active.
+        const loadedTotal: number | `${number}+` = kindFilter.length
+          ? page.truncated
+            ? (`${loadedBefore + page.items.length}+` as `${number}+`)
+            : loadedBefore + page.items.length
+          : page.total;
+        setTotal(loadedTotal);
         setTruncated(Boolean(page.truncated));
         setNextCursor(page.next);
       })

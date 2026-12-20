@@ -18,6 +18,7 @@ import {
   mapTaskEvent,
   type StoredTaskEvent,
 } from "@/shared/agent-activity/httpAdapter";
+import { rowKindOf } from "@/shared/agent-activity/model";
 
 const at = "2026-11-21T07:02:11.000Z";
 
@@ -142,6 +143,31 @@ describe("the HTTP adapter over the activity endpoints", () => {
     expect(build).toEqual({ items: [], next: "page-2", truncated: true });
   });
 
+  it("scopes the active task of a chat, teach or build session to the live tail, keeping taskId for build only", async () => {
+    platform.fetch.mockResolvedValue({
+      sessions: [
+        { id: "conv-active", mode: "chat", title: "Active chat", started_at: at, active_task_id: "task-chat-2" },
+        { id: "conv-teach", mode: "teach", title: "Active lesson", started_at: at, active_task_id: "task-teach-2" },
+        { id: "task-build-2", mode: "build", title: "Active build", started_at: at, active_task_id: "task-build-2" },
+      ],
+      next_cursor: null,
+    });
+    const adapter = createHttpActivityAdapter();
+    const page = await adapter.listSessions({ limit: 50 });
+    const [chat, teach, build] = page.items;
+    // A chat/teach session's listing stays whole-session: the active task only
+    // scopes the live tail.
+    expect(chat.taskId).toBeUndefined();
+    expect(chat).not.toHaveProperty("taskId");
+    expect(chat.liveTailTaskId).toBe("task-chat-2");
+    expect(teach.taskId).toBeUndefined();
+    expect(teach).not.toHaveProperty("taskId");
+    expect(teach.liveTailTaskId).toBe("task-teach-2");
+    // A build session keeps its task id for the direct run read.
+    expect(build.taskId).toBe("task-build-2");
+    expect(build.liveTailTaskId).toBe("task-build-2");
+  });
+
   it("replays a conversation session through the session events endpoint, never as a task id", async () => {
     platform.fetch.mockResolvedValue({
       events: [
@@ -202,6 +228,10 @@ describe("the HTTP adapter over the activity endpoints", () => {
       "/agent/activity/sessions/conv-1/events?limit=200&kinds=tool_call%2Ctool_result",
     );
     expect(tools.items.map(event => event.type)).toEqual(["tool_call"]);
+    // The server total was the pre-filter count (2); the walk exhausted the
+    // server, so the post-filtered match count is exact.
+    expect(tools.total).toBe(1);
+    expect(tools.truncated).toBe(false);
 
     platform.fetch.mockClear();
     const searched = await adapter.loadEvents({ sessionId: "conv-1", limit: 200, q: "read_plan" });
@@ -209,6 +239,92 @@ describe("the HTTP adapter over the activity endpoints", () => {
       "/agent/activity/sessions/conv-1/events?limit=200&q=read_plan",
     );
     expect(searched.items.map(event => event.seq)).toEqual([2]);
+  });
+
+  it("walks server pages for a kinds filter until the post-filtered rows fill limit, keeping a lower-bound total", async () => {
+    const requests: string[] = [];
+    platform.fetch.mockImplementation(async (path: string) => {
+      requests.push(String(path));
+      const cursor = new URL(`http://x${path}`).searchParams.get("cursor");
+      if (!cursor) {
+        return {
+          events: [
+            { task_id: "task-build-1", seq: 1, type: "status", payload: { code: "course_build.started", text: "Building" }, created_at: at },
+            { task_id: "task-build-1", seq: 2, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-1", title: "Practice", state: "writing" }, created_at: at },
+          ],
+          next_cursor: "cur-2",
+          truncated: true,
+          total: 4,
+        };
+      }
+      return {
+        events: [
+          { task_id: "task-build-1", seq: 3, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-1", title: "Practice", state: "done" }, created_at: at },
+          { task_id: "task-build-1", seq: 4, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-2", title: "Review", state: "writing" }, created_at: at },
+        ],
+        next_cursor: "cur-3",
+        truncated: true,
+        total: 4,
+      };
+    });
+    const adapter = createHttpActivityAdapter();
+    const page = await adapter.loadEvents({ sessionId: "task-build-1", limit: 3, kinds: ["build.lesson"] });
+    expect(requests).toEqual([
+      "/agent/activity/sessions/task-build-1/events?limit=3&kinds=status",
+      "/agent/activity/sessions/task-build-1/events?limit=3&cursor=cur-2&kinds=status",
+    ]);
+    expect(page.items.map(event => event.seq)).toEqual([2, 3, 4]);
+    expect(page.items.every(event => rowKindOf(event) === "build.lesson")).toBe(true);
+    expect(page.items).toHaveLength(3);
+    expect(page.next).toBe("cur-3");
+    expect(page.truncated).toBe(true);
+    // More pages remain behind `next`, so the true match count is only known to be at least 3.
+    expect(page.total).toBe("3+");
+  });
+
+  it("reports the exact match count and no truncation when the kinds walk exhausts the server", async () => {
+    platform.fetch.mockResolvedValue({
+      events: [
+        { task_id: "task-build-1", seq: 1, type: "status", payload: { code: "course_build.started", text: "Building" }, created_at: at },
+        { task_id: "task-build-1", seq: 2, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-1", title: "Practice", state: "writing" }, created_at: at },
+        { task_id: "task-build-1", seq: 3, type: "status", payload: { code: "mode.switch", text: "switched mode" }, created_at: at },
+        { task_id: "task-build-1", seq: 4, type: "status", payload: { code: "course_build.lesson", lesson_id: "l-2", title: "Review", state: "failed" }, created_at: at },
+      ],
+      next_cursor: null,
+      truncated: false,
+      total: 4,
+    });
+    const adapter = createHttpActivityAdapter();
+    const page = await adapter.loadEvents({ sessionId: "task-build-1", limit: 200, kinds: ["build.lesson"] });
+    expect(platform.fetch).toHaveBeenCalledTimes(1);
+    expect(platform.fetch).toHaveBeenCalledWith(
+      "/agent/activity/sessions/task-build-1/events?limit=200&kinds=status",
+    );
+    expect(page.items.map(event => event.seq)).toEqual([2, 4]);
+    expect(page.items.every(event => rowKindOf(event) === "build.lesson")).toBe(true);
+    // The server's pre-filter total was 4; the post-filter count is exact: 2.
+    expect(page.total).toBe(2);
+    expect(page.next).toBeUndefined();
+    expect(page.truncated).toBe(false);
+  });
+
+  it("keeps an unfiltered read to one request with the server total", async () => {
+    platform.fetch.mockResolvedValue({
+      events: [
+        { task_id: "task-build-1", seq: 1, type: "status", payload: { code: "course_build.started", text: "Building" }, created_at: at },
+        { task_id: "task-build-1", seq: 2, type: "status", payload: { code: "mode.switch", text: "switched mode" }, created_at: at },
+      ],
+      next_cursor: "cur-2",
+      truncated: true,
+      total: "5000+",
+    });
+    const adapter = createHttpActivityAdapter();
+    const page = await adapter.loadEvents({ sessionId: "task-build-1", limit: 2 });
+    expect(platform.fetch).toHaveBeenCalledTimes(1);
+    expect(page.items).toHaveLength(2);
+    expect(page.total).toBe("5000+");
+    expect(page.next).toBe("cur-2");
+    expect(page.truncated).toBe(true);
   });
 
   it("pages a session with the server's opaque cursor", async () => {

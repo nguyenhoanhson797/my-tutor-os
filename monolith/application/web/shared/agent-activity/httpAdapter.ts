@@ -151,6 +151,13 @@ export function eventTypesForKinds(kinds: readonly string[]): string[] {
   return eventTypes;
 }
 
+/**
+ * How many server pages one `kinds`-filtered `loadEvents` call may fetch (the
+ * first page plus up to three extra) while counting matching rows client-side,
+ * so a filter's latency stays bounded on a long session.
+ */
+const MAX_FILTER_PAGES = 4;
+
 const SESSION_STATUS: Record<string, ActivityStatus> = {
   queued: "running",
   running: "running",
@@ -175,7 +182,10 @@ function mapSessionRow(row: ActivitySessionRow): ActivitySession {
     ...(counts ? { counts } : {}),
     ...(row.course_id ? { courseId: row.course_id } : {}),
     ...(row.lesson_id ? { lessonId: row.lesson_id } : {}),
-    ...(row.active_task_id ? { taskId: row.active_task_id } : {}),
+    // A build's task id is a direct run read; a chat/teach session's active
+    // task only scopes the live tail, never its whole-session event listing.
+    ...(row.active_task_id && row.mode === "build" ? { taskId: row.active_task_id } : {}),
+    ...(row.active_task_id ? { liveTailTaskId: row.active_task_id } : {}),
   };
 }
 
@@ -205,44 +215,84 @@ export function createHttpActivityAdapter(): AgentActivityAdapter {
     },
 
     async loadEvents(query: LoadEventsQuery) {
-      const params = new URLSearchParams();
-      params.set("limit", String(query.limit));
-      if (query.cursor) params.set("cursor", query.cursor);
       const taskId = query.after?.taskId ?? query.taskId;
-      if (taskId) params.set("task_id", taskId);
-      if (query.after) params.set("after_seq", String(query.after.seq));
-      if (query.kinds?.length) {
-        params.set("kinds", eventTypesForKinds(query.kinds).join(","));
-      }
+      const kinds = query.kinds;
       const q = query.q?.trim();
-      if (q) params.set("q", q);
-      const result = await platformFetch<SessionEventsPage>(
-        `/agent/activity/sessions/${encodeURIComponent(query.sessionId)}/events?${params.toString()}`,
-      );
-      const rawEvents = Array.isArray(result?.events) ? result.events : [];
-      let items = rawEvents
-        .map(raw => mapTaskEvent(raw.task_id ?? query.sessionId, raw))
-        .filter((event): event is ActivityEvent => event !== null);
-      if (query.kinds?.length) {
-        // Lazy: row model rides the drawer's own chunk, not the shell's.
-        const { rowKindOf } = await import("./model");
-        const kinds = query.kinds;
-        items = items.filter(event => kinds.includes(rowKindOf(event)));
+      const path = `/agent/activity/sessions/${encodeURIComponent(query.sessionId)}/events`;
+      // `after_seq` belongs to the first page only: a continuation page is
+      // positioned by the server cursor alone.
+      const paramsFor = (cursor: string | undefined, continuation: boolean) => {
+        const params = new URLSearchParams();
+        params.set("limit", String(query.limit));
+        if (cursor) params.set("cursor", cursor);
+        if (taskId) params.set("task_id", taskId);
+        if (query.after && !continuation) params.set("after_seq", String(query.after.seq));
+        if (kinds?.length) params.set("kinds", eventTypesForKinds(kinds).join(","));
+        if (q) params.set("q", q);
+        return params;
+      };
+
+      if (!kinds?.length) {
+        const result = await platformFetch<SessionEventsPage>(
+          `${path}?${paramsFor(query.cursor, false).toString()}`,
+        );
+        const rawEvents = Array.isArray(result?.events) ? result.events : [];
+        const items = rawEvents
+          .map(raw => mapTaskEvent(raw.task_id ?? query.sessionId, raw))
+          .filter((event): event is ActivityEvent => event !== null);
+        const nextCursor = result?.next_cursor;
+        const next =
+          typeof nextCursor === "string" && nextCursor ? nextCursor : undefined;
+        const rawTotal = result?.total;
+        const total: number | `${number}+` =
+          typeof rawTotal === "number"
+            ? rawTotal
+            : typeof rawTotal === "string" && /^\d+\+$/.test(rawTotal)
+              ? (rawTotal as `${number}+`)
+              : items.length;
+        return {
+          items,
+          ...(next ? { next } : {}),
+          truncated: Boolean(result?.truncated) || Boolean(next),
+          total,
+        };
       }
-      const nextCursor = result?.next_cursor;
-      const next =
-        typeof nextCursor === "string" && nextCursor ? nextCursor : undefined;
-      const rawTotal = result?.total;
-      const total: number | `${number}+` =
-        typeof rawTotal === "number"
-          ? rawTotal
-          : typeof rawTotal === "string" && /^\d+\+$/.test(rawTotal)
-            ? (rawTotal as `${number}+`)
-            : items.length;
+
+      // The server filters by stored event types, not the drawer's row kind, so
+      // walk its pages until the post-filtered rows fill `limit` or it runs out.
+      // Lazy: row model rides the drawer's own chunk, not the shell's.
+      const { rowKindOf } = await import("./model");
+      const collected: ActivityEvent[] = [];
+      let pageCursor = query.cursor;
+      let lastNext: string | undefined;
+      let exhausted = false;
+      for (let fetched = 0; fetched < MAX_FILTER_PAGES; fetched += 1) {
+        const result = await platformFetch<SessionEventsPage>(
+          `${path}?${paramsFor(pageCursor, fetched > 0).toString()}`,
+        );
+        const rawEvents = Array.isArray(result?.events) ? result.events : [];
+        for (const raw of rawEvents) {
+          const event = mapTaskEvent(raw.task_id ?? query.sessionId, raw);
+          if (event && kinds.includes(rowKindOf(event))) collected.push(event);
+        }
+        const nextCursor = result?.next_cursor;
+        lastNext = typeof nextCursor === "string" && nextCursor ? nextCursor : undefined;
+        if (!lastNext) {
+          exhausted = true;
+          break;
+        }
+        if (collected.length >= query.limit) break;
+        pageCursor = lastNext;
+      }
+      // Exhausted: every server row was inspected, so the count is exact.
+      // Otherwise it is only a lower bound and more pages remain behind `next`.
+      const total: number | `${number}+` = exhausted
+        ? collected.length
+        : (`${collected.length}+` as `${number}+`);
       return {
-        items,
-        ...(next ? { next } : {}),
-        truncated: Boolean(result?.truncated) || Boolean(next),
+        items: collected,
+        ...(lastNext && !exhausted ? { next: lastNext } : {}),
+        truncated: !exhausted,
         total,
       };
     },
