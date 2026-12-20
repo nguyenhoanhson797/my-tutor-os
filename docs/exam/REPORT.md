@@ -12,6 +12,13 @@ under `monolith/application` is written from that directory (`mytutoros/...`, `t
 against that file on this tree. No Docker, database or provider was used to write this; database
 suites and live-provider behaviour are marked where they are not part of the offline evidence.
 
+Amended after PR #538 (item 13, merged as `b37aaa4b`): the mode-switch statements in section 2.2,
+section 3, section 3.1 and the FAQ were corrected against the merged code. The label tool loop
+now builds the system message and the offered tool list once (from the run's start mode and the
+union of every mode of the task type, `reachable_in_any_mode`) and never rewrites them; the
+deepagents mode middleware still rebuilds the system message and re-filters the offered tools on
+every model call. Everything else is still the snapshot at `46902e9`.
+
 ## 0. Reading guide and the generated map
 
 The architecture section was cross-checked against a generated code-graph map of
@@ -122,9 +129,9 @@ The label loop keeps state in four places, all server-owned:
 
 | State | Held by | Notes |
 |---|---|---|
-| Messages | `initial_messages` + appended assistant/tool messages | system prompt and user message are built once; on `mode.switch` the system prompt is rewritten in place |
+| Messages | `initial_messages` + appended assistant/tool messages | system prompt and user message are built once; in the label tool loop a `mode.switch` leaves both unchanged (the entered mode's one-line job arrives in the switch's tool result) |
 | Active mode | `run_mode = {"current": mode}` | read on every dispatch and by the deepagents mode middleware before every model call |
-| Tool schemas | the engine's offered list | the mode middleware re-filters what the model sees; the host gate is still the authority |
+| Tool schemas | the engine's offered list | the label tool loop offers the union of every mode of the task type once (`reachable_in_any_mode`) and never rewrites it; the deepagents mode middleware rebuilds and re-filters per model call; the host gate is still the authority |
 | Identity | `actor`, `course_id` captured from the task row | model-supplied `_actor`/`course_id` are overwritten by `bind_arguments` |
 
 Nothing about the run is persisted except the task row, its output/usage, the event log, and (for
@@ -193,9 +200,10 @@ a job transaction is open, except for the tagged heartbeat session (`test_worker
 
 ## 3. Modes: chat, build, teach
 
-A mode changes three things: the tool allowlist, a guideline block appended to the system prompt,
-and a skill index of four cards (`modes.py`). It does not change the model, the context builder,
-the budgets or the output contract.
+Each mode defines three things: which tools a call may use (the mode's own allowlist, inside the
+task type's set), a guideline block appended to the system prompt, and a skill index of four cards
+(`modes.py`). It does not change the model, the context builder, the budgets or the output
+contract.
 
 | | chat | build | teach |
 |---|---|---|---|
@@ -216,12 +224,19 @@ no `memory.remember`; `home_chat` does. A chat with no course may switch to buil
 - a **task-type allowlist** (`PLATFORM_TOOL_ALLOWLIST`) says what this kind of turn may ever do;
 - the **mode** may only narrow it: a tool must be in both `modes.tools_for_mode(mode)` and the
   task type's reachable set;
-- the two mode tools (`skill.read`, `mode.switch`) exist only while a mode is active;
-- create/path tools are offered only when they fit the course state (`tool_fits_course`).
+- the two mode tools (`skill.read`, `mode.switch`) exist only while a mode is active; they are in
+  every mode's set and in no task-type allowlist, so the mode's own set is their whole check;
+- create/path tools are allowed only when they fit the course state (`tool_fits_course`).
 
+This gate decides what a call may use, not what the model is shown. In the label tool loop the
+system message is built once from the run's start mode and the tool-schema list once from the
+union of every mode of the task type (`reachable_in_any_mode`), and neither is rewritten, so a
+`mode.switch` leaves the request prefix byte-identical and the provider prompt cache survives it.
 `mode.switch` validates the target against the current mode's `switch_targets`, refuses the same
 mode, requires a course for build (or a create tool plus permission) and an enrollment plus lesson
-for teach, then rewrites the system prompt and offered tools and emits one `mode_changed` event.
+for teach, moves the run's active mode, emits one `mode_changed` event, and returns the entered
+mode's one-line job (`modes.job_line`) in its own tool result. The deepagents mode middleware is
+different: it rebuilds the system message and re-filters the offered tools on every model call.
 A switch that fails changes nothing. Tests: `test_modes.py`, `test_loop_scripted.py`.
 
 ### 3.2 Why the mode prompt does not bloat context
@@ -536,8 +551,11 @@ a member's own numbers apply only on a BYOK run. A run ends on a final answer, o
 `budget_exhausted` / `no_final_answer`. Files: `run_limits.py`, `loop.py`, `tasks.py`.
 
 **5. What actually differs between chat, build and teach?**
-The tool allowlist, the guideline block, the four-card skill index, and the starting mode implied
-by the task type. `mode.switch` may only narrow within the task allowlist and is not persisted.
+Which tools a call may use (the mode's set inside the task allowlist), the guideline block, the
+four-card skill index, and the starting mode implied by the task type. `mode.switch` moves the
+active mode for the rest of the run and is not persisted; the gate narrows to it at dispatch,
+while in the label tool loop the offered tool list (the union of every mode) and the system
+prompt stay unchanged (the deepagents mode middleware rebuilds both per model call).
 File: `modes.py`; tests: `test_modes.py`.
 
 **6. Why doesn't the mode prompt blow up context?**
