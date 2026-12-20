@@ -1,0 +1,6 @@
+standalone server pid=20844 port=49199
+1440x900 422: ok=true
+1440x900 network: ok=true
+390x844 422: ok=true
+390x844 network: ok=true
+browser evidence ok=true failures=0 -> D:\orca\workspaces\my-tutor-os\puffer\docs\evidence\item522\browser-evidence.json

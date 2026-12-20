@@ -15,7 +15,15 @@ import type { ChatQuiz, QuizAnswer, QuizAnswers, QuizResult, QuizTurnState } fro
 
 import { newId } from "./ids";
 import { closeQuestions, readQuestion } from "./question";
-import { withQuizAnswers, withQuizResult, withUngradedQuizzesFailed } from "./quizTurns";
+import {
+  withQuizAnswers,
+  withQuizResult,
+  withQuizSubmitFailed,
+  withQuizSubmitFailedState,
+  withQuizSubmittedState,
+  withUngradedFailedState,
+  withUngradedQuizzesFailed,
+} from "./quizTurns";
 import { readTaskEventStream } from "./taskEventStream";
 import type { ConversationModelChoice, ChatMessage, AskUserQuestion } from "./chatTypes";
 
@@ -347,28 +355,20 @@ export function useLearnerChat(context: ChatContext = {}) {
   /** A submitted quiz whose turn ended without a verdict cannot be checked; the card says so. */
   function failUngradedQuizzes() {
     setMessages(withUngradedQuizzesFailed());
-    setQuizzes(previous => {
-      const open = Object.keys(previous.submitted).filter(
-        quizId => !previous.results[quizId] && !previous.failed[quizId],
-      );
-      if (!open.length) return previous;
-      const failed = { ...previous.failed };
-      for (const quizId of open) failed[quizId] = true;
-      return { ...previous, failed };
-    });
+    setQuizzes(withUngradedFailedState);
   }
 
-  /**
-   * The learner submits a quiz card: it locks at once, and the answers go out as the
-   * next turn.
-   */
+  /** The answer POST was rejected: no turn can grade it, so the card shows failure and stays open. */
+  function failQuizSubmit(quizId: string) {
+    setMessages(withQuizSubmitFailed(quizId));
+    setQuizzes(withQuizSubmitFailedState(quizId));
+  }
+
+  /** The learner submits a quiz card: it locks at once and sends the answers as the next turn; a retry clears its failure. */
   function submitQuiz(quizId: string, answers: QuizAnswer[], summary: string) {
+    if (busy || !summary.trim()) return;
     setMessages(withQuizAnswers(quizId, answers));
-    setQuizzes(previous =>
-      previous.submitted[quizId]
-        ? previous
-        : { ...previous, submitted: { ...previous.submitted, [quizId]: answers } },
-    );
+    setQuizzes(withQuizSubmittedState(quizId, answers));
     void send(summary, { quizAnswers: { type: "quiz_answers", quiz_id: quizId, answers } });
   }
 
@@ -562,6 +562,7 @@ export function useLearnerChat(context: ChatContext = {}) {
         );
         return;
       }
+      failUngradedQuizzes();
       fail(caught);
     }
   }
@@ -672,6 +673,8 @@ export function useLearnerChat(context: ChatContext = {}) {
       await streamTurn(task.id, turnGeneration);
     } catch (caught) {
       if (!isCurrent(turnGeneration)) return;
+      // A rejected quiz POST leaves no turn to grade the answers: unlock the card and show it.
+      if (options.quizAnswers) failQuizSubmit(options.quizAnswers.quiz_id);
       fail(caught);
     }
   }

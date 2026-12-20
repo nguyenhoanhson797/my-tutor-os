@@ -35,7 +35,7 @@ export interface ChatQuiz {
   answers?: QuizAnswer[];
   /** Set by the `quiz_result` event for this quiz. */
   result?: QuizResult;
-  /** The turn ended without a verdict for the submitted answers. */
+  /** The submit was rejected or the turn ended without a verdict; the card says it was not checked. */
   failed?: boolean;
 }
 
@@ -52,7 +52,7 @@ export interface QuizTurnState {
   submitted: Record<string, QuizAnswer[]>;
   /** The verdicts that arrived for a card. */
   results: Record<string, QuizResult>;
-  /** A submitted card whose turn ended with no verdict. */
+  /** A submitted card that was not checked: its submit was rejected or its turn ended without a verdict. */
   failed: Record<string, true>;
 }
 

@@ -1,0 +1,2055 @@
+{
+  "item": 522,
+  "generatedAt": "2026-12-20T12:54:08.253Z",
+  "productionBuild": "monolith/application/web/.next/standalone/server.js (from npm run build exit 0; embedded NEXT_PUBLIC_BUILD_COMMIT 60f84883f8f1)",
+  "route": "/learn/courses/e1/lessons/l1?mode=tutor",
+  "seedMode": "All /api/v1/** requests fulfilled by Playwright from the in-script fixture; MYTUTOROS_API_BASE_URL=http://127.0.0.1:9; no backend, database, Docker stack or owner data contacted.",
+  "serverPid": 20844,
+  "port": 49199,
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "scenarios": [
+    {
+      "failureMode": "422",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "route": "/learn/courses/e1/lessons/l1?mode=tutor",
+      "keyboard": {
+        "keys": [
+          "ArrowDown",
+          "type:sunlight",
+          "Enter",
+          "ArrowUp",
+          "Control+A",
+          "type:sunlight energy",
+          "Enter"
+        ],
+        "targets": [
+          {
+            "step": "radio-group",
+            "reached": true,
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Oxygen",
+              "text": "",
+              "checked": false,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 12
+          },
+          {
+            "step": "select-carbon-dioxide",
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Carbon dioxide",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            }
+          },
+          {
+            "step": "answer-textbox",
+            "reached": true,
+            "active": {
+              "tag": "TEXTAREA",
+              "type": null,
+              "role": null,
+              "name": null,
+              "ariaLabel": "Where does the energy come from?",
+              "label": "",
+              "text": "",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "submit-button",
+            "reached": true,
+            "active": {
+              "tag": "BUTTON",
+              "type": "button",
+              "role": null,
+              "name": null,
+              "ariaLabel": null,
+              "label": "",
+              "text": "Submit",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "re-enter-radio-group",
+            "reached": true,
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Carbon dioxide",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 21
+          },
+          {
+            "step": "edit-choice-oxygen",
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Oxygen",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            }
+          },
+          {
+            "step": "edit-textbox",
+            "reached": true,
+            "active": {
+              "tag": "TEXTAREA",
+              "type": null,
+              "role": null,
+              "name": null,
+              "ariaLabel": "Where does the energy come from?",
+              "label": "",
+              "text": "sunlight",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "try-again-button",
+            "reached": true,
+            "active": {
+              "tag": "BUTTON",
+              "type": "button",
+              "role": null,
+              "name": null,
+              "ariaLabel": null,
+              "label": "",
+              "text": "Try again",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          }
+        ],
+        "screenshotFiles": [
+          {
+            "name": "quiz-422-failure-1440.png",
+            "path": "docs/evidence/item522/screenshots/quiz-422-failure-1440.png"
+          },
+          {
+            "name": "quiz-422-failure-card-1440.png",
+            "path": "docs/evidence/item522/screenshots/quiz-422-failure-card-1440.png"
+          },
+          {
+            "name": "quiz-422-success-1440.png",
+            "path": "docs/evidence/item522/screenshots/quiz-422-success-1440.png"
+          },
+          {
+            "name": "quiz-422-success-card-1440.png",
+            "path": "docs/evidence/item522/screenshots/quiz-422-success-card-1440.png"
+          }
+        ]
+      },
+      "consoleMessages": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+          "url": "http://127.0.0.1:49199/api/v1/agent/tasks"
+        }
+      ],
+      "expectedConsoleMessages": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+          "url": "http://127.0.0.1:49199/api/v1/agent/tasks"
+        }
+      ],
+      "unexpectedConsoleMessages": [],
+      "pageErrors": [],
+      "ok": true,
+      "httpStatus": 200,
+      "initialState": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Submit",
+            "disabled": true,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "beforeSubmit": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Submit",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "failureState": {
+        "alertText": "We could not check these answers.",
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Try again",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "submitAttemptsAtFailure": 1,
+      "failureOverflow": {
+        "innerWidth": 1440,
+        "documentScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "failureFocusAfterRejected": {
+        "tag": "BODY",
+        "type": null,
+        "role": null,
+        "name": null,
+        "ariaLabel": null,
+        "label": "",
+        "text": "Skip to contentLesson mapPlants1How Plants Make FoodCurrent lessonHow Plants Make Food1Plants absorb",
+        "checked": null,
+        "disabled": null,
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none",
+        "focusVisible": false
+      },
+      "beforeRetry": {
+        "alertText": "We could not check these answers.",
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight energy",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Try again",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "successState": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": true,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": true,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight energy",
+          "ownDisabled": false,
+          "disabled": true
+        },
+        "buttons": [],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide",
+          "Correct",
+          "Partly correct"
+        ],
+        "reviewLinks": [
+          {
+            "text": "Review in the lesson",
+            "href": "/learn/courses/e1/lessons/l1"
+          },
+          {
+            "text": "Review in the lesson",
+            "href": "/learn/courses/e1/lessons/l1"
+          }
+        ]
+      },
+      "successFeedbackCount": 1,
+      "successOverflow": {
+        "innerWidth": 1440,
+        "documentScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "submitAttemptsFinal": 2,
+      "submitPayloads": [
+        {
+          "task_type": "learner_chat",
+          "inputs": {
+            "message": "1. Carbon dioxide\n2. sunlight",
+            "enrollment_id": "e1",
+            "lesson_id": "l1",
+            "block_ids": [
+              "h1"
+            ],
+            "user_turn": {
+              "type": "quiz_answers",
+              "quiz_id": "quiz-1",
+              "answers": [
+                {
+                  "question_id": "qa",
+                  "choice_id": "o2"
+                },
+                {
+                  "question_id": "qb",
+                  "text": "sunlight"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "task_type": "learner_chat",
+          "inputs": {
+            "message": "1. Oxygen\n2. sunlight energy",
+            "enrollment_id": "e1",
+            "lesson_id": "l1",
+            "block_ids": [
+              "h1"
+            ],
+            "user_turn": {
+              "type": "quiz_answers",
+              "quiz_id": "quiz-1",
+              "answers": [
+                {
+                  "question_id": "qa",
+                  "choice_id": "o1"
+                },
+                {
+                  "question_id": "qb",
+                  "text": "sunlight energy"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "graded": true,
+      "reviewInLessonAvailable": true,
+      "successFocusAfterRetry": {
+        "tag": "BODY",
+        "type": null,
+        "role": null,
+        "name": null,
+        "ariaLabel": null,
+        "label": "",
+        "text": "Skip to contentLesson mapPlants1How Plants Make FoodCurrent lessonHow Plants Make Food1Plants absorb",
+        "checked": null,
+        "disabled": null,
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none",
+        "focusVisible": false
+      },
+      "apiCallCounts": {
+        "total": 13,
+        "fallback": [],
+        "postTasks": 2
+      },
+      "checks": {
+        "http200": true,
+        "cardAlertsAndEditable": true,
+        "successGraded": true,
+        "focusOk": true,
+        "payloadOk": true,
+        "overflowOk": true,
+        "noUnexpectedConsoleErrors": true,
+        "noPageErrors": true,
+        "fallbackCallsEmpty": true
+      }
+    },
+    {
+      "failureMode": "network",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "route": "/learn/courses/e1/lessons/l1?mode=tutor",
+      "keyboard": {
+        "keys": [
+          "ArrowDown",
+          "type:sunlight",
+          "Enter",
+          "ArrowUp",
+          "Control+A",
+          "type:sunlight energy",
+          "Enter"
+        ],
+        "targets": [
+          {
+            "step": "radio-group",
+            "reached": true,
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_6_-qa",
+              "ariaLabel": null,
+              "label": "Oxygen",
+              "text": "",
+              "checked": false,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 12
+          },
+          {
+            "step": "select-carbon-dioxide",
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_6_-qa",
+              "ariaLabel": null,
+              "label": "Carbon dioxide",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            }
+          },
+          {
+            "step": "answer-textbox",
+            "reached": true,
+            "active": {
+              "tag": "TEXTAREA",
+              "type": null,
+              "role": null,
+              "name": null,
+              "ariaLabel": "Where does the energy come from?",
+              "label": "",
+              "text": "",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "submit-button",
+            "reached": true,
+            "active": {
+              "tag": "BUTTON",
+              "type": "button",
+              "role": null,
+              "name": null,
+              "ariaLabel": null,
+              "label": "",
+              "text": "Submit",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "re-enter-radio-group",
+            "reached": true,
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_6_-qa",
+              "ariaLabel": null,
+              "label": "Carbon dioxide",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 21
+          },
+          {
+            "step": "edit-choice-oxygen",
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_6_-qa",
+              "ariaLabel": null,
+              "label": "Oxygen",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            }
+          },
+          {
+            "step": "edit-textbox",
+            "reached": true,
+            "active": {
+              "tag": "TEXTAREA",
+              "type": null,
+              "role": null,
+              "name": null,
+              "ariaLabel": "Where does the energy come from?",
+              "label": "",
+              "text": "sunlight",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "try-again-button",
+            "reached": true,
+            "active": {
+              "tag": "BUTTON",
+              "type": "button",
+              "role": null,
+              "name": null,
+              "ariaLabel": null,
+              "label": "",
+              "text": "Try again",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          }
+        ],
+        "screenshotFiles": []
+      },
+      "consoleMessages": [
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "http://127.0.0.1:49199/api/v1/agent/tasks"
+        }
+      ],
+      "expectedConsoleMessages": [
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "http://127.0.0.1:49199/api/v1/agent/tasks"
+        }
+      ],
+      "unexpectedConsoleMessages": [],
+      "pageErrors": [],
+      "ok": true,
+      "httpStatus": 200,
+      "initialState": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Submit",
+            "disabled": true,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "beforeSubmit": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Submit",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "failureState": {
+        "alertText": "We could not check these answers.",
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Try again",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "submitAttemptsAtFailure": 1,
+      "failureOverflow": {
+        "innerWidth": 1440,
+        "documentScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "failureFocusAfterRejected": {
+        "tag": "BODY",
+        "type": null,
+        "role": null,
+        "name": null,
+        "ariaLabel": null,
+        "label": "",
+        "text": "Skip to contentLesson mapPlants1How Plants Make FoodCurrent lessonHow Plants Make Food1Plants absorb",
+        "checked": null,
+        "disabled": null,
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none",
+        "focusVisible": false
+      },
+      "beforeRetry": {
+        "alertText": "We could not check these answers.",
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight energy",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Try again",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "successState": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": true,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": true,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight energy",
+          "ownDisabled": false,
+          "disabled": true
+        },
+        "buttons": [],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide",
+          "Correct",
+          "Partly correct"
+        ],
+        "reviewLinks": [
+          {
+            "text": "Review in the lesson",
+            "href": "/learn/courses/e1/lessons/l1"
+          },
+          {
+            "text": "Review in the lesson",
+            "href": "/learn/courses/e1/lessons/l1"
+          }
+        ]
+      },
+      "successFeedbackCount": 1,
+      "successOverflow": {
+        "innerWidth": 1440,
+        "documentScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "submitAttemptsFinal": 2,
+      "submitPayloads": [
+        {
+          "task_type": "learner_chat",
+          "inputs": {
+            "message": "1. Carbon dioxide\n2. sunlight",
+            "enrollment_id": "e1",
+            "lesson_id": "l1",
+            "block_ids": [
+              "h1"
+            ],
+            "user_turn": {
+              "type": "quiz_answers",
+              "quiz_id": "quiz-1",
+              "answers": [
+                {
+                  "question_id": "qa",
+                  "choice_id": "o2"
+                },
+                {
+                  "question_id": "qb",
+                  "text": "sunlight"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "task_type": "learner_chat",
+          "inputs": {
+            "message": "1. Oxygen\n2. sunlight energy",
+            "enrollment_id": "e1",
+            "lesson_id": "l1",
+            "block_ids": [
+              "h1"
+            ],
+            "user_turn": {
+              "type": "quiz_answers",
+              "quiz_id": "quiz-1",
+              "answers": [
+                {
+                  "question_id": "qa",
+                  "choice_id": "o1"
+                },
+                {
+                  "question_id": "qb",
+                  "text": "sunlight energy"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "graded": true,
+      "reviewInLessonAvailable": true,
+      "successFocusAfterRetry": {
+        "tag": "BODY",
+        "type": null,
+        "role": null,
+        "name": null,
+        "ariaLabel": null,
+        "label": "",
+        "text": "Skip to contentLesson mapPlants1How Plants Make FoodCurrent lessonHow Plants Make Food1Plants absorb",
+        "checked": null,
+        "disabled": null,
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none",
+        "focusVisible": false
+      },
+      "apiCallCounts": {
+        "total": 13,
+        "fallback": [],
+        "postTasks": 2
+      },
+      "checks": {
+        "http200": true,
+        "cardAlertsAndEditable": true,
+        "successGraded": true,
+        "focusOk": true,
+        "payloadOk": true,
+        "overflowOk": true,
+        "noUnexpectedConsoleErrors": true,
+        "noPageErrors": true,
+        "fallbackCallsEmpty": true
+      }
+    },
+    {
+      "failureMode": "422",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "route": "/learn/courses/e1/lessons/l1?mode=tutor",
+      "keyboard": {
+        "keys": [
+          "ArrowDown",
+          "type:sunlight",
+          "Enter",
+          "ArrowUp",
+          "Control+A",
+          "type:sunlight energy",
+          "Enter"
+        ],
+        "targets": [
+          {
+            "step": "radio-group",
+            "reached": true,
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Oxygen",
+              "text": "",
+              "checked": false,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 7
+          },
+          {
+            "step": "select-carbon-dioxide",
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Carbon dioxide",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            }
+          },
+          {
+            "step": "answer-textbox",
+            "reached": true,
+            "active": {
+              "tag": "TEXTAREA",
+              "type": null,
+              "role": null,
+              "name": null,
+              "ariaLabel": "Where does the energy come from?",
+              "label": "",
+              "text": "",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "submit-button",
+            "reached": true,
+            "active": {
+              "tag": "BUTTON",
+              "type": "button",
+              "role": null,
+              "name": null,
+              "ariaLabel": null,
+              "label": "",
+              "text": "Submit",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "re-enter-radio-group",
+            "reached": true,
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Carbon dioxide",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 12
+          },
+          {
+            "step": "edit-choice-oxygen",
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Oxygen",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            }
+          },
+          {
+            "step": "edit-textbox",
+            "reached": true,
+            "active": {
+              "tag": "TEXTAREA",
+              "type": null,
+              "role": null,
+              "name": null,
+              "ariaLabel": "Where does the energy come from?",
+              "label": "",
+              "text": "sunlight",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "try-again-button",
+            "reached": true,
+            "active": {
+              "tag": "BUTTON",
+              "type": "button",
+              "role": null,
+              "name": null,
+              "ariaLabel": null,
+              "label": "",
+              "text": "Try again",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          }
+        ],
+        "screenshotFiles": [
+          {
+            "name": "quiz-422-failure-390.png",
+            "path": "docs/evidence/item522/screenshots/quiz-422-failure-390.png"
+          },
+          {
+            "name": "quiz-422-failure-card-390.png",
+            "path": "docs/evidence/item522/screenshots/quiz-422-failure-card-390.png"
+          },
+          {
+            "name": "quiz-422-success-390.png",
+            "path": "docs/evidence/item522/screenshots/quiz-422-success-390.png"
+          },
+          {
+            "name": "quiz-422-success-card-390.png",
+            "path": "docs/evidence/item522/screenshots/quiz-422-success-card-390.png"
+          }
+        ]
+      },
+      "consoleMessages": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+          "url": "http://127.0.0.1:49199/api/v1/agent/tasks"
+        }
+      ],
+      "expectedConsoleMessages": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+          "url": "http://127.0.0.1:49199/api/v1/agent/tasks"
+        }
+      ],
+      "unexpectedConsoleMessages": [],
+      "pageErrors": [],
+      "ok": true,
+      "httpStatus": 200,
+      "initialState": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Submit",
+            "disabled": true,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "beforeSubmit": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Submit",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "failureState": {
+        "alertText": "We could not check these answers.",
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Try again",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "submitAttemptsAtFailure": 1,
+      "failureOverflow": {
+        "innerWidth": 390,
+        "documentScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "horizontalOverflow": false
+      },
+      "failureFocusAfterRejected": {
+        "tag": "BODY",
+        "type": null,
+        "role": null,
+        "name": null,
+        "ariaLabel": null,
+        "label": "",
+        "text": "Skip to contentLesson mapPlants1How Plants Make FoodCurrent lessonHow Plants Make Food1Plants absorb",
+        "checked": null,
+        "disabled": null,
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none",
+        "focusVisible": false
+      },
+      "beforeRetry": {
+        "alertText": "We could not check these answers.",
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight energy",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Try again",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "successState": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": true,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": true,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight energy",
+          "ownDisabled": false,
+          "disabled": true
+        },
+        "buttons": [],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide",
+          "Correct",
+          "Partly correct"
+        ],
+        "reviewLinks": [
+          {
+            "text": "Review in the lesson",
+            "href": "/learn/courses/e1/lessons/l1"
+          },
+          {
+            "text": "Review in the lesson",
+            "href": "/learn/courses/e1/lessons/l1"
+          }
+        ]
+      },
+      "successFeedbackCount": 1,
+      "successOverflow": {
+        "innerWidth": 390,
+        "documentScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "horizontalOverflow": false
+      },
+      "submitAttemptsFinal": 2,
+      "submitPayloads": [
+        {
+          "task_type": "learner_chat",
+          "inputs": {
+            "message": "1. Carbon dioxide\n2. sunlight",
+            "enrollment_id": "e1",
+            "lesson_id": "l1",
+            "block_ids": [
+              "h1"
+            ],
+            "user_turn": {
+              "type": "quiz_answers",
+              "quiz_id": "quiz-1",
+              "answers": [
+                {
+                  "question_id": "qa",
+                  "choice_id": "o2"
+                },
+                {
+                  "question_id": "qb",
+                  "text": "sunlight"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "task_type": "learner_chat",
+          "inputs": {
+            "message": "1. Oxygen\n2. sunlight energy",
+            "enrollment_id": "e1",
+            "lesson_id": "l1",
+            "block_ids": [
+              "h1"
+            ],
+            "user_turn": {
+              "type": "quiz_answers",
+              "quiz_id": "quiz-1",
+              "answers": [
+                {
+                  "question_id": "qa",
+                  "choice_id": "o1"
+                },
+                {
+                  "question_id": "qb",
+                  "text": "sunlight energy"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "graded": true,
+      "reviewInLessonAvailable": true,
+      "successFocusAfterRetry": {
+        "tag": "BODY",
+        "type": null,
+        "role": null,
+        "name": null,
+        "ariaLabel": null,
+        "label": "",
+        "text": "Skip to contentLesson mapPlants1How Plants Make FoodCurrent lessonHow Plants Make Food1Plants absorb",
+        "checked": null,
+        "disabled": null,
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none",
+        "focusVisible": false
+      },
+      "apiCallCounts": {
+        "total": 13,
+        "fallback": [],
+        "postTasks": 2
+      },
+      "checks": {
+        "http200": true,
+        "cardAlertsAndEditable": true,
+        "successGraded": true,
+        "focusOk": true,
+        "payloadOk": true,
+        "overflowOk": true,
+        "noUnexpectedConsoleErrors": true,
+        "noPageErrors": true,
+        "fallbackCallsEmpty": true
+      }
+    },
+    {
+      "failureMode": "network",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "route": "/learn/courses/e1/lessons/l1?mode=tutor",
+      "keyboard": {
+        "keys": [
+          "ArrowDown",
+          "type:sunlight",
+          "Enter",
+          "ArrowUp",
+          "Control+A",
+          "type:sunlight energy",
+          "Enter"
+        ],
+        "targets": [
+          {
+            "step": "radio-group",
+            "reached": true,
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Oxygen",
+              "text": "",
+              "checked": false,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 7
+          },
+          {
+            "step": "select-carbon-dioxide",
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Carbon dioxide",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            }
+          },
+          {
+            "step": "answer-textbox",
+            "reached": true,
+            "active": {
+              "tag": "TEXTAREA",
+              "type": null,
+              "role": null,
+              "name": null,
+              "ariaLabel": "Where does the energy come from?",
+              "label": "",
+              "text": "",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "submit-button",
+            "reached": true,
+            "active": {
+              "tag": "BUTTON",
+              "type": "button",
+              "role": null,
+              "name": null,
+              "ariaLabel": null,
+              "label": "",
+              "text": "Submit",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "re-enter-radio-group",
+            "reached": true,
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Carbon dioxide",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 12
+          },
+          {
+            "step": "edit-choice-oxygen",
+            "active": {
+              "tag": "INPUT",
+              "type": "radio",
+              "role": null,
+              "name": "_r_5_-qa",
+              "ariaLabel": null,
+              "label": "Oxygen",
+              "text": "",
+              "checked": true,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            }
+          },
+          {
+            "step": "edit-textbox",
+            "reached": true,
+            "active": {
+              "tag": "TEXTAREA",
+              "type": null,
+              "role": null,
+              "name": null,
+              "ariaLabel": "Where does the energy come from?",
+              "label": "",
+              "text": "sunlight",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          },
+          {
+            "step": "try-again-button",
+            "reached": true,
+            "active": {
+              "tag": "BUTTON",
+              "type": "button",
+              "role": null,
+              "name": null,
+              "ariaLabel": null,
+              "label": "",
+              "text": "Try again",
+              "checked": null,
+              "disabled": false,
+              "outlineStyle": "solid",
+              "outlineWidth": "2px",
+              "boxShadow": "present",
+              "focusVisible": true
+            },
+            "tabStops": 1
+          }
+        ],
+        "screenshotFiles": []
+      },
+      "consoleMessages": [
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "http://127.0.0.1:49199/api/v1/agent/tasks"
+        }
+      ],
+      "expectedConsoleMessages": [
+        {
+          "text": "Failed to load resource: net::ERR_FAILED",
+          "url": "http://127.0.0.1:49199/api/v1/agent/tasks"
+        }
+      ],
+      "unexpectedConsoleMessages": [],
+      "pageErrors": [],
+      "ok": true,
+      "httpStatus": 200,
+      "initialState": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Submit",
+            "disabled": true,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "beforeSubmit": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Submit",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "failureState": {
+        "alertText": "We could not check these answers.",
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Try again",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "submitAttemptsAtFailure": 1,
+      "failureOverflow": {
+        "innerWidth": 390,
+        "documentScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "horizontalOverflow": false
+      },
+      "failureFocusAfterRejected": {
+        "tag": "BODY",
+        "type": null,
+        "role": null,
+        "name": null,
+        "ariaLabel": null,
+        "label": "",
+        "text": "Skip to contentLesson mapPlants1How Plants Make FoodCurrent lessonHow Plants Make Food1Plants absorb",
+        "checked": null,
+        "disabled": null,
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none",
+        "focusVisible": false
+      },
+      "beforeRetry": {
+        "alertText": "We could not check these answers.",
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": false,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight energy",
+          "ownDisabled": false,
+          "disabled": false
+        },
+        "buttons": [
+          {
+            "text": "Try again",
+            "disabled": false,
+            "ariaLabel": null
+          }
+        ],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide"
+        ],
+        "reviewLinks": []
+      },
+      "successState": {
+        "alertText": null,
+        "statusText": null,
+        "radios": [
+          {
+            "value": "o1",
+            "checked": true,
+            "ownDisabled": false,
+            "disabled": true,
+            "label": "Oxygen"
+          },
+          {
+            "value": "o2",
+            "checked": false,
+            "ownDisabled": false,
+            "disabled": true,
+            "label": "Carbon dioxide"
+          }
+        ],
+        "textarea": {
+          "value": "sunlight energy",
+          "ownDisabled": false,
+          "disabled": true
+        },
+        "buttons": [],
+        "verdictBadges": [
+          "Oxygen",
+          "Carbon dioxide",
+          "Correct",
+          "Partly correct"
+        ],
+        "reviewLinks": [
+          {
+            "text": "Review in the lesson",
+            "href": "/learn/courses/e1/lessons/l1"
+          },
+          {
+            "text": "Review in the lesson",
+            "href": "/learn/courses/e1/lessons/l1"
+          }
+        ]
+      },
+      "successFeedbackCount": 1,
+      "successOverflow": {
+        "innerWidth": 390,
+        "documentScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "horizontalOverflow": false
+      },
+      "submitAttemptsFinal": 2,
+      "submitPayloads": [
+        {
+          "task_type": "learner_chat",
+          "inputs": {
+            "message": "1. Carbon dioxide\n2. sunlight",
+            "enrollment_id": "e1",
+            "lesson_id": "l1",
+            "block_ids": [
+              "h1"
+            ],
+            "user_turn": {
+              "type": "quiz_answers",
+              "quiz_id": "quiz-1",
+              "answers": [
+                {
+                  "question_id": "qa",
+                  "choice_id": "o2"
+                },
+                {
+                  "question_id": "qb",
+                  "text": "sunlight"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "task_type": "learner_chat",
+          "inputs": {
+            "message": "1. Oxygen\n2. sunlight energy",
+            "enrollment_id": "e1",
+            "lesson_id": "l1",
+            "block_ids": [
+              "h1"
+            ],
+            "user_turn": {
+              "type": "quiz_answers",
+              "quiz_id": "quiz-1",
+              "answers": [
+                {
+                  "question_id": "qa",
+                  "choice_id": "o1"
+                },
+                {
+                  "question_id": "qb",
+                  "text": "sunlight energy"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "graded": true,
+      "reviewInLessonAvailable": true,
+      "successFocusAfterRetry": {
+        "tag": "BODY",
+        "type": null,
+        "role": null,
+        "name": null,
+        "ariaLabel": null,
+        "label": "",
+        "text": "Skip to contentLesson mapPlants1How Plants Make FoodCurrent lessonHow Plants Make Food1Plants absorb",
+        "checked": null,
+        "disabled": null,
+        "outlineStyle": "none",
+        "outlineWidth": "0px",
+        "boxShadow": "none",
+        "focusVisible": false
+      },
+      "apiCallCounts": {
+        "total": 13,
+        "fallback": [],
+        "postTasks": 2
+      },
+      "checks": {
+        "http200": true,
+        "cardAlertsAndEditable": true,
+        "successGraded": true,
+        "focusOk": true,
+        "payloadOk": true,
+        "overflowOk": true,
+        "noUnexpectedConsoleErrors": true,
+        "noPageErrors": true,
+        "fallbackCallsEmpty": true
+      }
+    }
+  ],
+  "failures": [],
+  "ok": true,
+  "serverExited": true,
+  "serverOutputTail": "▲ Next.js 16.4.6\n- Local:         http://127.0.0.1:49199\n- Network:       http://127.0.0.1:49199\n✓ Ready in 0ms\n✓ Running next.config took 8ms\n"
+}

@@ -1,0 +1,13 @@
+RAM gate samples: (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB (GB), floor 3.0 GB before each heavy stage
+ram_before_npm_ci_gb=6.03
+ram_before_typecheck_gb=5.87
+ram_before_vitest_gb=6.23
+ram_before_lint_gb=6.15
+ram_before_build_gb=6.53
+ram_before_perfcheck_gb=6.59
+ram_before_browser_gb=6.75
+ram_before_browser_rerun_gb=6.98
+ram_before_browser_rerun2_gb=6.95
+ram_before_browser_rerun3_gb=6.96
+ram_before_browser_standalone_gb=6.93
+ram_after_heavy_stages_teardown_gb=6.93

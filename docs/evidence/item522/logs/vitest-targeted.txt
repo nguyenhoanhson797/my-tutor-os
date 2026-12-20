@@ -1,0 +1,13 @@
+
+> opentutor-web@1.0.0 test:unit
+> vitest run tests/learner-home tests/tutor tests/learner-player
+
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/puffer/monolith/application/web
+
+
+ Test Files  36 passed (36)
+      Tests  440 passed (440)
+   Start at  19:31:29
+   Duration  53.18s (transform 14.36s, setup 40.53s, import 54.73s, tests 84.77s, environment 150.05s)
+
