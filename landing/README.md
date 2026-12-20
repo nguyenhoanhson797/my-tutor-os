@@ -1,9 +1,10 @@
 # MyTutorOS landing page
 
-The public home page for https://mytutoros.com. It is pre-release: it says the product is
-coming soon and does not offer a download yet. It is a static site with no build step, no
-framework, no JavaScript, no external fonts, scripts, images or trackers. Everything it loads
-is in this folder, so it also works offline.
+The public home page for https://mytutoros.com. It offers the Windows desktop preview (an
+unsigned installer, published as a GitHub release in the public releases repository) and says
+macOS and the hosted version are still coming, with no dates. It is a static site with no build
+step, no framework, no JavaScript, no external fonts, scripts, images or trackers. Everything it
+loads is in this folder, so it also works offline.
 
 The page is built in the product's own **pop** theme (the app's default): 2px ink outlines,
 hard offset shadows, the faint teal page grid, Lexend for headings and Nunito for body text.
@@ -13,7 +14,7 @@ It follows `prefers-color-scheme` for the app's pop dark palette.
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | Home page: header, hero with a product-style illustration, four-up strip, four product sections (authoring studio, guided lessons with the outline map, AI tutor, marketplace), how it works, availability, FAQ, footer |
+| `index.html` | Home page: header, hero with a product-style illustration, four-up strip, four product sections (authoring studio, guided lessons with the outline map, AI tutor, marketplace), how it works, download (Windows live, macOS upcoming, GitHub), FAQ, footer |
 | `privacy.html`, `terms.html` | Short placeholder legal pages (not lawyer-reviewed). Only the header, footer and head were restyled; the text is the owner's and has not been rewritten |
 | `styles.css` | The only stylesheet: tokens, layout and every illustration. No inline `style=""` and no `<style>` blocks anywhere, because the CSP has no `'unsafe-inline'` |
 | `brand/` | Brand files copied from `monolith/application/web/public/brand/`: `favicon-symbol.svg` (the mark, also the favicon), `dark-logo.svg` (the mark on dark), `color-word.svg` and `dark-word.svg` (wordmark), `favicon-32x32.png`, `apple-touch-icon.png` |
@@ -40,13 +41,21 @@ cell.
 
 ## Rules for the copy
 
-The page is pre-release and the copy must stay honest.
+The copy must stay honest.
 
 - No testimonials, customer counts, ratings, metrics or logos. No prices, plans or dates:
   `docs/product/enforced-limits.md` explains why pricing copy waits for the owner.
-- "Coming soon" stays true: nothing is downloadable and no date is set.
+- The Windows download is real: it points at the releases repository's `/releases/latest`
+  redirect (`https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest`), so the
+  button keeps working for every new release without editing this page. Do not hard-code an
+  asset URL. The installer is unsigned; the copy says SmartScreen may warn and points at the
+  published SHA-256 checksums.
+- macOS has no build and must stay a disabled control with an "Upcoming" note, never a link.
+  No macOS date is claimed. The hosted version is described as coming, with no date.
 - Every illustration is HTML/CSS, is labelled "Illustration with an example course. Not a
   screenshot, not real data.", and shows no figure that could be read as a real metric.
+- The platform marks in the download cards are the plain Simple Icons glyphs (CC0 1.0), pasted
+  as SVG symbols in `index.html`; they are brand glyphs, not customer logos.
 - The in-repo product screenshots under `docs/design/screenshots/` are in the older blue theme
   and show placeholder data, so they are not used here.
 - The one public address is `support@mytutoros.com`. Search for `mytutoros.com` in all three

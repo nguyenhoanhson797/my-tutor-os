@@ -1,8 +1,10 @@
 # landing — static public site contract
 
-**Job:** Static public site at `landing/` (pre-release "coming soon") served at mytutoros.com:
+**Job:** Static public site at `landing/` served at mytutoros.com:
 `index.html`, `privacy.html`, `terms.html`, `styles.css`, copied brand/font assets and
-`evidence/` review screenshots.
+`evidence/` review screenshots. It offers the Windows desktop preview (GitHub release link),
+shows macOS as upcoming (disabled) and links the public repository; macOS and the hosted
+version have no dates.
 
 ## Inputs
 
@@ -19,9 +21,10 @@
 - No build step, no framework, no JavaScript, no external fonts/scripts/images/trackers;
   everything loads locally so the site works offline. No inline `style=""` or `<style>` blocks;
   each page sets the restrictive CSP meta tag (`index.html:16`) — update it only with the owner.
-- Copy stays honest: pre-release, "coming soon", no downloadable file, no date, no
-  testimonials/counts/ratings/prices/logos; illustrations are HTML/CSS and labelled. The one
-  public address is `support@mytutoros.com`.
+- Copy stays honest: pre-release software, the Windows preview download is live, macOS and the
+  hosted version are "upcoming" with no dates, no testimonials/counts/ratings/prices/customer
+  logos (the platform marks in the download cards are brand glyphs); illustrations are HTML/CSS
+  and labelled. The one public address is `support@mytutoros.com`.
 - Colours/token names are copied from `monolith/application/web/shared/design/generated/tokens.css`;
   brand/fonts are intentional copies of the web app's public assets. Change the app theme first,
   then copy; keep `brand/` and `fonts/` licences in `fonts/licenses/`.
