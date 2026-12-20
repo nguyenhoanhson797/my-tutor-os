@@ -33,10 +33,10 @@ inspect` (`HostConfig.Memory`), and measured against the cgroup accounting:
 
 | Service | Limit | Actual (cgroup `memory.current`) | Share of limit |
 |---|---|---|---|
-| api | 384 MB | 33.2 MB | 7.6% |
-| postgres | 256 MB | 42.2 MB | 15.7% |
-| caddy | 64 MB | 18.2 MB | 21.3% |
-| redis | 64 MB | 14.1 MB | 5.6% |
+| api | 384 MB | 33.2 MB | 8.6% |
+| postgres | 256 MB | 42.2 MB | 16.5% |
+| caddy | 64 MB | 18.2 MB | 28.4% |
+| redis | 64 MB | 14.1 MB | 22.0% |
 | **Total** | **768 MB** | **107.7 MB** | 14.0% |
 
 The containers are not the problem at steady state; they use 108 MB of the 768 MB they
@@ -73,7 +73,8 @@ change to the probe.
 **e2-small (2 vCPU shared, 2 GB) is the first step.** e2-medium is not needed.
 
 The decision rule was: use e2-small if measured steady use fits with headroom.
-Measured steady use is 495 MB of 2048 MB, or 24%:
+Measured steady use is 495 MB — that reading is from today's 953 MB host, so the share of
+2048 MB below is a projection, not a measurement taken on e2-small — or 24%:
 
 ```
 e2-small   2048 MB
@@ -111,9 +112,11 @@ Steps:
    Wait for the status to read `TERMINATED`.
 3. **Change the machine type**
    (`gcloud compute instances set-machine-type <instance> --zone us-central1-c --machine-type e2-small`).
-   This does not touch the boot disk, the data disks or the network interface. A static
-   external address stays attached to the instance resource, so the hostname and DNS
-   records keep working; do not release or reassign the address at any point.
+   This does not touch the boot disk, the data disks or the network interface. **Confirm
+   first that the external address is static and reserved, not ephemeral**: a reserved
+   address stays attached to the instance across a stop and start, so the hostname and DNS
+   records keep working; an ephemeral one can change on start. Do not release or reassign
+   the address at any point.
 4. **Start the instance**
    (`gcloud compute instances start <instance> --zone us-central1-c`) and wait for SSH.
 5. **Confirm memory, before starting the stack**: `free -m` should report ~1980 MB total
@@ -123,8 +126,10 @@ Steps:
    `ps` shows all four services `Up` and `healthy`, and check
    `curl -fsS https://<public host>/api/v1/health` then
    `curl -fsS -o /dev/null -w '%{http_code}' https://<public host>/api/v1/health/integrations`.
-   Run the integrations probe in a short loop (for example 20 calls, 5 s apart) rather
-   than once: the failure is intermittent, so a single `200` proves nothing.
+   Run the integrations probe in a short loop (for example 20 calls, 10 s apart) rather
+   than once: the failure is intermittent, so a single `200` proves nothing. Space the
+   calls at least 10 s apart, because the endpoint caches its whole answer in-process for
+   10 s and closer calls just replay the cache.
 7. **Rollback**, if the upgraded instance does not come up or the probe gets worse: stop
    the stack, stop the instance, `set-machine-type` back to `e2-micro`, start, start the
    stack. Rollback is the same three commands with the old type, and it is safe because
@@ -163,8 +168,10 @@ The deployed file (227 lines) was diffed against `monolith/deploy/compose.market
 The memory ceilings themselves are **not** a divergence, and an earlier draft of this
 note claimed they were: caddy 64m, api 384m, and postgres 256m, with their `cpus` shares,
 are all present and identical on `main`. Only the redis container's 64m ceiling exists
-solely on the host, because only the host runs redis. So the 768 MB that matters here is
-768 MB on `main` too, and this note's arithmetic stands either way.
+solely on the host, because only the host runs redis. So the 768 MB is the host's figure;
+`main` declares 704 MB (caddy 64 + api 384 + postgres 256, no redis), and the host
+arithmetic stands either way: 768 + 260 = 1028 MB against 953 MB on the host, and
+704 + 260 = 964 MB for the `main` profile on the same 953 MB machine. Both are over.
 
 The real divergence is Redis: `main` is the no-Redis profile and the host runs Redis. That
 is worth reconciling on its own, but it is not a blind copy in either direction — copying
