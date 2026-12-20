@@ -4,16 +4,19 @@ One page for the launch: what the owner must provide or click, how the test host
 sized on a free tier, what the backup and restore plan is, and what alerts must be
 live before anyone outside the owner gets the URL.
 
-Status: **partly provisioned**. Email is live: the service sends real mail today
-(direct SMTP through Brevo on port 587 STARTTLS, `From: support@mytutoros.com`,
-no reply-to override, so replies go to that address). Everything else below is
-still a click list: no Oracle account, VM, bucket, Turnstile widget, OAuth client
-or Sentry project was created while writing this.
+Status: **partly provisioned**. Mail is live and Google sign-in is configured on
+the live marketplace host: the service sends real mail today (direct SMTP through
+Brevo on port 587 STARTTLS, `From: support@mytutoros.com`, no reply-to override,
+so replies go to that address), and the Google OAuth client is in place. The
+steps below are still a click list for a **new** host: no Oracle account, VM,
+bucket, Turnstile widget or Sentry project was created while writing this, and
+those parts apply to the free-tier test host rather than to the host already
+serving.
 
 Related: `docs/operations/CLOUD_MVP_RUNBOOK.md` (server steps, deploy, rollback),
 `docs/operations/MAIL_RELAY_SETUP_mytutoros.md` (mail, current state) and
-`monolith/deploy/IMAGES.md` (pinned images). Re-read this page before launch:
-the mail lines were verified on 2026-12-20 and the rest is unstarted.
+`monolith/deploy/IMAGES.md` (pinned images). Re-read this page before launch: the
+mail and Google sign-in lines were verified on 2026-12-20; the rest is unstarted.
 
 ---
 
@@ -330,7 +333,7 @@ with STARTTLS, `From: support@mytutoros.com`, and no reply-to override, so repli
 go to that address. No relay container is deployed; `PLATFORM_MAIL_RELAY_URL` is
 empty, and the relay design in `MAIL_RELAY_SETUP_mytutoros.md` stays unexecuted.
 
-- Step 5 in section 3 (SMTP account and sender domain) is therefore **done** for
+- Item 5 in section 2 (SMTP account and sender domain) is therefore **done** for
   the current host: the account exists, the domain's SPF and DKIM are published,
   and the SMTP credentials are installed in the deployment env file. Nothing about
   it needs repeating unless mail moves to a new host.
