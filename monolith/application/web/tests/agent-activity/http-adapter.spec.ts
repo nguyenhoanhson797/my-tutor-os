@@ -14,6 +14,7 @@ vi.mock("@/shared/api/platform", () => ({
 
 import {
   createHttpActivityAdapter,
+  eventTypesForKinds,
   mapTaskEvent,
   type StoredTaskEvent,
 } from "@/shared/agent-activity/httpAdapter";
@@ -51,86 +52,248 @@ describe("mapTaskEvent", () => {
     );
     expect(child).toMatchObject({ spanId: "span-p", parentSpanId: "task-1", actor: "planner" });
   });
+
+  it("keeps the row's own task_id when a session carries several turns", () => {
+    const mapped = mapTaskEvent(
+      "conv-1",
+      stored({ task_id: "task-2", seq: 7, type: "run.started", payload: { mode: "teach" } }),
+    );
+    expect(mapped).toMatchObject({ taskId: "task-2", spanId: "task-2", seq: 7 });
+  });
 });
 
-describe("the HTTP adapter over today's endpoints", () => {
-  it("lists chat sessions from the home threads and answers build honestly empty", async () => {
+describe("eventTypesForKinds", () => {
+  it("translates the drawer's row kinds into stored event types and dedupes them", () => {
+    expect(eventTypesForKinds(["tool"])).toEqual(["tool_call", "tool_result"]);
+    expect(eventTypesForKinds(["run", "build.lesson"])).toEqual([
+      "run.started",
+      "run.finished",
+      "status",
+    ]);
+    expect(eventTypesForKinds(["model"])).toEqual(["model.call"]);
+  });
+});
+
+describe("the HTTP adapter over the activity endpoints", () => {
+  it("lists chat, build and teach sessions from the activity sessions endpoint", async () => {
     platform.fetch.mockResolvedValue({
-      items: [
-        { id: "conv-1", created_at: at, last_message_at: at, title: "First chat", turns: 3 },
-        { id: "conv-2", created_at: at, last_message_at: null, title: "", turns: 0 },
+      sessions: [
+        {
+          id: "conv-1",
+          mode: "chat",
+          surface: "home_chat",
+          title: "First chat",
+          status: "succeeded",
+          started_at: at,
+          last_at: at,
+          counts: { turns: 3, events: 12 },
+          course_id: null,
+          lesson_id: null,
+          active_task_id: null,
+        },
+        {
+          id: "task-build-1",
+          mode: "build",
+          surface: "course_build",
+          title: "Build",
+          status: "running",
+          started_at: at,
+          counts: { turns: 1 },
+          active_task_id: "task-build-1",
+        },
       ],
+      next_cursor: null,
     });
     const adapter = createHttpActivityAdapter();
     const chat = await adapter.listSessions({ limit: 50 });
-    expect(chat.items[0]).toMatchObject({ id: "conv-1", mode: "chat", title: "First chat", startedAt: at });
-    // The home listing carries no status; the adapter omits rather than guesses.
-    expect(chat.items[0].status).toBeUndefined();
-    expect(platform.fetch).toHaveBeenCalledWith("/agent/home/conversations?limit=50");
+    expect(platform.fetch).toHaveBeenCalledWith("/agent/activity/sessions?limit=50");
+    expect(chat.items[0]).toMatchObject({
+      id: "conv-1",
+      mode: "chat",
+      surface: "home_chat",
+      title: "First chat",
+      startedAt: at,
+      endedAt: at,
+      status: "done",
+      counts: { events: 12, turns: 3 },
+    });
+    expect(chat.items[1]).toMatchObject({
+      id: "task-build-1",
+      mode: "build",
+      title: "Build",
+      status: "running",
+      taskId: "task-build-1",
+      counts: { events: 0, turns: 1 },
+    });
 
     platform.fetch.mockClear();
-    const build = await adapter.listSessions({ mode: "build", limit: 50 });
-    expect(build.items).toEqual([]);
-    expect(platform.fetch).not.toHaveBeenCalled();
+    platform.fetch.mockResolvedValue({ sessions: [], next_cursor: "page-2" });
+    const build = await adapter.listSessions({
+      mode: "build",
+      courseId: "course-1",
+      lessonId: "lesson-1",
+      q: " essay ",
+      cursor: "page-1",
+      limit: 25,
+    });
+    expect(platform.fetch).toHaveBeenCalledWith(
+      "/agent/activity/sessions?mode=build&course_id=course-1&lesson_id=lesson-1&q=essay&cursor=page-1&limit=25",
+    );
+    expect(build).toEqual({ items: [], next: "page-2", truncated: true });
   });
 
-  it("replays a task by seq cursor, filters by kind and q, and pages by its own cursor", async () => {
-    const pages: Record<string, unknown> = {
-      "0": {
-        events: [
-          stored({ seq: 1, type: "run.started", payload: { mode: "chat", model: "m1" } }),
-          stored({ seq: 2, type: "tool_call", payload: { name: "read_plan" } }),
-        ],
-        next_seq: 2,
-        done: false,
-      },
-      "2": {
-        events: [
-          stored({ seq: 3, type: "thinking", payload: { text: "plan" } }),
-          stored({ seq: 4, type: "model.call", payload: { model: "m1", tokens_total: 10 } }),
-        ],
-        next_seq: 4,
-        done: true,
-      },
-    };
-    platform.fetch.mockImplementation(async (path: string) => {
-      const after = /after_seq=(\d+)/.exec(path)?.[1] ?? "0";
-      return pages[after];
+  it("replays a conversation session through the session events endpoint, never as a task id", async () => {
+    platform.fetch.mockResolvedValue({
+      events: [
+        { task_id: "task-1", seq: 1, type: "run.started", payload: { mode: "chat", model: "m1" }, span_id: null, parent_span_id: null, created_at: at },
+        { task_id: "task-1", seq: 2, type: "tool_call", payload: { name: "read_plan" }, span_id: null, parent_span_id: null, created_at: at },
+      ],
+      next_cursor: null,
+      truncated: false,
+      total: 2,
     });
     const adapter = createHttpActivityAdapter();
-    const all = await adapter.loadEvents({ sessionId: "task-1", taskId: "task-1", limit: 200 });
-    expect(all.items.map(event => event.type)).toEqual(["run.started", "tool_call", "thinking", "model.call"]);
-    expect(all.total).toBe(4);
+    const page = await adapter.loadEvents({ sessionId: "conv-1", limit: 200 });
+    expect(platform.fetch).toHaveBeenCalledWith(
+      "/agent/activity/sessions/conv-1/events?limit=200",
+    );
+    // The conversation id is a session id, not a task id: the old per-task
+    // events path 404s and the drawer showed "Could not load the activity".
+    expect(
+      platform.fetch.mock.calls.some(([path]) => String(path).includes("/agent/tasks/")),
+    ).toBe(false);
+    expect(page.items.map(event => [event.taskId, event.type])).toEqual([
+      ["task-1", "run.started"],
+      ["task-1", "tool_call"],
+    ]);
+    expect(page.items[0].spanId).toBe("task-1");
+    expect(page.total).toBe(2);
+    expect(page.truncated).toBe(false);
+  });
 
-    const tools = await adapter.loadEvents({ sessionId: "task-1", taskId: "task-1", limit: 200, kinds: ["tool"] });
-    expect(tools.items).toHaveLength(1);
-    expect(tools.total).toBe(1);
+  it("sends kinds as stored event types and filters by the drawer's row kind", async () => {
+    platform.fetch.mockImplementation(async (path: string) => {
+      if (String(path).includes("kinds=tool_call")) {
+        return {
+          events: [
+            { task_id: "task-1", seq: 2, type: "tool_call", payload: { name: "read_plan" }, created_at: at },
+            { task_id: "task-1", seq: 3, type: "proposal", payload: { status: "pending" }, created_at: at },
+          ],
+          next_cursor: null,
+          truncated: false,
+          total: 2,
+        };
+      }
+      if (String(path).includes("q=read_plan")) {
+        return {
+          events: [
+            { task_id: "task-1", seq: 2, type: "tool_call", payload: { name: "read_plan" }, created_at: at },
+          ],
+          next_cursor: null,
+          truncated: false,
+          total: 1,
+        };
+      }
+      return { events: [], next_cursor: null, truncated: false, total: 0 };
+    });
+    const adapter = createHttpActivityAdapter();
+    const tools = await adapter.loadEvents({ sessionId: "conv-1", limit: 200, kinds: ["tool"] });
+    expect(platform.fetch).toHaveBeenCalledWith(
+      "/agent/activity/sessions/conv-1/events?limit=200&kinds=tool_call%2Ctool_result",
+    );
+    expect(tools.items.map(event => event.type)).toEqual(["tool_call"]);
 
-    const searched = await adapter.loadEvents({ sessionId: "task-1", taskId: "task-1", limit: 200, q: "read_plan" });
+    platform.fetch.mockClear();
+    const searched = await adapter.loadEvents({ sessionId: "conv-1", limit: 200, q: "read_plan" });
+    expect(platform.fetch).toHaveBeenCalledWith(
+      "/agent/activity/sessions/conv-1/events?limit=200&q=read_plan",
+    );
     expect(searched.items.map(event => event.seq)).toEqual([2]);
-
-    const first = await adapter.loadEvents({ sessionId: "task-1", taskId: "task-1", limit: 2 });
-    expect(first.items).toHaveLength(2);
-    expect(first.next).toBeTruthy();
-    const second = await adapter.loadEvents({ sessionId: "task-1", taskId: "task-1", limit: 2, cursor: first.next });
-    expect(second.items.map(event => event.seq)).toEqual([3, 4]);
   });
 
-  it("resolves a course session to its latest build task", async () => {
+  it("pages a session with the server's opaque cursor", async () => {
     platform.fetch.mockImplementation(async (path: string) => {
-      if (path.includes("/courses/")) return { build: { id: "build-task-9" } };
-      return { events: [stored({ seq: 1, type: "status", payload: { code: "course_build.started" } })], next_seq: 1, done: true };
+      const cursor = new URL(`http://x${path}`).searchParams.get("cursor");
+      return cursor
+        ? {
+            events: [
+              { task_id: "task-1", seq: 3, type: "thinking", payload: { text: "plan" }, created_at: at },
+              { task_id: "task-1", seq: 4, type: "model.call", payload: { model: "m1" }, created_at: at },
+            ],
+            next_cursor: null,
+            truncated: false,
+            total: 4,
+          }
+        : {
+            events: [
+              { task_id: "task-1", seq: 1, type: "run.started", payload: { mode: "chat", model: "m1" }, created_at: at },
+              { task_id: "task-1", seq: 2, type: "tool_call", payload: { name: "read_plan" }, created_at: at },
+            ],
+            next_cursor: "cursor-2",
+            truncated: true,
+            total: 4,
+          };
     });
     const adapter = createHttpActivityAdapter();
-    const page = await adapter.loadEvents({ sessionId: "course-9", limit: 200 });
-    expect(page.items[0].taskId).toBe("build-task-9");
-    expect(platform.fetch.mock.calls.some(([path]) => String(path).includes("/agent/tasks/build-task-9/events"))).toBe(true);
+    const first = await adapter.loadEvents({ sessionId: "conv-1", limit: 2 });
+    expect(first.items.map(event => event.seq)).toEqual([1, 2]);
+    expect(first.next).toBe("cursor-2");
+    expect(first.truncated).toBe(true);
+    expect(first.total).toBe(4);
+
+    const second = await adapter.loadEvents({ sessionId: "conv-1", limit: 2, cursor: first.next });
+    expect(second.items.map(event => event.seq)).toEqual([3, 4]);
+    expect(second.next).toBeUndefined();
+    expect(second.truncated).toBe(false);
+    expect(platform.fetch).toHaveBeenLastCalledWith(
+      "/agent/activity/sessions/conv-1/events?limit=2&cursor=cursor-2",
+    );
+  });
+
+  it("maps multi-turn rows to their own task and passes task_id/after_seq through", async () => {
+    platform.fetch.mockResolvedValue({
+      events: [
+        { task_id: "task-1", seq: 1, type: "status", payload: { code: "working" }, created_at: at },
+        { task_id: "task-2", seq: 1, type: "content", payload: { text: "answer" }, created_at: at },
+      ],
+      next_cursor: null,
+      truncated: false,
+      total: "5000+",
+    });
+    const adapter = createHttpActivityAdapter();
+    const page = await adapter.loadEvents({ sessionId: "conv-1", limit: 200 });
+    expect(page.items.map(event => [event.taskId, event.spanId])).toEqual([
+      ["task-1", "task-1"],
+      ["task-2", "task-2"],
+    ]);
+    expect(page.total).toBe("5000+");
+
+    platform.fetch.mockClear();
+    platform.fetch.mockResolvedValue({
+      events: [{ task_id: "task-2", seq: 6, type: "content", payload: { text: "tail" }, created_at: at }],
+      next_cursor: null,
+      truncated: false,
+      total: 1,
+    });
+    const tail = await adapter.loadEvents({
+      sessionId: "conv-1",
+      taskId: "task-2",
+      after: { taskId: "task-2", seq: 5 },
+      limit: 200,
+    });
+    expect(platform.fetch).toHaveBeenCalledWith(
+      "/agent/activity/sessions/conv-1/events?limit=200&task_id=task-2&after_seq=5",
+    );
+    expect(tail.items[0].seq).toBe(6);
   });
 
   it("surfaces the server's 404 for a session it cannot read instead of inventing rows", async () => {
     platform.fetch.mockRejectedValue(Object.assign(new Error("not found"), { status: 404 }));
     const adapter = createHttpActivityAdapter();
     await expect(adapter.loadEvents({ sessionId: "conv-unknown", limit: 200 })).rejects.toThrow("not found");
+    expect(platform.fetch).toHaveBeenCalledWith(
+      "/agent/activity/sessions/conv-unknown/events?limit=200",
+    );
   });
 
   it("reads the run summary in the e1257 shape", async () => {

@@ -1,0 +1,839 @@
+{
+  "serverPid": 15152,
+  "port": 59301,
+  "headless": true,
+  "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or real owner data contacted. Activity routes mocked as enabled (PLATFORM_AGENT_ACTIVITY_ENABLED=true in server env).",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "flows": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "viewportName": "desktop",
+      "status": 200,
+      "pageScreenshot": "screenshots/drawer-page-1440.png",
+      "chat": {
+        "screenshot": "screenshots/drawer-chat-1440.png",
+        "eventsStatus": 200,
+        "breadcrumb": "chat › What should I study today?",
+        "rows": 7,
+        "textHasTitle": true,
+        "showsError": false,
+        "metrics": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "horizontalOverflow": false,
+          "dialogs": 1
+        },
+        "requests": [
+          "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+          "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200",
+          "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200"
+        ]
+      },
+      "switched": {
+        "screenshot": "screenshots/drawer-switched-1440.png",
+        "eventsStatus": 200,
+        "rows": 6,
+        "showsError": false,
+        "requests": [
+          "GET /api/v1/agent/activity/sessions/1e8a126a-5874-42ff-acc4-a613cfad2052/events?limit=200 -> 200",
+          "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200",
+          "GET /api/v1/agent/tasks/e9e361c1-4310-475a-8ddb-7cecda2881ba/stream?after_seq=6 -> 200"
+        ],
+        "selectedValue": "1e8a126a-5874-42ff-acc4-a613cfad2052"
+      },
+      "detail": {
+        "screenshot": "screenshots/drawer-detail-1440.png",
+        "textPreview": "Back tool · Reading the course outline 09:35:42.000 · running WHEN 09:35:42.000 PAYLOAD { \"name\": \"outline.read\", \"label\": \"Reading the course outline\", \"args\": \"\", \"kind\": \"read\",",
+        "requests": []
+      },
+      "keyboard": {
+        "focusBeforeOpen": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Activity",
+          "text": "Activity",
+          "insideDialog": false
+        },
+        "focusOnOpen": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Pause",
+          "text": "",
+          "insideDialog": true
+        },
+        "tabStops": [
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": "Pause",
+            "text": "",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": "Close",
+            "text": "",
+            "insideDialog": true
+          },
+          {
+            "tag": "SELECT",
+            "role": null,
+            "ariaLabel": "History",
+            "text": "What should I study today?Lesson 1: How Plants Make Food",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": null,
+            "text": "chat",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": null,
+            "text": "build",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": null,
+            "text": "teach",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": "Kinds",
+            "text": "Kinds",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": "Inputs",
+            "text": "Inputs",
+            "insideDialog": true
+          }
+        ],
+        "tabStayedInside": true,
+        "switchedByKeyboard": "494d4f40-d379-476a-9cec-50167f42cd52",
+        "selectedAfterDown": true,
+        "detailOpenedByRight": true,
+        "drawerStillOpenAfterDetailEscape": true,
+        "detailHiddenAfterEscape": true,
+        "focusAfterClose": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Activity",
+          "text": "Activity",
+          "insideDialog": false
+        },
+        "focusAfterSecondClose": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Activity",
+          "text": "Activity",
+          "insideDialog": false
+        },
+        "requests": [
+          "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200",
+          "GET /api/v1/agent/tasks/e9e361c1-4310-475a-8ddb-7cecda2881ba/stream?after_seq=6 -> 200",
+          "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200",
+          "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+          "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200",
+          "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200"
+        ]
+      },
+      "allRequests": [
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/ui/bootstrap",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/me/today",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/onboarding",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/memory/preferences",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/home/conversations?limit=20",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/models",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/settings",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/notifications?limit=50",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/notifications/unread-count",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/status",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/learning-profile",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/conversations/494d4f40-d379-476a-9cec-50167f42cd52",
+          "status": 200
+        },
+        {
+          "phase": "drawer-chat",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions?limit=50",
+          "status": 200
+        },
+        {
+          "phase": "drawer-chat",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200",
+          "status": 200
+        },
+        {
+          "phase": "drawer-chat",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7",
+          "status": 200
+        },
+        {
+          "phase": "drawer-switch",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions/1e8a126a-5874-42ff-acc4-a613cfad2052/events?limit=200",
+          "status": 200
+        },
+        {
+          "phase": "drawer-switch",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7",
+          "status": 200
+        },
+        {
+          "phase": "drawer-switch",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/e9e361c1-4310-475a-8ddb-7cecda2881ba/stream?after_seq=6",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/e9e361c1-4310-475a-8ddb-7cecda2881ba/stream?after_seq=6",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions?limit=50",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7",
+          "status": 200
+        }
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "forbiddenLegacyCalls": [],
+      "failures": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "viewportName": "mobile",
+      "status": 200,
+      "pageScreenshot": "screenshots/drawer-page-390.png",
+      "chat": {
+        "screenshot": "screenshots/drawer-chat-390.png",
+        "eventsStatus": 200,
+        "breadcrumb": "chat › What should I study today?",
+        "rows": 7,
+        "textHasTitle": true,
+        "showsError": false,
+        "metrics": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "horizontalOverflow": false,
+          "dialogs": 1
+        },
+        "requests": [
+          "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+          "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200",
+          "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200"
+        ]
+      },
+      "switched": {
+        "screenshot": "screenshots/drawer-switched-390.png",
+        "eventsStatus": 200,
+        "rows": 6,
+        "showsError": false,
+        "requests": [
+          "GET /api/v1/agent/activity/sessions/1e8a126a-5874-42ff-acc4-a613cfad2052/events?limit=200 -> 200",
+          "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200",
+          "GET /api/v1/agent/tasks/e9e361c1-4310-475a-8ddb-7cecda2881ba/stream?after_seq=6 -> 200"
+        ],
+        "selectedValue": "1e8a126a-5874-42ff-acc4-a613cfad2052"
+      },
+      "detail": {
+        "screenshot": "screenshots/drawer-detail-390.png",
+        "textPreview": "Back tool · Reading the course outline 09:35:42.000 · running WHEN 09:35:42.000 PAYLOAD { \"name\": \"outline.read\", \"label\": \"Reading the course outline\", \"args\": \"\", \"kind\": \"read\",",
+        "requests": []
+      },
+      "keyboard": {
+        "focusBeforeOpen": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Activity",
+          "text": "Activity",
+          "insideDialog": false
+        },
+        "focusOnOpen": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Pause",
+          "text": "",
+          "insideDialog": true
+        },
+        "tabStops": [
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": "Pause",
+            "text": "",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": "Close",
+            "text": "",
+            "insideDialog": true
+          },
+          {
+            "tag": "SELECT",
+            "role": null,
+            "ariaLabel": "History",
+            "text": "What should I study today?Lesson 1: How Plants Make Food",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": null,
+            "text": "chat",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": null,
+            "text": "build",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": null,
+            "text": "teach",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": "Kinds",
+            "text": "Kinds",
+            "insideDialog": true
+          },
+          {
+            "tag": "BUTTON",
+            "role": null,
+            "ariaLabel": "Inputs",
+            "text": "Inputs",
+            "insideDialog": true
+          }
+        ],
+        "tabStayedInside": true,
+        "switchedByKeyboard": "494d4f40-d379-476a-9cec-50167f42cd52",
+        "selectedAfterDown": true,
+        "detailOpenedByRight": true,
+        "drawerStillOpenAfterDetailEscape": true,
+        "detailHiddenAfterEscape": true,
+        "focusAfterClose": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Activity",
+          "text": "Activity",
+          "insideDialog": false
+        },
+        "focusAfterSecondClose": {
+          "tag": "BUTTON",
+          "role": null,
+          "ariaLabel": "Activity",
+          "text": "Activity",
+          "insideDialog": false
+        },
+        "requests": [
+          "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200",
+          "GET /api/v1/agent/tasks/e9e361c1-4310-475a-8ddb-7cecda2881ba/stream?after_seq=6 -> 200",
+          "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200",
+          "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+          "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200",
+          "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200"
+        ]
+      },
+      "allRequests": [
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/ui/bootstrap",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/me/today",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/onboarding",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/memory/preferences",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/home/conversations?limit=20",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/models",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/settings",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/notifications?limit=50",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/notifications/unread-count",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/status",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/learning-profile",
+          "status": 200
+        },
+        {
+          "phase": "page",
+          "method": "GET",
+          "path": "/api/v1/agent/conversations/494d4f40-d379-476a-9cec-50167f42cd52",
+          "status": 200
+        },
+        {
+          "phase": "drawer-chat",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions?limit=50",
+          "status": 200
+        },
+        {
+          "phase": "drawer-chat",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200",
+          "status": 200
+        },
+        {
+          "phase": "drawer-chat",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7",
+          "status": 200
+        },
+        {
+          "phase": "drawer-switch",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions/1e8a126a-5874-42ff-acc4-a613cfad2052/events?limit=200",
+          "status": 200
+        },
+        {
+          "phase": "drawer-switch",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7",
+          "status": 200
+        },
+        {
+          "phase": "drawer-switch",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/e9e361c1-4310-475a-8ddb-7cecda2881ba/stream?after_seq=6",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/e9e361c1-4310-475a-8ddb-7cecda2881ba/stream?after_seq=6",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions?limit=50",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200",
+          "status": 200
+        },
+        {
+          "phase": "keyboard",
+          "method": "GET",
+          "path": "/api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7",
+          "status": 200
+        }
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "forbiddenLegacyCalls": [],
+      "failures": [],
+      "ok": true
+    }
+  },
+  "errors": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "viewportName": "desktop",
+      "mode": "error-404",
+      "status": 200,
+      "screenshot": "screenshots/drawer-error-404-1440.png",
+      "eventsStatus": 404,
+      "retryRepeated": true,
+      "textPreview": "Agent activity chat Live Pause Close chat › What should I study today? What should I study today? Lesson 1: How Plants Make Food chat build teach Kinds Inputs 7 Could not load the activity Try again Select an event to se",
+      "metrics": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "dialogs": 1
+      },
+      "requests": [
+        "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 404",
+        "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 404",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 404"
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [
+        {
+          "phase": "error-404",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:59301/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200"
+        },
+        {
+          "phase": "error-404",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:59301/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200"
+        },
+        {
+          "phase": "error-404",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:59301/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200"
+        }
+      ],
+      "pageErrors": [],
+      "forbiddenLegacyCalls": false,
+      "failures": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "viewportName": "mobile",
+      "mode": "error-404",
+      "status": 200,
+      "screenshot": "screenshots/drawer-error-404-390.png",
+      "eventsStatus": 404,
+      "retryRepeated": true,
+      "textPreview": "Agent activity chat Live Pause Close chat › What should I study today? What should I study today? Lesson 1: How Plants Make Food chat build teach Kinds Inputs 7 Could not load the activity Try again",
+      "metrics": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "dialogs": 1
+      },
+      "requests": [
+        "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 404",
+        "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 404",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 404"
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [
+        {
+          "phase": "error-404",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:59301/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200"
+        },
+        {
+          "phase": "error-404",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:59301/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200"
+        },
+        {
+          "phase": "error-404",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:59301/api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200"
+        }
+      ],
+      "pageErrors": [],
+      "forbiddenLegacyCalls": false,
+      "failures": [],
+      "ok": true
+    }
+  },
+  "empty": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "viewportName": "desktop",
+      "mode": "empty",
+      "status": 200,
+      "screenshot": "screenshots/drawer-empty-1440.png",
+      "eventsStatus": 200,
+      "retryRepeated": null,
+      "textPreview": "Agent activity chat Live Pause Close chat › What should I study today? What should I study today? Lesson 1: How Plants Make Food chat build teach Kinds Inputs 7 Nothing recorded for this task yet Select an event to see i",
+      "metrics": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "dialogs": 1
+      },
+      "requests": [
+        "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200"
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "forbiddenLegacyCalls": false,
+      "failures": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "viewportName": "mobile",
+      "mode": "empty",
+      "status": 200,
+      "screenshot": "screenshots/drawer-empty-390.png",
+      "eventsStatus": 200,
+      "retryRepeated": null,
+      "textPreview": "Agent activity chat Live Close chat › What should I study today? What should I study today? Lesson 1: How Plants Make Food chat build teach Kinds Inputs 7 Nothing recorded for this task yet",
+      "metrics": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "dialogs": 1
+      },
+      "requests": [
+        "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200"
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "forbiddenLegacyCalls": false,
+      "failures": [],
+      "ok": true
+    }
+  },
+  "lessonSurface": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "viewportName": "desktop",
+      "route": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+      "status": 200,
+      "entryVisible": true,
+      "screenshot": "screenshots/drawer-lesson-surface-1440.png",
+      "eventsStatus": 200,
+      "rows": 7,
+      "showsError": false,
+      "metrics": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "dialogs": 1
+      },
+      "requests": [
+        "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200",
+        "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200"
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "forbiddenLegacyCalls": false,
+      "failures": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "viewportName": "mobile",
+      "route": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+      "status": 200,
+      "entryVisible": true,
+      "screenshot": "screenshots/drawer-lesson-surface-390.png",
+      "eventsStatus": 200,
+      "rows": 7,
+      "showsError": false,
+      "metrics": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "dialogs": 1
+      },
+      "requests": [
+        "GET /api/v1/agent/activity/sessions?limit=50 -> 200",
+        "GET /api/v1/agent/activity/sessions/494d4f40-d379-476a-9cec-50167f42cd52/events?limit=200 -> 200",
+        "GET /api/v1/agent/tasks/a3debe92-1769-41b8-8c77-610c803b29d0/stream?after_seq=7 -> 200"
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "forbiddenLegacyCalls": false,
+      "failures": [],
+      "ok": true
+    }
+  },
+  "failures": []
+}

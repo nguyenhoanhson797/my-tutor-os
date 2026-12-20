@@ -1,0 +1,75 @@
+{
+  "serverPid": 15152,
+  "port": 59301,
+  "failures": [],
+  "flows": {
+    "desktop": {
+      "ok": true,
+      "chatRows": 7,
+      "chatEventsStatus": 200,
+      "switchedRows": 6,
+      "switchedEventsStatus": 200,
+      "keyboard": {
+        "tabStayedInside": true,
+        "switchedByKeyboard": "494d4f40-d379-476a-9cec-50167f42cd52",
+        "focusAfterClose": "Activity"
+      },
+      "forbiddenLegacyCalls": 0,
+      "unseededCalls": [],
+      "consoleErrors": 0,
+      "pageErrors": 0
+    },
+    "mobile": {
+      "ok": true,
+      "chatRows": 7,
+      "chatEventsStatus": 200,
+      "switchedRows": 6,
+      "switchedEventsStatus": 200,
+      "keyboard": {
+        "tabStayedInside": true,
+        "switchedByKeyboard": "494d4f40-d379-476a-9cec-50167f42cd52",
+        "focusAfterClose": "Activity"
+      },
+      "forbiddenLegacyCalls": 0,
+      "unseededCalls": [],
+      "consoleErrors": 0,
+      "pageErrors": 0
+    }
+  },
+  "errors": {
+    "desktop": {
+      "ok": true,
+      "eventsStatus": 404,
+      "retryRepeated": true
+    },
+    "mobile": {
+      "ok": true,
+      "eventsStatus": 404,
+      "retryRepeated": true
+    }
+  },
+  "empty": {
+    "desktop": {
+      "ok": true,
+      "eventsStatus": 200
+    },
+    "mobile": {
+      "ok": true,
+      "eventsStatus": 200
+    }
+  },
+  "lessonSurface": {
+    "desktop": {
+      "ok": true,
+      "entryVisible": true,
+      "eventsStatus": 200,
+      "rows": 7
+    },
+    "mobile": {
+      "ok": true,
+      "entryVisible": true,
+      "eventsStatus": 200,
+      "rows": 7
+    }
+  }
+}

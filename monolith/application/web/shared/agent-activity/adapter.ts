@@ -57,9 +57,8 @@ export interface ActivitySession {
   startedAt: string;
   endedAt?: string;
   /**
-   * The session's own status when the listing carries one. The home-thread
-   * listing v1 reads for chat carries none, so the real adapter omits it
-   * rather than guessing from a turn count.
+   * The session's own status when the session listing carries one; an
+   * adapter that cannot know it omits it rather than guessing from a turn count.
    */
   status?: ActivityStatus;
   /** `turns` is the count of distinct `taskId`s in the session. */
