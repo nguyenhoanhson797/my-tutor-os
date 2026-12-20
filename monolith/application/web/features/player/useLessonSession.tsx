@@ -97,6 +97,23 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
       }
       return latest;
     };
+    // One lesson-wide attempts read covers every quiz block; with no quiz blocks there is
+    // nothing to read. The aggregate answers it normally, and this is the read for a server
+    // without the aggregate or one whose attempts domain failed (attempts: null).
+    const readAttempts = async (lessonBlocks: { type: string }[]) => {
+      const quizCount = lessonBlocks.filter(block => block.type.startsWith("quiz.")).length;
+      if (quizCount === 0) return;
+      const history = await settle(
+        platformFetch<{ items: AttemptView[] }>(
+          `/enrollments/${encodeURIComponent(enrollmentId)}/attempts?lesson_id=${encodeURIComponent(lessonId)}&limit=100`,
+        ),
+      );
+      if (!active) return;
+      if (history.ok) {
+        // Merge: an attempt submitted while this history was in flight must win.
+        setAttempts(previous => ({ ...latestByBlock(history.value.items), ...previous }));
+      }
+    };
 
     void (async () => {
       const bootstrap = await readPage();
@@ -112,26 +129,37 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
         if (lesson) {
           // Anchor the tutor to the first block until the reader scrolls.
           setVisibleBlockId(previous => previous || lesson.lesson.blocks[0]?.id || "");
-          // Merge: an attempt submitted while this read was in flight must win.
-          setAttempts(previous => ({ ...latestByBlock(view.attempts.items), ...previous }));
+          const carriedAttempts = view.attempts;
+          if (carriedAttempts) {
+            // Merge: an attempt submitted while this read was in flight must win.
+            setAttempts(previous => ({ ...latestByBlock(carriedAttempts.items), ...previous }));
+          } else {
+            // The attempts domain failed server-side; it is a null key, read on its own.
+            await readAttempts(lesson.lesson.blocks);
+          }
           // Every block of the lesson is settled by the aggregate: its note record when it
           // has one, an empty note otherwise, exactly as each block's note read answered.
           // A note written while this read was in flight (already in `previous`) wins.
-          setNotes(previous => {
-            const next = { ...previous };
-            for (const block of lesson.lesson.blocks) {
-              if (block.id in next) continue;
-              next[block.id] = view.notes[block.id] ?? {
-                enrollment_id: enrollmentId,
-                block_id: block.id,
-                text: "",
-                reflection: "",
-                bookmarked: false,
-                updated_at: null,
-              };
-            }
-            return next;
-          });
+          // A null notes key (that domain failed) seeds nothing; the note effect below
+          // reads each target on its own, as on the fallback path.
+          const carried = view.notes;
+          if (carried) {
+            setNotes(previous => {
+              const next = { ...previous };
+              for (const block of lesson.lesson.blocks) {
+                if (block.id in next) continue;
+                next[block.id] = carried[block.id] ?? {
+                  enrollment_id: enrollmentId,
+                  block_id: block.id,
+                  text: "",
+                  reflection: "",
+                  bookmarked: false,
+                  updated_at: null,
+                };
+              }
+              return next;
+            });
+          }
         }
         return;
       }
@@ -161,23 +189,7 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
       if (lesson.ok) {
         // Anchor the tutor to the first block until the reader scrolls.
         setVisibleBlockId(previous => previous || lesson.value.lesson.blocks[0]?.id || "");
-        // One lesson-wide attempts read covers every quiz block; keep the newest
-        // attempt per block. With no quiz blocks there is nothing to read.
-        const quizCount = lesson.value.lesson.blocks.filter(block =>
-          block.type.startsWith("quiz."),
-        ).length;
-        if (quizCount > 0) {
-          const history = await settle(
-            platformFetch<{ items: AttemptView[] }>(
-              `/enrollments/${encodeURIComponent(enrollmentId)}/attempts?lesson_id=${encodeURIComponent(lessonId)}&limit=100`,
-            ),
-          );
-          if (!active) return;
-          if (history.ok) {
-            // Merge: an attempt submitted while this history was in flight must win.
-            setAttempts(previous => ({ ...latestByBlock(history.value.items), ...previous }));
-          }
-        }
+        await readAttempts(lesson.value.lesson.blocks);
       }
     })();
     void settle(fetchAgentStatus()).then(result => {
@@ -198,12 +210,14 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
 
   useEffect(() => {
     let active = true;
-    // On the aggregate path every block's note (written or empty) is settled by the
-    // session's read: no per-block note reads. On the fallback path the blocks arrive
-    // without notes and each target is read once, as before.
+    // When the aggregate answered with notes, every block's note (record or empty) is
+    // settled by the session's read: no per-block note reads. Otherwise (a server without
+    // the aggregate, or one whose notes domain failed and answered null) each target is
+    // read once, as before.
     void (async () => {
       const bootstrap = await readPage();
-      if (!active || bootstrap.ok) return;
+      if (!active) return;
+      if (bootstrap.ok && bootstrap.value.notes !== null) return;
       const missing = noteTargets.filter(blockId => !notes[blockId] && !noteFailures[blockId]);
       if (!missing.length) return;
       for (const blockId of missing) {

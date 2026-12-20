@@ -40,7 +40,13 @@ def _panel(name, read, default=None):
 
 def _notes(session, row, lesson):
     """The learner's note record for every block of this lesson that has one, by block id."""
-    block_ids = [UUID(str(block["id"])) for block in lesson["blocks"]]
+    # One odd block id (not a UUID) must not cost the lesson its other notes.
+    block_ids = []
+    for block in lesson["blocks"]:
+        try:
+            block_ids.append(UUID(str(block["id"])))
+        except (ValueError, TypeError, AttributeError):
+            continue
     if not block_ids:
         return {}
     records = session.scalars(

@@ -104,6 +104,8 @@ export interface BackendOptions {
    * sees a server that has no such route (404) and the individual-read fallback.
    */
   bootstrap?: boolean;
+  /** Replaces keys of the aggregate answer, e.g. `{attempts: null}` for a failed domain. */
+  bootstrapOverrides?: Record<string, unknown>;
 }
 
 export function createBackend(options: BackendOptions = {}) {
@@ -167,6 +169,7 @@ export function createBackend(options: BackendOptions = {}) {
     notes: { h1: writtenNote("h1") },
     thread: { conversation_id: "thread-1", turns: state.turns },
     lesson_settings: { view: state.view, lead: state.lead },
+    ...(options.bootstrapOverrides ?? {}),
   });
 
   async function respond(path: string, init?: Init): Promise<unknown> {
