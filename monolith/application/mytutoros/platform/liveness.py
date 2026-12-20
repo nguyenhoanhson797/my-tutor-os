@@ -149,6 +149,8 @@ def database_ready(app):
     A confirmed answer is reused for ``CACHE_SECONDS``. An inconclusive one is reused for
     ``INCONCLUSIVE_SECONDS`` only: a timeout is not the same fact as an unreachable
     database, and caching it as one is what makes a missed deadline outlive the stall.
+    The timestamp is taken when the probe answers, not when it starts, so the time a probe
+    spent waiting is not also charged to its own reuse window.
     """
     now = monotonic()
     cached = getattr(app.state, "liveness_cache", None)
@@ -157,5 +159,5 @@ def database_ready(app):
         if now - cached[0] < ttl:
             return cached[1], cached[2]
     ok, detail = _probe_with_deadline(app)
-    app.state.liveness_cache = (now, ok, detail)
+    app.state.liveness_cache = (monotonic(), ok, detail)
     return ok, detail
