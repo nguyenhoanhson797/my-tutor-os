@@ -157,5 +157,6 @@ def test_a_passage_becomes_a_fill_in_the_blank_with_its_source():
     assert question is not None
     assert question["kind"] == "short"
     assert question["source_block_id"] == "block-9"
+    assert question["block_type"] is None
     assert "____" in question["prompt"]
     assert question["key"]["accepted"]

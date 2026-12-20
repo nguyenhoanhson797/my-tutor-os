@@ -1,8 +1,10 @@
 """The chat quiz against the real services and a real Postgres schema.
 
 Present, grade, and an attempt recorded: the grade path writes through
-``learning.service.submit_attempt``. A foreign enrollment is refused at present and another
-learner cannot grade a quiz that is not theirs, and the card the client receives carries no key.
+``learning.service.submit_attempt`` for block-backed questions, while questions generated from a
+rich_text passage stay chat-only (``recorded`` false, no ``Attempt`` row). A foreign enrollment is
+refused at present and another learner cannot grade a quiz that is not theirs, and the card the
+client receives carries no key.
 """
 
 from __future__ import annotations
@@ -57,6 +59,46 @@ def test_present_then_grade_records_the_attempt_and_keeps_the_key_server_side(pl
     # The stored row is what grading reads: it holds the key the card did not.
     stored = session.get(LearnerQuiz, UUID(card["quiz_id"]))
     assert "key" in stored.questions[0]
+
+
+def test_a_passage_generated_short_answer_grades_in_chat_without_an_attempt(planner_db):
+    session, actor, _, *_ = planner_db
+    course = _course(session, actor)
+    card = learner_service.present_quiz(
+        session,
+        actor,
+        enrollment_id=str(course["enrollment_id"]),
+        lesson_id=str(course["view_lesson_id"]),
+        kinds=["short"],
+        count=1,
+    )
+    assert card["quiz_id"]
+    assert len(card["questions"]) == 1
+    question = card["questions"][0]
+    assert question["kind"] == "short"
+    assert question["id"] == str(course["rich_block_id"])
+
+    stored = session.get(LearnerQuiz, UUID(card["quiz_id"]))
+    assert stored.questions[0]["block_type"] is None
+    accepted = stored.questions[0]["key"]["accepted"][0]
+
+    graded = learner_service.grade_quiz(
+        session,
+        actor,
+        card["quiz_id"],
+        [{"question_id": question["id"], "text": accepted}],
+    )
+    assert graded["results"][0]["verdict"] == "correct"
+    assert graded["results"][0]["recorded"] is False
+    assert graded["summary"]["correct"] == 1
+
+    session.refresh(stored)
+    assert stored.graded_at is not None
+
+    attempts = session.scalars(
+        select(Attempt).where(Attempt.enrollment_id == UUID(str(course["enrollment_id"])))
+    ).all()
+    assert attempts == []
 
 
 def test_a_foreign_enrollment_is_refused_at_present(planner_db):
