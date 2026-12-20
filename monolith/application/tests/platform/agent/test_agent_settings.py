@@ -1067,11 +1067,62 @@ def test_the_view_reports_the_provider_default_when_nothing_is_chosen():
 
 
 def test_the_view_reports_the_user_row_choice_over_the_workspace_row():
+    # An admin's own CLI row wins over the workspace row (item 548: a learner's own CLI row
+    # no longer reads as CLI, see the demotion arm below).
     user = _model_row(tutor_backend_kind="cli", tutor_backend_id="claude")
     workspace = _workspace_row(tutor_backend_kind="cli", tutor_backend_id="codex")
     session = FakeSession(scalars_sequence=[[user, workspace], []], scalar_rows=[None, None])
-    body = settings_view(session, member(), environ=ENV)
+    body = settings_view(session, member("admin"), environ=ENV)
     assert body["tutor_backend"] == {"kind": "cli", "id": "claude", "model": None}
+
+
+def test_a_demoted_learner_own_cli_row_reads_the_provider_default():
+    """Item 548: an own CLI choice saved as admin does not survive a demotion to learner."""
+    user = _model_row(tutor_backend_kind="cli", tutor_backend_id="claude")
+    session = FakeSession(scalars_rows=[user])
+    assert settings_service.saved_tutor_backend(session, member()) is None
+
+    view_session = FakeSession(scalars_sequence=[[user], []], scalar_rows=[None, None])
+    body = settings_view(view_session, member(), environ=ENV)
+    assert body["tutor_backend"] == {"kind": "provider", "profile_id": None}
+
+
+def test_the_desktop_owner_still_reads_their_own_cli_row(monkeypatch):
+    """Item 548: AUTH-off desktop / owner role keeps driving a local CLI."""
+    from mytutoros.services import auth
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    user = _model_row(tutor_backend_kind="cli", tutor_backend_id="claude")
+    session = FakeSession(scalars_rows=[user])
+    assert settings_service.saved_tutor_backend(session, member("owner")) == {
+        "kind": "cli",
+        "id": "claude",
+        "model": None,
+    }
+
+    view_session = FakeSession(scalars_sequence=[[user], []], scalar_rows=[None, None])
+    body = settings_view(view_session, member("owner"), environ=ENV)
+    assert body["tutor_backend"] == {"kind": "cli", "id": "claude", "model": None}
+
+    # The AUTH-off caller shape with no workspace roles (a TokenPayload-like caller) is judged by
+    # ``may_drive_local_cli``, which answers True for every caller while auth is off (single-user
+    # desktop); with auth on, only an admin of that shape passes, and a non-admin fails closed.
+    token_admin = SimpleNamespace(user_id=MEMBER, tenant_id=TENANT, is_admin=True)
+    token_member = SimpleNamespace(user_id=MEMBER, tenant_id=TENANT, is_admin=False)
+    assert settings_service.saved_tutor_backend(FakeSession(scalars_rows=[user]), token_admin) == {
+        "kind": "cli",
+        "id": "claude",
+        "model": None,
+    }
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    assert settings_service.saved_tutor_backend(FakeSession(scalars_rows=[user]), token_admin) == {
+        "kind": "cli",
+        "id": "claude",
+        "model": None,
+    }
+    assert (
+        settings_service.saved_tutor_backend(FakeSession(scalars_rows=[user]), token_member) is None
+    )
 
 
 def test_a_member_with_no_own_row_does_not_inherit_a_workspace_cli_choice():
