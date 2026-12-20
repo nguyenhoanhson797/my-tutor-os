@@ -64,6 +64,36 @@ class ConversationModel(BaseModel):
     reasoning_effort: str | None = Field(default=None, max_length=20)
 
 
+#: The most answers one quiz-card submission may carry. This matches ``loop.MAX_QUIZ_ANSWERS``
+#: (the prompt builder's own slice); it lives here because ``loop`` imports this module, so
+#: importing ``loop`` from here would be a cycle.
+MAX_QUIZ_ANSWERS = 8
+QUIZ_ID_MAX_CHARS = 128
+QUIZ_QUESTION_ID_MAX_CHARS = 128
+QUIZ_CHOICE_ID_MAX_CHARS = 128
+QUIZ_ANSWER_TEXT_MAX_CHARS = 2000
+
+
+class QuizAnswerInput(BaseModel):
+    """One answer in a quiz-card submission (``QuizAnswers.answers[]`` on the wire)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: str = Field(min_length=1, max_length=QUIZ_QUESTION_ID_MAX_CHARS)
+    choice_id: str | None = Field(default=None, max_length=QUIZ_CHOICE_ID_MAX_CHARS)
+    text: str | None = Field(default=None, max_length=QUIZ_ANSWER_TEXT_MAX_CHARS)
+
+
+class QuizAnswersInput(BaseModel):
+    """The structured quiz-card submission the web card sends as ``inputs.user_turn``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["quiz_answers"]
+    quiz_id: str = Field(min_length=1, max_length=QUIZ_ID_MAX_CHARS)
+    answers: list[QuizAnswerInput] = Field(max_length=MAX_QUIZ_ANSWERS)
+
+
 class TaskInputs(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # The size caps here are the safety rails; the smaller, configurable limit is enforced in
@@ -88,6 +118,9 @@ class TaskInputs(BaseModel):
     types: list[str] = Field(default_factory=list, max_length=10)
     # The conversation's own model choice (see ``ConversationModel``); absent means the saved default.
     conversation_model: ConversationModel | None = None
+    # A quiz card's structured answers, sent beside the plain-text summary in ``message``.
+    # ``loop._user_message`` reads this and appends the exact answers for ``quiz.grade``.
+    user_turn: QuizAnswersInput | None = None
 
 
 @dataclass(frozen=True)
