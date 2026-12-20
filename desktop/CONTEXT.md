@@ -10,6 +10,7 @@ pinned requirements, MSVC runtime, assets and feed config.
 - `desktop/electron-builder.yml`
 - `desktop/scripts/prepare-runtime.mjs`
 - `desktop/scripts/release.ps1`
+- `desktop/scripts/staged-runtime-gate.ps1`
 - `desktop/src/main.js`
 - `desktop/README.md`
 - `desktop/requirements/windows-x64-desktop.lock.txt`
