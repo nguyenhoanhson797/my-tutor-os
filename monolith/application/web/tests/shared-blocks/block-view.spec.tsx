@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BlockView } from '@/shared/blocks/BlockView'
+import { MarkdownFallback } from '@/shared/blocks/DeferredMarkdown'
 import type { LearnerBlock } from '@/shared/contracts/platform'
 
 const mermaid = vi.hoisted(() => ({
@@ -40,9 +41,19 @@ beforeEach(() => {
   mermaid.initialize.mockClear()
 })
 
+/**
+ * Blocks that carry Markdown show their text as plain prose while the lazy
+ * Markdown chunk loads, then swap in the rendered Markdown. Waiting for that
+ * placeholder to leave means the real renderer has mounted.
+ */
+async function markdownSettled(container: HTMLElement) {
+  await waitFor(() => expect(container.querySelector('.whitespace-pre-line')).toBeNull())
+}
+
 describe('BlockView', () => {
-  it.each(fixtures)('renders the $block.type block from its fixture', ({ label, block }) => {
+  it.each(fixtures)('renders the $block.type block from its fixture', async ({ label, block }) => {
     const { container } = render(<BlockView block={block} mode="learner" />)
+    await markdownSettled(container)
     expect(container.textContent).toContain(label)
   })
 
@@ -70,7 +81,7 @@ describe('BlockView', () => {
     expect(mermaid.initialize).toHaveBeenCalledWith(expect.objectContaining({ securityLevel: 'strict' }))
   })
 
-  it('numbers ordered lists in learner markdown (globals reset list-style)', () => {
+  it('numbers ordered lists in learner markdown (globals reset list-style)', async () => {
     const block: LearnerBlock = {
       id: 'r',
       type: 'rich_text',
@@ -78,14 +89,17 @@ describe('BlockView', () => {
       data: { markdown: '1. First step\n2. Second step' },
     }
     const { container } = render(<BlockView block={block} mode="learner" />)
-    const list = container.querySelector('ol')
-    expect(list).not.toBeNull()
+    const list = await waitFor(() => {
+      const found = container.querySelector('ol')
+      expect(found).not.toBeNull()
+      return found as HTMLElement
+    })
     expect(list).toHaveClass('list-decimal')
     // The global CSS reset also strips indentation; without it numbers clip.
     expect(list).toHaveClass('ml-6')
   })
 
-  it('marks unordered lists in learner markdown as bulleted', () => {
+  it('marks unordered lists in learner markdown as bulleted', async () => {
     const block: LearnerBlock = {
       id: 'r',
       type: 'rich_text',
@@ -93,10 +107,11 @@ describe('BlockView', () => {
       data: { markdown: '- First point\n- Second point' },
     }
     const { container } = render(<BlockView block={block} mode="learner" />)
+    await waitFor(() => expect(container.querySelector('ul')).not.toBeNull())
     expect(container.querySelector('ul')).toHaveClass('list-disc')
   })
 
-  it('rejects raw HTML in markdown', () => {
+  it('rejects raw HTML in markdown', async () => {
     const block: LearnerBlock = {
       id: 'r',
       type: 'rich_text',
@@ -104,11 +119,12 @@ describe('BlockView', () => {
       data: { markdown: 'Safe text <img src="x" onerror="alert(1)"> more' },
     }
     const { container } = render(<BlockView block={block} mode="learner" />)
+    await markdownSettled(container)
     expect(container.querySelector('img')).toBeNull()
     expect(container.textContent).toContain('Safe text')
   })
 
-  it('drops a tab-encoded protocol-relative link in markdown', () => {
+  it('drops a tab-encoded protocol-relative link in markdown', async () => {
     const block: LearnerBlock = {
       id: 'r',
       type: 'rich_text',
@@ -116,8 +132,21 @@ describe('BlockView', () => {
       data: { markdown: '[bad link](/\t/evil.example/)' },
     }
     const { container } = render(<BlockView block={block} mode="learner" />)
+    await markdownSettled(container)
     expect(container.querySelector('a[href*="evil"]')).toBeNull()
     expect(container.querySelector('a[href^="//"]')).toBeNull()
+  })
+
+  it('shows the block text as written until the Markdown chunk arrives', () => {
+    // The Suspense fallback is the block text as plain prose, so a lesson never
+    // shows an empty box where its text will be. The fallback is a plain
+    // function of the text, tested without racing the chunk's own resolution;
+    // the production build proves the fallback paints while the chunk is in
+    // flight (docs/evidence/item474-prc).
+    const { container } = render(<MarkdownFallback text={'1. First step\n2. Second step'} />)
+    const fallback = container.querySelector('.whitespace-pre-line')
+    expect(fallback).not.toBeNull()
+    expect(fallback?.textContent).toContain('1. First step')
   })
 })
 

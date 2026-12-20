@@ -1,0 +1,1437 @@
+{
+  "measuredAt": "2026-12-20T14:07:15.307Z",
+  "head": "6c822ae34b17a4fe73a5859e39df33b359cd9d0a",
+  "viewports": {
+    "390": {
+      "width": 390,
+      "height": 844
+    },
+    "1440": {
+      "width": 1440,
+      "height": 900
+    }
+  },
+  "flows": {
+    "never-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "screenshot": "screenshots/guided-never-settings-1440.png",
+      "settingsGet": 1,
+      "requested": {
+        "chunkCount": 20,
+        "markdown": [],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "guidedPainted": true,
+        "noReadFace": true,
+        "noBlockingPlaceholder": true,
+        "noAlert": true,
+        "noLessonError": true,
+        "settingsGetStillHeld": true,
+        "noSettingsSave": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "noMarkdownChunk": true,
+        "noMermaidChunk": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "explicit-lesson-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "route": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+      "screenshot": "screenshots/read-explicit-1440.png",
+      "requested": {
+        "chunkCount": 24,
+        "markdown": [
+          "8214.799b8ca6cf558e8e.js"
+        ],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "faceIsExplicit": true,
+        "noBlockingPlaceholder": true,
+        "noAlert": true,
+        "settingsGetHeld": true,
+        "neverSaves": true,
+        "urlKeepsMode": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "mermaidNotRequested": true,
+        "markdownRendered": true,
+        "markdownLinkSafe": true,
+        "proseFallbackGone": true,
+        "markdownChunkRequested": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "explicit-tutor-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "route": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+      "screenshot": "screenshots/guided-explicit-1440.png",
+      "requested": {
+        "chunkCount": 20,
+        "markdown": [],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "faceIsExplicit": true,
+        "noBlockingPlaceholder": true,
+        "noAlert": true,
+        "settingsGetHeld": true,
+        "neverSaves": true,
+        "urlKeepsMode": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "mermaidNotRequested": true,
+        "noMarkdownChunk": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "saved-saved-lesson-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "screenshot": "screenshots/saved-read-after-guided-1440.png",
+      "requested": {
+        "chunkCount": 24,
+        "markdown": [
+          "8214.799b8ca6cf558e8e.js"
+        ],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "settingsRead": true,
+        "neverSaves": true,
+        "noAlert": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "mermaidNotRequested": true,
+        "readApplied": true,
+        "urlStillBare": true,
+        "markdownChunkRequested": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "saved-saved-tutor-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "screenshot": "screenshots/saved-guided-1440.png",
+      "requested": {
+        "chunkCount": 20,
+        "markdown": [],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "settingsRead": true,
+        "neverSaves": true,
+        "noAlert": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "mermaidNotRequested": true,
+        "guidedKept": true,
+        "urlStillBare": true,
+        "noMarkdownChunk": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "settings-fail-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "screenshot": "screenshots/settings-failed-guided-1440.png",
+      "requested": {
+        "chunkCount": 20,
+        "markdown": [],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "guidedKept": true,
+        "noAlert": true,
+        "noLessonError": true,
+        "noBlockingPlaceholder": true,
+        "neverSaves": true,
+        "noHorizontalOverflow": true,
+        "onlyTheSeededSettingsFailure": true,
+        "noUnseededCalls": true,
+        "noMarkdownChunk": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [
+        {
+          "phase": "page",
+          "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+          "url": "http://127.0.0.1:58730/api/v1/lesson-settings"
+        }
+      ],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "switch-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "screenshots": [
+        "screenshots/switch-guided-1440.png",
+        "screenshots/switch-read-1440.png",
+        "screenshots/switch-back-guided-1440.png"
+      ],
+      "checks": {
+        "httpStatus": true,
+        "startedRead": true,
+        "guidedAfterSwitch": true,
+        "readBack": true,
+        "guidedBack": true,
+        "answerSurvivesSwitch": true,
+        "lessonReadOnce": true,
+        "urlTracksGuided": true,
+        "urlTracksRead": true,
+        "savesOnSwitch": true,
+        "markdownLoadedOnRead": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true
+      },
+      "readStart": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "guidedMetrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "readAgain": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "back": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "saves": 3,
+      "lessonReadsAtStart": 1,
+      "lessonReadsAtEnd": 1,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "draft-observation-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "draftAfterRoundTrip": "",
+      "note": "Unsent composer draft is local to the Guided transcript and does not survive a face switch; same on main (the transcript unmounts when Read shows). Session-store answers do survive (switch flow)."
+    },
+    "markdown-fallback-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "heldChunk": "8214.799b8ca6cf558e8e.js",
+      "screenshots": [
+        "screenshots/read-markdown-held-1440.png",
+        "screenshots/read-markdown-released-1440.png"
+      ],
+      "checks": {
+        "httpStatus": true,
+        "readFacePaintedWhileHeld": true,
+        "onTheHeldChunk": true,
+        "proseFallbackVisible": true,
+        "fallbackHasWords": true,
+        "markdownNotYetRendered": true,
+        "noBlockingError": true,
+        "markdownRenderedAfterRelease": true,
+        "proseFallbackGone": true,
+        "markdownChunkRequested": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true
+      },
+      "heldMetrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 1,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "releasedMetrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    "keyboard-1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "screenshots": [
+        "screenshots/keyboard-read-1440.png",
+        "screenshots/keyboard-guided-1440.png"
+      ],
+      "checks": {
+        "httpStatus": true,
+        "readRadioFocusable": true,
+        "spaceSwitchedToRead": true,
+        "focusNotLostToBody": true,
+        "tabMovesFocus": true,
+        "guidedBack": true,
+        "escapeClosesSheet": true,
+        "menuClosesOnEscape": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true
+      },
+      "trace": [
+        {
+          "step": "focus-read-radio",
+          "active": {
+            "tag": "INPUT",
+            "type": "radio",
+            "value": "lesson",
+            "ariaLabel": null,
+            "text": ""
+          }
+        },
+        {
+          "step": "after-space-switch-to-read",
+          "active": {
+            "tag": "INPUT",
+            "type": "radio",
+            "value": "lesson",
+            "ariaLabel": null,
+            "text": ""
+          }
+        },
+        {
+          "step": "tab-in-read",
+          "active": {
+            "tag": "BUTTON",
+            "type": "button",
+            "value": null,
+            "ariaLabel": "Lesson outline",
+            "text": ""
+          }
+        }
+      ],
+      "escapeClosesSheet": null,
+      "menuClosesOnEscape": null,
+      "hasTrigger": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    "never-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "screenshots/guided-never-settings-390.png",
+      "settingsGet": 1,
+      "requested": {
+        "chunkCount": 20,
+        "markdown": [],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "guidedPainted": true,
+        "noReadFace": true,
+        "noBlockingPlaceholder": true,
+        "noAlert": true,
+        "noLessonError": true,
+        "settingsGetStillHeld": true,
+        "noSettingsSave": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "noMarkdownChunk": true,
+        "noMermaidChunk": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "explicit-lesson-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "route": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+      "screenshot": "screenshots/read-explicit-390.png",
+      "requested": {
+        "chunkCount": 24,
+        "markdown": [
+          "8214.799b8ca6cf558e8e.js"
+        ],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "faceIsExplicit": true,
+        "noBlockingPlaceholder": true,
+        "noAlert": true,
+        "settingsGetHeld": true,
+        "neverSaves": true,
+        "urlKeepsMode": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "mermaidNotRequested": true,
+        "markdownRendered": true,
+        "markdownLinkSafe": true,
+        "proseFallbackGone": true,
+        "markdownChunkRequested": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "explicit-tutor-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "route": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+      "screenshot": "screenshots/guided-explicit-390.png",
+      "requested": {
+        "chunkCount": 20,
+        "markdown": [],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "faceIsExplicit": true,
+        "noBlockingPlaceholder": true,
+        "noAlert": true,
+        "settingsGetHeld": true,
+        "neverSaves": true,
+        "urlKeepsMode": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "mermaidNotRequested": true,
+        "noMarkdownChunk": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "saved-saved-lesson-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "screenshots/saved-read-after-guided-390.png",
+      "requested": {
+        "chunkCount": 24,
+        "markdown": [
+          "8214.799b8ca6cf558e8e.js"
+        ],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "settingsRead": true,
+        "neverSaves": true,
+        "noAlert": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "mermaidNotRequested": true,
+        "readApplied": true,
+        "urlStillBare": true,
+        "markdownChunkRequested": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "saved-saved-tutor-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "screenshots/saved-guided-390.png",
+      "requested": {
+        "chunkCount": 20,
+        "markdown": [],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "settingsRead": true,
+        "neverSaves": true,
+        "noAlert": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true,
+        "mermaidNotRequested": true,
+        "guidedKept": true,
+        "urlStillBare": true,
+        "noMarkdownChunk": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "settings-fail-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "screenshots/settings-failed-guided-390.png",
+      "requested": {
+        "chunkCount": 20,
+        "markdown": [],
+        "mermaid": []
+      },
+      "checks": {
+        "httpStatus": true,
+        "guidedKept": true,
+        "noAlert": true,
+        "noLessonError": true,
+        "noBlockingPlaceholder": true,
+        "neverSaves": true,
+        "noHorizontalOverflow": true,
+        "onlyTheSeededSettingsFailure": true,
+        "noUnseededCalls": true,
+        "noMarkdownChunk": true
+      },
+      "metrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [
+        {
+          "phase": "page",
+          "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+          "url": "http://127.0.0.1:58730/api/v1/lesson-settings"
+        }
+      ],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "switch-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshots": [
+        "screenshots/switch-guided-390.png",
+        "screenshots/switch-read-390.png",
+        "screenshots/switch-back-guided-390.png"
+      ],
+      "checks": {
+        "httpStatus": true,
+        "startedRead": true,
+        "guidedAfterSwitch": true,
+        "readBack": true,
+        "guidedBack": true,
+        "answerSurvivesSwitch": true,
+        "lessonReadOnce": true,
+        "urlTracksGuided": true,
+        "urlTracksRead": true,
+        "savesOnSwitch": true,
+        "markdownLoadedOnRead": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noUnseededCalls": true
+      },
+      "readStart": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "guidedMetrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "readAgain": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "back": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=tutor",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": true,
+        "hasReadArticle": false,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": false,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": true,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "tutor",
+        "markdownParagraphs": 0,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "saves": 3,
+      "lessonReadsAtStart": 1,
+      "lessonReadsAtEnd": 1,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "unseeded": []
+    },
+    "draft-observation-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "draftAfterRoundTrip": "",
+      "note": "Unsent composer draft is local to the Guided transcript and does not survive a face switch; same on main (the transcript unmounts when Read shows). Session-store answers do survive (switch flow)."
+    },
+    "markdown-fallback-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "heldChunk": "8214.799b8ca6cf558e8e.js",
+      "screenshots": [
+        "screenshots/read-markdown-held-390.png",
+        "screenshots/read-markdown-released-390.png"
+      ],
+      "checks": {
+        "httpStatus": true,
+        "readFacePaintedWhileHeld": true,
+        "onTheHeldChunk": true,
+        "proseFallbackVisible": true,
+        "fallbackHasWords": true,
+        "markdownNotYetRendered": true,
+        "noBlockingError": true,
+        "markdownRenderedAfterRelease": true,
+        "proseFallbackGone": true,
+        "markdownChunkRequested": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true
+      },
+      "heldMetrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": false,
+        "markdownLink": 0,
+        "proseFallback": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "releasedMetrics": {
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1?mode=lesson",
+        "title": "MyTutorOS",
+        "mainId": "platform-main",
+        "hasGuidedStage": false,
+        "hasReadArticle": true,
+        "loadingStatusCount": 0,
+        "roleStatusTexts": [],
+        "alerts": [],
+        "bodyHasLessonError": false,
+        "viewRadios": [
+          {
+            "value": "lesson",
+            "checked": true,
+            "label": "Read"
+          },
+          {
+            "value": "tutor",
+            "checked": false,
+            "label": "Guided"
+          }
+        ],
+        "activeViewRadio": "lesson",
+        "markdownParagraphs": 1,
+        "markdownOrderedList": true,
+        "markdownLink": 1,
+        "proseFallback": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    "keyboard-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshots": [
+        "screenshots/keyboard-read-390.png",
+        "screenshots/keyboard-guided-390.png"
+      ],
+      "checks": {
+        "httpStatus": true,
+        "readRadioFocusable": true,
+        "spaceSwitchedToRead": true,
+        "focusNotLostToBody": true,
+        "tabMovesFocus": true,
+        "guidedBack": true,
+        "escapeClosesSheet": true,
+        "menuClosesOnEscape": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true
+      },
+      "trace": [
+        {
+          "step": "focus-read-radio",
+          "active": {
+            "tag": "INPUT",
+            "type": "radio",
+            "value": "lesson",
+            "ariaLabel": null,
+            "text": ""
+          }
+        },
+        {
+          "step": "after-space-switch-to-read",
+          "active": {
+            "tag": "INPUT",
+            "type": "radio",
+            "value": "lesson",
+            "ariaLabel": null,
+            "text": ""
+          }
+        },
+        {
+          "step": "tab-in-read",
+          "active": {
+            "tag": "BUTTON",
+            "type": "button",
+            "value": null,
+            "ariaLabel": "Open agent activity",
+            "text": ""
+          }
+        },
+        {
+          "step": "focus-more-actions",
+          "active": {
+            "tag": "BUTTON",
+            "type": "button",
+            "value": null,
+            "ariaLabel": "More actions",
+            "text": ""
+          }
+        },
+        {
+          "step": "after-escape-menu",
+          "active": {
+            "tag": "BUTTON",
+            "type": "button",
+            "value": null,
+            "ariaLabel": "More actions",
+            "text": ""
+          }
+        }
+      ],
+      "escapeClosesSheet": null,
+      "menuClosesOnEscape": true,
+      "hasTrigger": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    }
+  },
+  "failures": [],
+  "families": {
+    "markdown": [
+      {
+        "name": "8214.799b8ca6cf558e8e.js",
+        "rawKb": 94
+      }
+    ],
+    "mermaid": [
+      {
+        "name": "1ba63609.849520e6ba8a9226.js",
+        "rawKb": 113
+      },
+      {
+        "name": "3721.6238776248307e20.js",
+        "rawKb": 344
+      },
+      {
+        "name": "4004.f3c6b81b2b3ca173.js",
+        "rawKb": 61
+      }
+    ]
+  },
+  "server": {
+    "baseUrlPort": 58730,
+    "pid": 23468,
+    "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or owner data contacted."
+  },
+  "logs": "▲ Next.js 16.4.6\n- Local:         http://127.0.0.1:58730\n- Network:       http://127.0.0.1:58730\n✓ Ready in 186ms\n✓ Running next.config.js took 178ms\n⚠ \"next start\" does not work with \"output: standalone\" configuration. Use \"node .next/standalone/server.js\" instead.\n"
+}

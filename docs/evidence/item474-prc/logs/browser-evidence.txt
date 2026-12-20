@@ -1,0 +1,17 @@
+{
+  "failures": [
+    "explicit-lesson-1440: faceIsExplicit",
+    "saved-saved-lesson-1440: readApplied",
+    "settings-fail-1440: noConsoleErrors",
+    "switch-1440: readBack",
+    "switch-1440: draftKept",
+    "switch-1440: savesOnSwitch",
+    "keyboard-1440: spaceSwitchedToRead",
+    "keyboard-1440: focusNotLostToBody",
+    "settings-fail-390: noConsoleErrors",
+    "switch-390: draftKept",
+    "switch-390: savesOnSwitch",
+    "keyboard-390: focusNotLostToBody"
+  ],
+  "flowCount": 18
+}

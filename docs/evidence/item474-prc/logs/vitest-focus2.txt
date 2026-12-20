@@ -1,0 +1,9 @@
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/mako/monolith/application/web
+
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  20:53:05
+   Duration  9.88s (transform 2.65s, setup 313ms, import 4.15s, tests 3.49s, environment 1.16s)
+
