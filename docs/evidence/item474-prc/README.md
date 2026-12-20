@@ -1,35 +1,39 @@
 # Item 474 PR-C evidence - item 483 (lesson Guided/Read split, deferred react-markdown, non-blocking /lesson-settings)
 
-Branch: `nguyenhoanhson797/item474-prc-lesson-faces`. Worktree: `D:/orca/workspaces/my-tutor-os/mako`.
-Base: rebased onto current `origin/main` @ `9590e89a7` (#547 quiz-card, which merged while this slot was running) with
-`git rebase --onto origin/main 8da746cdd340c32e9e642bf5d280f59e1f9c94ab nguyenhoanhson797/item474-prc-lesson-faces`,
-replaying only this branch's three commits (`8da746cdd` was this branch's own fork point, so nothing from #547 was replayed or
-dropped). `git merge-base --is-ancestor origin/main HEAD` exits 0. `git diff --name-status origin/main HEAD` lists exactly the 8
-intended code files plus `docs/evidence/item474-prc/`, and nothing from `docs/evidence/item522/`.
+Branch: `nguyenhoanhson797/item474-prc-lesson-faces`. Worktree: `D:/orca/workspaces/my-tutor-os/mako`. PR #550.
 
-Commits on the branch after the rebase (final head `152f2bc55`):
+**Base.** `origin/main` advanced three times during this slot, so the branch was rebased three times. Each rebase used an
+explicit fork point, never a bare `git rebase origin/main`:
 
-| Commit | What |
-|---|---|
-| `e8df4c5f4` | perf(lesson): split Guided and Read faces, defer react-markdown, never gate the lesson on /lesson-settings |
-| `ad4269604` | fix(lesson): keep keyboard focus on the view switch across a face switch (found by this slot's browser pass), plus the `MarkdownFallback` extraction and two deterministic block-view assertions |
-| `152f2bc55` | docs(evidence): record item 474 PR-C lesson faces heavy-slot proof (this directory) |
+| Rebase | Command (fork point = the branch's own previous base) | New `origin/main` |
+|---|---|---|
+| 1 | `git rebase --onto origin/main d3bd6c37 <branch>` | `8da746cdd` (#546 activity drawer) |
+| 2 | `git rebase --onto origin/main 8da746cdd <branch>` | `9590e89a7` (#547 quiz-card submit failure) |
+| 3 | `git rebase --onto origin/main 9590e89a7 <branch>` | `2a086fb4c` (#549 age-18 / item 504 compliance) |
 
-Every heavy number below was measured on the working tree of the **pre-rebase** head `87a0017c1`, before the rebase onto the new
-main. That is sound because `git diff --stat 87a0017c1 ad4269604 -- monolith/application/web` shows only the five
-`features/learner-home/*` and `shared/chat/*` files that came in with #547: none of this branch's own files differ, so the rebase
-replayed them without touching a byte of the code that was built and measured. The production build (`logs/build2.txt`,
-`Compiled successfully in 41s`) compiled that identical code. The measured JSONs record `head: 6c822ae34` because they ran
-before the commits that recorded those same files.
+None conflicted: #547 touched `features/learner-home/*` and `shared/chat/*`, #549 touched `features/platform/legal/*`,
+`docs/compliance/*`, `landing/*`, locales and `tests/platform/*` — none of them overlap this branch's eight files. After the last
+rebase `git merge-base --is-ancestor origin/main HEAD` exits 0, the tree is clean, and `git diff --name-only origin/main HEAD`
+lists exactly the 8 source files below plus `docs/evidence/item474-prc/`.
 
-SHA map, so the recorded head values can be followed across the rebase — every row is the same source bytes:
+Rebase 3 landed **after** all measurement, so the numbers describe the same code as the final head. Checked, not assumed: the
+eight files (`LessonExperience.tsx`, `BlockView.tsx`, `DeferredMarkdown.tsx`, `LearnerMarkdown.tsx`, `lesson-chunks.test.ts`,
+`tests/setup/dynamic.tsx`, `block-view.spec.tsx`, `experience.spec.tsx`) are byte-identical between the measured pre-rebase tree
+and the rebased one (`git diff` prints nothing for them), and the production build compiled that same code.
 
-| Logged as | What it is |
-|---|---|
-| `6c822ae34` | feature commit before the focus fix; what the measurement JSONs recorded (`git rev-parse HEAD` at run time) |
-| `87a0017c1` | feature commit + focus fix, pre-rebase; the code the build and browser run 4 actually compiled/ran |
-| `e8df4c5f4`, `ad4269604` | the same two commits replayed onto `origin/main` `9590e89a7` |
-| `152f2bc55` | final branch head: the two commits above plus this evidence directory |
+**Commit SHA map.** Rebasing rewrites SHAs, so the same commit appears under several. Every row is the same source bytes:
+
+| Pre-rebase | After rebase 2 | After rebase 3 (final head) | What |
+|---|---|---|---|
+| `6c822ae34` | `e8df4c5f4` | `e7dd4701d` | perf(lesson): split Guided and Read faces, defer react-markdown, never gate the lesson on /lesson-settings |
+| `87a0017c1` | `ad4269604` | `b44495a7b` | fix(lesson): keep keyboard focus on the view switch across a face switch (found by this slot's browser pass), plus the `MarkdownFallback` extraction and two deterministic block-view assertions |
+| `266296e39` | `152f2bc55` | `beaa61f51` | docs(evidence): heavy-slot proof (this directory) |
+| — | `0bf89f557` | `84d15a695` | docs(evidence): record the rebase in this README |
+| — | `1fb6c5e6b` | `10df74a6f` | docs(evidence): record CI results |
+| — | `4bfb61970` | `00df99413` | docs(evidence): record the CI retry and the agent-settings flake |
+
+The measurement JSONs record `head: 6c822ae34` because they were written before the commits that recorded those same files; the
+build and browser run 4 ran on `87a0017c1`, which is the focus-fix commit on top of it. Both are the code now at `b44495a7b`.
 
 No route budget constant was changed (`scripts/route_budgets.mjs` untouched); no locale key was added (the fallback reuses
 "Loading…"); no `lib/llm-options` import; design tokens only.

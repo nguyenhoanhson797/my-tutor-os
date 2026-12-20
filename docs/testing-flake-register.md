@@ -40,6 +40,7 @@ cross-check main for file existence at classification time.
 | 2 | `monolith/application/tests/runtime/test_api_import_memory_boundary.py::test_api_import_keeps_optional_heavy_dependencies_cold` | 2026-12-13 | `da2345ee` (cross-check) | nightly 48953256323 | tutor-devops | triage-d1ii row 15; `failures-extract.txt` | 2027-01-12 | recorded |
 | 3 | `monolith/application/tests/runtime/test_macos_command_launcher.py::test_macos_command_launcher_forwards_home_and_arguments` | 2026-12-13 | `da2345ee` (cross-check) | nightly 48953256323 | tutor-devops | triage-d1ii row 16; `failures-extract.txt` | 2027-01-12 | recorded |
 | 4 | `monolith/application/tests/scripts/test_pre_commit_hook.py::test_hook_stops_when_repo_hygiene_fails` | 2026-12-13 | `da2345ee` (cross-check) | nightly 48953256323 | tutor-devops | triage-d1ii row 17; `failures-extract.txt` | 2027-01-12 | recorded |
+| 5 | `monolith/application/web/tests/agent-settings.spec.tsx` — suite-level unhandled `act()` error from `features/settings/sections/agent/EnginesWorkspace.tsx:155`, attributed to a different test each run | 2026-12-20 | `4bfb61970` | PR #550 run 50639092747 job 156254968965; run 50638001055 job 156251501613 | tutor-devops | PR #550 CI comment `7888660700`; `logs/` in #550 | 2027-01-19 | recorded |
 
 ### Row notes
 
@@ -61,6 +62,27 @@ cross-check main for file existence at classification time.
 4. **scripts pre-commit hook** — hook stub never ran: `calls` file missing in
    tmp repo fixture; hook-discovery/env dependent. Next step: rerun evidence
    before any skip.
+5. **agent-settings suite-level `act()`** — observed **twice on PR #550**, both times as Vitest
+   "Unhandled Errors", never as a failed assertion: run 50638001055 job 156251501613 and run
+   50639092747 job 156254968965. Each time the suite reported **648 tests passed, 0 failed**
+   (59 files passed) and exited 1 only because `tests/setup/rendered.ts:115` turns any React
+   `act()` warning into an error. Stack: `dispatchSetState` from
+   `features/settings/sections/agent/EnginesWorkspace.tsx:155` — a `setLoad` in an async effect
+   that lands after its test finished. Why this is a flake and not this branch's regression:
+   the attributed test **differed between the two runs** ("sends the typed endpoint with the
+   provider and model" vs "shows the catalog default as the placeholder when nothing is
+   inherited"), which is what an error raised after its test ended looks like;
+   `EnginesWorkspace.tsx` and `tests/agent-settings.spec.tsx` are **byte-identical to `origin/main`**
+   (`git diff` empty) and no file in #550 is imported by either; the same shard **passed twice**
+   on the same code in #550 (run 50637155970 job 156248875333, and run 50638001055 job
+   156253569467 after retry), and both failures sat on heads whose only change since a green run
+   was documentation; the failing run's own `tests/agent-settings.spec.tsx` line still printed
+   `✓ (34 tests)`. Related but **not** the same failure:
+   `tutor-devops/item533-docs-mail-live-state` run 50638678566 failed shard 1 with a genuine
+   assertion in `tests/learner-home/agent-home.spec.tsx` ("starts a new chat with a fresh
+   conversation id and brings the cards back") — different file, different symptom, recorded so
+   the two are not conflated. Next step: reproduce under load, then give the async effect a
+   cancellation guard (or make the act guard scope-aware) rather than loosening the guard.
 
 ## Appending rows
 
