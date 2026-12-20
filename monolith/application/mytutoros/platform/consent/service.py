@@ -15,8 +15,9 @@ MARKETPLACE = "marketplace"
 AGE_CONFIRMATION = "age_16_plus"
 OPTIONAL_PURPOSES = (AI_TUTOR, PRODUCT_EMAIL, MARKETPLACE)
 MINIMUM_AGE_MESSAGE = (
-    "You must be 18 or older to create an account. Parental or guardian consent is required "
-    "for learners under 18, and this account cannot be created without it."
+    "You must be 18 or older to create an account. We do not offer a way for a parent or "
+    "guardian to consent on a learner's behalf yet, so this account cannot be created "
+    "without confirming that you are 18 or older."
 )
 
 

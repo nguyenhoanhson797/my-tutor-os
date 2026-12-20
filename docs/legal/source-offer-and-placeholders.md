@@ -176,7 +176,8 @@ open: the owner decided on 2026-12-19 that the public repository is the offer.
 Other questions still open in the text but not marked with a `[PLACEHOLDER]`
 marker: whether GDPR/UK GDPR applies at all (the policy says "where the GDPR
 applies"). The adults-only question is answered: the service is for people aged
-16 or over.
+18 or over (owner decision 2026-12-20, item 504 D4, superseding the 16 chosen on
+item 93).
 
 ## 4. Route crawl (trunk plus PR #14)
 

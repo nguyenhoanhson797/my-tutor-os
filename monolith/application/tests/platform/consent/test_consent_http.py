@@ -1,7 +1,7 @@
 """Per-purpose consent, withdrawal, the age gate and the rights log, over HTTP on a real schema.
 
 These pin what the sign-up form and Settings will code against: one row per purpose at
-signup, optional purposes off by default, withdrawal that keeps the row, the under-16 refusal,
+signup, optional purposes off by default, withdrawal that keeps the row, the under-18 refusal,
 and the due dates the rights log records.
 """
 
@@ -167,7 +167,7 @@ def test_service_consent_cannot_be_withdrawn(app):
     assert refused.json()["code"] == "validation_error"
 
 
-def test_under_sixteen_is_refused_and_no_account_is_created(app, pg_factory):
+def test_under_eighteen_is_refused_and_no_account_is_created(app, pg_factory):
     email = "young@example.test"
     with TestClient(app) as client:
         headers = _csrf(client)
@@ -175,7 +175,7 @@ def test_under_sixteen_is_refused_and_no_account_is_created(app, pg_factory):
     assert refused.status_code == 403, refused.text
     body = refused.json()
     assert body["code"] == "age_requirement_not_met"
-    assert "parental or guardian consent" in body["message"].lower()
+    assert "18 or older" in body["message"]
     assert "cannot be created" in body["message"].lower()
     with pg_factory() as session:
         assert session.scalar(select(User).where(User.email == email)) is None
