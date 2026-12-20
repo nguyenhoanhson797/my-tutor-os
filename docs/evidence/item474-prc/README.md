@@ -289,16 +289,23 @@ touched. All heavy children were hidden (`Start-Process -WindowStyle Hidden`, `w
 
 ## CI on the PR head
 
-The PR is #550, head `0bf89f557`. All checks passed on that head (**28 pass, 0 fail, 1 expected skip**):
+The PR is #550, final head `1fb6c5e6b`. All checks passed on that head (**28 pass, 0 fail, 1 expected skip**):
 
-Web build 3m8s; Web vitest shards 1-4 all pass; Web typecheck, lint and static checks pass; Backend api, core, services, redis
-integration and Windows tests pass; Backend platform shards 1-10 and their aggregate pass; Desktop tests (Windows) pass; Agent pure
-evals pass; Backend meta checks pass; "Build release images" skips as expected on a PR.
+Web build; Web vitest shards 1-4 all pass; Web typecheck, lint, static checks and the "Web checks" aggregate pass; Backend api,
+core, services, redis integration and Windows tests pass; Backend platform shards 1-10 and their aggregate pass; Desktop tests
+(Windows) pass; Agent pure evals pass; Backend meta checks pass; "Build release images" skips as expected on a PR.
 
 This closes the one gap this slot left open locally: the **full** unit suite was not run on this machine, and CI ran it across the
 four vitest shards plus the backend matrix on this head. `mergeStateStatus` is `CLEAN`. Nothing was merged.
 
+One **flake, disclosed**: `Web vitest shard (1)` failed once on this head and passed on the automatic retry. The failing job still
+reported 648 tests passed, 0 failed — it exited 1 because `tests/setup/rendered.ts` turns any React `act()` warning into an error,
+and one late `setLoad` from `features/settings/sections/agent/EnginesWorkspace.tsx:155` fired after its test finished.
+`EnginesWorkspace.tsx` and `tests/agent-settings.spec.tsx` are byte-identical to `origin/main` (empty `git diff`), no file in this
+PR is involved, and the same shard passed on the previous head with that same agent-settings code. Not caused by this change, but
+the gate is timing-sensitive and that is worth knowing.
+
 ## Not verified
 
 - Real owner-data flows and a real backend (seeded browser evidence only).
-- Anything after `0bf89f557`: if the branch moves, CI must be watched again.
+- Anything after `1fb6c5e6b`: if the branch moves, CI must be watched again.
