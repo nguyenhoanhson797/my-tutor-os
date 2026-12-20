@@ -55,8 +55,9 @@ device, not the test. Screenshots: `prefetch-focus-1440.png`, `prefetch-opened-1
   is the pre-existing layout (main and this branch both render it), recorded here rather
   than asserted away.
 - Keyboard: focus on the next lesson row shows a visible focus ring, warms its bootstrap at
-  once and Enter opens it with no second read (desktop table above; the touch context
-  navigates but prefetches nothing).
+  once and Enter opens it with no second read (desktop table above). On the touch context
+  neither hover nor focus prefetches (a tap focuses a link too, so it would double the read);
+  Enter still opens the lesson.
 
 ## Route budgets (constants unchanged)
 

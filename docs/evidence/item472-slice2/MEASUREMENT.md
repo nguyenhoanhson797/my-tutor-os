@@ -77,8 +77,9 @@ separately, never folded into the 3:
   each pay a probe.
 
 The hover prefetch is not part of the arrival count: hovering the next lesson's row issues
-**1** extra request for **that** lesson (debounced 120 ms, once per row, keyboard focus warms
-immediately, nothing on a touch device or for the open lesson). Opening the lesson it warmed
+**1** extra request for **that** lesson (debounced 120 ms, once per row; keyboard focus warms
+immediately on a hover-capable device; nothing on a device without hover, for hover or focus,
+and nothing for the open lesson). Opening the lesson it warmed
 then costs no second read (page-load reuse, covered by the specs).
 
 ## Files
@@ -119,8 +120,10 @@ then costs no second read (page-load reuse, covered by the specs).
   closing next-lesson link; the course overview page (`/learn/courses/[enrollmentId]`) and
   the Read face's previous/next links in `LessonChrome` are not wired (left out to keep this
   PR clear of PR-C's lesson chrome; opening a lesson from those still costs the 3 reads).
-- Hover prefetch requires `(hover: hover)` and `(pointer: fine)`, so the touch viewport (390)
-  prefetches nothing by design; keyboard focus prefetches on both viewports.
+- Hover prefetch requires `(hover: hover)` and `(pointer: fine)`. On a touch viewport (390)
+  neither hover nor focus prefetches, by design and as measured (a tap focuses a link too, so
+  a focus prefetch there would double every tap's read); keyboard focus prefetches at once on
+  a hover-capable viewport.
 - The lesson-page specs run with the bootstrap client's page-load reuse forced on (its test
   default is off, like the Today aggregate's); legacy specs run with it off and see the one
   aggregate probe followed by the fallback reads.
