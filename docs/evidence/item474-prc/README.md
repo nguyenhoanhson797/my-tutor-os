@@ -287,8 +287,18 @@ touched. All heavy children were hidden (`Start-Process -WindowStyle Hidden`, `w
 - **Budgets**: all 9 rows pass with `route_budgets.mjs` unchanged; `/discover` 45/45 and `/learn/progress` 15/15 stay the tight rows
   and did not grow.
 
+## CI on the PR head
+
+The PR is #550, head `0bf89f557`. All checks passed on that head (**28 pass, 0 fail, 1 expected skip**):
+
+Web build 3m8s; Web vitest shards 1-4 all pass; Web typecheck, lint and static checks pass; Backend api, core, services, redis
+integration and Windows tests pass; Backend platform shards 1-10 and their aggregate pass; Desktop tests (Windows) pass; Agent pure
+evals pass; Backend meta checks pass; "Build release images" skips as expected on a PR.
+
+This closes the one gap this slot left open locally: the **full** unit suite was not run on this machine, and CI ran it across the
+four vitest shards plus the backend matrix on this head. `mergeStateStatus` is `CLEAN`. Nothing was merged.
+
 ## Not verified
 
-- Full `npm run test:unit` locally (CI shards).
-- CI conclusions on the final PR head (watched after opening the PR).
 - Real owner-data flows and a real backend (seeded browser evidence only).
+- Anything after `0bf89f557`: if the branch moves, CI must be watched again.
