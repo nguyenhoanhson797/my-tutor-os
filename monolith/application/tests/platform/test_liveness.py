@@ -56,7 +56,6 @@ class _Hanging:
 
 class _Counting:
     """Fails, but counts how often it was asked."""
-
     kw = {}
 
     def __init__(self):
@@ -68,6 +67,39 @@ class _Counting:
     def __call__(self):
         self.calls += 1
         raise OSError("connection refused")
+
+
+class _OnceHanging:
+    """Hangs on the first call, then answers, so a released stall can be observed."""
+
+    kw = {}
+
+    def __init__(self):
+        self.release = threading.Event()
+        self.calls = 0
+
+    def configure(self, info):
+        self.info = info
+
+    def __call__(self):
+        self.calls += 1
+        if self.calls == 1:
+            self.release.wait(10)
+            raise OSError("connection refused")
+        return _QuietSession()
+
+
+class _QuietSession:
+    """A session that accepts ``execute`` and closes, so a probe can succeed."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return False
+
+    def execute(self, _statement):
+        return None
 
 
 class _FakeRedis:
@@ -107,21 +139,39 @@ def test_a_failing_database_is_not_ok_and_does_not_echo_its_error():
 def test_a_hanging_database_answers_within_the_deadline_and_starts_no_second_probe(monkeypatch):
     factory = _Hanging()
     app = _app_state(factory)
-    monkeypatch.setattr(liveness, "CACHE_SECONDS", 0)  # every call probes; this is the deadline
+    monkeypatch.setattr(liveness, "INCONCLUSIVE_SECONDS", 0)  # every call probes
 
     started = time.monotonic()
     ok, detail = liveness.database_ready(app)
     elapsed = time.monotonic() - started
 
-    assert ok is False
+    # Not answered is not the same fact as refused: the seam is inconclusive, not failed.
+    assert ok is None
     assert "no answer within" in detail
     assert elapsed < 1.9
-    assert liveness.database_ready(app)[0] is False
+    assert liveness.database_ready(app)[0] is None
     assert factory.calls == 1, "a second probe must not start while the first hangs"
     factory.release.set()
 
 
-def test_one_answer_is_reused_for_the_whole_cache_window():
+def test_an_inconclusive_answer_is_not_cached_for_the_full_failure_window(monkeypatch):
+    app = _app_state(_sqlite_factory())
+    started = []
+    monkeypatch.setattr(liveness, "_probe_with_deadline", lambda _app: started.append(1) or (None, "no"))
+    assert liveness.database_ready(app)[0] is None
+
+    # Inside the inconclusive window the late answer is reused, so a poller cannot stampede.
+    monkeypatch.setattr(liveness, "INCONCLUSIVE_SECONDS", 60.0)
+    assert liveness.database_ready(app)[0] is None
+    assert len(started) == 1
+
+    # But once that short window passes the probe runs again, inside CACHE_SECONDS.
+    monkeypatch.setattr(liveness, "INCONCLUSIVE_SECONDS", 0)
+    assert liveness.database_ready(app)[0] is None
+    assert len(started) == 2, "an inconclusive answer must not be held as long as a failure"
+
+
+def test_a_confirmed_failure_is_still_cached_for_the_whole_window(monkeypatch):
     factory = _Counting()
     app = _app_state(factory)
 
@@ -129,6 +179,51 @@ def test_one_answer_is_reused_for_the_whole_cache_window():
     assert liveness.database_ready(app)[0] is False
 
     assert factory.calls == 1
+
+
+def test_a_released_database_recovers_at_the_next_call(monkeypatch):
+    factory = _OnceHanging()
+    app = _app_state(factory)
+    monkeypatch.setattr(liveness, "INCONCLUSIVE_SECONDS", 0)
+
+    assert liveness.database_ready(app)[0] is None
+    assert factory.calls == 1
+
+    factory.release.set()
+    deadline = time.monotonic() + 5
+    while app.state.liveness_probe[0].is_alive() and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    assert liveness.database_ready(app) == (True, "reachable")
+
+
+def test_the_probe_uses_its_own_bounded_pool_instead_of_the_application_pool(monkeypatch):
+    application_engine = create_engine("postgresql+psycopg://user:secret@db:5432/app")
+    app = _app_state(sessionmaker(application_engine))
+    try:
+        probe_factory = liveness._probe_factory(app)
+        probe_engine = probe_factory.kw["bind"]
+
+        assert probe_engine is not application_engine
+        assert probe_engine.pool.size() == 1
+        assert probe_engine.pool._max_overflow == 0
+        # The checkout must give up inside one deadline, not the 30 s pool default.
+        assert probe_engine.pool.timeout() < liveness.DEADLINE_SECONDS
+
+        # An accepted connection that goes silent must be bounded too. The pool builds each
+        # connection from a closure holding the effective connect args, so that is where the
+        # statement timeout and the connect timeout can be read back.
+        cells = [cell.cell_contents for cell in probe_engine.pool._creator.__closure__]
+        connect_args = next(cell for cell in cells if hasattr(cell, "get") and "options" in cell)
+        assert connect_args["options"] == f"-cstatement_timeout={liveness.PROBE_STATEMENT_TIMEOUT_MS}"
+        assert connect_args["connect_timeout"] == liveness.PROBE_CONNECT_TIMEOUT_SECONDS
+        # One probe target per app, so two polls cannot create two pools.
+        assert liveness._probe_factory(app) is probe_factory
+    finally:
+        application_engine.dispose()
+        target = getattr(app.state, "liveness_probe_target", None)
+        if target is not None:
+            target[0].dispose()
 
 
 def _app(factory, tmp_path, *, rate_limiter=None, **settings_overrides):

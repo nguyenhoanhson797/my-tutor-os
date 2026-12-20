@@ -42,6 +42,10 @@ def _database(app):
     from mytutoros.platform.liveness import database_ready
 
     ok, _detail = database_ready(app)
+    # An inconclusive probe (``None``) still fails readiness on purpose: this endpoint is
+    # the operator's "should this instance take traffic" answer, and a database that did not
+    # answer inside a second is not a good target. The 503 burst that mattered came from
+    # /health/integrations marking the seam *failed*; readiness keeps its conservative rule.
     return "ok" if ok else "failed"
 
 

@@ -155,6 +155,13 @@ def create_app(
     app.state.session_factory = session_factory or make_session_factory(
         make_engine(settings.database_url)
     )
+    # The health probe gets its own one-connection engine so it can never queue behind
+    # application traffic: on the live host a probe that shared the application pool waited
+    # the pool's 30 s checkout while its caller had already given up after one second.
+    if session_factory is None:
+        from mytutoros.platform.liveness import make_probe_engine
+
+        app.state.database_probe = make_session_factory(make_probe_engine(settings.database_url))
     # Startup probes are independent bounded IO checks (database ping, limiter store, ledger
     # file). They are collected below and run concurrently (item 475); collecting the futures
     # in probe order keeps the reported failure deterministic (database, limiter, ledger),
