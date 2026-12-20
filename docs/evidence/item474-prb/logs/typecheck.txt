@@ -1,0 +1,7 @@
+
+> opentutor-web@1.0.0 typecheck
+> node ./scripts/typecheck.mjs
+
+Generating route types...
+✓ Types generated successfully
+EXIT=0

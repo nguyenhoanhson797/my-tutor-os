@@ -1,0 +1,73 @@
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/mahi/monolith/application/web
+
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > renders the lesson hero and the learner look 1008ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > renders a quiz in the quiz panel and never adds a Check Answer button 207ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > duplicates, moves and deletes a block from the hover bar 813ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > reorders a block with Space, arrow keys and Space 306ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > maps a palette drop onto add_block at the drop index 3ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > offers an add-lesson action for an empty module 90ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > offers Add module when the course has no modules 98ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > keeps both panels as drawers below their breakpoints, and as columns above them 154ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > gives the 390 left drawer a modal focus contract and returns focus to its opener 368ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > keeps the 1440 outline column a plain static column 182ms
+ ✓ tests/studio/agent-flag.spec.tsx > the builder's agent flag > opens the inspector on AI Assist from ?agent=1 1435ms
+ ✓ tests/studio/agent-flag.spec.tsx > the builder's agent flag > opens on Settings without the flag 266ms
+ ✓ tests/studio/agent-flag.spec.tsx > the builder's agent flag > no longer renders the placeholder sentence the flag used to show 327ms
+ ✓ tests/studio/canvas.spec.tsx > BlockCanvas > renders 150 blocks without super-linear cost 5799ms
+ ✓ tests/studio/canvas.spec.tsx > blocked canvas > hides block actions while the draft is blocked 131ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > stays hidden until a text block is focused 434ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > offers bold, italic, link, list, code and more, and no block actions 236ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > applies a format to the focused editor 147ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > keeps focus in the editor when a format button is pressed 102ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > makes the overflow formats reachable without leaving the bar 120ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > applies a link from the compact dialog 177ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > dismisses on Escape and on a pointer down outside the text surface 84ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > FloatingFormatBar > steps the block action bar aside while a text editor holds focus 301ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > draft history shortcuts > follows canUndo and canRedo from the keyboard 24ms
+ ✓ tests/studio/floating-format-bar.spec.tsx > draft history shortcuts > leaves the browser's own undo alone inside a text field 34ms
+ × tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > shows the committed blocks and keeps an edit typed while the refresh is in flight 15041ms
+   → Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ✓ tests/studio/builder-bar-controls.spec.tsx > the builder's bar controls > arrive on the builder tab once its chunk loads 1201ms
+ ✓ tests/studio/builder-bar-controls.spec.tsx > the builder's bar controls > stay off a non-builder tab's bar 462ms
+ ✓ tests/studio/inline-editing-renders.spec.tsx > one block edit, one repaint > does not re-render the sibling blocks when a block commits a keystroke 683ms
+ × tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > does not remount the builder when the build finishes, so unsaved edits stay and the course is read once 15024ms
+   → Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > shows the committed blocks and keeps an edit typed while the refresh is in flight
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/studio-build/builder-committed-lessons.spec.tsx:144:3
+    142|
+    143| describe("the builder while a course build commits lessons", () => {
+    144|   it("shows the committed blocks and keeps an edit typed while the ref…
+       |   ^
+    145|     let revision = 4;
+    146|     let content = plannedLesson();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > does not remount the builder when the build finishes, so unsaved edits stay and the course is read once
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/studio-build/builder-committed-lessons.spec.tsx:226:3
+    224|   });
+    225|
+    226|   it("does not remount the builder when the build finishes, so unsaved…
+       |   ^
+    227|     let courseReads = 0;
+    228|     let posts = 0;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 5 passed (6)
+      Tests  2 failed | 28 passed (30)
+   Start at  15:36:24
+   Duration  46.84s (transform 12.54s, setup 3.92s, import 38.21s, tests 60.98s, environment 14.48s)
+
+EXIT=1

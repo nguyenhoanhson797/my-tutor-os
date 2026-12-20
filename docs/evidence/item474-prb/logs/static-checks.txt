@@ -1,0 +1,20 @@
+Feature-boundary check passed (47 known edges, 0 new).
+File-size check passed (710 files, 0 baselined >700).
+(node:17856) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/orca/workspaces/my-tutor-os/mahi/monolith/application/web/tests/route-groups.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\orca\workspaces\my-tutor-os\mahi\monolith\application\web\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ö the auth and legal pages live under the bare (public) route group (1.2771ms)
+Γ£ö the public pages are no longer under (platform) or (product), so no route is duplicated (0.6235ms)
+Γ£ö the (public) layout is a bare main landmark without shell, session or antd (0.5909ms)
+Γ£ö every everyday route group composes ProductAppShell without mounting AntdProvider (1.5865ms)
+Γ£ö the (admin) layout keeps mounting the lazy AntdProvider for real antd surfaces (0.3131ms)
+Γ£ö route budgets stay at the published constants (1.2098ms)
+Γä╣ tests 6
+Γä╣ suites 0
+Γä╣ pass 6
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 148.9242

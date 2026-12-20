@@ -1,0 +1,393 @@
+{
+  "measuredAt": "2026-12-20T09:02:30.696Z",
+  "baseRevision": "5f838812917710483f8bafbd6e9898b00e073af5",
+  "note": "Production build of item 474 PR-B (branch nguyenhoanhson797/item474-prb-builder-tabs). Route budget rows reproduce scripts/route_budgets.mjs math (HTML script chunks minus framework and root app shell intersection, raw file bytes, KB rounded). Tab rows use the same exclusion for the four studio tabs.",
+  "routeBudgets": {
+    "rows": [
+      {
+        "route": "/learn/today",
+        "requestPath": "/learn/today",
+        "routeRawBytes": 133726,
+        "routeKb": 131,
+        "budgetKb": 214,
+        "pass": true
+      },
+      {
+        "route": "/learn/courses/[enrollmentId]/lessons/[lessonId]",
+        "requestPath": "/learn/courses/perf-budget/lessons/perf-lesson",
+        "routeRawBytes": 261382,
+        "routeKb": 255,
+        "budgetKb": 321,
+        "pass": true
+      },
+      {
+        "route": "/settings/[section]",
+        "requestPath": "/settings/agents",
+        "routeRawBytes": 113512,
+        "routeKb": 111,
+        "budgetKb": 117,
+        "pass": true
+      },
+      {
+        "route": "/discover",
+        "requestPath": "/discover",
+        "routeRawBytes": 46541,
+        "routeKb": 45,
+        "budgetKb": 45,
+        "pass": true
+      },
+      {
+        "route": "/create/courses/[courseId]/[tab]",
+        "requestPath": "/create/courses/perf-budget/builder",
+        "routeRawBytes": 266264,
+        "routeKb": 260,
+        "budgetKb": 1230,
+        "pass": true
+      },
+      {
+        "route": "/learn/courses",
+        "requestPath": "/learn/courses",
+        "routeRawBytes": 36348,
+        "routeKb": 35,
+        "budgetKb": 37,
+        "pass": true
+      },
+      {
+        "route": "/learn/progress",
+        "requestPath": "/learn/progress",
+        "routeRawBytes": 15723,
+        "routeKb": 15,
+        "budgetKb": 15,
+        "pass": true
+      },
+      {
+        "route": "/learn/planner",
+        "requestPath": "/learn/planner",
+        "routeRawBytes": 64183,
+        "routeKb": 63,
+        "budgetKb": 65,
+        "pass": true
+      }
+    ],
+    "appShellRawBytes": 705447,
+    "appShellKb": 689
+  },
+  "heavyFamilies": {
+    "blocknote": [
+      {
+        "path": "static/chunks/3717.37c153f08b78233b.js",
+        "name": "3717.37c153f08b78233b.js",
+        "rawBytes": 605327,
+        "rawKb": 591.1
+      },
+      {
+        "path": "static/chunks/54a60aa6.84310bb4f406167e.js",
+        "name": "54a60aa6.84310bb4f406167e.js",
+        "rawBytes": 90154,
+        "rawKb": 88
+      },
+      {
+        "path": "static/chunks/70e0d97a.3b97bcfd91db3463.js",
+        "name": "70e0d97a.3b97bcfd91db3463.js",
+        "rawBytes": 97224,
+        "rawKb": 94.9
+      },
+      {
+        "path": "static/chunks/app/(public)/licenses/page-2cad9d952806dabb.js",
+        "name": "page-2cad9d952806dabb.js",
+        "rawBytes": 6542,
+        "rawKb": 6.4
+      }
+    ],
+    "dnd": [
+      {
+        "path": "static/chunks/6409-8b21a44d2d0450ff.js",
+        "name": "6409-8b21a44d2d0450ff.js",
+        "rawBytes": 39694,
+        "rawKb": 38.8
+      }
+    ]
+  },
+  "tabs": {
+    "builder": {
+      "requestPath": "/create/courses/perf-budget/builder",
+      "status": 200,
+      "initialChunkCount": 26,
+      "initialRawBytes": 1540596,
+      "initialTransferBytes": 479227,
+      "shellChunkCount": 13,
+      "route": {
+        "chunkCount": 8,
+        "rawBytes": 266264,
+        "rawKb": 260,
+        "gzipBytes": 94521,
+        "gzipKb": 92.3,
+        "transferBytes": 95192,
+        "transferKb": 93,
+        "decodedBytes": 266264,
+        "chunks": [
+          {
+            "name": "loading-16e8957057bfba6d.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/loading-16e8957057bfba6d.js",
+            "rawKb": 0.9,
+            "transferKb": 0.9
+          },
+          {
+            "name": "1192-db458615c699dee6.js",
+            "path": "static/chunks/1192-db458615c699dee6.js",
+            "rawKb": 37.3,
+            "transferKb": 21.9
+          },
+          {
+            "name": "4966-5221094213f1c2a1.js",
+            "path": "static/chunks/4966-5221094213f1c2a1.js",
+            "rawKb": 43.5,
+            "transferKb": 13.3
+          },
+          {
+            "name": "layout-8ce6b586747eb87c.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/layout-8ce6b586747eb87c.js",
+            "rawKb": 18,
+            "transferKb": 6.8
+          },
+          {
+            "name": "3618-128afac37668d094.js",
+            "path": "static/chunks/3618-128afac37668d094.js",
+            "rawKb": 20.1,
+            "transferKb": 6.4
+          },
+          {
+            "name": "176-3d4af74b7111b961.js",
+            "path": "static/chunks/176-3d4af74b7111b961.js",
+            "rawKb": 95.9,
+            "transferKb": 28.8
+          },
+          {
+            "name": "1236-b5ac34d22fb31f77.js",
+            "path": "static/chunks/1236-b5ac34d22fb31f77.js",
+            "rawKb": 14.2,
+            "transferKb": 5.5
+          },
+          {
+            "name": "page-e6bdab7df879dfb9.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/[tab]/page-e6bdab7df879dfb9.js",
+            "rawKb": 30,
+            "transferKb": 9.4
+          }
+        ]
+      },
+      "blocknoteChunksInInitialGraph": [],
+      "dndKitChunksInInitialGraph": []
+    },
+    "course": {
+      "requestPath": "/create/courses/perf-budget/course",
+      "status": 200,
+      "initialChunkCount": 26,
+      "initialRawBytes": 1540596,
+      "initialTransferBytes": 479227,
+      "shellChunkCount": 13,
+      "route": {
+        "chunkCount": 8,
+        "rawBytes": 266264,
+        "rawKb": 260,
+        "gzipBytes": 94521,
+        "gzipKb": 92.3,
+        "transferBytes": 95192,
+        "transferKb": 93,
+        "decodedBytes": 266264,
+        "chunks": [
+          {
+            "name": "loading-16e8957057bfba6d.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/loading-16e8957057bfba6d.js",
+            "rawKb": 0.9,
+            "transferKb": 0.9
+          },
+          {
+            "name": "1192-db458615c699dee6.js",
+            "path": "static/chunks/1192-db458615c699dee6.js",
+            "rawKb": 37.3,
+            "transferKb": 21.9
+          },
+          {
+            "name": "4966-5221094213f1c2a1.js",
+            "path": "static/chunks/4966-5221094213f1c2a1.js",
+            "rawKb": 43.5,
+            "transferKb": 13.3
+          },
+          {
+            "name": "layout-8ce6b586747eb87c.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/layout-8ce6b586747eb87c.js",
+            "rawKb": 18,
+            "transferKb": 6.8
+          },
+          {
+            "name": "3618-128afac37668d094.js",
+            "path": "static/chunks/3618-128afac37668d094.js",
+            "rawKb": 20.1,
+            "transferKb": 6.4
+          },
+          {
+            "name": "176-3d4af74b7111b961.js",
+            "path": "static/chunks/176-3d4af74b7111b961.js",
+            "rawKb": 95.9,
+            "transferKb": 28.8
+          },
+          {
+            "name": "1236-b5ac34d22fb31f77.js",
+            "path": "static/chunks/1236-b5ac34d22fb31f77.js",
+            "rawKb": 14.2,
+            "transferKb": 5.5
+          },
+          {
+            "name": "page-e6bdab7df879dfb9.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/[tab]/page-e6bdab7df879dfb9.js",
+            "rawKb": 30,
+            "transferKb": 9.4
+          }
+        ]
+      },
+      "blocknoteChunksInInitialGraph": [],
+      "dndKitChunksInInitialGraph": []
+    },
+    "settings": {
+      "requestPath": "/create/courses/perf-budget/settings",
+      "status": 200,
+      "initialChunkCount": 26,
+      "initialRawBytes": 1540596,
+      "initialTransferBytes": 479227,
+      "shellChunkCount": 13,
+      "route": {
+        "chunkCount": 8,
+        "rawBytes": 266264,
+        "rawKb": 260,
+        "gzipBytes": 94521,
+        "gzipKb": 92.3,
+        "transferBytes": 95192,
+        "transferKb": 93,
+        "decodedBytes": 266264,
+        "chunks": [
+          {
+            "name": "loading-16e8957057bfba6d.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/loading-16e8957057bfba6d.js",
+            "rawKb": 0.9,
+            "transferKb": 0.9
+          },
+          {
+            "name": "1192-db458615c699dee6.js",
+            "path": "static/chunks/1192-db458615c699dee6.js",
+            "rawKb": 37.3,
+            "transferKb": 21.9
+          },
+          {
+            "name": "4966-5221094213f1c2a1.js",
+            "path": "static/chunks/4966-5221094213f1c2a1.js",
+            "rawKb": 43.5,
+            "transferKb": 13.3
+          },
+          {
+            "name": "layout-8ce6b586747eb87c.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/layout-8ce6b586747eb87c.js",
+            "rawKb": 18,
+            "transferKb": 6.8
+          },
+          {
+            "name": "3618-128afac37668d094.js",
+            "path": "static/chunks/3618-128afac37668d094.js",
+            "rawKb": 20.1,
+            "transferKb": 6.4
+          },
+          {
+            "name": "176-3d4af74b7111b961.js",
+            "path": "static/chunks/176-3d4af74b7111b961.js",
+            "rawKb": 95.9,
+            "transferKb": 28.8
+          },
+          {
+            "name": "1236-b5ac34d22fb31f77.js",
+            "path": "static/chunks/1236-b5ac34d22fb31f77.js",
+            "rawKb": 14.2,
+            "transferKb": 5.5
+          },
+          {
+            "name": "page-e6bdab7df879dfb9.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/[tab]/page-e6bdab7df879dfb9.js",
+            "rawKb": 30,
+            "transferKb": 9.4
+          }
+        ]
+      },
+      "blocknoteChunksInInitialGraph": [],
+      "dndKitChunksInInitialGraph": []
+    },
+    "preview": {
+      "requestPath": "/create/courses/perf-budget/preview",
+      "status": 200,
+      "initialChunkCount": 26,
+      "initialRawBytes": 1540596,
+      "initialTransferBytes": 479227,
+      "shellChunkCount": 13,
+      "route": {
+        "chunkCount": 8,
+        "rawBytes": 266264,
+        "rawKb": 260,
+        "gzipBytes": 94521,
+        "gzipKb": 92.3,
+        "transferBytes": 95192,
+        "transferKb": 93,
+        "decodedBytes": 266264,
+        "chunks": [
+          {
+            "name": "loading-16e8957057bfba6d.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/loading-16e8957057bfba6d.js",
+            "rawKb": 0.9,
+            "transferKb": 0.9
+          },
+          {
+            "name": "1192-db458615c699dee6.js",
+            "path": "static/chunks/1192-db458615c699dee6.js",
+            "rawKb": 37.3,
+            "transferKb": 21.9
+          },
+          {
+            "name": "4966-5221094213f1c2a1.js",
+            "path": "static/chunks/4966-5221094213f1c2a1.js",
+            "rawKb": 43.5,
+            "transferKb": 13.3
+          },
+          {
+            "name": "layout-8ce6b586747eb87c.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/layout-8ce6b586747eb87c.js",
+            "rawKb": 18,
+            "transferKb": 6.8
+          },
+          {
+            "name": "3618-128afac37668d094.js",
+            "path": "static/chunks/3618-128afac37668d094.js",
+            "rawKb": 20.1,
+            "transferKb": 6.4
+          },
+          {
+            "name": "176-3d4af74b7111b961.js",
+            "path": "static/chunks/176-3d4af74b7111b961.js",
+            "rawKb": 95.9,
+            "transferKb": 28.8
+          },
+          {
+            "name": "1236-b5ac34d22fb31f77.js",
+            "path": "static/chunks/1236-b5ac34d22fb31f77.js",
+            "rawKb": 14.2,
+            "transferKb": 5.5
+          },
+          {
+            "name": "page-e6bdab7df879dfb9.js",
+            "path": "static/chunks/app/(create)/create/courses/[courseId]/[tab]/page-e6bdab7df879dfb9.js",
+            "rawKb": 30,
+            "transferKb": 9.4
+          }
+        ]
+      },
+      "blocknoteChunksInInitialGraph": [],
+      "dndKitChunksInInitialGraph": []
+    }
+  }
+}

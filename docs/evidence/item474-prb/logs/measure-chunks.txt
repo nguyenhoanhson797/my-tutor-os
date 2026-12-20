@@ -1,0 +1,112 @@
+{
+  "budgets": [
+    {
+      "route": "/learn/today",
+      "requestPath": "/learn/today",
+      "routeRawBytes": 133726,
+      "routeKb": 131,
+      "budgetKb": 214,
+      "pass": true
+    },
+    {
+      "route": "/learn/courses/[enrollmentId]/lessons/[lessonId]",
+      "requestPath": "/learn/courses/perf-budget/lessons/perf-lesson",
+      "routeRawBytes": 261382,
+      "routeKb": 255,
+      "budgetKb": 321,
+      "pass": true
+    },
+    {
+      "route": "/settings/[section]",
+      "requestPath": "/settings/agents",
+      "routeRawBytes": 113512,
+      "routeKb": 111,
+      "budgetKb": 117,
+      "pass": true
+    },
+    {
+      "route": "/discover",
+      "requestPath": "/discover",
+      "routeRawBytes": 46541,
+      "routeKb": 45,
+      "budgetKb": 45,
+      "pass": true
+    },
+    {
+      "route": "/create/courses/[courseId]/[tab]",
+      "requestPath": "/create/courses/perf-budget/builder",
+      "routeRawBytes": 266264,
+      "routeKb": 260,
+      "budgetKb": 1230,
+      "pass": true
+    },
+    {
+      "route": "/learn/courses",
+      "requestPath": "/learn/courses",
+      "routeRawBytes": 36348,
+      "routeKb": 35,
+      "budgetKb": 37,
+      "pass": true
+    },
+    {
+      "route": "/learn/progress",
+      "requestPath": "/learn/progress",
+      "routeRawBytes": 15723,
+      "routeKb": 15,
+      "budgetKb": 15,
+      "pass": true
+    },
+    {
+      "route": "/learn/planner",
+      "requestPath": "/learn/planner",
+      "routeRawBytes": 64183,
+      "routeKb": 63,
+      "budgetKb": 65,
+      "pass": true
+    }
+  ],
+  "tabs": {
+    "builder": {
+      "routeKb": 260,
+      "gzipKb": 92.3,
+      "transferKb": 93,
+      "routeChunkCount": 8,
+      "blocknoteChunksInInitialGraph": [],
+      "dndKitChunksInInitialGraph": []
+    },
+    "course": {
+      "routeKb": 260,
+      "gzipKb": 92.3,
+      "transferKb": 93,
+      "routeChunkCount": 8,
+      "blocknoteChunksInInitialGraph": [],
+      "dndKitChunksInInitialGraph": []
+    },
+    "settings": {
+      "routeKb": 260,
+      "gzipKb": 92.3,
+      "transferKb": 93,
+      "routeChunkCount": 8,
+      "blocknoteChunksInInitialGraph": [],
+      "dndKitChunksInInitialGraph": []
+    },
+    "preview": {
+      "routeKb": 260,
+      "gzipKb": 92.3,
+      "transferKb": 93,
+      "routeChunkCount": 8,
+      "blocknoteChunksInInitialGraph": [],
+      "dndKitChunksInInitialGraph": []
+    }
+  },
+  "blocknoteFamily": [
+    "3717.37c153f08b78233b.js:591.1KB",
+    "54a60aa6.84310bb4f406167e.js:88KB",
+    "70e0d97a.3b97bcfd91db3463.js:94.9KB",
+    "page-2cad9d952806dabb.js:6.4KB"
+  ],
+  "dndKitFamily": [
+    "6409-8b21a44d2d0450ff.js:38.8KB"
+  ],
+  "appShellKb": 689
+}

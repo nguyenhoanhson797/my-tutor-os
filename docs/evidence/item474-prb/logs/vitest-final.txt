@@ -1,0 +1,8 @@
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/mahi/monolith/application/web
+
+
+ Test Files  36 passed (36)
+      Tests  385 passed (385)
+   Start at  16:22:46
+   Duration  182.71s (transform 6.14s, setup 52.75s, import 236.54s, tests 64.05s, environment 175.63s)

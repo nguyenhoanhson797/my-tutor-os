@@ -1,0 +1,12 @@
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/mahi/monolith/application/web
+
+ ✓ tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > shows the committed blocks and keeps an edit typed while the refresh is in flight 838ms
+ ✓ tests/studio-build/builder-committed-lessons.spec.tsx > the builder while a course build commits lessons > does not remount the builder when the build finishes, so unsaved edits stay and the course is read once 289ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  15:37:46
+   Duration  13.84s (transform 2.48s, setup 425ms, import 7.05s, tests 3.35s, environment 1.65s)
+
+EXIT=0
