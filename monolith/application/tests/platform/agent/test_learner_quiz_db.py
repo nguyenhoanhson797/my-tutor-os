@@ -92,6 +92,7 @@ def test_a_passage_generated_short_answer_grades_in_chat_without_an_attempt(plan
     assert graded["results"][0]["recorded"] is False
     assert graded["summary"]["correct"] == 1
 
+    session.flush()
     session.refresh(stored)
     assert stored.graded_at is not None
 
