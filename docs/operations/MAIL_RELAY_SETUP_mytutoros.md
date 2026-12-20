@@ -63,11 +63,12 @@ records what the relay path would need.
 | --- | --- | --- |
 | `relay.mytutoros.com` | relay HTTPS endpoint (Caddy + container) | step 3, `A`/`AAAA` once the VPS has addresses |
 | `no-reply@mytutoros.com` | `From:` on all three templates | step 2, verified sender in Brevo |
-| `app.mytutoros.com` | main app stack, later, separate VM | reserved, no records yet |
+| `app.mytutoros.com` | the marketplace API | **already live**: public `A` record, serves the marketplace API |
 | `marketplace.mytutoros.com` | marketplace, later | reserved, no records yet |
 | `api.mytutoros.com` | API, later | reserved, no records yet |
 
-No DNS record is created for `app.`, `marketplace.` or `api.` in this page.
+No DNS record is created for `app.`, `marketplace.` or `api.` by this page; the
+`app.` record above already exists and was created outside it.
 
 **Why `no-reply@` in the relay design:** the relay renders three fixed templates
 and the only variable is an opaque token, so there is nothing to reply to. A
