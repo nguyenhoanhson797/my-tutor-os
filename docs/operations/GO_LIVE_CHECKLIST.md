@@ -4,19 +4,17 @@ One page for the launch: what the owner must provide or click, how the test host
 sized on a free tier, what the backup and restore plan is, and what alerts must be
 live before anyone outside the owner gets the URL.
 
-Status: **partly provisioned**. Mail is live and Google sign-in is configured on
-the live marketplace host: the service sends real mail today (direct SMTP through
-Brevo on port 587 STARTTLS, `From: support@mytutoros.com`, no reply-to override,
-so replies go to that address), and the Google OAuth client is in place. The
-steps below are still a click list for a **new** host: no Oracle account, VM,
-bucket, Turnstile widget or Sentry project was created while writing this, and
-those parts apply to the free-tier test host rather than to the host already
-serving.
+Status: **partly provisioned**. Everything else below is still a click list for
+the free-tier test host: no Oracle account, VM, Turnstile widget or Sentry project
+was created while writing this. Mail and Google sign-in are already configured on
+the live marketplace host (`app.mytutoros.com`), so those steps are only needed
+for a new host.
 
 Related: `docs/operations/CLOUD_MVP_RUNBOOK.md` (server steps, deploy, rollback),
 `docs/operations/MAIL_RELAY_SETUP_mytutoros.md` (mail, current state) and
 `monolith/deploy/IMAGES.md` (pinned images). Re-read this page before launch: the
-mail and Google sign-in lines were verified on 2026-12-20; the rest is unstarted.
+free-tier host steps are unstarted; mail and Google sign-in are verified on the
+live host as of 2026-12-20.
 
 ---
 
@@ -318,7 +316,7 @@ Sentry settings worth setting on day one: separate projects for `api` and `web`,
 
 ---
 
-## 8. Not provisioned, on purpose
+## 8. Not provisioned for the free-tier test host
 
 Email is the exception and is already live (see the status at the top). Everything
 else was not created while writing this: no Oracle account, VM, bucket, Turnstile
