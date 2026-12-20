@@ -400,6 +400,9 @@ describe("the lesson thread", () => {
         duration_ms: 300,
       };
       for (const count of [0, 1, 5, 10]) {
+        // Each iteration is a fresh page load, so the aggregate probe is not remembered
+        // from the one before (the client remembers it for one page load, in production).
+        resetLessonBootstrapCache();
         const turns = Array.from({ length: count }, (_, index) =>
           storedTurn({
             task_id: `old${index + 1}`,

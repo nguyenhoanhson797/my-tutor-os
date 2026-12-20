@@ -3,9 +3,10 @@
  * and one-section reads with the standalone fallback (item 472 slice 2).
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlatformApiError, platformFetch } from "@/shared/api/platform";
+import type { LessonSettingsView } from "@/features/learner-home/types";
 import {
   fetchLessonBootstrap,
   isLessonBootstrapView,
@@ -170,7 +171,9 @@ describe("readLessonBootstrap", () => {
       new PlatformApiError(404, { code: "not_found", message: "no route" } as never),
     );
     vi.mocked(platformFetch).mockResolvedValueOnce({ view: "lesson" } as never);
-    const read = vi.fn(async () => ({ view: "lesson" as const, lead: "kick_off_each_lesson" }));
+    const read = vi.fn(
+      async (): Promise<LessonSettingsView> => ({ view: "lesson", lead: "kick_off_each_lesson" }),
+    );
 
     const settings = await readLessonBootstrap({
       enrollmentId: "e1",
@@ -188,7 +191,9 @@ describe("readLessonBootstrap", () => {
     vi.mocked(platformFetch).mockResolvedValue(
       { ...bootstrapBody(), lesson_settings: null } as never,
     );
-    const read = vi.fn(async () => ({ view: "lesson" as const, lead: "kick_off_each_lesson" }));
+    const read = vi.fn(
+      async (): Promise<LessonSettingsView> => ({ view: "lesson", lead: "kick_off_each_lesson" }),
+    );
 
     const settings = await readLessonBootstrap({
       enrollmentId: "e1",
@@ -203,7 +208,9 @@ describe("readLessonBootstrap", () => {
   });
 
   it("reads the standalone route directly when there are no ids to scope the aggregate", async () => {
-    const read = vi.fn(async () => ({ view: "lesson" as const, lead: "kick_off_each_lesson" }));
+    const read = vi.fn(
+      async (): Promise<LessonSettingsView> => ({ view: "lesson", lead: "kick_off_each_lesson" }),
+    );
 
     await readLessonBootstrap({
       section: "settings",

@@ -1,0 +1,460 @@
+{
+  "serverPid": 24536,
+  "port": 65006,
+  "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or real owner data contacted.",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "scenarios": {
+    "modern": {
+      "bootstrap": "modern"
+    },
+    "aggregate-fallback": {
+      "bootstrap": "missing"
+    }
+  },
+  "results": {
+    "desktop": {
+      "modern": {
+        "scenario": "modern",
+        "route": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "viewportName": "desktop",
+        "screenshot": "screenshots/modern-1440.png",
+        "status": 200,
+        "contentMs": 1320,
+        "title": "MyTutorOS",
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "mainCount": 2,
+        "mainId": "platform-main",
+        "h1": [
+          "Welcome to algebra"
+        ],
+        "bodyHasLessonTitle": true,
+        "bodyHasReading": true,
+        "bodyHasQuiz": true,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "shellBootstrapCallCount": 1,
+        "lessonBootstrapCallCount": 1,
+        "agentStatusCallCount": 1,
+        "lessonDataReadCount": 3,
+        "legacyLessonReads": {
+          "/api/v1/enrollments/enrollment-1": 0,
+          "/api/v1/releases/release-1": 0,
+          "/api/v1/enrollments/enrollment-1/lessons/lesson-1": 0,
+          "/api/v1/enrollments/enrollment-1/attempts": 0,
+          "/api/v1/enrollments/enrollment-1/notes/block-h1": 0,
+          "/api/v1/agent/lesson-threads/enrollment-1/lesson-1": 0,
+          "/api/v1/lesson-settings": 0
+        },
+        "legacyLessonReadTotal": 0,
+        "duplicates": [],
+        "allApiCalls": {
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap": 1,
+          "GET /api/v1/ui/bootstrap": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 441
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap",
+            "path": "/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap",
+            "tMs": 511
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 512
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "aggregate-fallback": {
+        "scenario": "aggregate-fallback",
+        "route": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "viewportName": "desktop",
+        "screenshot": "screenshots/aggregate-fallback-1440.png",
+        "status": 200,
+        "contentMs": 389,
+        "title": "MyTutorOS",
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "mainCount": 2,
+        "mainId": "platform-main",
+        "h1": [
+          "Welcome to algebra"
+        ],
+        "bodyHasLessonTitle": true,
+        "bodyHasReading": true,
+        "bodyHasQuiz": true,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "shellBootstrapCallCount": 1,
+        "lessonBootstrapCallCount": 1,
+        "agentStatusCallCount": 1,
+        "lessonDataReadCount": 3,
+        "legacyLessonReads": {
+          "/api/v1/enrollments/enrollment-1": 1,
+          "/api/v1/releases/release-1": 1,
+          "/api/v1/enrollments/enrollment-1/lessons/lesson-1": 1,
+          "/api/v1/enrollments/enrollment-1/attempts": 1,
+          "/api/v1/enrollments/enrollment-1/notes/block-h1": 1,
+          "/api/v1/agent/lesson-threads/enrollment-1/lesson-1": 0,
+          "/api/v1/lesson-settings": 1
+        },
+        "legacyLessonReadTotal": 6,
+        "duplicates": [],
+        "allApiCalls": {
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/enrollments/enrollment-1": 1,
+          "GET /api/v1/enrollments/enrollment-1/attempts?lesson_id=lesson-1&limit=100": 1,
+          "GET /api/v1/enrollments/enrollment-1/lessons/lesson-1": 1,
+          "GET /api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap": 1,
+          "GET /api/v1/enrollments/enrollment-1/notes/block-h1": 1,
+          "GET /api/v1/lesson-settings": 1,
+          "GET /api/v1/releases/release-1": 1,
+          "GET /api/v1/ui/bootstrap": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 235
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap",
+            "path": "/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap",
+            "tMs": 294
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 295
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/lesson-settings",
+            "path": "/api/v1/lesson-settings",
+            "tMs": 300
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1",
+            "path": "/api/v1/enrollments/enrollment-1",
+            "tMs": 301
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/lessons/lesson-1",
+            "path": "/api/v1/enrollments/enrollment-1/lessons/lesson-1",
+            "tMs": 309
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/releases/release-1",
+            "path": "/api/v1/releases/release-1",
+            "tMs": 309
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/attempts",
+            "path": "/api/v1/enrollments/enrollment-1/attempts?lesson_id=lesson-1&limit=100",
+            "tMs": 319
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/notes/block-h1",
+            "path": "/api/v1/enrollments/enrollment-1/notes/block-h1",
+            "tMs": 324
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:65006/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap"
+          }
+        ],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    },
+    "mobile": {
+      "modern": {
+        "scenario": "modern",
+        "route": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "viewportName": "mobile",
+        "screenshot": "screenshots/modern-390.png",
+        "status": 200,
+        "contentMs": 1074,
+        "title": "MyTutorOS",
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "mainCount": 2,
+        "mainId": "platform-main",
+        "h1": [
+          "Welcome to algebra"
+        ],
+        "bodyHasLessonTitle": true,
+        "bodyHasReading": true,
+        "bodyHasQuiz": true,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "shellBootstrapCallCount": 1,
+        "lessonBootstrapCallCount": 1,
+        "agentStatusCallCount": 1,
+        "lessonDataReadCount": 3,
+        "legacyLessonReads": {
+          "/api/v1/enrollments/enrollment-1": 0,
+          "/api/v1/releases/release-1": 0,
+          "/api/v1/enrollments/enrollment-1/lessons/lesson-1": 0,
+          "/api/v1/enrollments/enrollment-1/attempts": 0,
+          "/api/v1/enrollments/enrollment-1/notes/block-h1": 0,
+          "/api/v1/agent/lesson-threads/enrollment-1/lesson-1": 0,
+          "/api/v1/lesson-settings": 0
+        },
+        "legacyLessonReadTotal": 0,
+        "duplicates": [],
+        "allApiCalls": {
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap": 1,
+          "GET /api/v1/ui/bootstrap": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 230
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap",
+            "path": "/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap",
+            "tMs": 276
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 276
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      },
+      "aggregate-fallback": {
+        "scenario": "aggregate-fallback",
+        "route": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "viewportName": "mobile",
+        "screenshot": "screenshots/aggregate-fallback-390.png",
+        "status": 200,
+        "contentMs": 357,
+        "title": "MyTutorOS",
+        "url": "/learn/courses/enrollment-1/lessons/lesson-1",
+        "mainCount": 2,
+        "mainId": "platform-main",
+        "h1": [
+          "Welcome to algebra"
+        ],
+        "bodyHasLessonTitle": true,
+        "bodyHasReading": true,
+        "bodyHasQuiz": true,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false,
+        "shellBootstrapCallCount": 1,
+        "lessonBootstrapCallCount": 1,
+        "agentStatusCallCount": 1,
+        "lessonDataReadCount": 3,
+        "legacyLessonReads": {
+          "/api/v1/enrollments/enrollment-1": 1,
+          "/api/v1/releases/release-1": 1,
+          "/api/v1/enrollments/enrollment-1/lessons/lesson-1": 1,
+          "/api/v1/enrollments/enrollment-1/attempts": 1,
+          "/api/v1/enrollments/enrollment-1/notes/block-h1": 1,
+          "/api/v1/agent/lesson-threads/enrollment-1/lesson-1": 0,
+          "/api/v1/lesson-settings": 1
+        },
+        "legacyLessonReadTotal": 6,
+        "duplicates": [],
+        "allApiCalls": {
+          "GET /api/v1/agent/status": 1,
+          "GET /api/v1/enrollments/enrollment-1": 1,
+          "GET /api/v1/enrollments/enrollment-1/attempts?lesson_id=lesson-1&limit=100": 1,
+          "GET /api/v1/enrollments/enrollment-1/lessons/lesson-1": 1,
+          "GET /api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap": 1,
+          "GET /api/v1/enrollments/enrollment-1/notes/block-h1": 1,
+          "GET /api/v1/lesson-settings": 1,
+          "GET /api/v1/releases/release-1": 1,
+          "GET /api/v1/ui/bootstrap": 1
+        },
+        "apiCalls": [
+          {
+            "method": "GET",
+            "pathname": "/api/v1/ui/bootstrap",
+            "path": "/api/v1/ui/bootstrap",
+            "tMs": 244
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap",
+            "path": "/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap",
+            "tMs": 270
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/agent/status",
+            "path": "/api/v1/agent/status",
+            "tMs": 271
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/lesson-settings",
+            "path": "/api/v1/lesson-settings",
+            "tMs": 279
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1",
+            "path": "/api/v1/enrollments/enrollment-1",
+            "tMs": 280
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/lessons/lesson-1",
+            "path": "/api/v1/enrollments/enrollment-1/lessons/lesson-1",
+            "tMs": 286
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/releases/release-1",
+            "path": "/api/v1/releases/release-1",
+            "tMs": 287
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/attempts",
+            "path": "/api/v1/enrollments/enrollment-1/attempts?lesson_id=lesson-1&limit=100",
+            "tMs": 291
+          },
+          {
+            "method": "GET",
+            "pathname": "/api/v1/enrollments/enrollment-1/notes/block-h1",
+            "path": "/api/v1/enrollments/enrollment-1/notes/block-h1",
+            "tMs": 299
+          }
+        ],
+        "unseededCalls": [],
+        "consoleErrors": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:65006/api/v1/enrollments/enrollment-1/lessons/lesson-1/bootstrap"
+          }
+        ],
+        "unexpectedConsoleErrors": [],
+        "pageErrors": [],
+        "ok": true
+      }
+    }
+  },
+  "prefetch": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "viewportName": "desktop",
+      "touch": false,
+      "hoverCapable": true,
+      "rowFound": true,
+      "hoverCalls": 1,
+      "repeatHoverCalls": 1,
+      "focusCalls": 1,
+      "keyboardOpened": true,
+      "afterOpenBootstrapCalls": 1,
+      "newApiCalls": [
+        {
+          "method": "GET",
+          "pathname": "/api/v1/enrollments/enrollment-1/lessons/lesson-2/bootstrap",
+          "path": "/api/v1/enrollments/enrollment-1/lessons/lesson-2/bootstrap",
+          "tMs": 1729
+        }
+      ],
+      "unseededCalls": [],
+      "pageErrors": [],
+      "unexpectedConsoleErrors": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "viewportName": "mobile",
+      "touch": true,
+      "hoverCapable": false,
+      "rowFound": true,
+      "hoverCalls": 0,
+      "repeatHoverCalls": 0,
+      "focusCalls": 0,
+      "keyboardOpened": true,
+      "afterOpenBootstrapCalls": 1,
+      "newApiCalls": [
+        {
+          "method": "GET",
+          "pathname": "/api/v1/enrollments/enrollment-1/lessons/lesson-2/bootstrap",
+          "path": "/api/v1/enrollments/enrollment-1/lessons/lesson-2/bootstrap",
+          "tMs": 3216
+        }
+      ],
+      "unseededCalls": [],
+      "pageErrors": [],
+      "unexpectedConsoleErrors": [],
+      "ok": true
+    }
+  },
+  "failures": []
+}
