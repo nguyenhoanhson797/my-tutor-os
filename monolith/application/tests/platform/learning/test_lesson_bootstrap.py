@@ -67,8 +67,19 @@ def _write_note(learner, headers, enrollment_id, block_id, text):
     return saved.json()
 
 
+def _create_agent_tables(learner_http):
+    """The agent tables the lesson thread reads; the HTTP fixture only builds its own."""
+    from mytutoros.platform.agent.models import AgentConversation, AgentTask
+
+    with learner_http.pg_factory() as session:
+        for model in (AgentConversation, AgentTask):
+            model.__table__.create(session.get_bind(), checkfirst=True)
+        session.commit()
+
+
 def test_a_learner_gets_every_lesson_read_in_one_answer(learner_http):
     app = learner_http.app()
+    _create_agent_tables(learner_http)
     with TestClient(app) as learner:
         headers = learner_http.account(learner, learner_http.email())
         enrolled = _enrolled(learner_http, learner, headers)
