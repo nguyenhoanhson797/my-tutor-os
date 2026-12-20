@@ -69,6 +69,11 @@ test("platform environment points only into the desktop home and never at the de
     "the own-account backends are a local-profile feature; the route stays dark elsewhere",
   );
   assert.equal(
+    env.PLATFORM_AGENT_ACTIVITY_ENABLED,
+    "true",
+    "the activity history routes are on for the desktop local profile; shared profiles keep them dark",
+  );
+  assert.equal(
     env.MYTUTOROS_DESKTOP_LOCAL_AUTH,
     "1",
     "the API opens as the local owner; it refuses the flag unless every origin is loopback",
