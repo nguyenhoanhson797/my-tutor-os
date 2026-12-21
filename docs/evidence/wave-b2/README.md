@@ -239,8 +239,16 @@ Final RAM: 4027 MB free.
 
 ## PR
 
-- PR: (filled after opening)
-- Head: (filled after the evidence commit)
+- PR: https://github.com/nguyenhoanhson797/my-tutor-os/pull/586
+- Code head: `3e50a86f23ee892b308003eba5a0c0af29f3dd75`; the evidence in this
+  folder is the next commit (the PR page has the exact head).
 - Changed files: 12 code/test files (see the commit stat) plus this evidence
   folder.
-- CI: (filled when the checks settle)
+- CI: **Web checks** (aggregator), **Web build**, **Web lint**, **Web static
+  checks**, **Web typecheck**, **Web vitest shards 1-4** and **Desktop tests
+  (Windows)** pass. **Backend meta checks** fails in
+  `agent/tests/test_manifest.py::test_manifest_is_regenerated_from_git`: a
+  pristine `origin/main` export regenerates 515 agent-related files / 193 tests
+  while the committed manifest says 516 / 194. The mismatch is on main and this
+  branch touches no agent file.
+
