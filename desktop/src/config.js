@@ -186,6 +186,12 @@ function platformEnv(
     // is on). A local-profile feature like the backends above: shared/cloud deployments
     // keep the default (off) and stay dark.
     PLATFORM_AGENT_ACTIVITY_ENABLED: "true",
+    // The modes and sub-agents surface of AI & Models (per-mode models, the default
+    // binding and the agent list) is another local-profile feature: its API routes
+    // answer 404 unless this is exactly "true", and the page then draws the
+    // "not available on this deployment" callout. The desktop runs the whole stack
+    // on the owner's machine, so it is on here; the cloud profiles keep the default.
+    PLATFORM_AGENT_AGENT_SETTINGS_ENABLED: "true",
     PLATFORM_AGENT_KEY_ENCRYPTION_KEY: secrets.agentKeyEncryptionKey,
   };
 }
