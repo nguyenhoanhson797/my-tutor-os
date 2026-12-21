@@ -97,8 +97,7 @@ function answerTask() {
 }
 
 /** The same turn, but narrated: a tool pair, streamed deltas and the final content. */
-function narratedTask() {
-  return async (path: string, options?: { method?: string; body?: unknown }) => {
+function narratedTask() {  return async (path: string, options?: { method?: string; body?: unknown }) => {
     const base = path.split("?")[0];
     if (base === "/agent/tasks" && options?.method === "POST") return { id: "t1" } as never;
     if (base === "/agent/tasks/t1/events") {
@@ -125,6 +124,31 @@ function narratedTask() {
           { seq: 5, type: "content", payload: { text: "Because x is positive." } },
         ],
         next_seq: 5,
+        done: true,
+      } as never;
+    }
+    return baseRespond(path) as never;
+  };
+}
+
+/** An answer written as Markdown: bold, inline code, both lists and a link. */
+function markdownTask() {
+  return async (path: string, options?: { method?: string; body?: unknown }) => {
+    const base = path.split("?")[0];
+    if (base === "/agent/tasks" && options?.method === "POST") return { id: "t1" } as never;
+    if (base === "/agent/tasks/t1/events") {
+      return {
+        events: [
+          {
+            seq: 1,
+            type: "content",
+            payload: {
+              text: "**Because** x is `positive`:\n\n1. First\n2. Second\n\n- Note\n\n[Proof](https://example.com/proof)",
+            },
+          },
+          { seq: 2, type: "done", payload: {} },
+        ],
+        next_seq: 2,
         done: true,
       } as never;
     }
@@ -264,7 +288,7 @@ describe("tutor dock", () => {
     const answer = await screen.findByText("Because x is positive.");
     expect(screen.getAllByText("Because x is positive.")).toHaveLength(1);
     // Only the answer is announced; the rows are explicitly quiet.
-    expect(answer).toHaveAttribute("aria-live", "polite");
+    expect(answer.closest('[aria-live="polite"]')).not.toBeNull();
 
     // The turn finished, so its one step waits behind the count.
     const summary = screen.getByRole("button", { name: "1 step" });
@@ -275,5 +299,28 @@ describe("tutor dock", () => {
     expect(row).not.toHaveAttribute("aria-live");
     expect(screen.getByText(/12 blocks · 120 ms/)).toBeInTheDocument();
     expect(screen.getByText("Done")).toBeInTheDocument();
+  });
+
+  it("renders an assistant answer as Markdown in the dock", async () => {
+    vi.mocked(platformFetch).mockImplementation(markdownTask() as never);
+    renderDock();
+    await screen.findByText("§1");
+
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "Why?" } });
+    fireEvent.keyDown(input, { key: "Enter", code: "Enter", keyCode: 13 });
+
+    const strong = await screen.findByText("Because");
+    expect(strong.tagName).toBe("STRONG");
+    const bubble = strong.closest("li") as HTMLElement;
+    expect(bubble.querySelector("code")?.textContent).toBe("positive");
+    expect([...bubble.querySelectorAll("ol > li")].map(li => li.textContent)).toEqual([
+      "First",
+      "Second",
+    ]);
+    expect(bubble.querySelectorAll("ul > li")).toHaveLength(1);
+    expect(bubble.querySelector('a[href="https://example.com/proof"]')?.textContent).toBe(
+      "Proof",
+    );
   });
 });

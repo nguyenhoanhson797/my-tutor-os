@@ -9,6 +9,7 @@ import { LessonPractice } from "@/features/player/LessonPractice";
 import { useLessonPrefetch } from "@/features/player/useLessonPrefetch";
 import { useLesson } from "@/features/player/useLessonSession";
 import { BlockView } from "@/shared/blocks/BlockView";
+import { AssistantMarkdown } from "@/shared/chat/AssistantMarkdown";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
@@ -69,7 +70,7 @@ function TurnView({
         ) : activity?.length ? (
           <ChatTimeline items={activity} running={false} answer={turn.reply} />
         ) : (
-          turn.reply
+          <AssistantMarkdown text={turn.reply} />
         )}
         {quiz ? (
           <div className="mt-2">
@@ -272,6 +273,8 @@ export function LessonThread({
             />
           ) : message.role === "ai" && message.timeline?.length ? (
             <ChatTimeline items={message.timeline} running={running} answer={message.content} />
+          ) : message.role === "ai" ? (
+            <AssistantMarkdown text={message.content} streaming={running} />
           ) : (
             message.content
           )}

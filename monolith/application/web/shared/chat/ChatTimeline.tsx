@@ -25,6 +25,7 @@ import type {
   ToolKind,
 } from "@/shared/chat/activity";
 import { countSteps, formatDuration } from "@/shared/chat/activity";
+import { AssistantMarkdown } from "@/shared/chat/AssistantMarkdown";
 import { cn, VisuallyHidden } from "@/shared/ui";
 
 const KIND_ICONS: Record<ToolKind, typeof BookOpen> = {
@@ -115,8 +116,8 @@ export function ChatTimeline({
       {answer ? (
         // The answer is the only live region: a new tool row must not interrupt
         // a screen reader reading the reply.
-        <div aria-live="polite" className="min-w-0 whitespace-pre-wrap break-words">
-          {answer}
+        <div aria-live="polite" className="min-w-0">
+          <AssistantMarkdown text={answer} streaming={running} />
         </div>
       ) : null}
     </div>

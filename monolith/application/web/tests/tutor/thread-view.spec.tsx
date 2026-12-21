@@ -295,6 +295,34 @@ describe("the lesson thread", () => {
       expect(await chip("Next")).toBeInTheDocument();
     });
 
+    // The reply is assistant prose, so it renders as Markdown (bold, code, lists,
+    // a safe link) with the same policy as lesson content.
+    it("renders a stored turn's reply as Markdown in the thread", async () => {
+      await open({
+        lead: "only_when_asked",
+        resumeBlockId: "q1",
+        turns: [
+          storedTurn({
+            task_id: "md1",
+            reply:
+              "**Because** they are `complementary`:\n\n1. First\n2. Second\n\n- Note\n\n[Proof](https://example.com/proof)",
+          }),
+        ],
+      });
+
+      const strong = await inThread().findByText("Because");
+      expect(strong.tagName).toBe("STRONG");
+      expect(thread().querySelector("p code")?.textContent).toBe("complementary");
+      expect([...thread().querySelectorAll("ol > li")].map(li => li.textContent)).toEqual([
+        "First",
+        "Second",
+      ]);
+      expect(thread().querySelectorAll("ul > li")).toHaveLength(1);
+      expect(thread().querySelector('a[href="https://example.com/proof"]')?.textContent).toBe(
+        "Proof",
+      );
+    });
+
     // A reloaded turn used to draw only its reply, so an ask_user card vanished;
     // the stored question must draw again and its options must still answer.
     it("draws the question a stored turn asked and sends an answer as the next turn", async () => {

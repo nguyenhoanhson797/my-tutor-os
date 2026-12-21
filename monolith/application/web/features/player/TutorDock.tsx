@@ -7,6 +7,7 @@ import { MessageCircle, Save, StickyNote, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Tooltip } from "@/shared/ui/Tooltip";
+import { AssistantMarkdown } from "@/shared/chat/AssistantMarkdown";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
@@ -175,6 +176,8 @@ export function TutorDock({
                           running={chat.busy}
                           answer={message.content}
                         />
+                      ) : message.role === "ai" ? (
+                        <AssistantMarkdown text={message.content} streaming={chat.busy} />
                       ) : (
                         message.content
                       )}

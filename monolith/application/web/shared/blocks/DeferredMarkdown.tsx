@@ -19,9 +19,20 @@ export function MarkdownFallback({ text }: { text: string }) {
   return <p className="whitespace-pre-line">{text}</p>
 }
 
-export function LazyMarkdown({ text }: { text: string }) {
+export function LazyMarkdown({
+  text,
+  plainText = text,
+}: {
+  text: string
+  /**
+   * The words to paint while the renderer chunk loads, when they differ from
+   * the text handed to the renderer (a streaming answer is completed before it
+   * is parsed, but its fallback is the answer as written).
+   */
+  plainText?: string
+}) {
   return (
-    <Suspense fallback={<MarkdownFallback text={text} />}>
+    <Suspense fallback={<MarkdownFallback text={plainText} />}>
       <LearnerMarkdown text={text} />
     </Suspense>
   )
