@@ -17,7 +17,7 @@ const CHAT_MARKDOWN = [
   "[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-control [&_pre]:border [&_pre]:border-border [&_pre]:bg-background [&_pre]:p-3 [&_pre]:text-xs",
   "[&_code]:rounded-chip [&_code]:bg-background [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono",
   "[&_pre_code]:bg-transparent [&_pre_code]:p-0",
-  "[&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2",
+  "[&_a]:text-brand-text [&_a]:underline [&_a]:underline-offset-2",
   "[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
   "[&_hr]:my-2 [&_hr]:border-border",
 ].join(" ");
