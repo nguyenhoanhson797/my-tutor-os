@@ -125,7 +125,12 @@ def run_cron_action(kwargs: dict[str, Any]) -> CronActionOutcome:
                 delete_after_run=(bool(delete_after_run) if delete_after_run is not None else None),
             )
         except (ValueError, TypeError) as exc:
-            return CronActionOutcome(ok=False, text=f"Could not schedule: {exc}")
+            code = getattr(exc, "code", None)
+            return CronActionOutcome(
+                ok=False,
+                text=f"Could not schedule: {exc}",
+                meta={"code": code} if isinstance(code, str) and code else {},
+            )
         return CronActionOutcome(
             ok=True,
             text=(
