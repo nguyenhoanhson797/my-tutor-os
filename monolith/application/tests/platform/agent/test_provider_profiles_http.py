@@ -286,6 +286,50 @@ def test_the_enabled_flag_round_trips_and_leaves_a_disabled_profile_out_of_the_m
     assert on.json()["enabled"] is True
 
 
+def test_the_endpoint_type_round_trips_and_is_validated(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path)
+
+    # A profile that never chose one reads as auto: the current resolution.
+    created = _create(client, headers)
+    assert created["api_format"] == "auto"
+
+    made = client.post(
+        "/api/v1/agent/providers",
+        json={
+            "name": "Responses provider",
+            "base_url": "https://api.example.test/v1",
+            "api_format": "openai_responses",
+        },
+        headers=headers,
+    )
+    assert made.status_code == 201, made.text
+    assert made.json()["api_format"] == "openai_responses"
+
+    profile_id = created["id"]
+    path = f"/api/v1/agent/providers/{profile_id}"
+    for value in ("openai_chat", "openai_responses", "anthropic"):
+        saved = client.patch(path, json={"api_format": value}, headers=headers)
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["api_format"] == value
+        listed = client.get("/api/v1/agent/providers", headers=headers).json()["providers"]
+        assert next(item for item in listed if item["id"] == profile_id)["api_format"] == value
+
+    # An absent field keeps the stored value; an explicit null clears it back to auto.
+    kept = client.patch(path, json={"name": "Renamed"}, headers=headers)
+    assert kept.json()["api_format"] == "anthropic"
+    cleared = client.patch(path, json={"api_format": None}, headers=headers)
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["api_format"] == "auto"
+
+    for bad, fields in (
+        ("grpc", {"api_format": "unknown_api_format"}),
+        ("", {"api_format": "unknown_api_format"}),
+    ):
+        refused = client.patch(path, json={"api_format": bad}, headers=headers)
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["details"]["fields"] == fields
+
+
 def test_models_replace_and_validation_leave_the_previous_list_intact(pg_factory, tmp_path):
     client, _, headers = _seed(pg_factory, tmp_path)
     profile = _create(client, headers)

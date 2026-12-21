@@ -3,9 +3,11 @@ import type { TFunction } from "i18next";
 import { formatList } from "../lists";
 import type { MemoryCategory, TutorLead } from "../memory/types";
 import {
+  contentStyleLabel,
   leadLabel,
   styleChipLabel,
   styleSentenceLabel,
+  type ContentStyle,
   type StepId,
   type StyleChoice,
 } from "./steps";
@@ -14,6 +16,7 @@ export type StepAnswer =
   | { step: "background" | "goal"; text: string }
   | { step: "pace"; minutes: number; weekdays: number[] }
   | { step: "style"; choices: StyleChoice[] }
+  | { step: "content_style"; style: ContentStyle; note: string }
   | { step: "lead"; level: TutorLead };
 
 export interface FactDraft {
@@ -79,6 +82,9 @@ export function factFor(
       );
       return { category: "preferences", text: t("I learn best with {{styles}}.", { styles }) };
     }
+    case "content_style":
+      // A learning-profile preference, saved through the settings API, not a memory fact.
+      return null;
     case "lead":
       return null;
   }
@@ -102,6 +108,10 @@ export function answerText(answer: StepAnswer, t: TFunction, locale = "en"): str
         answer.choices.map(choice => styleChipLabel(choice, t)),
         locale,
       );
+    case "content_style": {
+      const label = contentStyleLabel(answer.style, t);
+      return answer.note ? t("{{style}} - {{note}}", { style: label, note: answer.note }) : label;
+    }
     case "lead":
       return leadLabel(answer.level, t);
   }

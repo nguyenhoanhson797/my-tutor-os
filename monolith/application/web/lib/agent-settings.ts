@@ -336,9 +336,9 @@ export interface AgentSettingsApi {
   loadBackends(signal?: AbortSignal): Promise<AgentBackend[]>;
   /**
    * This account's per-engine prefs (enable toggle, display name), keyed by
-   * engine id; the API provider row is `"provider"`. A missing entry is the
-   * defaults, and `provider_prefs` repeats it explicitly for the row the page
-   * renders from `GET /agent/settings`.
+   * engine id; the API provider is `"provider"`. A missing entry is the
+   * defaults, and `provider_prefs` repeats it explicitly for the editor switch
+   * the page renders from `GET /agent/settings`.
    */
   loadBackendPrefs(signal?: AbortSignal): Promise<BackendPrefsPayload>;
   /** `PUT /agent/backends/{id}/prefs` — one engine's toggle and display name. */

@@ -778,6 +778,7 @@ def build_binding_llm(
         api_key=binding.api_key,
         binding="custom",
         billing="byok",
+        api_format=getattr(binding, "api_format", "auto"),
     )
     return _production_llm(resolved, limits=limits, params=binding.params)
 
@@ -830,7 +831,9 @@ def _production_llm(
     extra_headers = None
     reasoning_effort = effective_reasoning
 
-    if not can_use_native_tool_calling(binding=binding, model=model):
+    if not can_use_native_tool_calling(
+        binding=binding, model=model, api_format=resolved.api_format
+    ):
         raise PlatformError("provider_unavailable", "The configured model cannot call tools.")
     client = build_openai_client(
         LLMClientConfig(
@@ -841,6 +844,10 @@ def _production_llm(
             api_version=api_version,
             extra_headers=extra_headers,
             reasoning_effort=reasoning_effort,
+            # The winning profile's saved endpoint protocol, already clamped by resolve_turn:
+            # the wire api is derived from it, and "auto" keeps the historical choice.
+            wire_api=resolved.wire_api,
+            api_format=resolved.api_format,
             # A member's own endpoint never gets to redirect the request (the conversation, and possibly
             # credential headers) to a host the endpoint check did not see.
             no_redirect=resolved.billing == "byok",

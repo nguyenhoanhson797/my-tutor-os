@@ -11,7 +11,14 @@ const t = ((key: string, values?: Record<string, unknown>) =>
 
 describe("steps", () => {
   it("asks in the spec's order", () => {
-    expect(STEPS.map(step => step.id)).toEqual(["background", "goal", "pace", "style", "lead"]);
+    expect(STEPS.map(step => step.id)).toEqual([
+      "background",
+      "goal",
+      "pace",
+      "style",
+      "content_style",
+      "lead",
+    ]);
   });
 
   it("asks only the two settings when personalization is off", () => {
@@ -44,8 +51,11 @@ describe("factFor", () => {
     expect(paceSentence(45, [0, 1, 2, 3, 4, 5, 6], t)).toBe("I study 45 minutes every day.");
   });
 
-  it("returns null for the lead level, which is a setting and not a fact", () => {
+  it("returns null for the lead level and the content style, which are settings and not facts", () => {
     expect(factFor("lead", { step: "lead", level: "only_when_asked" }, t)).toBeNull();
+    expect(
+      factFor("content_style", { step: "content_style", style: "text_first", note: "no diagrams" }, t),
+    ).toBeNull();
   });
 
   it("returns null for skipped, empty and mismatched answers", () => {

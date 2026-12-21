@@ -243,6 +243,29 @@ it("switches back to the API provider", async () => {
     expect(within(engine("claude")).queryByText("Tutor")).toBeNull(),
   );
   expect(putBodies("/agent/settings")[0]).toEqual({ tutor_backend: { kind: "provider" } });
+  // The switch also opens the API provider editor, the one place its settings are edited.
+  expect(screen.getByText("Provider editor")).toBeTruthy();
+});
+
+it("keeps the API provider editor reachable from the tutor strip without a rail row", async () => {
+  byRoute(settingsDefault, fixture);
+  renderWorkspace();
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
+
+  // The rail lists only saved providers and detected tools now.
+  expect(document.querySelector('[data-engine="provider"]')).toBeNull();
+
+  selectEngine("claude");
+  await screen.findByText("The tutor runs on Claude Code with the model set in the app.");
+  expect(screen.queryByText("Provider editor")).toBeNull();
+
+  // Back to the list, then the strip's View config reopens the API provider editor.
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  fireEvent.click(screen.getByRole("button", { name: "View config" }));
+  expect(screen.getByText("Provider editor")).toBeTruthy();
+  // The old banner is gone, not just reworded.
+  expect(screen.queryByText("Tutor uses")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
 });
 
 it("words the server's refusal with the field reason it sent", async () => {
@@ -425,6 +448,16 @@ it("says a missing tool is not installed and offers no picker", async () => {
   expect(pane.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
 });
 
+it("does not offer an engine that is not installed on this computer", async () => {
+  byRoute(settingsDefault, installStates);
+  renderWorkspace();
+  await waitFor(() => expect(document.querySelector('[data-engine="codex"]')).not.toBeNull());
+
+  // The row stays so its detail can say how to install it; its offer switch waits.
+  expect(within(engine("claude")).getByRole("switch")).toHaveProperty("disabled", true);
+  expect(within(engine("codex")).getByRole("switch")).toHaveProperty("disabled", false);
+});
+
 it("shows no picker at all when the tool is signed out", async () => {
   byRoute(settingsDefault, installStates);
   renderWorkspace();
@@ -491,7 +524,7 @@ it("offers one retry when the whole read fails", async () => {
   expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
 });
 
-it("keeps the provider row and profiles when the backend route is not mounted", async () => {
+it("keeps the provider editor and profiles when the backend route is not mounted", async () => {
   byRoute(settingsDefault, () => {
     throw new PlatformApiError(404, {
       code: "not_found",
@@ -504,12 +537,38 @@ it("keeps the provider row and profiles when the backend route is not mounted", 
 
   await waitFor(() => expect(document.querySelector('[data-create-provider="true"]')).not.toBeNull());
   expect(view.container.querySelector('[data-engine="claude"]')).toBeNull();
-  expect(within(engine("provider")).getByRole("switch")).toHaveProperty("disabled", true);
+  // No API provider rail row: the editor is the detail pane, still rendered.
+  expect(view.container.querySelector('[data-engine="provider"]')).toBeNull();
+  expect(screen.getByText("Provider editor")).toBeTruthy();
+  // Its offer switch is inside the editor, and waits while the prefs route is absent.
+  const prefs = document.querySelector('[data-provider-prefs="true"]') as HTMLElement;
+  expect(within(prefs).getByRole("switch")).toHaveProperty("disabled", true);
   expect(
     screen.getByText(
       "Own-account AI tools are off on this deployment. Your saved providers and the API provider still work.",
     ),
   ).toBeTruthy();
+});
+
+it("keeps the API provider offer switch inside its editor", async () => {
+  byRoute(settingsDefault, fixture, {
+    prefsPut: { prefs: { enabled: false, display_name: null }, tutor_backend: null },
+  });
+  renderWorkspace();
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
+
+  const pane = document.querySelector('[data-provider-prefs="true"]') as HTMLElement;
+  const name = "Offer API provider in the tutor backend picker";
+  expect(within(pane).getByRole("switch", { name }).getAttribute("aria-checked")).toBe("true");
+
+  await act(async () => {
+    fireEvent.click(within(pane).getByRole("switch", { name }));
+  });
+
+  expect(putBodies("/agent/backends/provider/prefs")[0]).toEqual({ enabled: false });
+  await waitFor(() =>
+    expect(within(pane).getByRole("switch", { name }).getAttribute("aria-checked")).toBe("false"),
+  );
 });
 
 it("has no provider, key or model-id field for these tools", async () => {
@@ -543,10 +602,6 @@ it("the enable toggle offers and withdraws an engine from the tutor backend pick
   });
   renderWorkspace();
   await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
-
-  // The provider row carries the toggle too, on by default.
-  const provider = within(engine("provider"));
-  expect(provider.getByRole("switch")).toBeTruthy();
 
   selectEngine("claude");
   await screen.findByText("The tutor runs on Claude Code with the model set in the app.");
@@ -583,7 +638,7 @@ it("a disable that hits the active engine reports the reset choice", async () =>
       }}
     />,
   );
-  await screen.findByText("Tutor uses");
+  await screen.findByText(/Tutor endpoint/);
 
   await act(async () => {
     fireEvent.click(within(engine("claude")).getByRole("switch"));
@@ -965,7 +1020,7 @@ it("refuses to delete a profile the tutor uses and keeps it in the rail", async 
   expect(profileRow(PROFILE_ID)).toBeTruthy();
 });
 
-it("shows the custom subtitle, readiness banner and status checklist in the profile detail", async () => {
+it("compacts the profile detail into Connection and Models, with the default model starred", async () => {
   byRoute(settingsDefault, fixture, { providers: profilePayload() });
   renderWorkspace();
   await waitFor(() => expect(document.querySelector(`[data-profile="${PROFILE_ID}"]`)).not.toBeNull());
@@ -980,10 +1035,29 @@ it("shows the custom subtitle, readiness banner and status checklist in the prof
   expect(pane.getByText("Custom provider with 2 models")).toBeTruthy();
   expect(pane.getByRole("img", { name: "Ready" })).toBeTruthy();
   expect(pane.getByText("Key saved. The chat can use this provider.")).toBeTruthy();
-  expect(pane.getByText("Enabled")).toBeTruthy();
-  expect(pane.getByText("On")).toBeTruthy();
-  expect(pane.getByText("Configured")).toBeTruthy();
-  expect(pane.getByText("2 models")).toBeTruthy();
+
+  // Exactly the two compact sections: the endpoint and its key, then the models.
+  expect(pane.getByRole("heading", { name: "Connection" })).toBeTruthy();
+  expect(pane.getByRole("heading", { name: "Models" })).toBeTruthy();
+  // The tutor's stored default is marked on its model row.
+  expect(pane.getByRole("img", { name: "Default model" })).toBeTruthy();
+
+  // Every per-model field is still one Edit away, Advanced included.
+  fireEvent.click(pane.getAllByRole("button", { name: "Edit" })[0]);
+  for (const label of [
+    /^Model id/,
+    /^Display name/,
+    /^Context window/,
+    /^Max output tokens/,
+    /^Reasoning effort/,
+  ]) {
+    expect(pane.getByLabelText(label)).toBeTruthy();
+  }
+  expect(pane.getByRole("switch", { name: "This model accepts images" })).toBeTruthy();
+  expect(pane.getByRole("switch", { name: "Favourite" })).toBeTruthy();
+  expect(pane.getByRole("switch", { name: "Chat picker" })).toBeTruthy();
+  expect(pane.getByText("Advanced")).toBeTruthy();
+
   // The Saved pill shows only because a key exists, and the key save is primary.
   expect(pane.getByText("Saved")).toBeTruthy();
   expect(pane.getByRole("button", { name: "Replace key" }).className).toContain("bg-primary");
@@ -1001,7 +1075,7 @@ it("uses the singular model wording for a one-model profile detail", async () =>
   selectProfile(PROFILE_ID);
   const pane = within(profileDetail(PROFILE_ID));
   expect(pane.getByText("Custom provider with 1 model")).toBeTruthy();
-  expect(pane.getByText("1 model")).toBeTruthy();
+  expect(pane.getByRole("img", { name: "Default model" })).toBeTruthy();
 });
 
 it("words a keyless profile as needing setup, with no Saved pill", async () => {
@@ -1062,7 +1136,7 @@ it("names the API provider on the tutor strip with the label the Provider select
   };
   byRoute(withProvider, fixture);
   renderWorkspace(withProvider);
-  await screen.findByText("Tutor uses");
+  await screen.findByText(/Tutor endpoint/);
 
   const strip = tutorStrip();
   expect(strip.textContent).toContain("OpenAI");
@@ -1079,7 +1153,7 @@ it("keeps a workspace provider label that differs from its id on the tutor strip
   };
   byRoute(withCustomLabel, fixture);
   renderWorkspace(withCustomLabel);
-  await screen.findByText("Tutor uses");
+  await screen.findByText(/Tutor endpoint/);
 
   const strip = tutorStrip();
   expect(strip.textContent).toContain("OpenAI (workspace)");
@@ -1096,7 +1170,7 @@ it("falls back to the built-in catalog label when settings list no providers", a
   };
   byRoute(withoutProviders, fixture);
   renderWorkspace(withoutProviders);
-  await screen.findByText("Tutor uses");
+  await screen.findByText(/Tutor endpoint/);
 
   const strip = tutorStrip();
   expect(strip.textContent).toContain("OpenAI");

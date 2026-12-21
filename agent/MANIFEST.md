@@ -368,6 +368,7 @@ Touch points: 11 non-agent backend modules import the platform agent (section 17
 | `monolith/application/tests/platform/agent/test_proposal_result_and_navigation.py` | The accept result, what a proposal card draws, and what ``app.open`` checks before a button exists. |
 | `monolith/application/tests/platform/agent/test_proposals.py` | Proposals and the tool-enabled worker path (Tasks 4.1 and 4.2). |
 | `monolith/application/tests/platform/agent/test_provider.py` | Test: provider |
+| `monolith/application/tests/platform/agent/test_provider_profile_api_format.py` | The endpoint type a provider profile may choose: one field on the wire, validated. |
 | `monolith/application/tests/platform/agent/test_provider_profiles_http.py` | HTTP contract for the personal provider profiles (R1b, 0.0.8 slice 2d). |
 | `monolith/application/tests/platform/agent/test_provider_profiles_turn.py` | A saved provider-profile tutor choice resolves through the profile (R1b, 0.0.8 slice 2d). |
 | `monolith/application/tests/platform/agent/test_quiz_turns.py` | A quiz card and its verdicts as a turn stores them, and as the lesson thread read hands them back. |
