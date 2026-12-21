@@ -8,7 +8,7 @@ import { PlatformApiError, loadSession, platformFetch, setSession } from "@/shar
 import { BrandLogo, Button, Field, fieldClass } from "@/shared/ui";
 import type { SessionView } from "@/shared/contracts/platform";
 import { useOptionalPlatformSession } from "./SessionProvider";
-import { TurnstileWidget } from "./TurnstileWidget";
+import { TurnstileWidget, type TurnstileHandle } from "./TurnstileWidget";
 import { authErrorMessage, errorMessage } from "./auth-errors";
 import { rememberSignupEmail, takeSignupEmail } from "./signup-handoff";
 import { safeReturnPath } from "../shell/routes";
@@ -51,6 +51,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState<ConsentState>(EMPTY_CONSENT);
   const formRef = useRef<HTMLFormElement>(null);
+  const turnstile = useRef<TurnstileHandle>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   // True when this page itself just signed the user in, so the submit handler
   // owns the redirect target and the gate below must not race it.
@@ -84,7 +85,13 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   // Google sends a failed sign-in back here as ?error=<code>.
   const shownError =
     error ?? authErrorMessage(urlError, undefined, {}, (key, values) => t(key, values));
+  // The sign-up challenge is opt-in per deployment: the flag must be explicitly
+  // true/1 and a site key must be configured. There is no fallback key.
   const turnstileKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? "";
+  const turnstileOn =
+    /^(1|true)$/i.test((process.env.NEXT_PUBLIC_TURNSTILE_ENABLED ?? "").trim()) &&
+    turnstileKey !== "";
+  const signupChallenge = signup && !recovery && turnstileOn;
   // A first Google sign-in creates an account, so the backend only accepts it when
   // the same two required boxes as the email path are ticked here. Unticked must
   // send no flag at all, so a new Google account stays refused. Sign-in is unchanged.
@@ -122,8 +129,9 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
           t("Recovery request accepted. If the account is eligible, check your email."),
         );
       } else {
-        // Turnstile writes its response into the form as a hidden field.
-        const challenge = signup ? String(data.get("cf-turnstile-response") ?? "") : "";
+        // Only a widget rendered for this sign-up can yield a token; a stale
+        // form field never sends one while the flag is off.
+        const challenge = signupChallenge ? (turnstile.current?.token() ?? "") : "";
         if (signup) {
           // The response never signs the user in. It is the same for new and existing addresses.
           await platformFetch<{ status: string }>("/auth/signup", {
@@ -157,6 +165,8 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
         }
       }
     } catch (cause) {
+      // A rejected submit spends the single-use Turnstile token: start a fresh challenge.
+      turnstile.current?.reset();
       // Only a rejected sign-in means wrong credentials. The same `unauthenticated`
       // code means an expired session on other calls (verification, Google, reset),
       // so this wording is mapped here instead of in the shared auth-error table.
@@ -317,9 +327,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 />
               </Field>
             ) : null}
-            {signup && !recovery && turnstileKey ? (
-              <TurnstileWidget siteKey={turnstileKey} />
-            ) : null}
+            {signupChallenge ? <TurnstileWidget ref={turnstile} siteKey={turnstileKey} /> : null}
             {shownError ? (
               <p id="auth-error" className={styles.error} role="alert">
                 {shownError}
