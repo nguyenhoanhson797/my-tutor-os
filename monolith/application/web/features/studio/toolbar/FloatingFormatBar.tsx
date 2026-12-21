@@ -25,6 +25,8 @@ const HEADER = 56;
 const GAP = 8;
 /** The bar's widest case: seven 40px phone controls, their gaps and the padding. */
 const ESTIMATED_WIDTH = 320;
+/** One row of controls plus the padding: the height the bottom test reserves. */
+const BAR_HEIGHT = 40;
 
 /**
  * The builder's only formatting surface: a compact bar that floats over the
@@ -96,7 +98,13 @@ export function FloatingFormatBar() {
   if ((!target && controls.length === 0) || typeof document === "undefined") return null;
 
   const rect = anchor();
-  const position = place(rect, typeof window === "undefined" ? 1024 : window.innerWidth);
+  const viewport =
+    typeof window === "undefined"
+      ? { width: 1024, height: 768 }
+      : { width: window.innerWidth, height: window.innerHeight };
+  // Block controls (no text target) open under the field: the card's action bar
+  // owns the space above it and stays reachable while they are up (QA N2).
+  const position = place(rect, viewport, target === null);
 
   const moreItems: MenuProps["items"] = [
     { key: "underline", label: t("Underline") },
@@ -257,14 +265,26 @@ export function FloatingFormatBar() {
   return createPortal(bar, document.body);
 }
 
-/** Places the bar over the selection, or under it when the top is tight. */
-function place(rect: DOMRect | null, viewportWidth: number): CSSProperties {
+/**
+ * Places the bar over the selection, or under it when the top is tight. Block
+ * controls ask for `below` so they never cover the card's action bar, and flip
+ * back above when the bottom of the viewport is closer than the bar's height.
+ */
+export function place(
+  rect: DOMRect | null,
+  viewport: { width: number; height: number },
+  below = false,
+): CSSProperties {
   if (!rect) {
     return { left: "50%", top: HEADER + GAP, transform: "translateX(-50%)" };
   }
   const center = rect.left + rect.width / 2;
   const half = EDGE + ESTIMATED_WIDTH / 2;
-  const left = Math.min(Math.max(center, half), Math.max(half, viewportWidth - half));
+  const left = Math.min(Math.max(center, half), Math.max(half, viewport.width - half));
+  const fitsBelow = rect.bottom + GAP + BAR_HEIGHT <= viewport.height;
+  if (below && fitsBelow) {
+    return { left, top: rect.bottom + GAP, transform: "translateX(-50%)" };
+  }
   if (rect.top - GAP - HEADER >= 0) {
     return { left, top: rect.top - GAP, transform: "translate(-50%, -100%)" };
   }
