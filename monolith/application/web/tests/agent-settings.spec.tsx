@@ -261,7 +261,7 @@ describe("agent settings page", () => {
     const select = (await screen.findByLabelText("Provider")) as HTMLSelectElement;
     const selected = [...select.options].find((option) => option.value === "openai");
     expect(selected?.textContent).toBe("OpenAI");
-    await screen.findByText("Tutor uses");
+    await screen.findByText(/Tutor endpoint/);
 
     const strip = document.querySelector('[data-tutor-strip="true"]') as HTMLElement;
     expect(strip.textContent).toContain("OpenAI");

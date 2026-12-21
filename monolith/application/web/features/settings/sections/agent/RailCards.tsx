@@ -6,7 +6,6 @@ import {
   Bot,
   CheckCircle2,
   CircleSlash,
-  KeyRound,
   Server,
   TriangleAlert,
 } from "lucide-react";
@@ -246,58 +245,6 @@ export function ProfileRailRow({
   );
 }
 
-/** The platform API provider, the first built-in row. Its switch offers it to the tutor picker. */
-export function ApiProviderRailRow({
-  selected,
-  onSelect,
-  prefs,
-  configured,
-  active,
-  canEdit,
-  canToggle,
-  busy,
-  onToggle,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  prefs: BackendPrefs;
-  configured: boolean;
-  active: boolean;
-  canEdit: boolean;
-  /** False when the own-account surface is off: the prefs route is not there. */
-  canToggle: boolean;
-  busy: boolean;
-  onToggle: (enabled: boolean) => void;
-}) {
-  const { t } = useTranslation();
-  const title = prefs.display_name ?? t("API provider");
-  return (
-    <li data-engine="provider" data-active={active || undefined}>
-      <RailRow
-        selected={selected}
-        onSelect={onSelect}
-        glyph={<KeyRound size={16} aria-hidden />}
-        title={title}
-        dot={
-          configured
-            ? { tone: "ok", label: t("Key saved") }
-            : { tone: "idle", label: t("Not configured") }
-        }
-        tutor={active}
-        trailing={
-          <ToggleSlot
-            checked={prefs.enabled}
-            disabled={!canEdit || busy || !canToggle}
-            onChange={onToggle}
-            label={t("Offer {{engine}} in the tutor backend picker", { engine: title })}
-            offLabel={t("Turned off — not offered")}
-          />
-        }
-      />
-    </li>
-  );
-}
-
 /** A detected own-account CLI tool. Its status dot reads the tool's state, and the switch offers it. */
 export function EngineRailRow({
   backend,
@@ -340,7 +287,9 @@ export function EngineRailRow({
         trailing={
           <ToggleSlot
             checked={prefs.enabled}
-            disabled={!canEdit || busy}
+            // A tool that is not on this computer cannot answer a turn: the
+            // row stays (its detail says how to install it), the offer does not.
+            disabled={!canEdit || busy || !backend.installed}
             onChange={onToggle}
             label={t("Offer {{engine}} in the tutor backend picker", { engine: title })}
             offLabel={t("Turned off — not offered")}
