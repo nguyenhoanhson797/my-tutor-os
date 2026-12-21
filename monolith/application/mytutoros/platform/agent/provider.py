@@ -93,6 +93,9 @@ class ProviderSettings:
     api_key: str = field(repr=False)
     #: ``False`` for a member's own endpoint: it may reject ``temperature``, so none is sent.
     send_temperature: bool = True
+    #: The endpoint protocol the resolved profile saved (provider_registry.API_FORMAT_VALUES);
+    #: ``"auto"`` keeps the historical resolution.
+    api_format: str = "auto"
 
     @classmethod
     def from_environment(cls):
@@ -117,10 +120,18 @@ def platform_llm_config(settings, *, member=False):
     """The platform model as the LLM service's config, used to pin a platform turn.
 
     ``member=True`` marks a member-set endpoint: the provider built from it never follows a
-    redirect.
+    redirect. The profile's endpoint protocol rides along: ``auto`` keeps the legacy path's
+    Chat Completions, and any explicit protocol decides the OpenAI ``wire_api`` (Anthropic
+    Messages has none, so it stays ``auto``).
     """
     from mytutoros.services.llm.config import LLMConfig
+    from mytutoros.services.provider_registry import (
+        normalize_api_format,
+        wire_api_from_api_format,
+    )
 
+    api_format = normalize_api_format(settings.api_format)
+    wire_api = "chat_completions" if api_format == "auto" else wire_api_from_api_format(api_format)
     return LLMConfig(
         model=settings.model,
         api_key=settings.api_key,
@@ -128,23 +139,39 @@ def platform_llm_config(settings, *, member=False):
         effective_url=settings.base_url,
         binding="openai",
         provider_name="custom",
-        wire_api="chat_completions",
+        wire_api=wire_api,
+        api_format=api_format,
         no_redirect=member,
     )
 
 
 def build_provider(settings, *, transport=None, timeout=COMPLETION_TIMEOUT_SECONDS, member=False):
-    """OpenAI-compatible provider that always verifies TLS and bounds every request."""
+    """OpenAI-compatible provider that always verifies TLS and bounds every request.
 
+    The profile's endpoint protocol reaches this legacy helper too: an explicit OpenAI
+    format decides the wire api, while ``auto`` and Anthropic Messages keep Chat
+    Completions here (Anthropic Messages is served by the LLM service path the turn pins,
+    not by this completion helper).
+    """
     from mytutoros.services.llm.provider_core import OpenAICompatProvider
+    from mytutoros.services.provider_registry import (
+        normalize_api_format,
+        wire_api_from_api_format,
+    )
 
     _require_https(settings)
+    api_format = normalize_api_format(settings.api_format)
+    wire_api = (
+        "chat_completions"
+        if api_format in {"auto", "anthropic"}
+        else (wire_api_from_api_format(api_format) or "chat_completions")
+    )
     return OpenAICompatProvider(
         api_key=settings.api_key,
         api_base=settings.base_url,
         default_model=settings.model,
         provider_name="custom",
-        wire_api="chat_completions",
+        wire_api=wire_api,
         configure_env=False,
         http_client=_no_redirect_client(transport, member=member),
         timeout=timeout,

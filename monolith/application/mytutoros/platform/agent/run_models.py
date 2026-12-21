@@ -51,7 +51,7 @@ from sqlalchemy import select
 
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
-from mytutoros.services.provider_registry import model_overrides_for
+from mytutoros.services.provider_registry import api_format_for_provider, model_overrides_for
 
 from . import agent_params, keyvault, model_settings, modes
 from .agent_files import AgentDefinition
@@ -143,6 +143,9 @@ class BindingResolution:
     price_in: float | None = None
     price_out: float | None = None
     dropped_params: tuple[str, ...] = ()
+    #: The provider's saved endpoint protocol, clamped to what a custom endpoint may speak;
+    #: ``"auto"`` for a profile that never chose one.
+    api_format: str = "auto"
 
 
 @dataclass(frozen=True)
@@ -665,6 +668,9 @@ class _Resolver:
                 price_in=price[0] if price else None,
                 price_out=price[1] if price else None,
                 dropped_params=tuple(sorted(dropped)),
+                api_format=api_format_for_provider(
+                    getattr(profile, "api_format", None) or "auto", "custom"
+                ),
             ),
             model_source,
         )

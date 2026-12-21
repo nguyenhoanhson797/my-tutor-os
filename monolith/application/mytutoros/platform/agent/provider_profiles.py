@@ -27,6 +27,7 @@ from sqlalchemy.exc import IntegrityError
 
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
+from mytutoros.services.provider_registry import API_FORMAT_VALUES, find_by_name
 
 from . import keyvault
 from .models import AgentBinding, AgentModelSettings, ProviderModel, ProviderProfile
@@ -38,6 +39,9 @@ MAX_MODEL_ID_CHARS = 200
 MAX_DISPLAY_NAME_CHARS = 200
 MAX_EXTRA_PARAMS_CHARS = 4000
 MAX_KEY_CHARS = 4000
+#: The provider a personal profile's endpoint resolves as: the user-supplied,
+#: OpenAI-compatible "custom" entry. Its spec decides which protocols a profile may choose.
+PROFILE_PROVIDER = "custom"
 #: The values the runtime's reasoning plumbing already understands (services/llm/
 #: reasoning_params.py). "none" turns reasoning off; the rest are effort levels.
 REASONING_EFFORTS = frozenset({"none", "low", "medium", "high", "xhigh", "max"})
@@ -48,6 +52,7 @@ AUDIT_FIELDS = frozenset(
         "provider_profile.name",
         "provider_profile.base_url",
         "provider_profile.enabled",
+        "provider_profile.api_format",
         "provider_profile.api_key",
         "provider_profile.models",
         "provider_profile.models.favourite",
@@ -140,6 +145,7 @@ def profile_view(profile, models) -> dict:
         "name": profile.name,
         "base_url": profile.base_url,
         "enabled": bool(profile.enabled),
+        "api_format": getattr(profile, "api_format", None) or "auto",
         "has_key": bool(profile.key_ciphertext),
         "key_last4": profile.key_last4,
         "key_updated_at": profile.key_updated_at.isoformat() if profile.key_updated_at else None,
@@ -283,12 +289,44 @@ def _clean_enabled(raw):
     return raw
 
 
+def _clean_api_format(raw, provider=PROFILE_PROVIDER) -> str:
+    """One endpoint protocol for a profile, validated against what the provider offers.
+
+    ``api_format`` is the only protocol field the profile API accepts: it is the
+    user-facing choice (``provider_registry.API_FORMAT_VALUES``), and the OpenAI
+    ``wire_api`` a run uses is derived from it with ``wire_api_from_api_format``.
+    ``auto`` is always accepted and keeps the historical resolution. A non-auto choice
+    is accepted only for a provider that supports wire-api selection
+    (OpenAI-compatible, non-OAuth) and lists that format; anything else is refused with a
+    coded 422 rather than silently ignored, because dropping it would quietly change
+    another provider's wire api.
+    """
+    value = "auto" if raw is None else str(raw).strip().lower()
+    if value not in API_FORMAT_VALUES:
+        raise PlatformError(
+            "validation_error",
+            "Unknown API format",
+            details={"fields": {"api_format": "unknown_api_format"}},
+        )
+    spec = find_by_name(provider)
+    if value != "auto" and (
+        spec is None or not spec.supports_wire_api_selection or value not in spec.api_formats
+    ):
+        raise PlatformError(
+            "validation_error",
+            "This provider does not support that API format",
+            details={"fields": {"api_format": "not_supported_for_provider"}},
+        )
+    return value
+
+
 def create_profile(session, actor, body, *, environ=None) -> dict:
     """Create one personal profile. The name is unique per owner, case-insensitively."""
     actor = _actor(actor)
     name = _clean_name(body.get("name"))
     base_url = _clean_profile_base_url(body.get("base_url"))
     enabled = _clean_enabled(body["enabled"]) if "enabled" in body else True
+    api_format = _clean_api_format(body.get("api_format"))
     _claim_free_name(session, actor, name)
     profile = ProviderProfile(
         tenant_id=actor.tenant_id,
@@ -296,6 +334,7 @@ def create_profile(session, actor, body, *, environ=None) -> dict:
         name=name,
         base_url=base_url,
         enabled=enabled,
+        api_format=api_format,
     )
     session.add(profile)
     try:
@@ -334,6 +373,12 @@ def update_profile(session, actor, profile_id, body, *, environ=None) -> dict:
         if profile.enabled != enabled:
             profile.enabled = enabled
             changed.append("provider_profile.enabled")
+    if "api_format" in body:
+        # Absent keeps the stored value; an explicit null clears it back to "auto".
+        api_format = _clean_api_format(body.get("api_format"))
+        if (profile.api_format or "auto") != api_format:
+            profile.api_format = api_format
+            changed.append("provider_profile.api_format")
     if changed:
         profile.updated_at = utcnow()
         _audit(session, actor, action="profile_updated", changed=changed)
@@ -388,7 +433,11 @@ def delete_profile(session, actor, profile_id, *, check_bindings: bool = False) 
 
 
 def _clean_model_entry(entry, seen_ids) -> dict:
-    """One model entry as stored columns, validated. Nothing here trusts the client."""
+    """One model entry as stored columns, validated. Nothing here trusts the client.
+
+    An entry carries no protocol of its own: the endpoint type is a profile property
+    (``_clean_api_format``), and a run derives its wire api from the profile.
+    """
     if not isinstance(entry, dict):
         raise PlatformError("validation_error", details={"fields": {"models": "invalid"}})
     model_id = str(entry.get("model_id") or "").strip()
