@@ -163,7 +163,8 @@ describe("OutlineTree", () => {
     renderWorkspace(<OutlineTree />, { content });
     for (const name of ["Delete lesson Intro", "Delete module Module 1"]) {
       const button = screen.getByRole("button", { name });
-      const reveal = button.parentElement;
+      // antd wraps the Popconfirm trigger in its own span; the hover wrapper is outside it.
+      const reveal = button.closest("[class*='group-hover:opacity-100']");
       expect(reveal?.className).toContain("opacity-0");
       expect(reveal?.className).toContain("group-hover:opacity-100");
       expect(reveal?.className).toContain("group-focus-within:opacity-100");

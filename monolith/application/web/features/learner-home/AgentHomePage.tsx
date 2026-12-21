@@ -81,7 +81,7 @@ export function AgentHomePage() {
   // The briefing stays open until the first turn; "Open full briefing" returns
   // to it without deleting the thread, and sending morphs back to the chat.
   // A link that sends its own first message opens on the chat face directly.
-  const [briefingOpen, setBriefingOpen] = useState(() => !sendAtMount.current);
+  const [briefingOpen, setBriefingOpen] = useState(() => !sendInitialPrompt);
   // Each thread load takes a number; only the latest one may apply its result.
   const threadLoads = useRef(0);
   const composerRef = useRef<HomeSenderRef | null>(null);
@@ -231,7 +231,7 @@ export function AgentHomePage() {
     switching,
     busy,
     dashboard.agentAvailable,
-    chat.send,
+    chat,
     router,
   ]);
 
