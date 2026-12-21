@@ -6,10 +6,15 @@ from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
+import time
 from typing import Any
 
 from mytutoros.partners.bus.events import InboundMessage, OutboundMessage
-from mytutoros.partners.bus.queue import MessageBus
+from mytutoros.partners.bus.queue import MessageBus, MessageBusError
+
+#: A full inbound lane refuses every message; one warning per interval is
+#: enough to make the backpressure visible without flooding the log.
+_BUS_REFUSAL_LOG_INTERVAL_SECONDS = 60.0
 
 #: Owning Partner of the channel currently being constructed. Channels that
 #: resolve paths in ``__init__`` need the id *then*, but ``ChannelManager``
@@ -70,6 +75,7 @@ class BaseChannel(ABC):
         # the backend terminal.
         self._setup_state: dict[str, str] = {}
         self._setup_revision = 0
+        self._last_bus_refusal_log: float | None = None
 
     def set_setup_state(
         self,
@@ -248,7 +254,24 @@ class BaseChannel(ABC):
             session_key_override=session_key,
         )
 
-        await self.bus.publish_inbound(msg)
+        try:
+            await self.bus.publish_inbound(msg)
+        except MessageBusError as exc:
+            # One message that cannot be queued is backpressure, not a broken
+            # connection: drop it, say so, and let the caller (Discord's
+            # gateway loop, NapCat's websocket, a webhook) return normally.
+            # Raising here would look like a gateway error and trigger the
+            # reconnect loop, losing the connection as well as the message.
+            now = time.monotonic()
+            last = self._last_bus_refusal_log
+            if last is None or now - last >= _BUS_REFUSAL_LOG_INTERVAL_SECONDS:
+                self._last_bus_refusal_log = now
+                _logger().warning(
+                    "{}: inbound bus refused a message ({}); dropping it and keeping "
+                    "the channel connected",
+                    self.name,
+                    exc.code,
+                )
 
     @classmethod
     def default_config(cls) -> dict[str, Any]:

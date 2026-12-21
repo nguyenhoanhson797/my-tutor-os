@@ -109,16 +109,26 @@ async def _execute_partner_job(job: CronJob) -> tuple[str, str | None]:
 
     if not delivery_meta.get("_streamed"):
         from mytutoros.partners.bus.events import OutboundMessage
+        from mytutoros.partners.bus.queue import MessageBusError
 
         delivery_meta["_cron_job_id"] = job.id
-        await instance.runner.bus.publish_outbound(
-            OutboundMessage(
-                channel=msg.channel,
-                chat_id=msg.chat_id,
-                content=final,
-                metadata=delivery_meta,
+        try:
+            await instance.runner.bus.publish_outbound(
+                OutboundMessage(
+                    channel=msg.channel,
+                    chat_id=msg.chat_id,
+                    content=final,
+                    metadata=delivery_meta,
+                )
             )
-        )
+        except MessageBusError as exc:
+            # The turn produced an answer but the lane refused it: report a
+            # failed run instead of claiming an "ok" that never reached the
+            # user. The scheduler records the error and moves on.
+            logger.warning(
+                "Partner cron job %s: outbound bus refused the reply (%s)", job.id, exc.code
+            )
+            return "error", f"outbound bus refused the reply: {exc.code}"
     await _maybe_send_desktop_notification(job, final)
     return "ok", None
 
