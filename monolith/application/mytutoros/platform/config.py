@@ -310,9 +310,15 @@ class PlatformSettings:
     agent_global_monthly_usd: float = field(
         default_factory=lambda: float(os.environ.get("PLATFORM_AGENT_GLOBAL_MONTHLY_USD", "200.00"))
     )
-    # Item 77 per-mode/per-agent model resolution (run_models). Default off: turns keep
-    # resolving through resolve_turn exactly as before. The runtime slice that consults
-    # resolve_run_models checks this flag; nothing reads it until then.
+    # Per-mode/per-agent settings (run_models: agent modes, default binding, sub-agents,
+    # user skills). Default off (on only when the value is "true", case-insensitive): while
+    # off, the AI & Models modes/sub-agents section's API routes answer 404 and turns keep
+    # resolving through resolve_turn (the legacy saved-profile path) exactly as before. It
+    # is not only a settings/UI flag: with it on, the turn-start path resolves through the
+    # run catalog (resolve_run_models) instead of resolve_turn, so the start gate refuses a
+    # start mode that does not resolve, billing becomes byok (the owner's own profile and
+    # key pay) and the credential comes from the resolved binding instead of the saved key
+    # layers.
     agent_agent_settings_enabled: bool = field(
         default_factory=lambda: (
             os.environ.get("PLATFORM_AGENT_AGENT_SETTINGS_ENABLED", "").lower() == "true"
