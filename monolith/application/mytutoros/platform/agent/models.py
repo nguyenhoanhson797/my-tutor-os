@@ -242,6 +242,13 @@ class ProviderProfile(Base):
     enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true"), nullable=False
     )
+    # The endpoint protocol the profile speaks (provider_registry.API_FORMAT_VALUES): the
+    # user-facing choice, from which a run's OpenAI ``wire_api`` is derived. "auto" keeps the
+    # historical resolution, so a profile saved before this column behaves exactly as before
+    # (migration 0049).
+    api_format: Mapped[str] = mapped_column(
+        String(20), default="auto", server_default=text("'auto'"), nullable=False
+    )
     # One sealed API key per profile (keyvault, AAD bound to tenant + profile). Write-only:
     # a read never decrypts, and only last4 leaves the server, mirroring AgentModelSettings.
     key_ciphertext: Mapped[str | None] = mapped_column(String(2000), nullable=True)

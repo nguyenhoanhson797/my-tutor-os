@@ -30,7 +30,7 @@ def test_0047_extends_the_chain_behind_0046_and_leaves_one_head():
     scripts = _scripts()
     assert scripts.get_revision(REVISION).down_revision == "0046_provider_model_flags"
     heads = scripts.get_heads()
-    assert heads == ["0048_agent_settings"], "0048 extends this chain"
+    assert heads == ["0049_provider_profile_api_format"], "0049 extends this chain"
     reachable = [script.revision for script in scripts.walk_revisions("base", heads[0])]
     assert "0046_provider_model_flags" in reachable
 

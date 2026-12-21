@@ -30,6 +30,11 @@ class ProfileInput(BaseModel):
     # Not typed as bool: Pydantic would coerce "false" to False before provider_profiles checks
     # the value, so a non-boolean would be saved instead of refused with must_be_boolean.
     enabled: object = None
+    # The endpoint protocol (provider_registry.API_FORMAT_VALUES), and the only protocol field
+    # on the wire: the OpenAI ``wire_api`` is derived from it, never sent separately. Absent on
+    # PATCH keeps the stored value; explicit null clears it back to "auto". The value set is
+    # checked in provider_profiles, which answers 422 with a coded field error.
+    api_format: str | None = Field(default=None, max_length=20)
 
 
 class ModelEntry(BaseModel):

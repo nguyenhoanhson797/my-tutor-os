@@ -400,6 +400,7 @@ def provider_settings_for(resolved):
         model=resolved.model,
         api_key=resolved.api_key,
         send_temperature=resolved.billing != "byok",
+        api_format=getattr(resolved, "api_format", "auto"),
     )
 
 

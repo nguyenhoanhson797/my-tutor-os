@@ -22,7 +22,12 @@ from dataclasses import dataclass, field, replace
 from sqlalchemy import select
 
 from mytutoros.platform.errors import PlatformError
-from mytutoros.services.provider_registry import canonical_provider_name, find_by_name
+from mytutoros.services.provider_registry import (
+    api_format_for_provider,
+    canonical_provider_name,
+    find_by_name,
+    wire_api_from_api_format,
+)
 
 from . import keyvault, model_settings, provider_profiles, settings_service
 from .models import ProviderProfile
@@ -45,6 +50,14 @@ class ResolvedTurn:
     billing: str | None = None
     #: The conversation's reasoning effort override, or ``None`` for the model's own default.
     reasoning_effort: str | None = None
+    #: The endpoint protocol the winning profile saved (``provider_registry.API_FORMAT_VALUES``),
+    #: or ``"auto"`` for a platform layer or a profile that never chose one.
+    api_format: str = "auto"
+
+    @property
+    def wire_api(self) -> str:
+        """The OpenAI endpoint ``api_format`` implies; ``"auto"`` keeps the historical choice."""
+        return wire_api_from_api_format(self.api_format)
 
 
 def _fail(reason: str, message: str) -> PlatformError:
@@ -184,6 +197,7 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
         api_key=api_key,
         binding="custom",
         billing="byok",
+        api_format=_profile_api_format(profile),
     )
 
 
@@ -256,6 +270,7 @@ def _conversation_profile_choice(session, actor, conversation_model) -> Resolved
         binding="custom",
         billing="byok",
         reasoning_effort=_clean_reasoning_effort(conversation_model.get("reasoning_effort")),
+        api_format=_profile_api_format(profile),
     )
 
 
@@ -263,6 +278,16 @@ def _clean_reasoning_effort(raw) -> str | None:
     """The reasoning effort the runtime understands, or ``None`` for an absent or unknown value."""
     value = str(raw or "").strip().lower()
     return value if value in provider_profiles.REASONING_EFFORTS else None
+
+
+def _profile_api_format(profile) -> str:
+    """One profile's saved endpoint protocol, clamped to what a custom endpoint may speak.
+
+    Read through the same registry helper the save path validates with, so a hand-edited or
+    pre-migration row can never route a request at a protocol the provider does not serve.
+    A profile that never chose one reads as ``"auto"``: the historical resolution.
+    """
+    return api_format_for_provider(getattr(profile, "api_format", None) or "auto", "custom")
 
 
 def resolve_turn(session, actor, conversation_model: dict | None = None) -> ResolvedTurn:

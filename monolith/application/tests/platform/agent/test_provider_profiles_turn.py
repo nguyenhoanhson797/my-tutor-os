@@ -274,6 +274,46 @@ def test_a_conversation_pinned_to_a_hidden_model_still_resolves(planner_db):
     assert turn_credentials.resolve_turn(session, actor).model == "model-b"
 
 
+def test_a_saved_endpoint_type_reaches_the_resolved_wire_api(planner_db, monkeypatch):
+    """Item 577: the profile's saved api_format is what a run's wire api is derived from."""
+    from types import SimpleNamespace
+
+    from mytutoros.platform.agent import loop as agent_loop
+    from mytutoros.runtime.agentic import client as agentic_client
+
+    session, actor, *_ = planner_db
+    _ensure_tables(session)
+    profile = _profile(session, actor)
+    _select(session, actor, profile)
+
+    # A profile that never chose one resolves exactly as before: auto.
+    default = turn_credentials.resolve_turn(session, actor)
+    assert default.api_format == "auto"
+    assert default.wire_api == "auto"
+
+    profile.api_format = "openai_responses"
+    session.flush()
+    resolved = turn_credentials.resolve_turn(session, actor)
+    assert resolved.api_format == "openai_responses"
+    assert resolved.wire_api == "responses"
+    # A conversation pinned to the profile carries the same stored value.
+    pinned = turn_credentials.resolve_turn(
+        session, actor, {"profile_id": str(profile.id), "model_id": "model-a"}
+    )
+    assert pinned.api_format == "openai_responses"
+
+    # And it reaches the client config the loop builds, not just the ResolvedTurn.
+    configs = []
+    monkeypatch.setattr(
+        agentic_client,
+        "build_openai_client",
+        lambda config: configs.append(config) or SimpleNamespace(),
+    )
+    agent_loop._production_llm(resolved)
+    assert configs[-1].api_format == "openai_responses"
+    assert configs[-1].wire_api == "responses"
+
+
 def test_a_non_profile_choice_still_uses_the_key_path(planner_db):
     session, actor, *_ = planner_db
     _ensure_tables(session)
