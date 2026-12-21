@@ -31,9 +31,58 @@ logger = logging.getLogger(__name__)
 _MAX_SLEEP_SECONDS = 60.0
 _MAX_RUN_HISTORY = 10
 
+#: How many scheduled jobs one owner (one chat user, or one partner) may keep
+#: at once. Every due job fires a full agent turn, so this bounds the work and
+#: model spend a single conversation can queue. Conservative on purpose: real
+#: use is a handful of reminders, not hundreds.
+MAX_JOBS_PER_OWNER = 20
+
+#: Shortest gap between two runs of the same repeating job (seconds). The
+#: scheduler re-enters the agent loop on every run; below this a job would
+#: overlap itself and starve everything else sharing the worker. Matches the
+#: floor the cron tool has always documented for ``every`` schedules.
+MIN_INTERVAL_SECONDS = 30
+
 
 def _now_ms() -> int:
     return int(time.time() * 1000)
+
+
+class CronError(ValueError):
+    """A cron request refused with a stable machine-readable code.
+
+    Subclasses ``ValueError`` because callers (the cron tool) have always
+    treated bad schedules as value errors; ``code`` is what the tool puts in
+    its result envelope so the runtime can report *why* it was refused.
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        # The turn runtime reads ``error_code`` off exceptions it sees.
+        self.error_code = code
+
+
+class CronJobLimitError(CronError):
+    """The owner already holds the maximum number of scheduled jobs."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(
+            "cron_job_limit",
+            f"This conversation already has {limit} scheduled tasks, the maximum. "
+            "Cancel one with action='cancel' before scheduling another.",
+        )
+
+
+class CronIntervalTooShortError(CronError):
+    """A repeating schedule would run more often than the floor allows."""
+
+    def __init__(self, minimum_seconds: int) -> None:
+        super().__init__(
+            "cron_interval_too_short",
+            f"Repeating tasks must run at most once every {minimum_seconds} seconds; "
+            "use a longer interval or cron expression.",
+        )
 
 
 @dataclass
@@ -152,8 +201,15 @@ def compute_next_run(schedule: CronSchedule, now_ms: int) -> int | None:
     return None
 
 
-def validate_schedule(schedule: CronSchedule) -> None:
-    """Reject schedules that could never run (raises ValueError)."""
+def validate_schedule(
+    schedule: CronSchedule, *, min_interval_seconds: int = MIN_INTERVAL_SECONDS
+) -> None:
+    """Reject schedules that could never run or would run too often.
+
+    ``min_interval_seconds`` is the shortest gap allowed between two runs of
+    one repeating job (see :data:`MIN_INTERVAL_SECONDS`). Raises a
+    :class:`CronError` subclass (a ``ValueError``) with a coded message.
+    """
     if schedule.kind == "at":
         if not schedule.at_ms:
             raise ValueError("'at' schedules need a time")
@@ -161,8 +217,8 @@ def validate_schedule(schedule: CronSchedule) -> None:
             raise ValueError("'at' time is in the past")
         return
     if schedule.kind == "every":
-        if not schedule.every_seconds or schedule.every_seconds < 30:
-            raise ValueError("'every' interval must be at least 30 seconds")
+        if not schedule.every_seconds or schedule.every_seconds < min_interval_seconds:
+            raise CronIntervalTooShortError(min_interval_seconds)
         return
     if schedule.kind == "cron":
         if schedule.tz:
@@ -173,8 +229,14 @@ def validate_schedule(schedule: CronSchedule) -> None:
             except Exception:
                 raise ValueError(f"unknown timezone {schedule.tz!r}") from None
         # Raises ValueError on bad/unsupported expressions.
-        if compute_next_run(schedule, _now_ms()) is None:
+        first = compute_next_run(schedule, _now_ms())
+        if first is None:
             raise ValueError(f"cron expression {schedule.expr!r} never fires")
+        # A cron expression can include a seconds field, so check the gap
+        # between two consecutive runs rather than assuming minute resolution.
+        second = compute_next_run(schedule, first)
+        if second is not None and (second - first) < min_interval_seconds * 1000:
+            raise CronIntervalTooShortError(min_interval_seconds)
         return
     raise ValueError(f"unknown schedule kind {schedule.kind!r}")
 
@@ -190,8 +252,15 @@ class CronService:
         repository: CronRepository | None = None,
         legacy_store_path: Path | None = None,
         change_notifier: Callable[[], None] | None = None,
+        max_jobs_per_owner: int = MAX_JOBS_PER_OWNER,
+        min_interval_seconds: int = MIN_INTERVAL_SECONDS,
     ) -> None:
-        """``on_job`` returns ``(status, error)`` with status ok/error/skipped."""
+        """``on_job`` returns ``(status, error)`` with status ok/error/skipped.
+
+        ``max_jobs_per_owner`` and ``min_interval_seconds`` default to the
+        module limits; override them only for tests or a deployment with a
+        different budget.
+        """
         if repository is None:
             if store_path is None:
                 raise ValueError("store_path or repository is required")
@@ -200,6 +269,8 @@ class CronService:
         self.repository = repository
         self.on_job = on_job
         self.change_notifier = change_notifier
+        self.max_jobs_per_owner = max(1, int(max_jobs_per_owner))
+        self.min_interval_seconds = max(1, int(min_interval_seconds))
         self._jobs: dict[str, CronJob] = {}
         self._loaded = False
         self._loaded_revision = -1
@@ -243,9 +314,12 @@ class CronService:
         delete_after_run: bool | None = None,
     ) -> CronJob:
         self._load()
-        validate_schedule(schedule)
+        validate_schedule(schedule, min_interval_seconds=self.min_interval_seconds)
         if not message.strip():
             raise ValueError("message is required")
+        owner_jobs = sum(1 for existing in self._jobs.values() if existing.owner.key == owner.key)
+        if owner_jobs >= self.max_jobs_per_owner:
+            raise CronJobLimitError(self.max_jobs_per_owner)
         job = CronJob(
             id=uuid.uuid4().hex[:10],
             name=name.strip() or message.strip()[:48],
@@ -424,7 +498,12 @@ def get_cron_service() -> CronService:
 
 
 __all__ = [
+    "MAX_JOBS_PER_OWNER",
+    "MIN_INTERVAL_SECONDS",
+    "CronError",
+    "CronIntervalTooShortError",
     "CronJob",
+    "CronJobLimitError",
     "CronOwner",
     "CronSchedule",
     "CronService",
