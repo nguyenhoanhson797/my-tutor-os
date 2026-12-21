@@ -1,8 +1,7 @@
 import "./setup";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { FloatingFormatBar } from "@/features/studio/toolbar/FloatingFormatBar";
+import { FloatingFormatBar, place } from "@/features/studio/toolbar/FloatingFormatBar";
 import { BlockCanvas } from "@/features/studio/canvas/BlockCanvas";
 import {
   RichTextFormatProvider,
@@ -281,12 +280,13 @@ describe("FloatingFormatBar", () => {
     ]);
   });
 
-  // QA B1: the bar is a portal, not a child of the block. Tabbing from the
-  // field onto a level button blurred the field, which used to unregister the
-  // bar and unmount the button mid-interaction, so the level was mouse-only.
-  it("keeps the heading level controls mounted when Tab moves onto them", async () => {
+  // QA B1: the bar is a portal, not a child of the block. Tab from the field
+  // moves real focus onto the level buttons (the editor's Tab handler), which
+  // blurs the field: the bar used to unregister there and unmount the button
+  // mid-interaction, so the level was mouse-only. The order of the two commits
+  // is asserted too: the field's text first, then the level.
+  it("keeps the heading level controls mounted when Tab moves focus onto them", async () => {
     stubViewport();
-    const user = userEvent.setup();
     const content = contentOf([
       module("m1", "Module 1", 0, [
         lesson("l1", "Lesson 1", 0, [block("b1", "heading", { text: "First", level: 2 })]),
@@ -300,26 +300,106 @@ describe("FloatingFormatBar", () => {
     );
     await canvasSettled();
     const field = await screen.findByLabelText("Heading text");
-    await user.click(field);
+    // A real focus (not just the event): the later Tab must actually blur it.
+    act(() => field.focus());
     const bar = await screen.findByRole("toolbar", { name: "Text formatting" });
+    const h2 = within(bar).getByRole("button", { name: "Heading 2" });
     const h3 = within(bar).getByRole("button", { name: "Heading 3" });
 
-    // Tab off the field onto H2, then H3: the blur must not tear the bar down.
-    await user.tab();
-    await user.tab();
-    expect(h3).toBeInTheDocument();
-    expect(h3).toHaveFocus();
+    // A pending text edit, so the blur commit and the level commit can be told
+    // apart by order.
+    fireEvent.change(field, { target: { value: "First!" } });
 
-    await user.keyboard("{Enter}");
+    // Tab really moves focus (and blurs the field) onto the toolbar's first
+    // button; the bar must survive, and the generic block actions with it
+    // (QA N2).
+    fireEvent.keyDown(field, { key: "Tab" });
+    expect(h2).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Add block after" })).toBeInTheDocument();
+    expect(h2).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(h3);
+    const calls = (draft.dispatch as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[0][0][0]).toEqual(
+      expect.objectContaining({
+        op: "update_block",
+        id: "b1",
+        block: expect.objectContaining({ data: expect.objectContaining({ text: "First!" }) }),
+      }),
+    );
+    expect(calls[1][0][0]).toEqual(
+      expect.objectContaining({
+        op: "update_block",
+        id: "b1",
+        block: expect.objectContaining({ data: expect.objectContaining({ level: 3 }) }),
+      }),
+    );
+  });
+
+  // The same failure, with the explicit blur+relatedTarget a keyboard move
+  // produces: the button must survive the field's blur.
+  it("keeps the level button when the field blurs towards it", async () => {
+    stubViewport();
+    const { draft } = renderWorkspace(
+      <RichTextFormatProvider>
+        <BlockCanvas />
+      </RichTextFormatProvider>,
+      { content: fixture(), lessonId: "l1", blockId: "b1" },
+    );
+    await canvasSettled();
+    const field = await screen.findByLabelText("Heading text");
+    fireEvent.focus(field);
+    const bar = await screen.findByRole("toolbar", { name: "Text formatting" });
+    const h4 = within(bar).getByRole("button", { name: "Heading 4" });
+
+    fireEvent.blur(field, { relatedTarget: h4 });
+    expect(h4).toBeInTheDocument();
+    fireEvent.click(h4);
     expect(draft.dispatch).toHaveBeenCalledWith([
       expect.objectContaining({
         op: "update_block",
         id: "b1",
-        block: expect.objectContaining({
-          data: expect.objectContaining({ level: 3 }),
-        }),
+        block: expect.objectContaining({ data: expect.objectContaining({ level: 4 }) }),
       }),
     ]);
+  });
+});
+
+describe("format bar placement", () => {
+  const selection = { top: 300, bottom: 320, left: 400, width: 120 } as DOMRect;
+  const viewport = { width: 1440, height: 900 };
+
+  it("places the text bar over the selection", () => {
+    expect(place(selection, viewport)).toMatchObject({
+      top: 292,
+      transform: "translate(-50%, -100%)",
+    });
+  });
+
+  // QA N2: block controls open under the field so the card's action bar, above
+  // it, stays visible and reachable.
+  it("places block controls under the field", () => {
+    expect(place(selection, viewport, true)).toMatchObject({
+      top: 328,
+      transform: "translateX(-50%)",
+    });
+  });
+
+  it("flips block controls above when the bottom is too close", () => {
+    const low = { ...selection, top: 860, bottom: 880 } as DOMRect;
+    expect(place(low, viewport, true)).toMatchObject({
+      transform: "translate(-50%, -100%)",
+    });
+  });
+
+  it("clamps the bar inside both edges", () => {
+    const nearLeft = { ...selection, left: 0, width: 20 } as DOMRect;
+    const nearRight = { ...selection, left: 1420, width: 20 } as DOMRect;
+    const left = Number.parseFloat(String(place(nearLeft, viewport).left));
+    const right = Number.parseFloat(String(place(nearRight, viewport).left));
+    expect(left).toBeGreaterThanOrEqual(172);
+    expect(right).toBeLessThanOrEqual(1440 - 172);
   });
 });
 

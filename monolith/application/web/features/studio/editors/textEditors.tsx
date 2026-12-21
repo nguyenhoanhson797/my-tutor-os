@@ -67,7 +67,20 @@ export function HeadingEditor({ block }: { block: Extract<AuthorBlock, { type: "
 
   return (
     <InlineSurface>
-      <div ref={surface} onFocus={() => setSession(value => value + 1)}>
+      <div
+        ref={surface}
+        onFocus={() => setSession(value => value + 1)}
+        onKeyDown={event => {
+          // Tab enters the toolbar (the WAI-ARIA toolbar pattern). The bar is
+          // portalled to the body, so DOM order alone would send Tab to the
+          // next card instead of the level buttons.
+          if (event.key !== "Tab" || event.shiftKey) return;
+          const first = document.querySelector<HTMLElement>("[data-format-bar] button");
+          if (!first) return;
+          event.preventDefault();
+          first.focus();
+        }}
+      >
         <InlineField
           label={t("Heading text")}
           value={block.data.text}

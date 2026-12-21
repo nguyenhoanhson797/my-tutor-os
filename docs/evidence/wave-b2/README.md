@@ -214,12 +214,20 @@ Free physical memory immediately before each stage (gate 3072 MB):
 | QA vitest (before-fix proof) | 3610 | 1 failed, as expected |
 | QA typecheck | 3385 | pass |
 | QA eslint | 2483 | **below the gate** (see Deviations); pass |
+| QA2 round start | 3138 | idle |
+| QA2 vitest iterations | 3183 / 3250 / 3206 | test-side issues fixed (tab order, missing blur) |
+| QA2 vitest (spec, after the fix) | 3322 | 19 passed |
+| QA2 typecheck (first) | 3177 | exit 2: `window` is not `{width,height}` |
+| QA2 eslint | 3304 | pass |
+| QA2 typecheck (after the fix) | 3202 | pass |
+| QA2 vitest (3 affected specs) | 3170 | 63 passed |
 
 ## QA follow-up (B1 blocking, N2, N3)
 
-QA found the heading-level control mouse-only. Fixed on top of `172761ef40`,
-same branch, no new PR; light lane only (no `npm ci`, no production build, no
-browser stack).
+QA found the heading-level control mouse-only. The first fix is `6e9ec5f065`
+(on top of `172761ef40`); the QA follow-up (stronger arm, N2 solved) is the
+commit after it. Same branch, no new PR; light lane only (no `npm ci`, no
+production build, no browser stack).
 
 ### B1 - the level control is keyboard reachable
 
@@ -240,21 +248,34 @@ dismisses itself through its own pointer/focus/Escape rules
 (`FloatingFormatBar.tsx`). One unmount-only effect clears the registration when
 the editor leaves the canvas.
 
-New arm: `keeps the heading level controls mounted when Tab moves onto them`
-(`tests/studio/floating-format-bar.spec.tsx`) clicks the heading field, tabs
-onto H2 then H3, asserts the H3 button is still in the document and focused, and
-presses Enter to assert the level-3 commit. Verified failing before the fix
-(`expect(element).toBeInTheDocument()` on the vanished button) and passing
-after.
+Reaching the bar from the field: Tab in the heading field is handled by the
+editor (the WAI-ARIA toolbar pattern) and moves focus to the toolbar's first
+button, because the bar is portalled to the body and its DOM position is not
+next to the field. `userEvent.tab()` cannot be used for this: it computes its
+own next element and does not follow the product's Tab handling in jsdom, so
+the arm dispatches the real key and then asserts where focus went.
 
-### N2 - block action bar while the heading bar is up (documented)
+New arm: `keeps the heading level controls mounted when Tab moves focus onto
+them` (`tests/studio/floating-format-bar.spec.tsx`) really focuses the field,
+edits its text, presses Tab, asserts H2 has focus, the bar and the block action
+bar are still in the document and H2 still reports `aria-pressed`, then clicks
+H3 and asserts the two commits in order: the field's text first (the blur
+commit), the level second. A second arm,
+`keeps the level button when the field blurs towards it`, does the explicit
+`fireEvent.blur(field, { relatedTarget: h4 })` and clicks H4. Both were
+verified failing before the fix (the focus/`toBeInTheDocument` assertions on
+the vanished button) and passing after.
 
-While the floating bar is registered, `BlockBarSlot` does not draw the block
-action bar: the two occupy the same top-right slot of the card and would
-overlap. With B1 fixed the level control is reachable from the keyboard inside
-the bar, and dismissing the bar (Escape, a click elsewhere, or focus leaving
-it) brings the block actions back. This mirrors the rich-text editor's
-behaviour, so it is left as is rather than restructured.
+### N2 - block action bar stays while a heading is edited (solved)
+
+The block-controls bar is now placed under the edited field
+(`place(rect, viewport, below)` in `FloatingFormatBar.tsx`, flipping above only
+when the bottom of the viewport is too close), and `BlockBarSlot` hides the
+generic block actions only for a text format target (the rich-text bar, which
+really does sit over the action bar's top-right slot). While a heading level is
+edited, drag/duplicate/delete stay visible and reachable, so the keyboard fix
+does not widen the window in which they are missing - it removes it for
+headings. Placement is pinned by four unit tests (`format bar placement`).
 
 ### N3 - one Escape dismisses once
 
@@ -269,14 +290,14 @@ first Escape. The existing action-bar test now also asserts the key is claimed
 
 | Run | Result |
 |---|---|
-| `tests/studio/floating-format-bar.spec.tsx` before the fix, new arm only | 1 failed (the H3 button was gone after Tab) |
-| `tests/studio/floating-format-bar.spec.tsx` after the fix | 14 passed |
-| `tests/studio/floating-format-bar.spec.tsx` + `canvas.spec.tsx` + `editors.spec.tsx` | 3 files, 58 passed |
+| `tests/studio/floating-format-bar.spec.tsx` before the fix, keyboard arm only | 1 failed (`toHaveFocus` on the vanished H2) |
+| `tests/studio/floating-format-bar.spec.tsx` after the fix | 19 passed |
+| `tests/studio/floating-format-bar.spec.tsx` + `canvas.spec.tsx` + `editors.spec.tsx` | 3 files, 63 passed |
 | `node ./scripts/typecheck.mjs` | pass (exit 0) |
-| `eslint` on the three changed files | pass (exit 0) |
+| `eslint` on the changed files | pass (exit 0) |
 
-No existing assertion was weakened; the two additions are the keyboard arm and
-the Escape assertions.
+No existing assertion was weakened; the additions are the keyboard and
+blur-relatedTarget arms, the placement unit tests and the Escape assertions.
 
 ## Deviations
 
