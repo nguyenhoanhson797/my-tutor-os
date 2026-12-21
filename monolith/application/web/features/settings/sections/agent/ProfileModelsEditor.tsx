@@ -385,10 +385,10 @@ export function ProfileModelsEditor({
                   <Field label={t("Chat picker")}>
                     <div className="flex h-9 items-center gap-2">
                       <Toggle
-                        checked={model.hidden}
+                        checked={!model.hidden}
                         disabled={!canEdit || busy}
-                        onChange={(next) => updateModel(model.key, { hidden: next })}
-                        label={model.hidden ? t("Show") : t("Hide")}
+                        onChange={(next) => updateModel(model.key, { hidden: !next })}
+                        label={t("Chat picker")}
                       />
                       <span className="text-size-caption text-muted-foreground">
                         {model.hidden ? t("Hidden") : t("Shown")}

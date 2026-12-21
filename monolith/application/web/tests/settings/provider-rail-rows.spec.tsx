@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import ProviderCreateCard from "@/features/settings/sections/agent/ProviderCreateCard";
 import ProfileModelsEditor from "@/features/settings/sections/agent/ProfileModelsEditor";
-import type { ProviderProfile } from "@/lib/agent-settings";
+import type { ProviderProfile, ProviderProfileModelInput } from "@/lib/agent-settings";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -99,4 +99,122 @@ it("moves a model row with its arrow controls", async () => {
     fireEvent.click(moveDown);
   });
   expect(ids()).toEqual(["qwen2.5:7b", "llama3.1:8b"]);
+});
+
+function singleModelProfile(
+  overrides: Partial<ProviderProfile["models"][number]> = {},
+): ProviderProfile {
+  return {
+    ...profile,
+    models: [
+      {
+        model_id: "llama3.1:8b",
+        display_name: null,
+        context_window: null,
+        max_output_tokens: null,
+        multimodal: false,
+        favourite: false,
+        hidden: false,
+        reasoning_effort: null,
+        extra_params: {},
+        ...overrides,
+      },
+    ],
+  };
+}
+
+async function openModelEditor() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  });
+}
+
+/** The Chat picker field's own subtree, so a caption is not confused with the row meta. */
+function chatPickerField(): HTMLElement {
+  return screen.getByText("Chat picker", { selector: "label" }).closest("div.grid") as HTMLElement;
+}
+
+it("keeps the chat picker switch positive and its name stable: ON means shown", async () => {
+  const { unmount } = render(
+    <ProfileModelsEditor
+      profile={singleModelProfile({ hidden: false })}
+      canEdit={true}
+      onSaveModels={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  await openModelEditor();
+
+  const shown = screen.getByRole("switch", { name: "Chat picker" });
+  expect(shown.getAttribute("aria-checked")).toBe("true");
+  expect(within(chatPickerField()).getByText("Shown")).toBeTruthy();
+  unmount();
+
+  render(
+    <ProfileModelsEditor
+      profile={singleModelProfile({ hidden: true })}
+      canEdit={true}
+      onSaveModels={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  await openModelEditor();
+
+  const hidden = screen.getByRole("switch", { name: "Chat picker" });
+  expect(hidden.getAttribute("aria-checked")).toBe("false");
+  expect(within(chatPickerField()).getByText("Hidden")).toBeTruthy();
+});
+
+it("saves the chat picker switch as the model's hidden flag, in both directions", async () => {
+  const onSaveModels = vi.fn(async (models: ProviderProfileModelInput[]) => ({
+    ...singleModelProfile(),
+    models: [{ ...singleModelProfile().models[0], hidden: models[0].hidden ?? false }],
+  }));
+
+  const { unmount } = render(
+    <ProfileModelsEditor
+      profile={singleModelProfile({ hidden: false })}
+      canEdit={true}
+      onSaveModels={onSaveModels}
+      onSaved={vi.fn()}
+    />,
+  );
+  await openModelEditor();
+
+  // ON (shown) -> OFF means the model becomes hidden.
+  await act(async () => {
+    fireEvent.click(screen.getByRole("switch", { name: "Chat picker" }));
+  });
+  expect(
+    screen.getByRole("switch", { name: "Chat picker" }).getAttribute("aria-checked"),
+  ).toBe("false");
+  expect(within(chatPickerField()).getByText("Hidden")).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Save models" }));
+  });
+  expect(onSaveModels.mock.calls[0][0][0].hidden).toBe(true);
+  unmount();
+
+  onSaveModels.mockClear();
+  render(
+    <ProfileModelsEditor
+      profile={singleModelProfile({ hidden: true })}
+      canEdit={true}
+      onSaveModels={onSaveModels}
+      onSaved={vi.fn()}
+    />,
+  );
+  await openModelEditor();
+
+  // OFF (hidden) -> ON means the model is shown again.
+  await act(async () => {
+    fireEvent.click(screen.getByRole("switch", { name: "Chat picker" }));
+  });
+  expect(
+    screen.getByRole("switch", { name: "Chat picker" }).getAttribute("aria-checked"),
+  ).toBe("true");
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Save models" }));
+  });
+  expect(onSaveModels.mock.calls[0][0][0].hidden).toBe(false);
 });
