@@ -6,6 +6,7 @@ overwrites an explicit binding, writes nothing for a choice that cannot be bound
 request transaction so a refused start leaves no row behind. Flag off keeps the old path.
 """
 
+import asyncio
 import base64
 from types import SimpleNamespace
 from uuid import uuid4
@@ -219,3 +220,59 @@ def test_a_workspace_row_does_not_seed_for_a_member_and_the_seeded_row_is_owner_
     assert row.provider_id == own_profile.id
     assert row.model == "model-b"
     assert (row.tenant_id, row.user_id) == (actor.tenant_id, actor.user_id)
+
+
+@pytest.mark.requires_package("deepagents")
+def test_regression_arm_flag_on_saved_choice_without_binding_seeds_and_the_turn_starts(
+    db, monkeypatch
+):
+    """The desktop shape end to end: flag on, a saved tutor profile choice, no AgentBinding.
+
+    The start seeds the default binding, and the worker's own catalog read (the runner, not
+    ``start_task``) resolves it, so the turn really runs. On pre-seed code the start refuses
+    with ``mode_model_unconfigured`` and the turn never starts.
+    """
+    from mytutoros.platform.agent import deepagents_runner
+    from mytutoros.platform.agent.loop import Budget
+    from mytutoros.runtime.agentic.usage import UsageTracker
+    from tests.platform.agent.test_deepagents_runner import ScriptedClient, reply
+
+    session, actor, _ = db
+    _enable(monkeypatch)
+    profile = _profile(session, actor)
+    _settings_row(session, actor, profile=profile, model="model-b")
+
+    started = _start(session, actor, "regression-arm")
+    assert started["id"]
+    (binding,) = _bindings(session, actor)
+    assert binding.agent_key == "default"
+    assert binding.model == "model-b"
+
+    # The worker re-resolves the catalog for the run itself; the seeded row must carry it.
+    built = []
+
+    def build(binding, *, limits=None):
+        client = ScriptedClient([reply("Started on the seeded binding.")])
+        built.append((binding, client))
+        return client, binding.model, "custom", {"max_tokens": 100}
+
+    monkeypatch.setattr(deepagents_runner, "build_binding_llm", build)
+    monkeypatch.setattr(deepagents_runner, "time", SimpleNamespace(monotonic=lambda: 0.0))
+    outcome = asyncio.run(
+        deepagents_runner.run_deepagents_agent(
+            {
+                "task_type": "home_chat",
+                "user_id": str(actor.user_id),
+                "tenant_id": str(actor.tenant_id),
+                "inputs": {"message": "Hello"},
+            },
+            [],
+            Budget(tool_calls=8, seconds=120, tokens=100000),
+            session=session,
+            context={"message": "Hello"},
+            usage=UsageTracker(model="test-model"),
+        )
+    )
+    assert outcome.status == "ok", outcome
+    assert built, "the run built no model from the seeded binding"
+    assert built[0][0].model == "model-b"
