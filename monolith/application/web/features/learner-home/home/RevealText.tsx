@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { AssistantMarkdown } from "@/shared/chat/AssistantMarkdown";
+
 /**
  * Reveals a finished answer a few characters at a time.
  *
@@ -9,7 +11,8 @@ import { useEffect, useState } from "react";
  * the text is complete and validated when it arrives. This is the reading
  * cadence on screen, not a claim that the model is still generating: a long
  * answer finishes revealing in about a second, and the composer's status line
- * already reported the work that led to it.
+ * already reported the work that led to it. The revealed slice is Markdown like
+ * any other assistant turn, and it is still arriving, so it renders streaming.
  */
 export function RevealText({ text }: { text: string }) {
   const [shown, setShown] = useState(0);
@@ -23,5 +26,5 @@ export function RevealText({ text }: { text: string }) {
     return () => clearTimeout(timer);
   }, [shown, text.length]);
 
-  return <>{text.slice(0, shown)}</>;
+  return <AssistantMarkdown text={text.slice(0, shown)} streaming={shown < text.length} />;
 }

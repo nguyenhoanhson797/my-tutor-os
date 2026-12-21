@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -227,6 +227,17 @@ describe("chat timeline", () => {
     await userEvent.click(screen.getByRole("button", { name: "2 steps" }));
     expect(screen.getByText("Loading the starter skill")).toBeInTheDocument();
     expect(screen.getByText("All set")).toBeInTheDocument();
+  });
+
+  it("renders the answer as Markdown, completing a streaming marker", async () => {
+    const { container, rerender } = render(<ChatTimeline items={[]} running answer="Hello **wor" />);
+    await waitFor(() => expect(container.querySelector(".whitespace-pre-line")).toBeNull());
+
+    expect(container.querySelector("strong")?.textContent).toBe("wor");
+    expect(container.textContent).not.toContain("**");
+
+    rerender(<ChatTimeline items={[]} running={false} answer="Hello **world**" />);
+    await waitFor(() => expect(container.querySelector("strong")?.textContent).toBe("world"));
   });
 
   it("shows no spinner for a call the turn ended without a result", async () => {

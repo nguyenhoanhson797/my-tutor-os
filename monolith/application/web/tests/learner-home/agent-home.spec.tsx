@@ -301,6 +301,36 @@ describe("agent home", () => {
     ]);
   });
 
+  it("renders an assistant thread answer as Markdown in the home chat", async () => {
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": {
+        id: "c-today",
+        course_id: null,
+        messages: [
+          { role: "user", content: "Format please" },
+          {
+            role: "assistant",
+            content:
+              "**Sure**, use `useState`:\n\n1. Import it\n2. Call it\n\n- Keep it top-level\n\n[React](https://react.dev)",
+          },
+        ],
+      },
+    });
+    render(<AgentHomePage />);
+
+    const strong = await screen.findByText("Sure");
+    expect(strong.tagName).toBe("STRONG");
+    const bubble = strong.closest(".ant-bubble-content") as HTMLElement;
+    expect(bubble.querySelector("p code")?.textContent).toBe("useState");
+    expect([...bubble.querySelectorAll("ol > li")].map(li => li.textContent)).toEqual([
+      "Import it",
+      "Call it",
+    ]);
+    expect(bubble.querySelectorAll("ul > li")).toHaveLength(1);
+    expect(bubble.querySelector('a[href="https://react.dev"]')?.textContent).toBe("React");
+  });
+
   it("does not resume yesterday's thread, and lists it under History", async () => {
     serve({ "/agent/home/conversations": { items: [yesterdayItem] } });
     render(<AgentHomePage />);

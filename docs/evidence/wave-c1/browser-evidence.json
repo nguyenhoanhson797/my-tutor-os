@@ -1,0 +1,423 @@
+{
+  "base": null,
+  "head": null,
+  "serverPid": 24532,
+  "port": 54070,
+  "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or owner data contacted.",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "runs": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "runs": {
+        "home": {
+          "checks": {
+            "present": true,
+            "bold": true,
+            "inlineCode": true,
+            "fencedCode": true,
+            "orderedList": true,
+            "unorderedList": true,
+            "safeLink": true,
+            "noUnsafeLink": true,
+            "noRawHtml": true,
+            "noRawFence": true,
+            "noRawBold": true,
+            "noHorizontalOverflow": true,
+            "keyboardPath": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "measured": {
+            "present": true,
+            "strong": 1,
+            "code": 2,
+            "preCode": 1,
+            "olItems": 2,
+            "ulItems": 2,
+            "links": [
+              "https://example.com/guide"
+            ],
+            "images": 0,
+            "rawFence": false,
+            "rawBold": false,
+            "text": "Show me the formattingBold text and inline code. const total = 1 + 2; First step Second step One point Two points Safe link Bad link",
+            "document": {
+              "scrollWidth": 1440,
+              "innerWidth": 1440,
+              "horizontalOverflow": false
+            }
+          },
+          "keyboard": {
+            "tag": "TEXTAREA",
+            "label": "Ask your learning agent…",
+            "matchesFocusVisible": true,
+            "outlineStyle": "none",
+            "outlineWidth": "0px",
+            "outlineColor": "color(srgb 0.0235294 0.0235294 0.0235294)"
+          },
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        },
+        "guided": {
+          "checks": {
+            "present": true,
+            "bold": true,
+            "inlineCode": true,
+            "fencedCode": true,
+            "orderedList": true,
+            "unorderedList": true,
+            "safeLink": true,
+            "noUnsafeLink": true,
+            "noRawHtml": true,
+            "noRawFence": true,
+            "noRawBold": true,
+            "noHorizontalOverflow": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "measured": {
+            "present": true,
+            "strong": 1,
+            "code": 2,
+            "preCode": 1,
+            "olItems": 2,
+            "ulItems": 2,
+            "links": [
+              "https://example.com/guide"
+            ],
+            "images": 0,
+            "rawFence": false,
+            "rawBold": false,
+            "text": "Today: Welcome to anglesSections: 1 · Questions: 1Show me the formattingBold text and inline code. const total = 1 + 2; First step Second step One point Two points Safe link Bad link",
+            "document": {
+              "scrollWidth": 1440,
+              "innerWidth": 1440,
+              "horizontalOverflow": false
+            }
+          },
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        },
+        "dock": {
+          "checks": {
+            "present": true,
+            "bold": true,
+            "inlineCode": true,
+            "fencedCode": true,
+            "orderedList": true,
+            "unorderedList": true,
+            "safeLink": true,
+            "noUnsafeLink": true,
+            "noRawHtml": true,
+            "noRawFence": true,
+            "noRawBold": true,
+            "noHorizontalOverflow": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "reachable": true,
+          "measured": {
+            "present": true,
+            "strong": 1,
+            "code": 2,
+            "preCode": 1,
+            "olItems": 2,
+            "ulItems": 4,
+            "links": [
+              "https://example.com/guide"
+            ],
+            "images": 0,
+            "rawFence": false,
+            "rawBold": false,
+            "text": "Show me the formattingBold text and inline code. const total = 1 + 2; First step Second step One point Two points Safe link Bad linkSave to notes",
+            "document": {
+              "scrollWidth": 1440,
+              "innerWidth": 1440,
+              "horizontalOverflow": false
+            }
+          },
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        },
+        "streaming": {
+          "checks": {
+            "partialWordsShown": true,
+            "partialNoRawBold": true,
+            "partialBoldDrawn": true,
+            "partialNoCrash": true,
+            "turnFinished": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "surface": "tutor dock",
+          "measured": {
+            "present": true,
+            "strong": 1,
+            "code": 1,
+            "preCode": 1,
+            "olItems": 2,
+            "ulItems": 2,
+            "links": [],
+            "images": 0,
+            "rawFence": false,
+            "rawBold": false,
+            "text": "Stream itStreaming: half a bold First step Second const half = 1 Save to notes",
+            "document": {
+              "scrollWidth": 1440,
+              "innerWidth": 1440,
+              "horizontalOverflow": false
+            }
+          },
+          "partialInStrong": true,
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        },
+        "fallback": {
+          "checks": {
+            "fallbackShown": true,
+            "fallbackIsPlain": true,
+            "rendererArrived": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "fallbackText": "**Bold** text and `inline code`. ```ts const total = 1 + 2; ``` 1. First step 2. Second step - One point - Two points [Safe link](https://example.com/guide) <img src=\"x\" onerror=\"alert(1)\"> [Bad link](javascript:alert(1))",
+          "heldChunk": "http://127.0.0.1:54070/_next/static/chunks/8214.799b8ca6cf558e8e.js",
+          "after": {
+            "present": true,
+            "strong": 1,
+            "code": 2,
+            "preCode": 1,
+            "olItems": 2,
+            "ulItems": 2,
+            "links": [
+              "https://example.com/guide"
+            ],
+            "images": 0,
+            "rawFence": false,
+            "rawBold": false,
+            "text": "Show me the formattingBold text and inline code. const total = 1 + 2; First step Second step One point Two points Safe link Bad link",
+            "document": {
+              "scrollWidth": 1440,
+              "innerWidth": 1440,
+              "horizontalOverflow": false
+            }
+          },
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        }
+      },
+      "failures": []
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "runs": {
+        "home": {
+          "checks": {
+            "present": true,
+            "bold": true,
+            "inlineCode": true,
+            "fencedCode": true,
+            "orderedList": true,
+            "unorderedList": true,
+            "safeLink": true,
+            "noUnsafeLink": true,
+            "noRawHtml": true,
+            "noRawFence": true,
+            "noRawBold": true,
+            "noHorizontalOverflow": true,
+            "keyboardPath": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "measured": {
+            "present": true,
+            "strong": 1,
+            "code": 2,
+            "preCode": 1,
+            "olItems": 2,
+            "ulItems": 2,
+            "links": [
+              "https://example.com/guide"
+            ],
+            "images": 0,
+            "rawFence": false,
+            "rawBold": false,
+            "text": "Show me the formattingBold text and inline code. const total = 1 + 2; First step Second step One point Two points Safe link Bad link",
+            "document": {
+              "scrollWidth": 390,
+              "innerWidth": 390,
+              "horizontalOverflow": false
+            }
+          },
+          "keyboard": {
+            "tag": "TEXTAREA",
+            "label": "Ask your learning agent…",
+            "matchesFocusVisible": true,
+            "outlineStyle": "none",
+            "outlineWidth": "0px",
+            "outlineColor": "color(srgb 0.0235294 0.0235294 0.0235294)"
+          },
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        },
+        "guided": {
+          "checks": {
+            "present": true,
+            "bold": true,
+            "inlineCode": true,
+            "fencedCode": true,
+            "orderedList": true,
+            "unorderedList": true,
+            "safeLink": true,
+            "noUnsafeLink": true,
+            "noRawHtml": true,
+            "noRawFence": true,
+            "noRawBold": true,
+            "noHorizontalOverflow": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "measured": {
+            "present": true,
+            "strong": 1,
+            "code": 2,
+            "preCode": 1,
+            "olItems": 2,
+            "ulItems": 2,
+            "links": [
+              "https://example.com/guide"
+            ],
+            "images": 0,
+            "rawFence": false,
+            "rawBold": false,
+            "text": "Today: Welcome to anglesSections: 1 · Questions: 1Show me the formattingBold text and inline code. const total = 1 + 2; First step Second step One point Two points Safe link Bad link",
+            "document": {
+              "scrollWidth": 390,
+              "innerWidth": 390,
+              "horizontalOverflow": false
+            }
+          },
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        },
+        "dock": {
+          "checks": {
+            "surfaceAbsentAtThisViewport": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "reachable": false,
+          "note": "Tutor dock not reachable on the Read face at this viewport; the guided thread is the lesson chat here.",
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        },
+        "streaming": {
+          "checks": {
+            "partialWordsShown": true,
+            "partialNoRawBold": true,
+            "partialBoldDrawn": true,
+            "partialNoCrash": true,
+            "turnFinished": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "surface": "home chat",
+          "measured": {
+            "present": true,
+            "strong": 2,
+            "code": 2,
+            "preCode": 1,
+            "olItems": 2,
+            "ulItems": 2,
+            "links": [
+              "https://example.com/guide"
+            ],
+            "images": 0,
+            "rawFence": false,
+            "rawBold": false,
+            "text": "Show me the formattingBold text and inline code. const total = 1 + 2; First step Second step One point Two points Safe link Bad linkStream itStreaming: half a bold",
+            "document": {
+              "scrollWidth": 390,
+              "innerWidth": 390,
+              "horizontalOverflow": false
+            }
+          },
+          "partialInStrong": true,
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        },
+        "fallback": {
+          "checks": {
+            "fallbackShown": true,
+            "fallbackIsPlain": true,
+            "rendererArrived": true,
+            "seeded": true,
+            "noConsoleOrPageErrors": true
+          },
+          "fallbackText": "**Bold** text and `inline code`. ```ts const total = 1 + 2; ``` 1. First step 2. Second step - One point - Two points [Safe link](https://example.com/guide) <img src=\"x\" onerror=\"alert(1)\"> [Bad link](javascript:alert(1))",
+          "heldChunk": "http://127.0.0.1:54070/_next/static/chunks/8214.799b8ca6cf558e8e.js",
+          "after": {
+            "present": true,
+            "strong": 1,
+            "code": 2,
+            "preCode": 1,
+            "olItems": 2,
+            "ulItems": 2,
+            "links": [
+              "https://example.com/guide"
+            ],
+            "images": 0,
+            "rawFence": false,
+            "rawBold": false,
+            "text": "Show me the formattingBold text and inline code. const total = 1 + 2; First step Second step One point Two points Safe link Bad link",
+            "document": {
+              "scrollWidth": 390,
+              "innerWidth": 390,
+              "horizontalOverflow": false
+            }
+          },
+          "unseeded": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failures": []
+        }
+      },
+      "failures": []
+    }
+  },
+  "failures": [],
+  "ok": true
+}

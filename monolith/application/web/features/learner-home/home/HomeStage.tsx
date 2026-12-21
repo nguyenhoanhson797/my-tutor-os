@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button, InlineAlert, OverlayPanel, QuestionCard } from "@/shared/ui";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
+import { AssistantMarkdown } from "@/shared/chat/AssistantMarkdown";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
 import { QuizCard } from "@/shared/chat/QuizCard";
 import type { QuizAnswer } from "@/shared/chat/quiz";
@@ -178,6 +179,8 @@ function messageContent(
     <ChatTimeline items={message.timeline} running={running} answer={message.content} />
   ) : message.role === "ai" && message.key.endsWith(":stream") && message.content ? (
     <RevealText text={message.content} />
+  ) : message.role === "ai" ? (
+    <AssistantMarkdown text={message.content} />
   ) : (
     message.content
   );
