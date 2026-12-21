@@ -19,6 +19,7 @@ import {
   PACE_MINUTES,
   STYLE_CHOICES,
   styleChipLabel,
+  type ContentStyle,
   type Step,
   type StyleChoice,
 } from "./steps";
