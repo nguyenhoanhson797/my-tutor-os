@@ -255,6 +255,15 @@ class PlatformSettings:
     turnstile_secret_key: str | None = field(
         default_factory=lambda: os.environ.get("PLATFORM_TURNSTILE_SECRET_KEY")
     )
+    # Server-side check of the sign-up token, separate from signup_challenge (which only
+    # decides whether the browser shows the widget). Off by default: production runs the
+    # challenge for the widget, and turning verification on there without a secret would
+    # refuse every sign-up.
+    turnstile_verify_signup: bool = field(
+        default_factory=lambda: (
+            os.environ.get("PLATFORM_TURNSTILE_VERIFY_SIGNUP", "").strip().lower() in {"1", "true"}
+        )
+    )
     smtp_username: str | None = field(
         default_factory=lambda: os.environ.get("PLATFORM_SMTP_USERNAME")
     )

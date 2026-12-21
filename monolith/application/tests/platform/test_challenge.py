@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from urllib.parse import parse_qs
 import uuid
 
@@ -132,3 +133,119 @@ def test_signup_proceeds_when_challenge_passes(pg_factory, tmp_path, monkeypatch
         payload = {**_signup_payload(), "challenge_token": "good"}
         response = client.post("/api/v1/auth/signup", json=payload, headers=_csrf_headers(client))
         assert response.status_code == 201, response.text
+
+
+# --- PLATFORM_TURNSTILE_VERIFY_SIGNUP: the independent server-side sign-up check --------
+#
+# The arms below stub the Cloudflare call at the HTTP client seam, so no real secret or
+# network call is involved. Names: flag-off-no-call, flag-on-missing-token,
+# flag-on-bad-token, flag-on-valid-token.
+
+
+def _stub_cloudflare(monkeypatch, *, success=True, captured=None, error=None):
+    def handler(request):
+        if captured is not None:
+            captured.append(parse_qs(request.content.decode()))
+        if error is not None:
+            raise error
+        return httpx.Response(200, json={"success": success})
+
+    def factory():
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(challenge, "_http_client", factory)
+
+
+def test_verify_signup_flag_is_off_by_default_and_reads_true(monkeypatch):
+    monkeypatch.delenv("PLATFORM_TURNSTILE_VERIFY_SIGNUP", raising=False)
+    assert PlatformSettings().turnstile_verify_signup is False
+    monkeypatch.setenv("PLATFORM_TURNSTILE_VERIFY_SIGNUP", "true")
+    assert PlatformSettings().turnstile_verify_signup is True
+
+
+def test_verify_signup_token_names_missing_token_without_calling_provider(tmp_path):
+    calls = []
+    _stub = _siteverify(True, captured=calls)
+    outcome = asyncio.run(
+        challenge.verify_signup_token("", "203.0.113.7", _settings(tmp_path), client=_stub)
+    )
+    assert outcome == challenge.MISSING_TOKEN
+    assert calls == []
+
+
+def test_verify_signup_flag_without_secret_fails_at_app_creation(pg_factory, tmp_path):
+    settings = _settings(
+        tmp_path,
+        signup_challenge="off",
+        turnstile_verify_signup=True,
+        turnstile_secret_key=None,
+    )
+    with pytest.raises(ConfigError):
+        create_app(settings, session_factory=pg_factory)
+
+
+def test_signup_with_flag_off_makes_no_cloudflare_call(pg_factory, tmp_path, monkeypatch):
+    calls = []
+    _stub_cloudflare(monkeypatch, captured=calls)
+    settings = _settings(tmp_path, signup_challenge="off")
+    with TestClient(create_app(settings, session_factory=pg_factory)) as client:
+        response = client.post(
+            "/api/v1/auth/signup", json=_signup_payload(), headers=_csrf_headers(client)
+        )
+    assert response.status_code == 201, response.text
+    assert calls == []
+
+
+def test_signup_with_flag_on_and_missing_token_is_refused(pg_factory, tmp_path, monkeypatch):
+    calls = []
+    _stub_cloudflare(monkeypatch, captured=calls)
+    settings = _settings(tmp_path, signup_challenge="off", turnstile_verify_signup=True)
+    with TestClient(create_app(settings, session_factory=pg_factory)) as client:
+        response = client.post(
+            "/api/v1/auth/signup", json=_signup_payload(), headers=_csrf_headers(client)
+        )
+    assert response.status_code == 403
+    assert response.json()["code"] == "challenge_failed"
+    assert calls == []
+
+
+def test_signup_with_flag_on_and_bad_token_is_refused(pg_factory, tmp_path, monkeypatch):
+    calls = []
+    _stub_cloudflare(monkeypatch, success=False, captured=calls)
+    settings = _settings(tmp_path, signup_challenge="off", turnstile_verify_signup=True)
+    with TestClient(create_app(settings, session_factory=pg_factory)) as client:
+        payload = {**_signup_payload(), "challenge_token": "bad-token"}
+        response = client.post("/api/v1/auth/signup", json=payload, headers=_csrf_headers(client))
+    assert response.status_code == 403
+    assert response.json()["code"] == "challenge_failed"
+    assert calls[0]["response"] == ["bad-token"]
+
+
+def test_signup_with_flag_on_and_valid_token_is_accepted(pg_factory, tmp_path, monkeypatch):
+    calls = []
+    _stub_cloudflare(monkeypatch, captured=calls)
+    settings = _settings(tmp_path, signup_challenge="off", turnstile_verify_signup=True)
+    with TestClient(create_app(settings, session_factory=pg_factory)) as client:
+        payload = {**_signup_payload(), "challenge_token": "good-token"}
+        response = client.post("/api/v1/auth/signup", json=payload, headers=_csrf_headers(client))
+    assert response.status_code == 201, response.text
+    assert calls[0]["response"] == ["good-token"]
+    assert calls[0]["secret"] == [SECRET]
+
+
+def test_signup_with_flag_on_and_cloudflare_unreachable_is_refused_and_logged(
+    pg_factory, tmp_path, monkeypatch, caplog
+):
+    _stub_cloudflare(monkeypatch, error=httpx.ConnectError("unreachable"))
+    settings = _settings(tmp_path, signup_challenge="off", turnstile_verify_signup=True)
+    with caplog.at_level(logging.WARNING, logger="mytutoros.platform.challenge"):
+        with TestClient(create_app(settings, session_factory=pg_factory)) as client:
+            payload = {**_signup_payload(), "challenge_token": "secret-token"}
+            response = client.post(
+                "/api/v1/auth/signup", json=payload, headers=_csrf_headers(client)
+            )
+    assert response.status_code == 503
+    assert response.json()["code"] == "service_unavailable"
+    assert "ConnectError" in caplog.text
+    assert "secret-token" not in caplog.text
+    assert SECRET not in caplog.text
