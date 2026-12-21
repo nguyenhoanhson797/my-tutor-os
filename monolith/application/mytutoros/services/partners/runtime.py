@@ -31,6 +31,7 @@ import json
 import logging
 import mimetypes
 from pathlib import Path
+import time
 from typing import Any, Awaitable, Callable
 import uuid
 
@@ -38,7 +39,7 @@ from mytutoros.core.context import Attachment, UnifiedContext
 from mytutoros.core.stream import StreamEvent, StreamEventType
 from mytutoros.multi_user.paths import get_path_service_for_scope
 from mytutoros.partners.bus.events import InboundMessage, OutboundMessage
-from mytutoros.partners.bus.queue import MessageBus
+from mytutoros.partners.bus.queue import MessageBus, MessageBusError
 from mytutoros.partners.helpers import detect_image_mime
 from mytutoros.services.partners.commands import PartnerCommandHandler
 from mytutoros.services.partners.interaction import (
@@ -63,6 +64,10 @@ ChannelActivityCallback = Callable[[InboundMessage, dict[str, Any]], Awaitable[N
 _MAX_IMAGE_BYTES = 8 * 1024 * 1024
 _MAX_MEDIA_BYTES = 10 * 1024 * 1024
 _TOOL_HINT_MAX_CHARS = 120
+
+#: A full outbound lane refuses every frame, and a streamed turn produces many.
+#: One warning per kind per interval keeps the log useful without spam.
+_BUS_REFUSAL_LOG_INTERVAL_SECONDS = 60.0
 
 # Channels that post the "thinking…" notice and retract it when the answer
 # starts arriving. Opt-in: a channel that cannot retract would leave it behind.
@@ -152,6 +157,7 @@ class PartnerRunner:
         self.on_channel_activity = on_channel_activity
         self._session_locks: dict[str, asyncio.Lock] = {}
         self._tasks: set[asyncio.Task] = set()
+        self._bus_refusal_logged_at: dict[str, float] = {}
 
     # ── inbound loop ──────────────────────────────────────────────
 
@@ -244,14 +250,26 @@ class PartnerRunner:
             },
         )
         if final:
-            await self.bus.publish_outbound(
-                OutboundMessage(
-                    channel=msg.channel,
-                    chat_id=msg.chat_id,
-                    content=final,
-                    metadata=delivery_meta,
+            # Deliberately not swallowed: a refused final answer means the
+            # model's reply never reached the user, and the caller must see
+            # that instead of a turn that looks delivered. Progress frames
+            # below are best-effort; this one is the answer.
+            try:
+                await self.bus.publish_outbound(
+                    OutboundMessage(
+                        channel=msg.channel,
+                        chat_id=msg.chat_id,
+                        content=final,
+                        metadata=delivery_meta,
+                    )
                 )
-            )
+            except MessageBusError:
+                logger.error(
+                    "Partner %s: outbound bus refused the final answer for %s",
+                    self.partner_id,
+                    msg.channel,
+                )
+                raise
 
     async def _emit_channel_activity(self, msg: InboundMessage, frame: dict[str, Any]) -> None:
         if self.on_channel_activity is None:
@@ -457,6 +475,9 @@ class PartnerRunner:
         round_buffers: dict[str, list[str]] = {}
         streamed_rounds: dict[str, str] = {}  # call_id → accumulated streamed text
         ended_rounds: set[str] = set()
+        # Rounds whose live stream was refused: their text never reached the
+        # reader, so they must not count as "already delivered" later.
+        undelivered_streams: set[str] = set()
         answer_visible_parts: list[str] = []
         errors: list[str] = []
         turn_events: list[dict[str, Any]] = []
@@ -571,9 +592,10 @@ class PartnerRunner:
                                 streamed_rounds[call_id] = (
                                     streamed_rounds.get(call_id, "") + event.content
                                 )
-                                await self._publish_stream_delta(
+                                if not await self._publish_stream_delta(
                                     msg, turn_id, call_id, event.content
-                                )
+                                ):
+                                    undelivered_streams.add(call_id)
 
                         elif event.type == StreamEventType.TOOL_CALL:
                             if is_im and send_tool_hints and event.content:
@@ -664,10 +686,15 @@ class PartnerRunner:
                 is_final_stream = bool(
                     delivery_meta is not None
                     and final_text
+                    and call_id not in undelivered_streams
                     and streamed_rounds[call_id].strip() == final_text
                 )
-                await self._publish_stream_end(msg, turn_id, call_id, final_stream=is_final_stream)
-                if is_final_stream:
+                ended = await self._publish_stream_end(
+                    msg, turn_id, call_id, final_stream=is_final_stream
+                )
+                # Mark the reply delivered only when the live text actually
+                # reached the bus; otherwise the caller must send the final.
+                if is_final_stream and ended:
                     delivery_meta["_streamed"] = True
                     delivery_meta["_stream_id"] = f"{turn_id}:{call_id}"
 
@@ -1097,8 +1124,37 @@ class PartnerRunner:
             )
         )
 
-    async def _publish_hint(self, msg: InboundMessage, text: str, *, tool_hint: bool) -> None:
-        await self.bus.publish_outbound(
+    def _log_bus_refusal(self, kind: str, exc: MessageBusError) -> None:
+        """Warn about a refused frame, at most once per kind per interval."""
+        now = time.monotonic()
+        last = self._bus_refusal_logged_at.get(kind)
+        if last is not None and now - last < _BUS_REFUSAL_LOG_INTERVAL_SECONDS:
+            return
+        self._bus_refusal_logged_at[kind] = now
+        logger.warning(
+            "Partner %s: outbound bus refused a %s frame (%s); dropping it and continuing",
+            self.partner_id,
+            kind,
+            exc.code,
+        )
+
+    async def _publish_progress(self, kind: str, outbound: OutboundMessage) -> bool:
+        """Publish a best-effort progress frame; a refusal drops it.
+
+        Returns whether the frame reached the bus. A bounded lane refuses
+        instead of waiting, so treating a refusal as a turn failure would let
+        backpressure unwind a turn that is otherwise healthy.
+        """
+        try:
+            await self.bus.publish_outbound(outbound)
+        except MessageBusError as exc:
+            self._log_bus_refusal(kind, exc)
+            return False
+        return True
+
+    async def _publish_hint(self, msg: InboundMessage, text: str, *, tool_hint: bool) -> bool:
+        return await self._publish_progress(
+            "tool hint" if tool_hint else "progress hint",
             OutboundMessage(
                 channel=msg.channel,
                 chat_id=msg.chat_id,
@@ -1108,10 +1164,10 @@ class PartnerRunner:
                     "_tool_hint": tool_hint,
                     **_thread_delivery_meta(msg),
                 },
-            )
+            ),
         )
 
-    async def _publish_thinking_notice(self, msg: InboundMessage) -> None:
+    async def _publish_thinking_notice(self, msg: InboundMessage) -> bool:
         """Post a short "thinking…" placeholder before the first answer token.
 
         Only channels that can retract it (see ``_THINKING_NOTICE_CHANNELS``)
@@ -1119,7 +1175,8 @@ class PartnerRunner:
         unaffected.
         """
         notice = _THINKING_NOTICES[self._language()]
-        await self.bus.publish_outbound(
+        return await self._publish_progress(
+            "thinking notice",
             OutboundMessage(
                 channel=msg.channel,
                 chat_id=msg.chat_id,
@@ -1129,13 +1186,14 @@ class PartnerRunner:
                     "_thinking_notice": True,
                     **_thread_delivery_meta(msg),
                 },
-            )
+            ),
         )
 
     async def _publish_stream_delta(
         self, msg: InboundMessage, turn_id: str, call_id: str, delta: str
-    ) -> None:
-        await self.bus.publish_outbound(
+    ) -> bool:
+        return await self._publish_progress(
+            "stream delta",
             OutboundMessage(
                 channel=msg.channel,
                 chat_id=msg.chat_id,
@@ -1145,7 +1203,7 @@ class PartnerRunner:
                     "_stream_id": f"{turn_id}:{call_id}",
                     **_thread_delivery_meta(msg),
                 },
-            )
+            ),
         )
 
     async def _publish_stream_end(
@@ -1155,8 +1213,9 @@ class PartnerRunner:
         call_id: str,
         *,
         final_stream: bool = False,
-    ) -> None:
-        await self.bus.publish_outbound(
+    ) -> bool:
+        return await self._publish_progress(
+            "stream end",
             OutboundMessage(
                 channel=msg.channel,
                 chat_id=msg.chat_id,
@@ -1167,7 +1226,7 @@ class PartnerRunner:
                     **({"_stream_final": True} if final_stream else {}),
                     **_thread_delivery_meta(msg),
                 },
-            )
+            ),
         )
 
 
