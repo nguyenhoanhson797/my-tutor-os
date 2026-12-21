@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BlockCanvas, paletteDropOp } from "@/features/studio/canvas/BlockCanvas";
 import { BuilderLayoutProvider, useBuilderLayout } from "@/features/studio/layout/BuilderLayout";
+import { BLOCK_TYPES, createBlock } from "@/features/studio/model";
 import { block, contentOf, lesson, makeDraft, module, renderWorkspace, workspace } from "./helpers";
 import { canvasSettled, stubViewport } from "./lazy-canvas";
 import type { AuthorBlock } from "@/shared/contracts/platform";
@@ -314,5 +315,138 @@ describe("blocked canvas", () => {
     expect(screen.queryByRole("button", { name: "Delete block" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Duplicate block" })).toBeNull();
     expect(draft.dispatch).not.toHaveBeenCalled();
+  });
+});
+
+/** The card surfaces in DOM order, each with its content wrapper. */
+function blockCards(): { card: HTMLElement; content: HTMLElement | null }[] {
+  return Array.from(document.querySelectorAll<HTMLElement>("[data-canvas-block-card]")).map(
+    card => ({ card, content: card.querySelector<HTMLElement>("[data-canvas-block]") }),
+  );
+}
+
+describe("block card geometry", () => {
+  // Issue 591: a heading at the reading measure next to a quiz at the feature
+  // measure makes the lesson column ragged; every block shares one width.
+  it("gives every block type the full content width", async () => {
+    const content = contentOf([
+      module("m1", "Module 1", 0, [
+        lesson("l1", "Lesson 1", 0, [
+          block("b1", "heading", { text: "Heading", level: 2 }),
+          block("b2", "quiz.single_choice", {
+            prompt: "Question?",
+            options: [
+              { id: "o1", text: "One" },
+              { id: "o2", text: "Two" },
+            ],
+            answer: { option_id: "o1" },
+          }),
+          block("b3", "flashcards", {
+            cards: [{ id: "c1", front: "Front", back: "Back" }],
+          }),
+          block("b4", "rich_text", { markdown: "Prose" }),
+        ]),
+      ]),
+    ]);
+    renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: "b1" });
+    await canvasSettled();
+    const cards = blockCards();
+    expect(cards).toHaveLength(4);
+    for (const { card } of cards) {
+      expect(card.className).toContain("max-w-content-feature");
+      expect(card.className).not.toContain("max-w-reading");
+    }
+  });
+
+  // Issue 585: the selected card reserved 40px above its content for the action
+  // bar, which is absolutely positioned and already overlays the card edge.
+  it("leaves no padding band above the edited block, selected or not", async () => {
+    renderWorkspace(<BlockCanvas />, { content: fixture(), lessonId: "l1", blockId: "b1" });
+    await canvasSettled();
+    const cards = blockCards();
+    expect(cards).toHaveLength(3);
+    const classes = cards.map(({ content }) => {
+      expect(content).not.toBeNull();
+      expect(content?.className).not.toContain("pt-10");
+      return content?.className;
+    });
+    // The edited card keeps exactly the padding of its siblings.
+    expect(new Set(classes).size).toBe(1);
+  });
+});
+
+describe("leaving the inline editor", () => {
+  // Issue 590: a click outside ends the edit on every block type, and the
+  // focused field commits before the editor goes away.
+  it("commits the focused field before a click outside closes the editor", async () => {
+    const content = fixture();
+    const selectBlock = vi.fn();
+    const { draft } = renderWorkspace(<BlockCanvas />, {
+      content,
+      lessonId: "l1",
+      blockId: "b3",
+      selectBlock,
+    });
+    await canvasSettled();
+    const field = await screen.findByLabelText("Front");
+    field.focus();
+    fireEvent.change(field, { target: { value: "Edited front" } });
+    fireEvent.pointerDown(document.body);
+
+    expect(draft.dispatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        op: "update_block",
+        id: "b3",
+        block: expect.objectContaining({
+          data: expect.objectContaining({
+            cards: [expect.objectContaining({ front: "Edited front" })],
+          }),
+        }),
+      }),
+    ]);
+    expect(selectBlock).toHaveBeenCalledWith(null);
+    const dispatchOrder = (draft.dispatch as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
+    const selectOrder = selectBlock.mock.invocationCallOrder[0];
+    expect(dispatchOrder).toBeLessThan(selectOrder);
+  });
+
+  it("keeps the editor when the pointer is inside it", async () => {
+    const selectBlock = vi.fn();
+    renderWorkspace(<BlockCanvas />, {
+      content: fixture(),
+      lessonId: "l1",
+      blockId: "b3",
+      selectBlock,
+    });
+    await canvasSettled();
+    const field = await screen.findByLabelText("Front");
+    fireEvent.pointerDown(field);
+    expect(selectBlock).not.toHaveBeenCalled();
+  });
+
+  it("leaves on Escape", async () => {
+    const selectBlock = vi.fn();
+    renderWorkspace(<BlockCanvas />, {
+      content: fixture(),
+      lessonId: "l1",
+      blockId: "b1",
+      selectBlock,
+    });
+    await canvasSettled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(selectBlock).toHaveBeenCalledWith(null);
+  });
+
+  it.each(BLOCK_TYPES)("leaves the %s editor on a click outside", async type => {
+    const selectBlock = vi.fn();
+    const content = contentOf([
+      module("m1", "Module 1", 0, [
+        lesson("l1", "Lesson 1", 0, [block("b1", type, createBlock(type).data)]),
+      ]),
+    ]);
+    renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: "b1", selectBlock });
+    await canvasSettled();
+    fireEvent.pointerDown(document.body);
+    expect(selectBlock).toHaveBeenCalledWith(null);
   });
 });

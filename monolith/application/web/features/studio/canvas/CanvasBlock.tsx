@@ -22,7 +22,6 @@ import { useStudioActions } from "../StudioContext";
 import { BLOCK_TILE_ICONS } from "../builder/blockVisuals";
 import { BlockEditor } from "../editors/BlockEditor";
 import { useRichTextFormat } from "../toolbar/format-context";
-import { blockWidthClass } from "./blockWidth";
 
 const TONES = [
   { key: "default", label: "Default" },
@@ -99,8 +98,8 @@ function BlockBarSlot({
   visible: boolean;
   children: React.ReactNode;
 }) {
-  const { target } = useRichTextFormat();
-  if (!visible || target !== null) return null;
+  const { target, controls } = useRichTextFormat();
+  if (!visible || target !== null || controls.length > 0) return null;
   return <>{children}</>;
 }
 
@@ -202,7 +201,8 @@ function CanvasBlockView({
 
   return (
     <li
-      className={`group relative mx-auto w-full ${blockWidthClass(block.type)} rounded-card border transition ${
+      data-canvas-block-card=""
+      className={`group relative mx-auto w-full max-w-content-feature rounded-card border transition ${
         selected
           ? "border-brand-text/75 bg-card ring-1 ring-primary/10"
           : "border-transparent hover:border-border hover:bg-card/60"
@@ -237,6 +237,7 @@ function CanvasBlockView({
                 items: insertItems,
                 onClick: ({ key }) => insertAt(index + 1, key as BlockType),
               }}
+              placement="bottomRight"
               trigger={["click"]}
             >
               <button
@@ -251,6 +252,7 @@ function CanvasBlockView({
           ) : null}
           <Dropdown
             menu={{ items: styleItems, onClick: ({ key }) => setTone(key) }}
+            placement="bottomRight"
             trigger={["click"]}
           >
             <button
@@ -300,6 +302,7 @@ function CanvasBlockView({
           </Tooltip>
           <Dropdown
             trigger={["click"]}
+            placement="bottomRight"
             menu={{
               items: [
                 {
@@ -342,12 +345,9 @@ function CanvasBlockView({
         </>
       ) : null}
 
-      <div
-        className={`${styles.blocks} ${styles.canvas} px-1 ${
-          selected && !blocked ? "pb-1 pt-10" : "py-1"
-        }`}
-        data-canvas-block=""
-      >
+      {/* The action bar floats over the card's top edge; the content keeps its
+          own padding so no empty band opens above an edited block (issue 585). */}
+      <div className={`${styles.blocks} ${styles.canvas} px-1 py-1`} data-canvas-block="">
         {selected && !blocked ? (
           <CanvasBlockEditor block={block} />
         ) : (

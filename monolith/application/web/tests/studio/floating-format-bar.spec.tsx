@@ -1,11 +1,13 @@
 import "./setup";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { FloatingFormatBar } from "@/features/studio/toolbar/FloatingFormatBar";
 import { BlockCanvas } from "@/features/studio/canvas/BlockCanvas";
 import {
   RichTextFormatProvider,
   useRichTextFormat,
+  type FormatControl,
   type RichTextFormatTarget,
 } from "@/features/studio/toolbar/format-context";
 import { useDraftHistoryShortcuts } from "@/features/studio/draft/useDraftHistoryShortcuts";
@@ -147,6 +149,65 @@ describe("FloatingFormatBar", () => {
     await waitFor(() => expect(target.link).toHaveBeenCalledWith("https://example.com"));
   });
 
+  // Issue 593: the bar carries the block's own controls (heading level, list
+  // type) instead of the block repeating them inside its content.
+  it("renders the block's controls with their state and runs them", () => {
+    const onHeading = vi.fn();
+    const controls: FormatControl[] = [
+      { id: "heading-2", label: "Heading 2", text: "H2", active: true, run: onHeading },
+      { id: "heading-3", label: "Heading 3", text: "H3", active: false, run: vi.fn() },
+    ];
+    function HeadingEditor() {
+      const { register } = useRichTextFormat();
+      return (
+        <button
+          type="button"
+          onFocus={() => register({ anchor: selectionRect, controls })}
+        >
+          Focused heading
+        </button>
+      );
+    }
+    renderWorkspace(
+      <RichTextFormatProvider>
+        <HeadingEditor />
+        <FloatingFormatBar />
+      </RichTextFormatProvider>,
+      { content: fixture(), lessonId: "l1", blockId: "b1" },
+    );
+    fireEvent.focus(screen.getByRole("button", { name: "Focused heading" }));
+
+    const bar = screen.getByRole("toolbar", { name: "Text formatting" });
+    expect(within(bar).getByRole("button", { name: "Heading 2" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(bar).getByRole("button", { name: "Heading 3" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    // No text actions were registered, so the bar is only the block controls.
+    expect(within(bar).queryByRole("button", { name: "Bold" })).toBeNull();
+    expect(within(bar).queryByRole("button", { name: "More formatting" })).toBeNull();
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Heading 2" }));
+    expect(onHeading).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps list types in the bar and out of the overflow menu", async () => {
+    const target = targetWith();
+    renderBar(target);
+    fireEvent.focus(screen.getByRole("button", { name: "Focused editor" }));
+
+    const bar = screen.getByRole("toolbar", { name: "Text formatting" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Numbered list" }));
+    expect(target.numberedList).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(bar).getByRole("button", { name: "More formatting" }));
+    expect(await screen.findByRole("menuitem", { name: "Underline" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Numbered list" })).toBeNull();
+  });
+
   it("dismisses on Escape and on a pointer down outside the text surface", () => {
     renderBar(targetWith());
     fireEvent.focus(screen.getByRole("button", { name: "Focused editor" }));
@@ -165,12 +226,13 @@ describe("FloatingFormatBar", () => {
   it("steps the block action bar aside while a text editor holds focus", async () => {
     // The canvas is a chunk of its own (item 474 PR-B): wait for it, then read.
     stubViewport();
+    const selectBlock = vi.fn();
     renderWorkspace(
       <RichTextFormatProvider>
         <Editor target={targetWith()} />
         <BlockCanvas />
       </RichTextFormatProvider>,
-      { content: fixture(), lessonId: "l1", blockId: "b1" },
+      { content: fixture(), lessonId: "l1", blockId: "b1", selectBlock },
     );
     await canvasSettled();
     const addAfter = () => screen.queryByRole("button", { name: "Add block after" });
@@ -179,8 +241,85 @@ describe("FloatingFormatBar", () => {
     fireEvent.focus(screen.getByRole("button", { name: "Focused editor" }));
     expect(addAfter()).toBeNull();
 
-    fireEvent.keyDown(document, { key: "Escape" });
+    // One Escape dismisses the bar; the block stays selected (QA N3). The bar
+    // claims the key (dispatchEvent false = default prevented) so the canvas
+    // handler behind it does not also dismiss the selection.
+    expect(fireEvent.keyDown(document, { key: "Escape" })).toBe(false);
     expect(addAfter()).not.toBeNull();
+    expect(selectBlock).not.toHaveBeenCalledWith(null);
+  });
+
+  // Issue 593: the heading block used to repeat a level select inside its card;
+  // the floating bar owns the level now.
+  it("edits a heading level from the floating bar, not from inside the block", async () => {
+    stubViewport();
+    const { draft } = renderWorkspace(
+      <RichTextFormatProvider>
+        <BlockCanvas />
+      </RichTextFormatProvider>,
+      { content: fixture(), lessonId: "l1", blockId: "b1" },
+    );
+    await canvasSettled();
+    const field = await screen.findByLabelText("Heading text");
+    expect(screen.queryByRole("combobox", { name: "Heading level" })).toBeNull();
+
+    fireEvent.focus(field);
+    const bar = await screen.findByRole("toolbar", { name: "Text formatting" });
+    expect(within(bar).getByRole("button", { name: "Heading 2" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(within(bar).getByRole("button", { name: "Heading 4" }));
+    expect(draft.dispatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        op: "update_block",
+        id: "b1",
+        block: expect.objectContaining({
+          data: expect.objectContaining({ level: 4 }),
+        }),
+      }),
+    ]);
+  });
+
+  // QA B1: the bar is a portal, not a child of the block. Tabbing from the
+  // field onto a level button blurred the field, which used to unregister the
+  // bar and unmount the button mid-interaction, so the level was mouse-only.
+  it("keeps the heading level controls mounted when Tab moves onto them", async () => {
+    stubViewport();
+    const user = userEvent.setup();
+    const content = contentOf([
+      module("m1", "Module 1", 0, [
+        lesson("l1", "Lesson 1", 0, [block("b1", "heading", { text: "First", level: 2 })]),
+      ]),
+    ]);
+    const { draft } = renderWorkspace(
+      <RichTextFormatProvider>
+        <BlockCanvas />
+      </RichTextFormatProvider>,
+      { content, lessonId: "l1", blockId: "b1" },
+    );
+    await canvasSettled();
+    const field = await screen.findByLabelText("Heading text");
+    await user.click(field);
+    const bar = await screen.findByRole("toolbar", { name: "Text formatting" });
+    const h3 = within(bar).getByRole("button", { name: "Heading 3" });
+
+    // Tab off the field onto H2, then H3: the blur must not tear the bar down.
+    await user.tab();
+    await user.tab();
+    expect(h3).toBeInTheDocument();
+    expect(h3).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(draft.dispatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        op: "update_block",
+        id: "b1",
+        block: expect.objectContaining({
+          data: expect.objectContaining({ level: 3 }),
+        }),
+      }),
+    ]);
   });
 });
 

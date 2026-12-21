@@ -1,0 +1,125 @@
+[i18n:audit] en: 2836/2836 used keys (100.0%), strict
+[i18n:audit] zh: 2836/2836 used keys (100.0%), strict
+[i18n:audit] fr: 2836/2836 used keys (100.0%); 8293/8293 English catalog keys (100.0%); 0 used keys fall back to English (minimum 65.0% used coverage)
+[i18n:audit] de: 2836/2836 used keys (100.0%), strict
+[i18n:audit] uk: 2836/2836 used keys (100.0%); 8293/8293 English catalog keys (100.0%); 0 used keys fall back to English (minimum 75.0% used coverage)
+[i18n:audit] pl: 2836/2836 used keys (100.0%), strict
+[i18n:audit] vi: 2836/2836 used keys (100.0%), strict
+[i18n:audit] Found 14 files with potential UI literals
+
+- app/(auth)/login/page.tsx
+  - attr:placeholder: "you@example.com"
+
+- app/(auth)/register/page.tsx
+  - attr:placeholder: "you@example.com"
+
+- features/design/A2UIOverridesSection.tsx
+  - jsxText: "A2UI overrides"
+  - jsxText: "mytutoros/ui@1"
+  - jsxText: "draws generated surfaces with the kit. v1 is read-only: a surface may display and link under the V6 URL policy, never collect input, submit a form or draw model HTML. Inputs and raw media are omitted, and interactive controls arrive only through our own components. See"
+  - jsxText: "docs/design/81-a2ui-threat-review.md"
+  - attr:title: "Save your changes?"
+  - jsxText: "Catalog name"
+  - jsxText: "Drawn by"
+  - jsxText: "stays in the exported function list because the library ships its built-ins with every catalog; the server validator refuses an action that calls it (V11)."
+
+- features/design/GalleryPage.tsx
+  - jsxText: "Internal · design system"
+  - jsxText: "Component gallery"
+  - jsxText: "Every recipe below is generated from the design tokens. Feature code imports from"
+  - jsxText: "@/shared/ui"
+  - jsxText: "only; this page is the visible contract for themes and future component plugins."
+  - jsxText: "Palette"
+  - jsxText: "Buttons"
+  - jsxText: "Small"
+  - jsxText: "Medium"
+  - jsxText: "Large"
+  - ... +33 more
+
+- features/generative-ui-lab/GenerativeUILab.tsx
+  - jsxText: "In a chat message"
+  - jsxText: "Tutor · fixed sample"
+  - jsxText: "In a lesson block"
+  - jsxText: "Progress block"
+  - jsxText: "Generative UI lab"
+  - jsxText: "A2UI 1.0 drawn with the MyTutorOS catalog and this app&apos;s tokens. Two fixed samples, no agent, no server route and no model call. Draft spike, not part of the learner experience."
+  - jsxText: "The catalog exported for the agent lives in"
+  - jsxText: "docs/contracts/a2ui-standard-catalog.json"
+  - jsxText: "(regenerate with"
+  - jsxText: "npm run a2ui:catalog"
+  - ... +1 more
+
+- features/platform/admin/AdminWorkspace.tsx
+  - jsxText: "Review immutable releases, resolve reports, and inspect moderation history."
+  - jsxText: "Requires explicit platform operator bootstrap, not an organization admin role. Commerce is unavailable."
+  - jsxText: "Load moderation queue"
+  - jsxText: "Release:"
+  - jsxText: "Review release content"
+  - jsxText: ": moderation preview"
+  - jsxText: "Protected answers and instructor blocks are excluded. Private assets require their separate source permissions."
+  - jsxText: "Close content review"
+  - jsxText: "Load more listings"
+  - jsxText: "Open reports"
+  - ... +11 more
+
+- features/platform/legal/LicensesPage.tsx
+  - jsxText: "Third-party licences"
+  - jsxText: "The open-source software this service runs, the licence each component is published under, and where to find its source."
+  - jsxText: "Component, licence and upstream source for the software this service runs"
+  - jsxText: "Component"
+  - jsxText: "Licence"
+  - jsxText: "Upstream"
+  - jsxText: "Corresponding source"
+  - jsxText: "The source for this application is available at"
+  - jsxText: "github.com/nguyenhoanhson797/my-tutor-os"
+  - jsxText: "at no charge. Each component&apos;s own source is linked in the table above under its licence. The public repository is the source offer."
+  - ... +1 more
+
+- features/platform/sharing/GrantManager.tsx
+  - jsxText: "Course access"
+  - jsxText: "Only course owners and authorized organization managers can change grants. Read access does not permit edits or expose learner records."
+  - jsxText: "Load grants"
+  - jsxText: "Allow export, subject to the course license"
+  - jsxText: "Create read grant"
+  - jsxText: "Share this invitation token only with intended learners. It is displayed once:"
+  - jsxText: "Revoke"
+  - jsxText: "Load a course to see its current grants."
+
+- features/platform/sharing/OrganizationWorkspace.tsx
+  - jsxText: "Sharing & course packages"
+  - jsxText: "Create an organization"
+  - jsxText: "You become its owner. Your current workspace does not change automatically."
+  - jsxText: "Create organization"
+  - jsxText: "Choose active workspace"
+  - jsxText: "Accept an invitation"
+  - jsxText: "Invitations are tied to your verified email address and expire after seven days."
+  - jsxText: "Accept invitation"
+  - jsxText: "Library & your assignments"
+  - jsxText: "Refresh library"
+  - ... +21 more
+
+- features/platform/sharing/PackageWorkspace.tsx
+  - jsxText: "Organization workspace"
+  - jsxText: "Export a release"
+  - jsxText: "Export a published release you own or have permission to export. Notes, progress, memory and credentials are never included."
+  - jsxText: "Queue export"
+  - jsxText: "Import a course package"
+  - jsxText: "Assets pass through quarantine and scanning. Imports never publish automatically. Source licenses may prevent editing or remixing."
+  - jsxText: "Request safety scan"
+  - jsxText: "Safety scan:"
+  - jsxText: "Refresh scan status"
+  - jsxText: "Queue private import"
+  - ... +12 more
+
+- features/runtime-status/TurnCoordinationSettings.tsx
+  - jsxText: "Redis"
+
+- features/settings/components/VoiceModelFields.tsx
+  - attr:placeholder: "volc.bigasr.auc_turbo"
+
+- features/settings/sections/DataMigrationSettingsSection.tsx
+  - jsxText: "MB"
+  - jsxText: "MB"
+
+- features/settings/sections/UsageSettingsSection.tsx
+  - jsxText: "tokens"

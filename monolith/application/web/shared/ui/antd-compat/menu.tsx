@@ -59,6 +59,49 @@ export interface DropdownProps {
 
 const MENU_ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"])';
 
+/** Gap kept between the trigger and its menu, matching `mt-1`/`mb-1`. */
+const MENU_GAP = 4;
+/** A menu shorter than this is worth flipping above the trigger. */
+const MENU_MIN_HEIGHT = 120;
+/** Menus cap here and scroll; long block and course menus outgrow a phone. */
+export const MENU_MAX_HEIGHT = 320;
+/** Conservative menu width (`min-w-44` plus a label) for the edge test. */
+const MENU_ESTIMATED_WIDTH = 200;
+
+export interface MenuPlacement {
+  /** Which trigger edge the menu lines up with. */
+  align: "left" | "right";
+  /** Whether the menu opens below or above the trigger. */
+  direction: "down" | "up";
+  /** Scroll height available on that side. */
+  maxHeight: number;
+}
+
+/**
+ * Keeps a dropdown inside the viewport (issue 584): a menu near the right edge
+ * lines up with the trigger's right edge, one near the bottom opens upward
+ * when there is more room above, and either way it is capped and scrolls.
+ * Pure so the geometry is tested without a browser.
+ */
+export function menuPlacement(
+  rect: { top: number; bottom: number; left: number; right: number },
+  viewport: { width: number; height: number },
+  preferRight = false,
+): MenuPlacement {
+  const below = viewport.height - rect.bottom - MENU_GAP;
+  const above = rect.top - MENU_GAP;
+  const direction = below < MENU_MIN_HEIGHT && above > below ? "up" : "down";
+  const align = preferRight || rect.left + MENU_ESTIMATED_WIDTH > viewport.width ? "right" : "left";
+  const room = Math.max(0, direction === "up" ? above : below);
+  const maxHeight = Math.max(MENU_MIN_HEIGHT, Math.min(MENU_MAX_HEIGHT, room));
+  return { align, direction, maxHeight };
+}
+
+/** A menu holding a submenu keeps its natural height: scrolling would clip it. */
+function hasSubmenu(items: MenuItem[] | undefined): boolean {
+  return (items ?? []).some(item => Array.isArray(item.children) && item.children.length > 0);
+}
+
 function enabledItems(root: HTMLElement | null): HTMLElement[] {
   if (!root) return [];
   return Array.from(root.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR)).filter((item) => {
@@ -96,6 +139,7 @@ export function Dropdown({
   const rootRef = useRef<HTMLSpanElement>(null);
   const menuId = useId();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const [measured, setMeasured] = useState<MenuPlacement | null>(null);
   const pendingFocus = useRef<"first" | "last" | null>(null);
   const isOpen = openProp ?? uncontrolledOpen;
   const clickTrigger = trigger.includes("click");
@@ -103,8 +147,26 @@ export function Dropdown({
   const alignsRight =
     typeof placement === "string" && placement.toLowerCase().includes("right");
 
+  const layout: MenuPlacement = measured ?? {
+    align: alignsRight ? "right" : "left",
+    direction: "down",
+    maxHeight: MENU_MAX_HEIGHT,
+  };
+
+  // Measured from the opening gesture (never in an effect): the trigger's
+  // position decides the edge, the side and the scroll height. jsdom reports a
+  // zero rect, which keeps the defaults.
+  function measure() {
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setMeasured(
+      menuPlacement(rect, { width: window.innerWidth, height: window.innerHeight }, alignsRight),
+    );
+  }
+
   function setOpen(next: boolean) {
     if (disabled && next) return;
+    if (next) measure();
     if (openProp === undefined) setUncontrolledOpen(next);
     onOpenChange?.(next);
   }
@@ -182,7 +244,9 @@ export function Dropdown({
     <MenuPanel
       menu={menu}
       menuId={menuId}
-      align={alignsRight ? "right" : "left"}
+      align={layout.align}
+      maxHeight={layout.maxHeight}
+      scrollable={!hasSubmenu(menu.items)}
       onClose={() => setOpen(false)}
       onDismiss={closeAndFocusTrigger}
     />
@@ -236,9 +300,12 @@ export function Dropdown({
       {triggerChild}
       {isOpen && content ? (
         <div
+          data-menu-align={layout.align}
+          data-menu-direction={layout.direction}
           className={cn(
-            "ant-dropdown-content absolute top-full z-50 mt-1 min-w-44",
-            alignsRight ? "right-0" : "left-0",
+            "ant-dropdown-content absolute z-50 min-w-44",
+            layout.direction === "up" ? "bottom-full mb-1" : "top-full mt-1",
+            layout.align === "right" ? "right-0" : "left-0",
           )}
         >
           {content}
@@ -252,12 +319,16 @@ function MenuPanel({
   menu,
   menuId,
   align,
+  maxHeight,
+  scrollable,
   onClose,
   onDismiss,
 }: {
   menu: MenuProps;
   menuId: string;
   align: "left" | "right";
+  maxHeight: number;
+  scrollable: boolean;
   onClose: () => void;
   onDismiss: () => void;
 }) {
@@ -459,8 +530,10 @@ function MenuPanel({
         ref={rootRef}
         id={menuId}
         role="menu"
+        style={scrollable ? { maxHeight, overflowY: "auto" } : undefined}
         className={cn(
           "ant-dropdown-menu m-0 min-w-44 list-none rounded-card border border-border-strong bg-card p-1 text-sm text-foreground shadow-popover",
+          scrollable && "overscroll-contain",
           menu.className,
         )}
       >

@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AuthorBlock } from "@/shared/contracts/platform";
 import blocks from "@/shared/blocks/blocks.module.css";
 import { useStudioActions } from "../StudioContext";
+import { useRichTextFormat } from "../toolbar/format-context";
 import { InlineField, InlineLabeled, InlineSelect, InlineSurface } from "./inline";
 import styles from "./inline.module.css";
 
@@ -29,24 +30,49 @@ const HEADING_SCALE = {
 export function HeadingEditor({ block }: { block: Extract<AuthorBlock, { type: "heading" }> }) {
   const { t } = useTranslation();
   const commit = useBlockCommit(block);
+  const { register } = useRichTextFormat();
+  const surface = useRef<HTMLDivElement>(null);
+  // Each focus starts a bar session. The bar is portalled to the body, not a
+  // child of this block, so focus moving onto one of its buttons (Tab) must not
+  // end the session: a blur-only teardown unmounted the bar mid-interaction and
+  // left the heading level mouse-only (QA B1).
+  const [session, setSession] = useState(0);
+  const level = block.data.level;
+  const setLevel = useCallback(
+    (next: 2 | 3 | 4) => commit({ ...block.data, level: next }),
+    [block.data, commit],
+  );
+
+  // The heading level lives in the floating bar (issue 593), so the block
+  // itself keeps only the text being edited.
+  useEffect(() => {
+    if (session === 0) return;
+    register({
+      anchor: () => surface.current?.getBoundingClientRect() ?? null,
+      controls: ([2, 3, 4] as const).map(value => ({
+        id: `heading-${value}`,
+        label: t(value === 2 ? "Heading 2" : value === 3 ? "Heading 3" : "Heading 4"),
+        text: `H${value}`,
+        active: level === value,
+        run: () => setLevel(value),
+      })),
+    });
+    // Deliberately no cleanup on blur or level change: the bar dismisses
+    // itself (see FloatingFormatBar's pointer, focus and Escape rules), and a
+    // Tab from the field onto its buttons must find it still mounted.
+  }, [session, level, register, setLevel, t]);
+
+  // Leaving the canvas is the one thing that clears the registration for good.
+  useEffect(() => () => register(null), [register]);
+
   return (
     <InlineSurface>
-      <InlineField
-        label={t("Heading text")}
-        value={block.data.text}
-        scale={HEADING_SCALE[block.data.level] ?? styles.h4}
-        onChange={text => commit({ ...block.data, text })}
-      />
-      <div className="mt-1 flex justify-end">
-        <InlineSelect
-          label={t("Heading level")}
-          value={String(block.data.level)}
-          onChange={level => commit({ ...block.data, level: Number(level) as 2 | 3 | 4 })}
-          options={[
-            { value: "2", label: t("Heading 2") },
-            { value: "3", label: t("Heading 3") },
-            { value: "4", label: t("Heading 4") },
-          ]}
+      <div ref={surface} onFocus={() => setSession(value => value + 1)}>
+        <InlineField
+          label={t("Heading text")}
+          value={block.data.text}
+          scale={HEADING_SCALE[level] ?? styles.h4}
+          onChange={text => commit({ ...block.data, text })}
         />
       </div>
     </InlineSurface>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -52,7 +52,7 @@ const SCRIM = "absolute inset-0 z-20 bg-overlay";
  */
 export function CanvasDnd({ leftRail, rightRail }: BlockCanvasProps) {
   const { t } = useTranslation();
-  const { draft, lessonId, blockId, selectedLesson } = useStudio();
+  const { draft, lessonId, blockId, selectedLesson, selectBlock } = useStudio();
   const blocked = draftBlocked(draft.status);
   const dispatch = draft.dispatch;
   const { outlineOpen, settingsOpen, focus, wide, toggleOutline, toggleSettings } =
@@ -66,6 +66,40 @@ export function CanvasDnd({ leftRail, rightRail }: BlockCanvasProps) {
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
   const lesson = selectedLesson;
+
+  // Leaving the inline editor is one canvas-level contract for every block
+  // type (issue 590): a pointer down outside the edited card, or Escape, ends
+  // the edit. The focused field is blurred first, so its value commits before
+  // the editor unmounts - an edit is never dropped silently. Menus, dialogs and
+  // the floating format bar live outside the card but are still part of the
+  // edit, so they keep it open.
+  useEffect(() => {
+    if (!blockId) return;
+    const POPUP =
+      '[role="dialog"], [role="menu"], [role="listbox"], [data-format-bar], .ant-dropdown-content, .ant-modal, .ant-select-dropdown, .ant-popover';
+    const leave = () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) active.blur();
+      selectBlock(null);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const node = event.target as Element | null;
+      if (node?.closest("[data-canvas-block-card]") || node?.closest(POPUP)) return;
+      leave();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // An open menu or dialog gets the first Escape; the next one leaves.
+      if (document.querySelector(POPUP)) return;
+      leave();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [blockId, selectBlock]);
 
   // Stable across draft content changes: the block cards are memoized, and a
   // new callback identity per keystroke would re-render all of them.
