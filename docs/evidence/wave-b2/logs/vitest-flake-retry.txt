@@ -1,0 +1,9 @@
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/wave-b2/monolith/application/web
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  20:18:33
+   Duration  6.02s (transform 267ms, setup 903ms, import 283ms, tests 690ms, environment 3.48s)
+

@@ -1,0 +1,558 @@
+{
+  "base": "8c9d6fcfb9d31d678958317d7f2c69f7d521b87f",
+  "head": "3e50a86f23ee892b308003eba5a0c0af29f3dd75",
+  "serverPid": 18148,
+  "port": 49232,
+  "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or owner data contacted.",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "opsCalls": [
+    {
+      "ops": [
+        {
+          "op": "update_block",
+          "id": "30000000-0000-4000-8000-000000000001",
+          "block": {
+            "id": "30000000-0000-4000-8000-000000000001",
+            "type": "heading",
+            "schemaVersion": 1,
+            "visibility": "learner",
+            "data": {
+              "text": "Welcome to algebra",
+              "level": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ops": [
+        {
+          "op": "update_block",
+          "id": "30000000-0000-4000-8000-000000000001",
+          "block": {
+            "id": "30000000-0000-4000-8000-000000000001",
+            "type": "heading",
+            "schemaVersion": 1,
+            "visibility": "learner",
+            "data": {
+              "text": "Welcome to algebra",
+              "level": 4
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "unseeded": [],
+  "runs": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "status": 200,
+      "checks": {
+        "noPaddingBand": true,
+        "oneContentWidth": true,
+        "clickAwayExitsEveryBlock": true,
+        "blockAwareHeadingBar": true,
+        "listTypesInBar": true,
+        "overflowInsideViewport": true,
+        "longMenuScrolls": true,
+        "keyboardFocusVisible": true,
+        "noHorizontalOverflow": true,
+        "noConsoleOrPageErrors": true
+      },
+      "metrics": {
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/builder",
+        "documentWidth": 1440,
+        "viewportWidth": 1440,
+        "horizontalOverflow": false,
+        "cardCount": 7,
+        "canvasPresent": true
+      },
+      "band": {
+        "contentPaddingTop": "4px",
+        "contentPaddingBottom": "4px",
+        "gapCardTopToContent": 1,
+        "actionBar": {
+          "top": 263,
+          "bottom": 299,
+          "right": 1075
+        },
+        "actionBarOverlapsContent": true
+      },
+      "rowWidths": [
+        {
+          "index": 0,
+          "firstTag": "DIV",
+          "contentWidth": 794,
+          "firstWidth": 786,
+          "delta": 8
+        },
+        {
+          "index": 1,
+          "firstTag": "DIV",
+          "contentWidth": 794,
+          "firstWidth": 786,
+          "delta": 8
+        },
+        {
+          "index": 2,
+          "firstTag": "DIV",
+          "contentWidth": 794,
+          "firstWidth": 786,
+          "delta": 8
+        },
+        {
+          "index": 3,
+          "firstTag": "DIV",
+          "contentWidth": 794,
+          "firstWidth": 786,
+          "delta": 8
+        },
+        {
+          "index": 4,
+          "firstTag": "DIV",
+          "contentWidth": 794,
+          "firstWidth": 786,
+          "delta": 8
+        },
+        {
+          "index": 5,
+          "firstTag": "DIV",
+          "contentWidth": 794,
+          "firstWidth": 786,
+          "delta": 8
+        },
+        {
+          "index": 6,
+          "firstTag": "DIV",
+          "contentWidth": 794,
+          "firstWidth": 786,
+          "delta": 8
+        }
+      ],
+      "clickAway": [
+        {
+          "index": 0,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Welcome to algebra",
+          "afterText": "Welcome to algebra"
+        },
+        {
+          "index": 1,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Let's explore variables and expressions step by step.",
+          "afterText": "Let's explore variables and expressions step by step."
+        },
+        {
+          "index": 2,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Key idea A variable is a name for a value we do not know yet.",
+          "afterText": "Key idea A variable is a name for a value we do not know yet."
+        },
+        {
+          "index": 3,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Which one is a variable? x 7",
+          "afterText": "Which one is a variable? x 7"
+        },
+        {
+          "index": 4,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Recall practice · Card 1 of 1 Expression Reveal answer Previous card Next card",
+          "afterText": "Recall practice · Card 1 of 1 Expression Reveal answer Previous card Next card"
+        },
+        {
+          "index": 5,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Algebra is the language of patterns. A teacher",
+          "afterText": "Algebra is the language of patterns. A teacher"
+        },
+        {
+          "index": 6,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Try writing a simple expression for each situation.",
+          "afterText": "Try writing a simple expression for each situation."
+        }
+      ],
+      "heading": {
+        "buttons": [
+          {
+            "label": "Heading 2",
+            "pressed": "true",
+            "text": "H2"
+          },
+          {
+            "label": "Heading 3",
+            "pressed": "false",
+            "text": "H3"
+          },
+          {
+            "label": "Heading 4",
+            "pressed": "false",
+            "text": "H4"
+          }
+        ],
+        "inBlockHeadingLevelSelects": 0,
+        "pressedAfterPickingH4": "true",
+        "lastOps": [
+          "update_block"
+        ],
+        "committedLevel": 4
+      },
+      "richText": {
+        "buttons": [
+          "Bold",
+          "Italic",
+          "Link",
+          "Bullet list",
+          "Numbered list",
+          "Inline code",
+          "More formatting"
+        ],
+        "moreMenu": [
+          "Underline",
+          "Strikethrough"
+        ]
+      },
+      "overflow": {
+        "blockOverflow": {
+          "left": 895,
+          "right": 1071,
+          "top": 691,
+          "bottom": 765,
+          "width": 176,
+          "height": 74,
+          "align": "right",
+          "direction": "up",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "insideViewport": true
+        },
+        "longMenu": {
+          "right": 910,
+          "bottom": 619,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "itemCount": 16,
+          "clientHeight": 318,
+          "scrollHeight": 520,
+          "maxHeight": "320px",
+          "overflowY": "auto"
+        }
+      },
+      "keyboard": {
+        "focusStyle": {
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "rgb(6, 6, 6)",
+          "matchesFocusVisible": true
+        },
+        "escapeSteps": [
+          {
+            "stillSelected": false,
+            "barPresent": false
+          },
+          {
+            "stillSelected": false,
+            "barPresent": false
+          },
+          {
+            "stillSelected": false,
+            "barPresent": false
+          }
+        ]
+      },
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "status": 200,
+      "checks": {
+        "noPaddingBand": true,
+        "oneContentWidth": true,
+        "clickAwayExitsEveryBlock": true,
+        "blockAwareHeadingBar": true,
+        "listTypesInBar": true,
+        "overflowInsideViewport": true,
+        "longMenuScrolls": true,
+        "keyboardFocusVisible": true,
+        "noHorizontalOverflow": true,
+        "noConsoleOrPageErrors": true
+      },
+      "metrics": {
+        "title": "MyTutorOS",
+        "url": "/create/courses/course-1/builder",
+        "documentWidth": 390,
+        "viewportWidth": 390,
+        "horizontalOverflow": false,
+        "cardCount": 7,
+        "canvasPresent": true
+      },
+      "band": {
+        "contentPaddingTop": "4px",
+        "contentPaddingBottom": "4px",
+        "gapCardTopToContent": 1,
+        "actionBar": {
+          "top": 315,
+          "bottom": 351,
+          "right": 357
+        },
+        "actionBarOverlapsContent": true
+      },
+      "rowWidths": [
+        {
+          "index": 0,
+          "firstTag": "DIV",
+          "contentWidth": 348,
+          "firstWidth": 340,
+          "delta": 8
+        },
+        {
+          "index": 1,
+          "firstTag": "DIV",
+          "contentWidth": 348,
+          "firstWidth": 340,
+          "delta": 8
+        },
+        {
+          "index": 2,
+          "firstTag": "DIV",
+          "contentWidth": 348,
+          "firstWidth": 340,
+          "delta": 8
+        },
+        {
+          "index": 3,
+          "firstTag": "DIV",
+          "contentWidth": 348,
+          "firstWidth": 340,
+          "delta": 8
+        },
+        {
+          "index": 4,
+          "firstTag": "DIV",
+          "contentWidth": 348,
+          "firstWidth": 340,
+          "delta": 8
+        },
+        {
+          "index": 5,
+          "firstTag": "DIV",
+          "contentWidth": 348,
+          "firstWidth": 340,
+          "delta": 8
+        },
+        {
+          "index": 6,
+          "firstTag": "DIV",
+          "contentWidth": 348,
+          "firstWidth": 340,
+          "delta": 8
+        }
+      ],
+      "clickAway": [
+        {
+          "index": 0,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Welcome to algebra",
+          "afterText": "Welcome to algebra"
+        },
+        {
+          "index": 1,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Let's explore variables and expressions step by step.",
+          "afterText": "Let's explore variables and expressions step by step."
+        },
+        {
+          "index": 2,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Key idea A variable is a name for a value we do not know yet.",
+          "afterText": "Key idea A variable is a name for a value we do not know yet."
+        },
+        {
+          "index": 3,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Which one is a variable? x 7",
+          "afterText": "Which one is a variable? x 7"
+        },
+        {
+          "index": 4,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Recall practice · Card 1 of 1 Expression Reveal answer Previous card Next card",
+          "afterText": "Recall practice · Card 1 of 1 Expression Reveal answer Previous card Next card"
+        },
+        {
+          "index": 5,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Algebra is the language of patterns. A teacher",
+          "afterText": "Algebra is the language of patterns. A teacher"
+        },
+        {
+          "index": 6,
+          "hasField": true,
+          "wasSelected": true,
+          "exited": true,
+          "contentKept": true,
+          "beforeText": "Try writing a simple expression for each situation.",
+          "afterText": "Try writing a simple expression for each situation."
+        }
+      ],
+      "heading": {
+        "buttons": [
+          {
+            "label": "Heading 2",
+            "pressed": "true",
+            "text": "H2"
+          },
+          {
+            "label": "Heading 3",
+            "pressed": "false",
+            "text": "H3"
+          },
+          {
+            "label": "Heading 4",
+            "pressed": "false",
+            "text": "H4"
+          }
+        ],
+        "inBlockHeadingLevelSelects": 0,
+        "pressedAfterPickingH4": "true",
+        "lastOps": [
+          "update_block"
+        ],
+        "committedLevel": 4
+      },
+      "richText": {
+        "buttons": [
+          "Bold",
+          "Italic",
+          "Link",
+          "Bullet list",
+          "Numbered list",
+          "Inline code",
+          "More formatting"
+        ],
+        "moreMenu": [
+          "Underline",
+          "Strikethrough"
+        ]
+      },
+      "overflow": {
+        "blockOverflow": {
+          "left": 177,
+          "right": 353,
+          "top": 651,
+          "bottom": 725,
+          "width": 176,
+          "height": 74,
+          "align": "right",
+          "direction": "up",
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "insideViewport": true
+        },
+        "longMenu": {
+          "right": 192,
+          "bottom": 671,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "itemCount": 16,
+          "clientHeight": 318,
+          "scrollHeight": 520,
+          "maxHeight": "320px",
+          "overflowY": "auto"
+        }
+      },
+      "keyboard": {
+        "focusStyle": {
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "rgb(6, 6, 6)",
+          "matchesFocusVisible": true
+        },
+        "escapeSteps": [
+          {
+            "stillSelected": false,
+            "barPresent": false
+          },
+          {
+            "stillSelected": false,
+            "barPresent": false
+          },
+          {
+            "stillSelected": false,
+            "barPresent": false
+          }
+        ]
+      },
+      "consoleErrors": [],
+      "pageErrors": []
+    }
+  },
+  "failures": [],
+  "ok": true
+}
