@@ -270,7 +270,20 @@ def signup_route(body: Signup, request: Request, response: Response, session=Dep
     check_csrf(request, session)
     _enforce_limits(request, (f"signup-ip:{_client_ip(request)}", 5, HOUR))
     settings = request.app.state.settings
-    if settings.signup_challenge == "turnstile":
+    if settings.turnstile_verify_signup:
+        # The new flag owns the server-side check, so a token is verified at most once even
+        # when the widget's challenge is also on for this deployment.
+        outcome = asyncio.run(
+            challenge.verify_signup_token(body.challenge_token or "", _client_ip(request), settings)
+        )
+        if outcome == challenge.UNAVAILABLE:
+            raise PlatformError(
+                "service_unavailable",
+                "The sign-up security check is unavailable. Try again.",
+            )
+        if outcome != challenge.VERIFIED:
+            raise PlatformError("challenge_failed", "Sign-up challenge failed", status_code=403)
+    elif settings.signup_challenge == "turnstile":
         passed = asyncio.run(
             challenge.verify_turnstile(body.challenge_token or "", _client_ip(request), settings)
         )

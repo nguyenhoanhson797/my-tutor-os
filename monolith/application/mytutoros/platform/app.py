@@ -123,6 +123,10 @@ def create_app(
         raise ConfigError("Sign-up challenge must be off or turnstile")
     if settings.signup_challenge == "turnstile" and not settings.turnstile_secret_key:
         raise ConfigError("Turnstile secret key is required when sign-up challenge is enabled")
+    if settings.turnstile_verify_signup and not settings.turnstile_secret_key:
+        raise ConfigError(
+            "PLATFORM_TURNSTILE_SECRET_KEY is required when PLATFORM_TURNSTILE_VERIFY_SIGNUP is on"
+        )
     if settings.signup_mode not in SIGNUP_MODES:
         raise ConfigError("PLATFORM_SIGNUP_MODE must be open or invite_only")
     if settings.agent_engine not in {"tool_loop", "loop", "langgraph", "deepagents"}:
