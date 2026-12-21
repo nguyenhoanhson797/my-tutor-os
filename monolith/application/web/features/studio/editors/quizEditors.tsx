@@ -287,7 +287,7 @@ export function TrueFalseEditor({
               key={String(choice)}
               aria-pressed={data.answer.value === choice}
               onClick={() => update({ ...data, answer: { value: choice } })}
-              className={blocks.option}
+              className={`${blocks.option} flex-1`}
             >
               {choice ? t("True") : t("False")}
             </button>

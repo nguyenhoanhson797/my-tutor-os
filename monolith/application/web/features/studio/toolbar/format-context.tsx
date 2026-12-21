@@ -14,21 +14,42 @@ export interface RichTextFormatTarget {
   link: (url: string) => void;
 }
 
+/**
+ * One control a block editor adds to the floating bar beyond text formatting:
+ * a heading level, a list type. The bar stays block-aware without knowing any
+ * block type itself; the editor that owns the block describes its controls.
+ */
+export interface FormatControl {
+  id: string;
+  /** Accessible name and tooltip, already translated by the editor. */
+  label: string;
+  /** Short visible text; when absent the label is drawn. */
+  text?: string;
+  /** Toggle state for controls that pick one value (the current heading level). */
+  active?: boolean;
+  run: () => void;
+}
+
 /** What a focused editor hands the floating bar: its actions and where to sit. */
 export interface RichTextFormatRegistration {
-  target: RichTextFormatTarget;
+  /** Text formatting actions; absent for blocks that are not rich text. */
+  target?: RichTextFormatTarget;
   /** The selection (or the editor's own box) in viewport coordinates. */
   anchor: () => DOMRect | null;
+  /** Block-specific controls, rendered after the text actions. */
+  controls?: FormatControl[];
 }
 
 interface FormatContextValue {
   target: RichTextFormatTarget | null;
+  controls: FormatControl[];
   register: (registration: RichTextFormatRegistration | null) => void;
   /** Where the bar should sit; null when no editor registered a position. */
   anchor: () => DOMRect | null;
 }
 
 const NO_ANCHOR = () => null;
+const NO_CONTROLS: FormatControl[] = [];
 
 const RichTextFormatContext = createContext<FormatContextValue | null>(null);
 
@@ -44,7 +65,12 @@ export function RichTextFormatProvider({ children }: { children: React.ReactNode
   );
   const anchor = registration?.anchor ?? NO_ANCHOR;
   const value = useMemo<FormatContextValue>(
-    () => ({ target: registration?.target ?? null, register, anchor }),
+    () => ({
+      target: registration?.target ?? null,
+      controls: registration?.controls ?? NO_CONTROLS,
+      register,
+      anchor,
+    }),
     [registration, register, anchor],
   );
   return (
@@ -54,6 +80,11 @@ export function RichTextFormatProvider({ children }: { children: React.ReactNode
 
 export function useRichTextFormat(): FormatContextValue {
   return (
-    useContext(RichTextFormatContext) ?? { target: null, register: () => {}, anchor: NO_ANCHOR }
+    useContext(RichTextFormatContext) ?? {
+      target: null,
+      controls: NO_CONTROLS,
+      register: () => {},
+      anchor: NO_ANCHOR,
+    }
   );
 }

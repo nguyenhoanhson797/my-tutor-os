@@ -6,6 +6,7 @@ import { BlockCanvas } from "@/features/studio/canvas/BlockCanvas";
 import {
   RichTextFormatProvider,
   useRichTextFormat,
+  type FormatControl,
   type RichTextFormatTarget,
 } from "@/features/studio/toolbar/format-context";
 import { useDraftHistoryShortcuts } from "@/features/studio/draft/useDraftHistoryShortcuts";
@@ -147,6 +148,65 @@ describe("FloatingFormatBar", () => {
     await waitFor(() => expect(target.link).toHaveBeenCalledWith("https://example.com"));
   });
 
+  // Issue 593: the bar carries the block's own controls (heading level, list
+  // type) instead of the block repeating them inside its content.
+  it("renders the block's controls with their state and runs them", () => {
+    const onHeading = vi.fn();
+    const controls: FormatControl[] = [
+      { id: "heading-2", label: "Heading 2", text: "H2", active: true, run: onHeading },
+      { id: "heading-3", label: "Heading 3", text: "H3", active: false, run: vi.fn() },
+    ];
+    function HeadingEditor() {
+      const { register } = useRichTextFormat();
+      return (
+        <button
+          type="button"
+          onFocus={() => register({ anchor: selectionRect, controls })}
+        >
+          Focused heading
+        </button>
+      );
+    }
+    renderWorkspace(
+      <RichTextFormatProvider>
+        <HeadingEditor />
+        <FloatingFormatBar />
+      </RichTextFormatProvider>,
+      { content: fixture(), lessonId: "l1", blockId: "b1" },
+    );
+    fireEvent.focus(screen.getByRole("button", { name: "Focused heading" }));
+
+    const bar = screen.getByRole("toolbar", { name: "Text formatting" });
+    expect(within(bar).getByRole("button", { name: "Heading 2" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(bar).getByRole("button", { name: "Heading 3" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    // No text actions were registered, so the bar is only the block controls.
+    expect(within(bar).queryByRole("button", { name: "Bold" })).toBeNull();
+    expect(within(bar).queryByRole("button", { name: "More formatting" })).toBeNull();
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Heading 2" }));
+    expect(onHeading).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps list types in the bar and out of the overflow menu", async () => {
+    const target = targetWith();
+    renderBar(target);
+    fireEvent.focus(screen.getByRole("button", { name: "Focused editor" }));
+
+    const bar = screen.getByRole("toolbar", { name: "Text formatting" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Numbered list" }));
+    expect(target.numberedList).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(bar).getByRole("button", { name: "More formatting" }));
+    expect(await screen.findByRole("menuitem", { name: "Underline" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Numbered list" })).toBeNull();
+  });
+
   it("dismisses on Escape and on a pointer down outside the text surface", () => {
     renderBar(targetWith());
     fireEvent.focus(screen.getByRole("button", { name: "Focused editor" }));
@@ -181,6 +241,38 @@ describe("FloatingFormatBar", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(addAfter()).not.toBeNull();
+  });
+
+  // Issue 593: the heading block used to repeat a level select inside its card;
+  // the floating bar owns the level now.
+  it("edits a heading level from the floating bar, not from inside the block", async () => {
+    stubViewport();
+    const { draft } = renderWorkspace(
+      <RichTextFormatProvider>
+        <BlockCanvas />
+      </RichTextFormatProvider>,
+      { content: fixture(), lessonId: "l1", blockId: "b1" },
+    );
+    await canvasSettled();
+    const field = await screen.findByLabelText("Heading text");
+    expect(screen.queryByRole("combobox", { name: "Heading level" })).toBeNull();
+
+    fireEvent.focus(field);
+    const bar = await screen.findByRole("toolbar", { name: "Text formatting" });
+    expect(within(bar).getByRole("button", { name: "Heading 2" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(within(bar).getByRole("button", { name: "Heading 4" }));
+    expect(draft.dispatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        op: "update_block",
+        id: "b1",
+        block: expect.objectContaining({
+          data: expect.objectContaining({ level: 4 }),
+        }),
+      }),
+    ]);
   });
 });
 

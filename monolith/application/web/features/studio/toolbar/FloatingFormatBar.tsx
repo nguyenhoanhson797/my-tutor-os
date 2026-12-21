@@ -11,6 +11,7 @@ import {
   Italic,
   Link2,
   List,
+  ListOrdered,
   MoreHorizontal,
   Strikethrough,
   Underline,
@@ -22,25 +23,29 @@ const EDGE = 12;
 /** Above this line there is not enough room for the bar over the selection. */
 const HEADER = 56;
 const GAP = 8;
-/** The bar's widest case: six 40px phone controls, their gaps and the padding. */
-const ESTIMATED_WIDTH = 280;
+/** The bar's widest case: seven 40px phone controls, their gaps and the padding. */
+const ESTIMATED_WIDTH = 320;
 
 /**
  * The builder's only formatting surface: a compact bar that floats over the
  * text block being edited and disappears with it. It is not anchored to a row,
  * so the builder has no permanent toolbar, and every shortcut (Ctrl/Cmd+B, …)
  * keeps working without it.
+ *
+ * It is block-aware through the registration: an editor may add controls for
+ * its own block (heading levels, list types) beside the text actions, and each
+ * control lives here instead of inside the block (issue 593).
  */
 export function FloatingFormatBar() {
   const { t } = useTranslation();
-  const { target, anchor, register } = useRichTextFormat();
+  const { target, controls, anchor, register } = useRichTextFormat();
   const [link, setLink] = useState<{ target: RichTextFormatTarget; url: string } | null>(null);
   const [, setTick] = useState(0);
 
   // The caret moves and the page scrolls without a React render; re-measure on
   // those events while the bar is up.
   useEffect(() => {
-    if (!target) return;
+    if (!target && controls.length === 0) return;
     const bump = () => setTick(tick => tick + 1);
     document.addEventListener("selectionchange", bump);
     window.addEventListener("scroll", bump, true);
@@ -50,7 +55,7 @@ export function FloatingFormatBar() {
       window.removeEventListener("scroll", bump, true);
       window.removeEventListener("resize", bump);
     };
-  }, [target]);
+  }, [target, controls.length]);
 
   const close = useCallback(() => register(null), [register]);
 
@@ -58,7 +63,7 @@ export function FloatingFormatBar() {
   // usable; it dismisses on Escape, on a pointer down outside the text surface,
   // and when keyboard focus lands somewhere that is neither the bar nor text.
   useEffect(() => {
-    if (!target) return;
+    if (!target && controls.length === 0) return;
     const keep = "[data-format-bar], .ant-dropdown, .ant-modal, .ant-select-dropdown";
     const onPointerDown = (event: PointerEvent) => {
       const node = event.target as Element | null;
@@ -81,9 +86,9 @@ export function FloatingFormatBar() {
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [target, close]);
+  }, [target, controls.length, close]);
 
-  if (!target || typeof document === "undefined") return null;
+  if ((!target && controls.length === 0) || typeof document === "undefined") return null;
 
   const rect = anchor();
   const position = place(rect, typeof window === "undefined" ? 1024 : window.innerWidth);
@@ -91,11 +96,12 @@ export function FloatingFormatBar() {
   const moreItems: MenuProps["items"] = [
     { key: "underline", label: t("Underline") },
     { key: "strike", label: t("Strikethrough") },
-    { type: "divider" },
-    { key: "numbered", label: t("Numbered list") },
   ];
 
   const press = (event: React.MouseEvent) => event.preventDefault();
+  const controlClass = "min-h-10 min-w-10 sm:min-h-6 sm:min-w-6";
+  // A block control that picks one value (the heading level) shows its state.
+  const toggleClass = `${controlClass} aria-pressed:bg-muted aria-pressed:text-foreground`;
 
   const bar = (
     <div
@@ -105,81 +111,119 @@ export function FloatingFormatBar() {
       style={position}
       className="fixed z-40 flex items-center gap-0.5 rounded-control border border-border bg-card p-1 shadow-raised"
     >
-      <Tooltip label={t("Bold")}>
-        <Button
-          type="text"
-          size="small"
-          className="min-h-10 min-w-10 sm:min-h-6 sm:min-w-6"
-          aria-label={t("Bold")}
-          icon={<Bold className="h-4 w-4" aria-hidden="true" />}
-          onMouseDown={press}
-          onClick={() => target.bold()}
-        />
-      </Tooltip>
-      <Tooltip label={t("Italic")}>
-        <Button
-          type="text"
-          size="small"
-          className="min-h-10 min-w-10 sm:min-h-6 sm:min-w-6"
-          aria-label={t("Italic")}
-          icon={<Italic className="h-4 w-4" aria-hidden="true" />}
-          onMouseDown={press}
-          onClick={() => target.italic()}
-        />
-      </Tooltip>
-      <Tooltip label={t("Link")}>
-        <Button
-          type="text"
-          size="small"
-          className="min-h-10 min-w-10 sm:min-h-6 sm:min-w-6"
-          aria-label={t("Link")}
-          icon={<Link2 className="h-4 w-4" aria-hidden="true" />}
-          onMouseDown={press}
-          onClick={() => setLink({ target, url: "" })}
-        />
-      </Tooltip>
-      <Tooltip label={t("Bullet list")}>
-        <Button
-          type="text"
-          size="small"
-          className="min-h-10 min-w-10 sm:min-h-6 sm:min-w-6"
-          aria-label={t("Bullet list")}
-          icon={<List className="h-4 w-4" aria-hidden="true" />}
-          onMouseDown={press}
-          onClick={() => target.bulletList()}
-        />
-      </Tooltip>
-      <Tooltip label={t("Inline code")}>
-        <Button
-          type="text"
-          size="small"
-          className="min-h-10 min-w-10 sm:min-h-6 sm:min-w-6"
-          aria-label={t("Inline code")}
-          icon={<Code2 className="h-4 w-4" aria-hidden="true" />}
-          onMouseDown={press}
-          onClick={() => target.code()}
-        />
-      </Tooltip>
-      <Dropdown
-        menu={{
-          items: moreItems,
-          onClick: ({ key }) => {
-            if (key === "underline") target.underline();
-            else if (key === "strike") target.strike();
-            else if (key === "numbered") target.numberedList();
-          },
-        }}
-        trigger={["click"]}
-      >
-        <Button
-          type="text"
-          size="small"
-          className="min-h-10 min-w-10 sm:min-h-6 sm:min-w-6"
-          aria-label={t("More formatting")}
-          icon={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
-          onMouseDown={press}
-        />
-      </Dropdown>
+      {target ? (
+        <>
+          <Tooltip label={t("Bold")}>
+            <Button
+              type="text"
+              size="small"
+              className={controlClass}
+              aria-label={t("Bold")}
+              icon={<Bold className="h-4 w-4" aria-hidden="true" />}
+              onMouseDown={press}
+              onClick={() => target.bold()}
+            />
+          </Tooltip>
+          <Tooltip label={t("Italic")}>
+            <Button
+              type="text"
+              size="small"
+              className={controlClass}
+              aria-label={t("Italic")}
+              icon={<Italic className="h-4 w-4" aria-hidden="true" />}
+              onMouseDown={press}
+              onClick={() => target.italic()}
+            />
+          </Tooltip>
+          <Tooltip label={t("Link")}>
+            <Button
+              type="text"
+              size="small"
+              className={controlClass}
+              aria-label={t("Link")}
+              icon={<Link2 className="h-4 w-4" aria-hidden="true" />}
+              onMouseDown={press}
+              onClick={() => setLink({ target, url: "" })}
+            />
+          </Tooltip>
+          <Tooltip label={t("Bullet list")}>
+            <Button
+              type="text"
+              size="small"
+              className={controlClass}
+              aria-label={t("Bullet list")}
+              icon={<List className="h-4 w-4" aria-hidden="true" />}
+              onMouseDown={press}
+              onClick={() => target.bulletList()}
+            />
+          </Tooltip>
+          <Tooltip label={t("Numbered list")}>
+            <Button
+              type="text"
+              size="small"
+              className={controlClass}
+              aria-label={t("Numbered list")}
+              icon={<ListOrdered className="h-4 w-4" aria-hidden="true" />}
+              onMouseDown={press}
+              onClick={() => target.numberedList()}
+            />
+          </Tooltip>
+          <Tooltip label={t("Inline code")}>
+            <Button
+              type="text"
+              size="small"
+              className={controlClass}
+              aria-label={t("Inline code")}
+              icon={<Code2 className="h-4 w-4" aria-hidden="true" />}
+              onMouseDown={press}
+              onClick={() => target.code()}
+            />
+          </Tooltip>
+        </>
+      ) : null}
+
+      {target && controls.length > 0 ? (
+        <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
+      ) : null}
+
+      {controls.map(control => (
+        <Tooltip key={control.id} label={control.label}>
+          <Button
+            type="text"
+            size="small"
+            className={toggleClass}
+            aria-label={control.label}
+            aria-pressed={control.active}
+            onMouseDown={press}
+            onClick={control.run}
+          >
+            {control.text ?? control.label}
+          </Button>
+        </Tooltip>
+      ))}
+
+      {target ? (
+        <Dropdown
+          menu={{
+            items: moreItems,
+            onClick: ({ key }) => {
+              if (key === "underline") target.underline();
+              else if (key === "strike") target.strike();
+            },
+          }}
+          placement="bottomRight"
+          trigger={["click"]}
+        >
+          <Button
+            type="text"
+            size="small"
+            className={controlClass}
+            aria-label={t("More formatting")}
+            icon={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
+            onMouseDown={press}
+          />
+        </Dropdown>
+      ) : null}
 
       <Modal
         open={link !== null}

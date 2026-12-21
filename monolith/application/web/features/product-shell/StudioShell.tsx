@@ -288,6 +288,7 @@ export function StudioShell({
               </Button>
             )}
             <Dropdown
+              placement="bottomRight"
               menu={{
                 items: courseMenu,
                 onClick: ({ key }) => {
