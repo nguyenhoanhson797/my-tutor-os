@@ -7,11 +7,11 @@ import { useTranslation } from "react-i18next";
 
 import { Button, buttonClass, InlineAlert, LessonOrdinalChip } from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
+import { LessonBeam, LessonBlockBox, LessonSheet } from "@/shared/lesson/lessonReading";
 
 import { LessonPractice } from "./LessonPractice";
 import { BlockNote } from "./BlockNote";
 import { useLesson } from "./useLessonSession";
-import { lessonBlockWidthClass } from "./lessonBlockWidth";
 
 /**
  * Until the docked tutor has been reviewed on real lessons, the drawer layout
@@ -87,7 +87,7 @@ export function LessonArticle() {
   if (!data) return null;
 
   return (
-    <div className="mx-auto w-full max-w-content-feature px-4 py-6 sm:px-6 lg:py-8">
+    <LessonBeam>
       <header>
         <div className="rounded-panel bg-gradient-hero p-card-lg text-hero-foreground">
           {lessonNumber > 0 ? (
@@ -128,7 +128,7 @@ export function LessonArticle() {
         </div>
       )}
 
-      <div className="mt-6 space-y-6 rounded-card border border-border bg-card p-panel">
+      <LessonSheet>
         {blocks.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("This lesson has no content yet.")}</p>
         ) : null}
@@ -147,11 +147,7 @@ export function LessonArticle() {
             );
           }
           return (
-            <div
-              key={block.id}
-              id={`block-${block.id}`}
-              className={`relative mx-auto w-full scroll-mt-6 ${lessonBlockWidthClass(block.type)}`}
-            >
+            <LessonBlockBox key={block.id} block={block}>
               <BlockNote block={block} />
               <BlockView
                 block={block}
@@ -164,7 +160,7 @@ export function LessonArticle() {
                 onRate={(cardId, confidence) => void rate(block.id, cardId, confidence)}
                 onReflection={text => void saveReflection(block.id, text)}
               />
-            </div>
+            </LessonBlockBox>
           );
         })}
         {quizBlocks.length > 0 ? (
@@ -174,7 +170,7 @@ export function LessonArticle() {
             )}
           </p>
         ) : null}
-      </div>
+      </LessonSheet>
 
       <footer className="mt-8 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
         <Button type="primary" disabled={busy} onClick={() => void markRead()}>
@@ -201,6 +197,6 @@ export function LessonArticle() {
           ) : null}
         </div>
       </footer>
-    </div>
+    </LessonBeam>
   );
 }

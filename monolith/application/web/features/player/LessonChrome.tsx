@@ -25,7 +25,7 @@ import { SegmentedControl } from "@/shared/ui/controls";
 import { SHORTCUTS } from "@/shared/ui/shortcuts";
 import { ChromelessActivityButton } from "@/shared/agent-activity/ChromelessActivityButton";
 
-import { useLessonLayout } from "./LessonLayoutContext";
+import { useLessonLayout } from "@/shared/lesson/LessonLayoutContext";
 import { useLesson } from "./useLessonSession";
 
 function lessonHref(enrollmentId: string, lessonId: string): string {

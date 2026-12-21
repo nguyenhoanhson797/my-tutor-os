@@ -217,6 +217,9 @@ function StudioDraftShell({
         onOverflowAction={onOverflowAction}
         globalHeaderHidden
         activeTab={activeTab}
+        // The Preview is a lesson reader: edge-to-edge on a phone (the learner
+        // route is), with the studio inset kept from md.
+        contentClassName={activeTab === "preview" ? "p-0 md:p-6" : undefined}
         emailVerified={verified}
         savedAt={lastSavedAt}
         saveDisabled={blocked}
@@ -237,6 +240,12 @@ function StudioDraftShell({
         ) : null}
         {building ? (
           <div className="shrink-0 px-4 pt-3 empty:hidden">
+            <DraftStatusBanner />
+          </div>
+        ) : activeTab === "preview" ? (
+          // The preview body drops the studio padding on a phone; the status
+          // banner keeps its own.
+          <div className="px-4 md:px-0">
             <DraftStatusBanner />
           </div>
         ) : (
