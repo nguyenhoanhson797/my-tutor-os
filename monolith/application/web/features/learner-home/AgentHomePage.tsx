@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
@@ -54,6 +54,15 @@ export function AgentHomePage() {
   const { t } = useTranslation();
   const { session } = usePlatformSession();
   const search = useSearchParams();
+  const router = useRouter();
+  // A link may arrive with a first message for the tutor (`?prompt=…&send=1`,
+  // the create-course dialog's "Build with your tutor"): it opens a fresh
+  // thread, sends once, then drops the parameters so a reload does not resend.
+  const initialPrompt = search.get("prompt");
+  const sendInitialPrompt = search.get("send") === "1" && !!initialPrompt;
+  // The thread choice is made once, when the page opens: after the URL is
+  // cleaned the load effect must not run again and replace the thread mid-turn.
+  const sendAtMount = useRef(sendInitialPrompt);
   // The conversation's own model choice. null follows the saved default; it resets with the thread.
   // Declared before the dashboard so the agent-status read can follow the pin.
   const [conversationModel, setConversationModel] = useState<ConversationModelChoice | null>(null);
@@ -71,7 +80,8 @@ export function AgentHomePage() {
   const [draft, setDraft] = useState(() => search.get("prompt") ?? "");
   // The briefing stays open until the first turn; "Open full briefing" returns
   // to it without deleting the thread, and sending morphs back to the chat.
-  const [briefingOpen, setBriefingOpen] = useState(true);
+  // A link that sends its own first message opens on the chat face directly.
+  const [briefingOpen, setBriefingOpen] = useState(() => !sendAtMount.current);
   // Each thread load takes a number; only the latest one may apply its result.
   const threadLoads = useRef(0);
   const composerRef = useRef<HomeSenderRef | null>(null);
@@ -147,7 +157,8 @@ export function AgentHomePage() {
         new Date(),
         profile.ok ? timeZoneOf(profile.value) : undefined,
       );
-      await loadThread(today?.id ?? null);
+      // A first message from a link starts its own thread instead of joining today's.
+      await loadThread(sendAtMount.current ? null : (today?.id ?? null));
     })();
   }, [loadThread]);
 
@@ -200,6 +211,29 @@ export function AgentHomePage() {
     if (wasBusy.current && !busy) void refreshHistory();
     wasBusy.current = busy;
   }, [busy, refreshHistory]);
+
+  // The first message from a link is sent exactly once, when the fresh thread
+  // and the agent are ready; the parameters are then dropped from the URL so a
+  // reload shows the conversation instead of sending again.
+  const handledPrompt = useRef<string | null>(null);
+  useEffect(() => {
+    if (!sendInitialPrompt || !initialPrompt || handledPrompt.current === initialPrompt) return;
+    if (thread === null || switching || busy || !dashboard.agentAvailable) return;
+    handledPrompt.current = initialPrompt;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the message moves into the thread
+    setDraft("");
+    void chat.send(initialPrompt);
+    router.replace("/learn/today");
+  }, [
+    sendInitialPrompt,
+    initialPrompt,
+    thread,
+    switching,
+    busy,
+    dashboard.agentAvailable,
+    chat.send,
+    router,
+  ]);
 
   // The first turn morphs the briefing into the chat face. Opening the briefing
   // again later does not re-trigger this: only the false → true edge morphs.

@@ -228,6 +228,7 @@ const yesterdayItem = {
 
 beforeEach(() => {
   search.delete("prompt");
+  search.delete("send");
   router.push.mockReset();
   router.replace.mockReset();
   vi.mocked(platformFetch).mockReset();
@@ -669,6 +670,27 @@ describe("agent home", () => {
       "Hello",
     );
     expect(turnsPosted()).toEqual([]);
+  });
+
+  it("sends a ?prompt= exactly once when the link asks for it, then drops the parameters", async () => {
+    search.set("prompt", "Build the course “Physics” with me.");
+    search.set("send", "1");
+    serve({
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": replyWith("Let's build it."),
+    });
+    render(<AgentHomePage />);
+
+    expect(await screen.findByText("Let's build it.")).toBeInTheDocument();
+    const turns = turnsPosted();
+    expect(turns).toHaveLength(1);
+    expect(turns[0].inputs).toEqual({
+      message: "Build the course “Physics” with me.",
+      conversation_id: expect.any(String),
+    });
+    expect(router.replace).toHaveBeenCalledWith("/learn/today");
+    // The finished turn re-renders the page; the guard keeps it from sending again.
+    await waitFor(() => expect(turnsPosted()).toHaveLength(1));
   });
 
   it("keeps the thread and an in-flight turn when a dashboard panel finishes loading", async () => {

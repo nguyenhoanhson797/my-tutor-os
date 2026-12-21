@@ -48,6 +48,13 @@ export interface OutlineListProps<
   renderLesson: (lesson: TLesson, context: OutlineListLessonContext<TModule>) => ReactNode;
   /** Extra content under a lesson row (the learner map nests the open lesson's blocks). */
   detailForLesson?: (lessonId: string) => ReactNode;
+  /**
+   * A row at the bottom of a module's lesson list (the authoring outline's
+   * add-lesson row). Rendered only while the module is open.
+   */
+  renderModuleFooter?: (module: TModule) => ReactNode;
+  /** Content after the last module (the authoring outline's add-module row). */
+  footer?: ReactNode;
   /** The authoring outline collapses a module; the read outlines never do. */
   isModuleOpen?: (module: TModule) => boolean;
   /**
@@ -67,6 +74,8 @@ export function OutlineList<TLesson extends OutlineListLesson, TModule extends O
   renderModule,
   renderLesson,
   detailForLesson,
+  renderModuleFooter,
+  footer,
   isModuleOpen,
   inset = "tight",
   heading,
@@ -99,12 +108,14 @@ export function OutlineList<TLesson extends OutlineListLesson, TModule extends O
                       {detailForLesson?.(lesson.id)}
                     </li>
                   ))}
+                  {renderModuleFooter ? <li>{renderModuleFooter(module)}</li> : null}
                 </ol>
               ) : null}
             </li>
           );
         })}
       </ol>
+      {footer}
     </nav>
   );
 }
