@@ -205,6 +205,33 @@ def test_a_confirmed_failure_is_still_cached_for_the_whole_window(monkeypatch):
     assert factory.calls == 1
 
 
+def test_a_confirmed_failure_survives_a_sparse_poll_and_clears_only_on_confirmed_recovery(
+    monkeypatch,
+):
+    app = _app_state(_sqlite_factory())
+    clock = [1000.0]
+    monkeypatch.setattr(liveness, "monotonic", lambda: clock[0])
+    answers = [
+        (False, "unreachable"),
+        (None, "no answer in time"),
+        (None, "no answer in time"),
+        (True, "reachable"),
+    ]
+    monkeypatch.setattr(liveness, "_probe_with_deadline", lambda _app: answers.pop(0))
+
+    assert liveness.database_ready(app) == (False, "unreachable")
+
+    # Each later poll is farther apart than the cache window. A poll that did not answer is
+    # not evidence of recovery, so the confirmed failure must stand.
+    for _ in range(2):
+        clock[0] += liveness.CACHE_SECONDS + 1
+        assert liveness.database_ready(app) == (False, "unreachable")
+
+    # Only a probe that confirms the database answers clears it.
+    clock[0] += liveness.CACHE_SECONDS + 1
+    assert liveness.database_ready(app) == (True, "reachable")
+
+
 def test_a_released_database_recovers_at_the_next_call(monkeypatch):
     factory = _OnceHanging()
     app = _app_state(factory)
