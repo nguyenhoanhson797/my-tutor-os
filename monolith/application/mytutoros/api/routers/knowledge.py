@@ -282,7 +282,10 @@ IMAGE_ACCEPT_MIME_TYPES = {
 def _build_unique_task_id(task_type: str, task_key_prefix: str) -> str:
     task_manager = TaskIDManager.get_instance()
     task_key = f"{task_key_prefix}_{datetime.now().isoformat()}_{uuid4().hex[:8]}"
-    return task_manager.generate_task_id(task_type, task_key)
+    user = get_current_user_or_none()
+    return task_manager.generate_task_id(
+        task_type, task_key, owner_id=user.id if user is not None else None
+    )
 
 
 def _mark_kb_queued_for_processing(
@@ -3093,7 +3096,22 @@ async def delete_knowledge_base(kb_name: str):
 
 @router.get("/knowledge-bases/tasks/{task_id}/stream")
 async def stream_task_logs(task_id: str):
-    """Stream task-specific logs for knowledge-base operations."""
+    """Stream task-specific logs for knowledge-base operations.
+
+    Only the account that started the task may read its log. Task ids are
+    short and guessable, so a missing task and someone else's task answer the
+    same not-found refusal rather than a distinct "forbidden" that would
+    confirm the id exists.
+    """
+    task_metadata = TaskIDManager.get_instance().get_task_metadata(task_id)
+    caller = get_current_user_or_none()
+    if (
+        not task_metadata
+        or not task_metadata.get("owner_id")
+        or caller is None
+        or task_metadata["owner_id"] != caller.id
+    ):
+        raise HTTPException(status_code=404, detail="Task not found")
     manager = get_task_stream_manager()
     manager.ensure_task(task_id)
     return StreamingResponse(

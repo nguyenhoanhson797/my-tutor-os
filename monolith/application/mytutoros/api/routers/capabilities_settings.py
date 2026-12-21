@@ -33,6 +33,11 @@ async def get_capabilities_settings_endpoint() -> dict[str, Any]:
 
 @router.put("/settings")
 async def put_capabilities_settings(payload: dict[str, Any]) -> dict[str, Any]:
+    # These tunables live in the deployment-global settings files, so a write
+    # changes behaviour for every account. Same administrator gate the sibling
+    # ``/api/settings`` router applies to comparable writes.
+    from mytutoros.api.routers.settings import _require_settings_admin
     from mytutoros.services.config.capabilities_settings import save_capabilities_settings
 
+    _require_settings_admin()
     return save_capabilities_settings(payload)
