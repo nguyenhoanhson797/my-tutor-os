@@ -51,6 +51,21 @@ function fillSignUp() {
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse battery" } });
 }
 
+// Explicit mode: the widget renders through window.turnstile, so a stub answers
+// with a token the way the real script's callback does.
+function stubTurnstile(token: string) {
+  const api = {
+    render: vi.fn((_container: HTMLElement, options: { callback: (value: string) => void }) => {
+      options.callback(token);
+      return "widget-1";
+    }),
+    reset: vi.fn(),
+    remove: vi.fn(),
+  };
+  window.turnstile = api;
+  return api;
+}
+
 const signedInSession: SessionView = {
   user: { id: "user-1", email: "ada@example.com", display_name: "Ada", email_verified: true },
   tenant: { id: "tenant-1", name: "Personal", kind: "personal" },
@@ -69,6 +84,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  delete process.env.NEXT_PUBLIC_TURNSTILE_ENABLED;
+  delete window.turnstile;
 });
 
 it("links the Google button to the product sign-in start route on both pages", () => {
@@ -265,9 +282,27 @@ it("shows the account-link refusal that Google sends back in the error query", (
 });
 
 it("renders no Turnstile widget and sends no challenge token when the site key is unset", async () => {
+  // Enabled but unconfigured: no key means no widget and no fallback key.
+  process.env.NEXT_PUBLIC_TURNSTILE_ENABLED = "true";
+  const turnstile = stubTurnstile("turnstile-token");
   vi.mocked(platformFetch).mockResolvedValueOnce({ csrf_token: "csrf", user: null, tenant: null } as never);
-  const { container } = render(<AuthPage mode="signup" />);
-  expect(container.querySelector(".cf-turnstile")).toBeNull();
+  render(<AuthPage mode="signup" />);
+  expect(turnstile.render).not.toHaveBeenCalled();
+  fillSignUp();
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await waitFor(() => expect(platformFetch).toHaveBeenCalled());
+  const [, options] = vi.mocked(platformFetch).mock.calls[0];
+  expect(options?.body).not.toHaveProperty("challenge_token");
+});
+
+it("keeps the Turnstile widget and challenge token off while the flag is off, even with a site key", async () => {
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "site-key-123";
+  // NEXT_PUBLIC_TURNSTILE_ENABLED stays unset: off is the default.
+  const turnstile = stubTurnstile("turnstile-token");
+  vi.mocked(platformFetch).mockResolvedValueOnce({ csrf_token: "csrf", user: null, tenant: null } as never);
+  render(<AuthPage mode="signup" />);
+  expect(turnstile.render).not.toHaveBeenCalled();
+
   fillSignUp();
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   await waitFor(() => expect(platformFetch).toHaveBeenCalled());
@@ -276,20 +311,15 @@ it("renders no Turnstile widget and sends no challenge token when the site key i
 });
 
 it("renders the Turnstile widget with the site key and sends the token on sign-up", async () => {
+  process.env.NEXT_PUBLIC_TURNSTILE_ENABLED = "true";
   process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "site-key-123";
+  const turnstile = stubTurnstile("turnstile-token");
   vi.mocked(platformFetch).mockResolvedValueOnce({ csrf_token: "csrf", user: null, tenant: null } as never);
-  const { container } = render(<AuthPage mode="signup" />);
-  const widget = container.querySelector(".cf-turnstile");
-  expect(widget).not.toBeNull();
-  expect(widget).toHaveAttribute("data-sitekey", "site-key-123");
-
-  // Turnstile adds its response as a hidden field inside the widget's form.
-  const form = screen.getByRole("button", { name: "Create account" }).closest("form")!;
-  const token = document.createElement("input");
-  token.type = "hidden";
-  token.name = "cf-turnstile-response";
-  token.value = "turnstile-token";
-  form.appendChild(token);
+  render(<AuthPage mode="signup" />);
+  expect(turnstile.render).toHaveBeenCalledWith(
+    expect.any(HTMLElement),
+    expect.objectContaining({ sitekey: "site-key-123" }),
+  );
 
   fillSignUp();
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
