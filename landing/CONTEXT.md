@@ -2,9 +2,9 @@
 
 **Job:** Static public site at `landing/` served at mytutoros.com:
 `index.html`, `privacy.html`, `terms.html`, `styles.css`, copied brand/font assets and
-`evidence/` review screenshots. It offers the Windows desktop preview (GitHub release link),
-shows macOS as upcoming (disabled) and links the public repository; macOS and the hosted
-version have no dates.
+`evidence/` review screenshots. It offers the Windows desktop preview (a direct
+GitHub release download), shows macOS as upcoming (disabled) and links the public
+repository; macOS and the hosted version have no dates.
 
 ## Inputs
 

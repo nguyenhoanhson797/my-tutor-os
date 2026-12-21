@@ -45,11 +45,12 @@ The copy must stay honest.
 
 - No testimonials, customer counts, ratings, metrics or logos. No prices, plans or dates:
   `docs/product/enforced-limits.md` explains why pricing copy waits for the owner.
-- The Windows download is real: it points at the releases repository's `/releases/latest`
-  redirect (`https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest`), so the
-  button keeps working for every new release without editing this page. Do not hard-code an
-  asset URL. The installer is unsigned; the copy says SmartScreen may warn and points at the
-  published SHA-256 checksums.
+- The Windows download is real: it points at the stable alias asset
+  `https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest/download/MyTutorOS-Setup.exe`,
+  which always resolves to the newest installer and redirects straight to the file, so the
+  button keeps working for every new release without editing this page. The releases page
+  stays linked as "All releases" for older builds and the published SHA-256 checksums. The
+  installer is unsigned; the copy says SmartScreen may warn.
 - macOS has no build and must stay a disabled control with an "Upcoming" note, never a link.
   No macOS date is claimed. The hosted version is described as coming, with no date.
 - Every illustration is HTML/CSS, is labelled "Illustration with an example course. Not a
