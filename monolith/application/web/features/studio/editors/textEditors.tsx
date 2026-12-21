@@ -31,18 +31,22 @@ export function HeadingEditor({ block }: { block: Extract<AuthorBlock, { type: "
   const { t } = useTranslation();
   const commit = useBlockCommit(block);
   const { register } = useRichTextFormat();
-  const [editing, setEditing] = useState(false);
   const surface = useRef<HTMLDivElement>(null);
+  // Each focus starts a bar session. The bar is portalled to the body, not a
+  // child of this block, so focus moving onto one of its buttons (Tab) must not
+  // end the session: a blur-only teardown unmounted the bar mid-interaction and
+  // left the heading level mouse-only (QA B1).
+  const [session, setSession] = useState(0);
   const level = block.data.level;
   const setLevel = useCallback(
     (next: 2 | 3 | 4) => commit({ ...block.data, level: next }),
     [block.data, commit],
   );
 
-  // The heading level lives in the floating bar while the field has focus
-  // (issue 593), so the block itself keeps only the text being edited.
+  // The heading level lives in the floating bar (issue 593), so the block
+  // itself keeps only the text being edited.
   useEffect(() => {
-    if (!editing) return;
+    if (session === 0) return;
     register({
       anchor: () => surface.current?.getBoundingClientRect() ?? null,
       controls: ([2, 3, 4] as const).map(value => ({
@@ -53,12 +57,17 @@ export function HeadingEditor({ block }: { block: Extract<AuthorBlock, { type: "
         run: () => setLevel(value),
       })),
     });
-    return () => register(null);
-  }, [editing, level, register, setLevel, t]);
+    // Deliberately no cleanup on blur or level change: the bar dismisses
+    // itself (see FloatingFormatBar's pointer, focus and Escape rules), and a
+    // Tab from the field onto its buttons must find it still mounted.
+  }, [session, level, register, setLevel, t]);
+
+  // Leaving the canvas is the one thing that clears the registration for good.
+  useEffect(() => () => register(null), [register]);
 
   return (
     <InlineSurface>
-      <div ref={surface} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}>
+      <div ref={surface} onFocus={() => setSession(value => value + 1)}>
         <InlineField
           label={t("Heading text")}
           value={block.data.text}

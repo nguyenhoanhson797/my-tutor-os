@@ -207,6 +207,76 @@ Free physical memory immediately before each stage (gate 3072 MB):
 | route budgets (final) | 4017 | 9/9 green |
 | browser evidence (final) | 4013 | ok, 20/20 checks |
 | after teardown | 4027 | idle |
+| QA round start | 3137 | idle |
+| QA vitest (new arm, first attempt) | 3347 | 1 failed: test bug (raw focus outside act), fixed |
+| QA vitest (new arm, after the fix) | 3543 | passed |
+| QA vitest (3 affected specs) | 3572 | 58 passed |
+| QA vitest (before-fix proof) | 3610 | 1 failed, as expected |
+| QA typecheck | 3385 | pass |
+| QA eslint | 2483 | **below the gate** (see Deviations); pass |
+
+## QA follow-up (B1 blocking, N2, N3)
+
+QA found the heading-level control mouse-only. Fixed on top of `172761ef40`,
+same branch, no new PR; light lane only (no `npm ci`, no production build, no
+browser stack).
+
+### B1 - the level control is keyboard reachable
+
+Root cause: `HeadingEditor` registered the bar from an `editing` state set by
+`onFocus`/`onBlur` on the block wrapper, and the effect's cleanup called
+`register(null)`. The bar is `createPortal(bar, document.body)`, so its buttons
+are not descendants of the wrapper: tabbing onto one blurred the field, the
+cleanup unregistered the bar, and the button unmounted mid-interaction. Mouse
+worked only because `mousedown` is `preventDefault`ed. Since the in-block select
+is gone and the Style menu only holds tones, a keyboard author could create H2
+but never change it.
+
+Fix (`features/studio/editors/textEditors.tsx`), the RichTextEditor pattern:
+the registration lives for the whole focus session. Each focus starts a session
+(the input's `onFocus`), the effect re-registers when the level or labels
+change, and there is deliberately no cleanup on blur or level change - the bar
+dismisses itself through its own pointer/focus/Escape rules
+(`FloatingFormatBar.tsx`). One unmount-only effect clears the registration when
+the editor leaves the canvas.
+
+New arm: `keeps the heading level controls mounted when Tab moves onto them`
+(`tests/studio/floating-format-bar.spec.tsx`) clicks the heading field, tabs
+onto H2 then H3, asserts the H3 button is still in the document and focused, and
+presses Enter to assert the level-3 commit. Verified failing before the fix
+(`expect(element).toBeInTheDocument()` on the vanished button) and passing
+after.
+
+### N2 - block action bar while the heading bar is up (documented)
+
+While the floating bar is registered, `BlockBarSlot` does not draw the block
+action bar: the two occupy the same top-right slot of the card and would
+overlap. With B1 fixed the level control is reachable from the keyboard inside
+the bar, and dismissing the bar (Escape, a click elsewhere, or focus leaving
+it) brings the block actions back. This mirrors the rich-text editor's
+behaviour, so it is left as is rather than restructured.
+
+### N3 - one Escape dismisses once
+
+The bar's Escape handler now claims the key (`preventDefault`) after closing,
+so the canvas handler behind it (which already skips when a popup is open) does
+not also deselect the block. An open dropdown or the link dialog keeps the
+first Escape. The existing action-bar test now also asserts the key is claimed
+(`fireEvent.keyDown` returns false) and that `selectBlock` is not called with
+`null`.
+
+### Targeted results (light lane, Node 22.16.0, `--maxWorkers=1`)
+
+| Run | Result |
+|---|---|
+| `tests/studio/floating-format-bar.spec.tsx` before the fix, new arm only | 1 failed (the H3 button was gone after Tab) |
+| `tests/studio/floating-format-bar.spec.tsx` after the fix | 14 passed |
+| `tests/studio/floating-format-bar.spec.tsx` + `canvas.spec.tsx` + `editors.spec.tsx` | 3 files, 58 passed |
+| `node ./scripts/typecheck.mjs` | pass (exit 0) |
+| `eslint` on the three changed files | pass (exit 0) |
+
+No existing assertion was weakened; the two additions are the keyboard arm and
+the Escape assertions.
 
 ## Deviations
 
@@ -227,6 +297,9 @@ Free physical memory immediately before each stage (gate 3072 MB):
    waiting for worker to respond"; the retry passed. Both logs are in `logs/`.
 6. **npm ci** took 13 minutes on this loaded machine; it did not hang, so no
    retry or `npm install` fallback was needed.
+7. **QA round:** the eslint run was started with 2483 MB free, below the 3072 MB
+   gate, instead of being parked; it completed with exit 0. No other QA-round
+   stage ran below the gate.
 
 ## Teardown
 
@@ -244,11 +317,10 @@ Final RAM: 4027 MB free.
   folder is the next commit (the PR page has the exact head).
 - Changed files: 12 code/test files (see the commit stat) plus this evidence
   folder.
-- CI: **Web checks** (aggregator), **Web build**, **Web lint**, **Web static
-  checks**, **Web typecheck**, **Web vitest shards 1-4** and **Desktop tests
-  (Windows)** pass. **Backend meta checks** fails in
-  `agent/tests/test_manifest.py::test_manifest_is_regenerated_from_git`: a
-  pristine `origin/main` export regenerates 515 agent-related files / 193 tests
-  while the committed manifest says 516 / 194. The mismatch is on main and this
-  branch touches no agent file.
+- CI on `172761ef40`: fully green, 28 jobs success and 1 skipped
+  (release images, tag-only), **Backend meta checks** included. The earlier
+  red was the stale `agent/MANIFEST.md` inherited from main; the branch now
+  carries the regenerated manifest (kept by the coordinator's decision after the
+  initial HOLD, since reverting would only cost another CI pass for a docs-only
+  file). This QA-fix commit is the next head; the PR page has the exact SHA.
 

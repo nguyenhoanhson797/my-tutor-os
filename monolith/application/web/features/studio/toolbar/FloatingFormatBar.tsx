@@ -76,7 +76,12 @@ export function FloatingFormatBar() {
       close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key !== "Escape") return;
+      // An open menu or the link dialog gets the first Escape.
+      if (document.querySelector(".ant-dropdown-content, .ant-modal")) return;
+      close();
+      // The canvas also listens for Escape; one press dismisses the bar only.
+      event.preventDefault();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("focusin", onFocusIn);

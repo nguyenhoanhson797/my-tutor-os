@@ -1,5 +1,6 @@
 import "./setup";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { FloatingFormatBar } from "@/features/studio/toolbar/FloatingFormatBar";
 import { BlockCanvas } from "@/features/studio/canvas/BlockCanvas";
@@ -225,12 +226,13 @@ describe("FloatingFormatBar", () => {
   it("steps the block action bar aside while a text editor holds focus", async () => {
     // The canvas is a chunk of its own (item 474 PR-B): wait for it, then read.
     stubViewport();
+    const selectBlock = vi.fn();
     renderWorkspace(
       <RichTextFormatProvider>
         <Editor target={targetWith()} />
         <BlockCanvas />
       </RichTextFormatProvider>,
-      { content: fixture(), lessonId: "l1", blockId: "b1" },
+      { content: fixture(), lessonId: "l1", blockId: "b1", selectBlock },
     );
     await canvasSettled();
     const addAfter = () => screen.queryByRole("button", { name: "Add block after" });
@@ -239,8 +241,12 @@ describe("FloatingFormatBar", () => {
     fireEvent.focus(screen.getByRole("button", { name: "Focused editor" }));
     expect(addAfter()).toBeNull();
 
-    fireEvent.keyDown(document, { key: "Escape" });
+    // One Escape dismisses the bar; the block stays selected (QA N3). The bar
+    // claims the key (dispatchEvent false = default prevented) so the canvas
+    // handler behind it does not also dismiss the selection.
+    expect(fireEvent.keyDown(document, { key: "Escape" })).toBe(false);
     expect(addAfter()).not.toBeNull();
+    expect(selectBlock).not.toHaveBeenCalledWith(null);
   });
 
   // Issue 593: the heading block used to repeat a level select inside its card;
@@ -270,6 +276,47 @@ describe("FloatingFormatBar", () => {
         id: "b1",
         block: expect.objectContaining({
           data: expect.objectContaining({ level: 4 }),
+        }),
+      }),
+    ]);
+  });
+
+  // QA B1: the bar is a portal, not a child of the block. Tabbing from the
+  // field onto a level button blurred the field, which used to unregister the
+  // bar and unmount the button mid-interaction, so the level was mouse-only.
+  it("keeps the heading level controls mounted when Tab moves onto them", async () => {
+    stubViewport();
+    const user = userEvent.setup();
+    const content = contentOf([
+      module("m1", "Module 1", 0, [
+        lesson("l1", "Lesson 1", 0, [block("b1", "heading", { text: "First", level: 2 })]),
+      ]),
+    ]);
+    const { draft } = renderWorkspace(
+      <RichTextFormatProvider>
+        <BlockCanvas />
+      </RichTextFormatProvider>,
+      { content, lessonId: "l1", blockId: "b1" },
+    );
+    await canvasSettled();
+    const field = await screen.findByLabelText("Heading text");
+    await user.click(field);
+    const bar = await screen.findByRole("toolbar", { name: "Text formatting" });
+    const h3 = within(bar).getByRole("button", { name: "Heading 3" });
+
+    // Tab off the field onto H2, then H3: the blur must not tear the bar down.
+    await user.tab();
+    await user.tab();
+    expect(h3).toBeInTheDocument();
+    expect(h3).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(draft.dispatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        op: "update_block",
+        id: "b1",
+        block: expect.objectContaining({
+          data: expect.objectContaining({ level: 3 }),
         }),
       }),
     ]);
