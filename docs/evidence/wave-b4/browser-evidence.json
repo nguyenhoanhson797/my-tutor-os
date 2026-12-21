@@ -1,0 +1,151 @@
+{
+  "serverPid": 16004,
+  "port": 52203,
+  "headless": true,
+  "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or owner data contacted.",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "runs": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "viewportName": "desktop",
+      "route": "/learn/today",
+      "status": 200,
+      "navScreenshot": "screenshots/nav-1440.png",
+      "focusScreenshot": "screenshots/nav-focus-1440.png",
+      "navBox": {
+        "x": 0,
+        "y": 64,
+        "width": 57,
+        "height": 836
+      },
+      "linkBox": {
+        "x": 8,
+        "y": 80,
+        "width": 40,
+        "height": 40
+      },
+      "myTutor": {
+        "href": "/learn/today",
+        "ariaCurrent": "page",
+        "iconClass": "lucide lucide-message-circle",
+        "labelVisible": false,
+        "surface": "rail",
+        "ariaLabel": "My tutor"
+      },
+      "keyboard": {
+        "tabStops": 12,
+        "active": {
+          "tag": "A",
+          "text": "",
+          "ariaLabel": "My tutor",
+          "href": "/learn/today",
+          "insideSectionNav": true,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(6, 6, 6)"
+        }
+      },
+      "metrics": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "requests": [
+        "GET /api/v1/ui/bootstrap -> 200",
+        "GET /api/v1/me/today -> 200",
+        "GET /api/v1/onboarding -> 200",
+        "GET /api/v1/memory/preferences -> 200",
+        "GET /api/v1/agent/home/conversations?limit=20 -> 200",
+        "GET /api/v1/agent/models -> 200",
+        "GET /api/v1/agent/settings -> 200",
+        "GET /api/v1/notifications?limit=50 -> 200",
+        "GET /api/v1/notifications/unread-count -> 200",
+        "GET /api/v1/agent/status -> 200",
+        "GET /api/v1/learning-profile -> 200"
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failures": [],
+      "ok": true
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "viewportName": "mobile",
+      "route": "/learn/today",
+      "status": 200,
+      "navScreenshot": "screenshots/nav-390.png",
+      "focusScreenshot": "screenshots/nav-focus-390.png",
+      "navBox": {
+        "x": 0,
+        "y": 64,
+        "width": 390,
+        "height": 56
+      },
+      "linkBox": {
+        "x": 12,
+        "y": 68,
+        "width": 70,
+        "height": 47
+      },
+      "myTutor": {
+        "href": "/learn/today",
+        "ariaCurrent": "page",
+        "iconClass": "lucide lucide-message-circle shrink-0",
+        "labelVisible": true,
+        "surface": "row",
+        "ariaLabel": null
+      },
+      "keyboard": {
+        "tabStops": 6,
+        "active": {
+          "tag": "A",
+          "text": "My tutor",
+          "ariaLabel": null,
+          "href": "/learn/today",
+          "insideSectionNav": true,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(6, 6, 6)"
+        }
+      },
+      "metrics": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "requests": [
+        "GET /api/v1/ui/bootstrap -> 200",
+        "GET /api/v1/me/today -> 200",
+        "GET /api/v1/onboarding -> 200",
+        "GET /api/v1/memory/preferences -> 200",
+        "GET /api/v1/agent/home/conversations?limit=20 -> 200",
+        "GET /api/v1/agent/models -> 200",
+        "GET /api/v1/agent/settings -> 200",
+        "GET /api/v1/notifications?limit=50 -> 200",
+        "GET /api/v1/notifications/unread-count -> 200",
+        "GET /api/v1/agent/status -> 200",
+        "GET /api/v1/learning-profile -> 200"
+      ],
+      "unseededCalls": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failures": [],
+      "ok": true
+    }
+  },
+  "failures": []
+}

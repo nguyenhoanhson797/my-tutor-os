@@ -1,0 +1,31 @@
+{
+  "serverPid": 16004,
+  "port": 52203,
+  "failures": [],
+  "runs": {
+    "desktop": {
+      "ok": true,
+      "iconClass": "lucide lucide-message-circle",
+      "ariaCurrent": "page",
+      "tabStops": 12,
+      "focusVisible": true,
+      "outline": "solid 2px rgb(6, 6, 6)",
+      "horizontalOverflow": false,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "unseededCalls": []
+    },
+    "mobile": {
+      "ok": true,
+      "iconClass": "lucide lucide-message-circle shrink-0",
+      "ariaCurrent": "page",
+      "tabStops": 6,
+      "focusVisible": true,
+      "outline": "solid 2px rgb(6, 6, 6)",
+      "horizontalOverflow": false,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "unseededCalls": []
+    }
+  }
+}
