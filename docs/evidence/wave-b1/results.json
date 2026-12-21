@@ -1,0 +1,1036 @@
+{
+  "startedAt": "2026-12-21T11:59:26.769Z",
+  "head": "94e78d3e24c13312b5aace25439cf8b3ceb98bca",
+  "base": "http://127.0.0.1:32481",
+  "seed": {
+    "courseId": "11111111-1111-4111-8111-111111111111",
+    "lessonTitles": {
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1": "Why layout matters",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2": "Reading the outline",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3": "Your first change",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb4": "Practice makes progress",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb5": "Assessments in the map"
+    }
+  },
+  "shots": [
+    {
+      "name": "outline-1440.png",
+      "stage": "initial",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-added-1440.png",
+      "stage": "after add module + lesson",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-hover-delete-1440.png",
+      "stage": "row hovered",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-delete-confirm-1440.png",
+      "stage": "delete confirmation",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-keyboard-reorder-1440.png",
+      "stage": "after keyboard reorder",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-build-1440.png",
+      "stage": "builder opened from Build",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder?lesson=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-390.png",
+      "stage": "initial",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-added-390.png",
+      "stage": "after add module + lesson",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-hover-delete-390.png",
+      "stage": "row hovered",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-delete-confirm-390.png",
+      "stage": "delete confirmation",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-keyboard-reorder-390.png",
+      "stage": "after keyboard reorder",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "outline-build-390.png",
+      "stage": "builder opened from Build",
+      "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder?lesson=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "create-course-tutor-1440.png",
+      "stage": "dialog, tutor selected",
+      "url": "http://127.0.0.1:32481/learn/courses",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "chat-first-message-1440.png",
+      "stage": "chat after the auto-sent turn",
+      "url": "http://127.0.0.1:32481/learn/today",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "create-course-tutor-390.png",
+      "stage": "dialog, tutor selected",
+      "url": "http://127.0.0.1:32481/learn/courses",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "chat-first-message-390.png",
+      "stage": "chat after the auto-sent turn",
+      "url": "http://127.0.0.1:32481/learn/today",
+      "dpr": 1,
+      "hasDevOverlay": false,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false
+    }
+  ],
+  "checks": [
+    {
+      "group": "studio-1440",
+      "name": "outline lists 2 modules and 5 lessons",
+      "pass": true,
+      "observed": {
+        "groups": [
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map"
+        ]
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "module rows carry no folder marker",
+      "pass": true,
+      "observed": {
+        "folderIcons": 0
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "rows carry no drag-handle control",
+      "pass": true,
+      "observed": {
+        "moveButtons": 0
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-1440.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "add module creates a module row",
+      "pass": true,
+      "observed": [
+        "Reorder module Getting started",
+        "Reorder lesson Why layout matters",
+        "Reorder lesson Reading the outline",
+        "Reorder lesson Your first change",
+        "Reorder module Going further",
+        "Reorder lesson Practice makes progress",
+        "Reorder lesson Assessments in the map",
+        "Reorder module Module 3"
+      ]
+    },
+    {
+      "group": "studio-1440",
+      "name": "add lesson creates a lesson row",
+      "pass": true,
+      "observed": [
+        "Reorder module Getting started",
+        "Reorder lesson Why layout matters",
+        "Reorder lesson Reading the outline",
+        "Reorder lesson Your first change",
+        "Reorder module Going further",
+        "Reorder lesson Practice makes progress",
+        "Reorder lesson Assessments in the map",
+        "Reorder module Module 3",
+        "Reorder lesson New lesson"
+      ]
+    },
+    {
+      "group": "studio-1440",
+      "name": "add module/lesson stays in the outline (no navigation)",
+      "pass": true,
+      "observed": {
+        "before": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+        "after": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder"
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "a new lesson row has its own Build action",
+      "pass": true,
+      "observed": {
+        "hasBuild": true
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-added-1440.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "one add-lesson row per module",
+      "pass": true,
+      "observed": {
+        "addLessonRows": 3
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "module row has no inline plus control",
+      "pass": true,
+      "observed": {
+        "plusInRow": 0
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "delete is hidden until hover",
+      "pass": true,
+      "observed": {
+        "revealBefore": "0",
+        "revealAfter": "1"
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-hover-delete-1440.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-delete-confirm-1440.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "confirming the delete removes the lesson",
+      "pass": true,
+      "observed": {
+        "groups": [
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map",
+          "Reorder module Module 3"
+        ]
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "a row frame is reachable by keyboard with a focus ring",
+      "pass": true,
+      "observed": {
+        "label": "Reorder module Getting started",
+        "role": "group",
+        "focusVisible": true,
+        "outline": "solid",
+        "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 0px, color(srgb 0.0235294 0.0235294 0.0235294) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "keyboard reorder changes the outline order",
+      "pass": true,
+      "observed": {
+        "beforeKeys": [
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map",
+          "Reorder module Module 3"
+        ],
+        "afterKeys": [
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map",
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Module 3"
+        ],
+        "announced": ""
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-keyboard-reorder-1440.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "pointer drag from the row body reorders",
+      "pass": true,
+      "observed": {
+        "dragged": true,
+        "beforeDrag": [
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map",
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Module 3"
+        ],
+        "afterDrag": [
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder module Getting started",
+          "Reorder lesson Assessments in the map",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Module 3"
+        ]
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "Build opens the builder on that lesson",
+      "pass": true,
+      "observed": {
+        "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder?lesson=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1"
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-build-1440.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "doc": 1440,
+        "inner": 1440
+      }
+    },
+    {
+      "group": "studio-1440",
+      "name": "no console errors",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "studio-1440",
+      "name": "no page errors",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "studio-1440",
+      "name": "no unhandled API paths",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "studio-390",
+      "name": "outline lists 2 modules and 5 lessons",
+      "pass": true,
+      "observed": {
+        "groups": [
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map"
+        ]
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "module rows carry no folder marker",
+      "pass": true,
+      "observed": {
+        "folderIcons": 0
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "rows carry no drag-handle control",
+      "pass": true,
+      "observed": {
+        "moveButtons": 0
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-390.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "add module creates a module row",
+      "pass": true,
+      "observed": [
+        "Reorder module Getting started",
+        "Reorder lesson Why layout matters",
+        "Reorder lesson Reading the outline",
+        "Reorder lesson Your first change",
+        "Reorder module Going further",
+        "Reorder lesson Practice makes progress",
+        "Reorder lesson Assessments in the map",
+        "Reorder module Module 3"
+      ]
+    },
+    {
+      "group": "studio-390",
+      "name": "add lesson creates a lesson row",
+      "pass": true,
+      "observed": [
+        "Reorder module Getting started",
+        "Reorder lesson Why layout matters",
+        "Reorder lesson Reading the outline",
+        "Reorder lesson Your first change",
+        "Reorder module Going further",
+        "Reorder lesson Practice makes progress",
+        "Reorder lesson Assessments in the map",
+        "Reorder module Module 3",
+        "Reorder lesson New lesson"
+      ]
+    },
+    {
+      "group": "studio-390",
+      "name": "add module/lesson stays in the outline (no navigation)",
+      "pass": true,
+      "observed": {
+        "before": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder",
+        "after": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder"
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "a new lesson row has its own Build action",
+      "pass": true,
+      "observed": {
+        "hasBuild": true
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-added-390.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "one add-lesson row per module",
+      "pass": true,
+      "observed": {
+        "addLessonRows": 3
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "module row has no inline plus control",
+      "pass": true,
+      "observed": {
+        "plusInRow": 0
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "delete is hidden until hover",
+      "pass": true,
+      "observed": {
+        "revealBefore": "0",
+        "revealAfter": "1"
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-hover-delete-390.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-delete-confirm-390.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "confirming the delete removes the lesson",
+      "pass": true,
+      "observed": {
+        "groups": [
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map",
+          "Reorder module Module 3"
+        ]
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "a row frame is reachable by keyboard with a focus ring",
+      "pass": true,
+      "observed": {
+        "label": "Reorder module Getting started",
+        "role": "group",
+        "focusVisible": true,
+        "outline": "solid",
+        "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 0px, color(srgb 0.0235294 0.0235294 0.0235294) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "keyboard reorder changes the outline order",
+      "pass": true,
+      "observed": {
+        "beforeKeys": [
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map",
+          "Reorder module Module 3"
+        ],
+        "afterKeys": [
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map",
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Module 3"
+        ],
+        "announced": ""
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-keyboard-reorder-390.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "pointer drag from the row body reorders",
+      "pass": true,
+      "observed": {
+        "dragged": true,
+        "beforeDrag": [
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder lesson Assessments in the map",
+          "Reorder module Getting started",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Module 3"
+        ],
+        "afterDrag": [
+          "Reorder module Going further",
+          "Reorder lesson Practice makes progress",
+          "Reorder module Getting started",
+          "Reorder lesson Assessments in the map",
+          "Reorder lesson Why layout matters",
+          "Reorder lesson Reading the outline",
+          "Reorder lesson Your first change",
+          "Reorder module Module 3"
+        ]
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "Build opens the builder on that lesson",
+      "pass": true,
+      "observed": {
+        "url": "http://127.0.0.1:32481/create/courses/11111111-1111-4111-8111-111111111111/builder?lesson=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1"
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "outline-build-390.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "doc": 390,
+        "inner": 390
+      }
+    },
+    {
+      "group": "studio-390",
+      "name": "no console errors",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "studio-390",
+      "name": "no page errors",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "studio-390",
+      "name": "no unhandled API paths",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "overflow",
+      "name": "create-course-tutor-1440.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "group": "chat-1440",
+      "name": "the dialog opens the tutor chat with the first message",
+      "pass": true,
+      "observed": {
+        "url": "http://127.0.0.1:32481/learn/today?prompt=Build%20the%20course%20%E2%80%9CPhysics%E2%80%9D%20with%20me.&send=1"
+      }
+    },
+    {
+      "group": "chat-1440",
+      "name": "the chat received the first turn",
+      "pass": true,
+      "observed": {
+        "turns": 1
+      }
+    },
+    {
+      "group": "chat-1440",
+      "name": "the first message is sent once",
+      "pass": true,
+      "observed": {
+        "turns": 1
+      }
+    },
+    {
+      "group": "chat-1440",
+      "name": "the first message carries the course title",
+      "pass": true,
+      "observed": {
+        "task_type": "home_chat",
+        "inputs": {
+          "message": "Build the course “Physics” with me.",
+          "conversation_id": "c65d2196-d21e-47db-a01b-e91d1ecbd1e3"
+        }
+      }
+    },
+    {
+      "group": "chat-1440",
+      "name": "the URL drops the prompt after sending",
+      "pass": true,
+      "observed": {
+        "url": "http://127.0.0.1:32481/learn/today"
+      }
+    },
+    {
+      "group": "chat-1440",
+      "name": "no second message is sent",
+      "pass": true,
+      "observed": {
+        "turns": 1
+      }
+    },
+    {
+      "group": "chat-1440",
+      "name": "the sent message appears once in the thread",
+      "pass": true,
+      "observed": {
+        "bubbles": 1
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "chat-first-message-1440.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "group": "chat-1440",
+      "name": "no console errors",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "chat-1440",
+      "name": "no page errors",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "chat-1440",
+      "name": "no unhandled API paths",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "overflow",
+      "name": "create-course-tutor-390.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "group": "chat-390",
+      "name": "the dialog opens the tutor chat with the first message",
+      "pass": true,
+      "observed": {
+        "url": "http://127.0.0.1:32481/learn/today?prompt=Build%20the%20course%20%E2%80%9CPhysics%E2%80%9D%20with%20me.&send=1"
+      }
+    },
+    {
+      "group": "chat-390",
+      "name": "the chat received the first turn",
+      "pass": true,
+      "observed": {
+        "turns": 1
+      }
+    },
+    {
+      "group": "chat-390",
+      "name": "the first message is sent once",
+      "pass": true,
+      "observed": {
+        "turns": 1
+      }
+    },
+    {
+      "group": "chat-390",
+      "name": "the first message carries the course title",
+      "pass": true,
+      "observed": {
+        "task_type": "home_chat",
+        "inputs": {
+          "message": "Build the course “Physics” with me.",
+          "conversation_id": "416c4d5c-6b7f-46ae-b688-17bf207517ff"
+        }
+      }
+    },
+    {
+      "group": "chat-390",
+      "name": "the URL drops the prompt after sending",
+      "pass": true,
+      "observed": {
+        "url": "http://127.0.0.1:32481/learn/today"
+      }
+    },
+    {
+      "group": "chat-390",
+      "name": "no second message is sent",
+      "pass": true,
+      "observed": {
+        "turns": 1
+      }
+    },
+    {
+      "group": "chat-390",
+      "name": "the sent message appears once in the thread",
+      "pass": true,
+      "observed": {
+        "bubbles": 1
+      }
+    },
+    {
+      "group": "overflow",
+      "name": "chat-first-message-390.png has no horizontal overflow",
+      "pass": true,
+      "observed": {
+        "docScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "group": "chat-390",
+      "name": "no console errors",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "chat-390",
+      "name": "no page errors",
+      "pass": true,
+      "observed": []
+    },
+    {
+      "group": "chat-390",
+      "name": "no unhandled API paths",
+      "pass": true,
+      "observed": []
+    }
+  ],
+  "contexts": [
+    {
+      "label": "studio-1440",
+      "width": 1440,
+      "height": 900,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "badResponses": []
+    },
+    {
+      "label": "studio-390",
+      "width": 390,
+      "height": 844,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "badResponses": []
+    },
+    {
+      "label": "chat-1440",
+      "width": 1440,
+      "height": 900,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "badResponses": []
+    },
+    {
+      "label": "chat-390",
+      "width": 390,
+      "height": 844,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "badResponses": []
+    }
+  ],
+  "failures": [],
+  "unhandledApi": [],
+  "ramSamples": [
+    {
+      "at": "2026-12-21T11:59:26.942Z",
+      "label": "studio-1440",
+      "freeMB": 5765
+    },
+    {
+      "at": "2026-12-21T11:59:33.018Z",
+      "label": "studio-390",
+      "freeMB": 5613
+    },
+    {
+      "at": "2026-12-21T11:59:37.546Z",
+      "label": "chat-1440",
+      "freeMB": 5612
+    },
+    {
+      "at": "2026-12-21T11:59:40.440Z",
+      "label": "chat-390",
+      "freeMB": 5626
+    }
+  ],
+  "turns": [
+    {
+      "task_type": "home_chat",
+      "inputs": {
+        "message": "Build the course “Physics” with me.",
+        "conversation_id": "c65d2196-d21e-47db-a01b-e91d1ecbd1e3"
+      }
+    },
+    {
+      "task_type": "home_chat",
+      "inputs": {
+        "message": "Build the course “Physics” with me.",
+        "conversation_id": "416c4d5c-6b7f-46ae-b688-17bf207517ff"
+      }
+    }
+  ],
+  "finishedAt": "2026-12-21T11:59:43.460Z"
+}
