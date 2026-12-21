@@ -26,7 +26,7 @@ from mytutoros.runtime.agentic.usage import UsageTracker
 from mytutoros.runtime.providers.allowlist import Allowlist
 from mytutoros.runtime.registry.scoped_registry import ScopedToolRegistry
 
-from . import modes, run_limits, workspace_skills
+from . import content_style, modes, run_limits, workspace_skills
 from .agent_params import validate_sampling
 from .creation import NOT_A_CREATOR, can_create_course
 from .history import clip_old_tool_results
@@ -915,12 +915,19 @@ def _user_message(task_type, inputs, context, limits=None):
         text = f"Action: {inputs['action']}.\n{text}"
     if task_type == "assist_quiz":
         text = f"Generate {inputs.get('count') or 5} quiz blocks.\n{text}"
-    # The learner profile is not course data: it is sent whole, ahead of the data, so the size cut
-    # below (which takes the tail) can never remove it.
+    # The learner profile and the content style are not course data: they are sent whole, ahead
+    # of the data, so the size cut below (which takes the tail) can never remove them.
     profile = (context or {}).get("learner_profile")
     if profile:
         text = text + "\n\n" + profile
-    context = {key: value for key, value in (context or {}).items() if key != "learner_profile"}
+    style = content_style.prompt_block((context or {}).get(content_style.KEY))
+    if style:
+        text = text + "\n\n" + style
+    context = {
+        key: value
+        for key, value in (context or {}).items()
+        if key not in ("learner_profile", content_style.KEY)
+    }
     if context:
         payload = json.dumps(context, ensure_ascii=False, sort_keys=True, default=str)
         if len(payload) > limits.context_max_chars:

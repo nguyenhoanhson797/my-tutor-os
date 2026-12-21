@@ -24,7 +24,7 @@ from mytutoros.platform.organizations.models import Group, GroupMember, LinkRede
 from mytutoros.platform.permissions import authorize
 from mytutoros.platform.sharing.models import CourseGrant
 
-from . import learner_profile, spend_limits
+from . import content_style, learner_profile, spend_limits
 from .adapters import AgentContextAdapter
 from .call_guard import JobScope, tag
 from .conversations import HOME_KIND, LESSON_KIND, bind_lesson_thread, ensure_conversation
@@ -877,6 +877,9 @@ class AgentTaskHandler(PhasedJobHandler):
         # Every run, whatever its mode or engine, starts knowing what this learner said about
         # themselves: their own rows only, read-only, within a fixed size.
         context = learner_profile.attach(session, lease.actor, row.task_type, context)
+        # Their saved content style is a presentation preference, so it rides in the same
+        # context: one read, then the prompt block and the tool narrowing use it.
+        context = content_style.attach(session, lease.actor, row.task_type, context)
         return LoadedTask(
             row.id,
             row.task_type,
@@ -1316,6 +1319,9 @@ class AgentTaskHandler(PhasedJobHandler):
             max_quiz_blocks=int(limits.max_quiz_blocks),
             a2ui_enabled=a2ui_enabled,
         )
+        # The style may only choose among the tools the allowlist and the platform flag already
+        # mounted: this drops the visual surface for text-first and adds nothing for any style.
+        tools = content_style.narrow_tools(context.get(content_style.KEY), tools)
         budget = limits.as_budget()
         from .deepagents_runner import (
             deepagents_fallback_reason,
@@ -1588,6 +1594,7 @@ class AgentTaskHandler(PhasedJobHandler):
                 conversation_id=loaded.inputs.get("conversation_id"),
                 emit=emit,
                 record=record,
+                content_style=loaded.context.get(content_style.KEY),
             )
         )
         if outcome.status != "ok":
