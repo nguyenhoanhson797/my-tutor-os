@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MessageCircle } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hasSubNav, SubNav } from "@/features/app-shell/SubNav";
 import { TopNav } from "@/features/app-shell/TopNav";
@@ -287,6 +288,8 @@ describe("SubNav — Learn's section menu", () => {
   });
 
   it("gives an unknown compiled section the generic icon, not a missing one", () => {
+    // My tutor is a conversation, so it carries a chat glyph, not the calendar it used to.
+    expect(sectionIcon("learn:today")).toBe(MessageCircle);
     expect(sectionIcon("learn:today")).not.toBe(sectionIcon("learn:never-heard-of"));
     expect(sectionIcon("learn:never-heard-of")).toBe(sectionIcon("learn:also-unknown"));
   });
