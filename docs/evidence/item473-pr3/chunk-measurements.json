@@ -1,0 +1,220 @@
+{
+  "head": "1ea6f36b45b9569dc11f82f78a97a8d4d6c9b21c",
+  "measuredAt": "2026-12-21T00:24:48.918Z",
+  "method": "Same as scripts/route_budgets.mjs: fetch the route from the production server, collect the <script src> client chunks its HTML references, subtract the framework chunks and the root app shell (the intersection of route chunks), then sum the remainder. routeChunksRoundedKB is the number the budget gate compares to its constant.",
+  "rootAppShellKB": 404,
+  "routes": [
+    {
+      "route": "/discover",
+      "status": 200,
+      "htmlKB": 27.6,
+      "routeChunkCount": 3,
+      "routeChunksKB": 45.5,
+      "routeChunksRoundedKB": 45,
+      "largestChunks": [
+        {
+          "file": "static/chunks/app/(market)/discover/page-2931bf35bbd3b5b7.js",
+          "KB": 33.7
+        },
+        {
+          "file": "static/chunks/8407-16f7e17747cc4667.js",
+          "KB": 10.8
+        },
+        {
+          "file": "static/chunks/app/(settings)/loading-9498744819fde4d2.js",
+          "KB": 0.9
+        }
+      ]
+    },
+    {
+      "route": "/learn/today",
+      "status": 200,
+      "htmlKB": 25.9,
+      "routeChunkCount": 5,
+      "routeChunksKB": 130.9,
+      "routeChunksRoundedKB": 131,
+      "largestChunks": [
+        {
+          "file": "static/chunks/app/(product)/learn/today/page-871f76586dc00788.js",
+          "KB": 73.1
+        },
+        {
+          "file": "static/chunks/6360-9a392691578ec345.js",
+          "KB": 40.6
+        },
+        {
+          "file": "static/chunks/3573-4be40194920dbade.js",
+          "KB": 9
+        },
+        {
+          "file": "static/chunks/1629-2092ce2c24fe979c.js",
+          "KB": 7.4
+        },
+        {
+          "file": "static/chunks/app/(settings)/loading-9498744819fde4d2.js",
+          "KB": 0.9
+        }
+      ]
+    },
+    {
+      "route": "/learn/progress",
+      "status": 200,
+      "htmlKB": 25.4,
+      "routeChunkCount": 2,
+      "routeChunksKB": 15.4,
+      "routeChunksRoundedKB": 15,
+      "largestChunks": [
+        {
+          "file": "static/chunks/app/(product)/learn/progress/page-bd28fe1cb43af974.js",
+          "KB": 14.4
+        },
+        {
+          "file": "static/chunks/app/(settings)/loading-9498744819fde4d2.js",
+          "KB": 0.9
+        }
+      ]
+    },
+    {
+      "route": "/settings/agents",
+      "status": 200,
+      "htmlKB": 28.1,
+      "routeChunkCount": 7,
+      "routeChunksKB": 110.9,
+      "routeChunksRoundedKB": 111,
+      "largestChunks": [
+        {
+          "file": "static/chunks/8996-c32a03950ad0a389.js",
+          "KB": 44.3
+        },
+        {
+          "file": "static/chunks/app/(settings)/settings/layout-d8685ea66a4354b4.js",
+          "KB": 20.6
+        },
+        {
+          "file": "static/chunks/6509-066c60bca1d0c8fa.js",
+          "KB": 18.7
+        },
+        {
+          "file": "static/chunks/app/(settings)/settings/[section]/page-c915d756e1cf49fb.js",
+          "KB": 10.4
+        },
+        {
+          "file": "static/chunks/3843-fd2d30d193929157.js",
+          "KB": 9
+        },
+        {
+          "file": "static/chunks/7333-70995362db0bca28.js",
+          "KB": 7
+        }
+      ]
+    },
+    {
+      "route": "/learn/courses",
+      "status": 200,
+      "htmlKB": 25.5,
+      "routeChunkCount": 2,
+      "routeChunksKB": 35.5,
+      "routeChunksRoundedKB": 35,
+      "largestChunks": [
+        {
+          "file": "static/chunks/app/(product)/learn/courses/page-092cbd744f8a89bf.js",
+          "KB": 34.6
+        },
+        {
+          "file": "static/chunks/app/(settings)/loading-9498744819fde4d2.js",
+          "KB": 0.9
+        }
+      ]
+    },
+    {
+      "route": "/learn/planner",
+      "status": 200,
+      "htmlKB": 25.6,
+      "routeChunkCount": 3,
+      "routeChunksKB": 62.7,
+      "routeChunksRoundedKB": 63,
+      "largestChunks": [
+        {
+          "file": "static/chunks/6409-8b21a44d2d0450ff.js",
+          "KB": 38.8
+        },
+        {
+          "file": "static/chunks/app/(product)/learn/planner/page-7002a504a904905e.js",
+          "KB": 23
+        },
+        {
+          "file": "static/chunks/app/(settings)/loading-9498744819fde4d2.js",
+          "KB": 0.9
+        }
+      ]
+    },
+    {
+      "route": "/learn/courses/perf-budget/lessons/perf-lesson",
+      "status": 200,
+      "htmlKB": 28,
+      "routeChunkCount": 6,
+      "routeChunksKB": 113.7,
+      "routeChunksRoundedKB": 114,
+      "largestChunks": [
+        {
+          "file": "static/chunks/app/(product)/learn/courses/[enrollmentId]/lessons/[lessonId]/page-64351a468b3fb86b.js",
+          "KB": 41.7
+        },
+        {
+          "file": "static/chunks/6360-9a392691578ec345.js",
+          "KB": 40.6
+        },
+        {
+          "file": "static/chunks/9276-951e76da366d4c54.js",
+          "KB": 14.1
+        },
+        {
+          "file": "static/chunks/3573-4be40194920dbade.js",
+          "KB": 9
+        },
+        {
+          "file": "static/chunks/1629-2092ce2c24fe979c.js",
+          "KB": 7.4
+        },
+        {
+          "file": "static/chunks/app/(settings)/loading-9498744819fde4d2.js",
+          "KB": 0.9
+        }
+      ]
+    },
+    {
+      "route": "/create/courses/perf-budget/builder",
+      "status": 200,
+      "htmlKB": 30.6,
+      "routeChunkCount": 6,
+      "routeChunksKB": 144.3,
+      "routeChunksRoundedKB": 144,
+      "largestChunks": [
+        {
+          "file": "static/chunks/4966-5221094213f1c2a1.js",
+          "KB": 43.5
+        },
+        {
+          "file": "static/chunks/1090-f6d991059dff3267.js",
+          "KB": 38.5
+        },
+        {
+          "file": "static/chunks/app/(create)/create/courses/[courseId]/[tab]/page-857252f1ba6c08f0.js",
+          "KB": 30.4
+        },
+        {
+          "file": "static/chunks/app/(create)/create/courses/[courseId]/layout-9268f3df7940700a.js",
+          "KB": 16.8
+        },
+        {
+          "file": "static/chunks/9276-951e76da366d4c54.js",
+          "KB": 14.1
+        },
+        {
+          "file": "static/chunks/app/(create)/create/courses/[courseId]/loading-9498744819fde4d2.js",
+          "KB": 0.9
+        }
+      ]
+    }
+  ]
+}

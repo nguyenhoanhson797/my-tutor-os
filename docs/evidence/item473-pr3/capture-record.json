@@ -1,0 +1,292 @@
+{
+  "item": "473/480 PR3",
+  "head": "1ea6f36b45b9569dc11f82f78a97a8d4d6c9b21c",
+  "startedAt": "2026-12-21T00:22:31.300Z",
+  "ramGates": [
+    {
+      "stage": "start",
+      "ramGB": 6.223
+    },
+    {
+      "stage": "server-ready",
+      "ramGB": 6.125
+    },
+    {
+      "stage": "before-discover-1440",
+      "ramGB": 6.125
+    },
+    {
+      "stage": "before-discover-390",
+      "ramGB": 6.102
+    },
+    {
+      "stage": "finished",
+      "ramGB": 6.144
+    }
+  ],
+  "assertions": [
+    {
+      "cap": "discover-1440",
+      "step": "discover-status",
+      "value": 200,
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "anonymous-markup",
+      "value": "Skip to content\nMarketplace\nSign in\nCreate account",
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "no-gate-redirect",
+      "value": "/discover",
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "anonymous-sign-in-action",
+      "value": true,
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "no-bootstrap-on-anonymous-paint",
+      "value": "/api/v1/auth/session,/api/v1/catalog/collections,/api/v1/catalog/listings,/api/v1/catalog/featured,/api/v1/catalog/listings",
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "anonymous-request-log",
+      "value": {
+        "GET /api/v1/auth/session -> 200": 1,
+        "GET /api/v1/catalog/collections -> 200": 1,
+        "GET /api/v1/catalog/listings -> 200": 2,
+        "GET /api/v1/catalog/featured -> 200": 1
+      },
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "no-horizontal-overflow",
+      "value": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "anonymous-screenshot",
+      "value": "discover-anonymous-1440x900.png",
+      "pass": true,
+      "capturedAt": "2026-12-21T00:22:35.191Z",
+      "capturedAtRamGB": 5.944
+    },
+    {
+      "cap": "discover-1440",
+      "step": "keyboard-focus-trail",
+      "value": [
+        "A:-",
+        "A:Marketplace",
+        "INPUT:-",
+        "BUTTON:-",
+        "A:Sign in",
+        "A:Create account"
+      ],
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "signed-in-upgrade",
+      "value": {
+        "path": "/discover",
+        "accountMenuCount": 1
+      },
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "discover-body-after-upgrade",
+      "value": true,
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "signed-in-screenshot",
+      "value": "discover-signed-in-1440x900.png",
+      "pass": true
+    },
+    {
+      "cap": "discover-1440",
+      "step": "console-page-errors",
+      "value": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "discover-status",
+      "value": 200,
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "anonymous-markup",
+      "value": "Skip to content\nSign in",
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "no-gate-redirect",
+      "value": "/discover",
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "anonymous-sign-in-action",
+      "value": true,
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "no-bootstrap-on-anonymous-paint",
+      "value": "/api/v1/auth/session,/api/v1/catalog/collections,/api/v1/catalog/listings,/api/v1/catalog/featured,/api/v1/catalog/listings",
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "anonymous-request-log",
+      "value": {
+        "GET /api/v1/auth/session -> 200": 1,
+        "GET /api/v1/catalog/collections -> 200": 1,
+        "GET /api/v1/catalog/listings -> 200": 2,
+        "GET /api/v1/catalog/featured -> 200": 1
+      },
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "no-horizontal-overflow",
+      "value": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "anonymous-screenshot",
+      "value": "discover-anonymous-390x844.png",
+      "pass": true,
+      "capturedAt": "2026-12-21T00:22:39.870Z",
+      "capturedAtRamGB": 6.019
+    },
+    {
+      "cap": "discover-390",
+      "step": "keyboard-focus-trail",
+      "value": [
+        "A:-",
+        "A:Marketplace",
+        "BUTTON:-",
+        "A:Sign in",
+        "BODY:Skip to contentMarketplaceSign inCreate ",
+        "A:Skip to content"
+      ],
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "signed-in-upgrade",
+      "value": {
+        "path": "/discover",
+        "accountMenuCount": 1
+      },
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "discover-body-after-upgrade",
+      "value": true,
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "signed-in-screenshot",
+      "value": "discover-signed-in-390x844.png",
+      "pass": true
+    },
+    {
+      "cap": "discover-390",
+      "step": "console-page-errors",
+      "value": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "pass": true
+    }
+  ],
+  "chunks": {
+    "note": "raw .js bytes under .next/static/chunks, for reference; route_budgets.mjs is authoritative",
+    "staticChunksBytes": 12643644
+  },
+  "teardown": {
+    "serverPid": 4136,
+    "taskkillCode": 0,
+    "portFree": true,
+    "killed": [
+      {
+        "pid": 4136,
+        "code": 0,
+        "stdout": "SUCCESS: The process with PID 13900 (child process of PID 4136) has been terminated.\r\nSUCCESS: The process with PID 4136 (child process of PID 25604) has been terminated."
+      }
+    ],
+    "ramGB": 6.249
+  },
+  "port": 63095,
+  "serverPid": 4136,
+  "serverSpawnPid": 4136,
+  "discover-1440": {
+    "requestCounts": {
+      "GET /api/v1/auth/session -> 200": 1,
+      "GET /api/v1/catalog/collections -> 200": 2,
+      "GET /api/v1/catalog/listings -> 200": 4,
+      "GET /api/v1/catalog/featured -> 200": 2,
+      "GET /api/v1/ui/context -> 200": 1,
+      "GET /api/v1/ui/bootstrap -> 200": 1,
+      "GET /api/v1/notifications -> 200": 1,
+      "GET /api/v1/notifications/unread-count -> 200": 1,
+      "GET /api/v1/enrollments -> 200": 1
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": []
+  },
+  "discover-390": {
+    "requestCounts": {
+      "GET /api/v1/auth/session -> 200": 1,
+      "GET /api/v1/catalog/collections -> 200": 2,
+      "GET /api/v1/catalog/listings -> 200": 4,
+      "GET /api/v1/catalog/featured -> 200": 2,
+      "GET /api/v1/ui/context -> 200": 1,
+      "GET /api/v1/ui/bootstrap -> 200": 1,
+      "GET /api/v1/notifications -> 200": 1,
+      "GET /api/v1/notifications/unread-count -> 200": 1,
+      "GET /api/v1/enrollments -> 200": 1
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": []
+  },
+  "summary": {
+    "assertions": 26,
+    "failed": 0,
+    "failedSteps": []
+  },
+  "finishedAt": "2026-12-21T00:22:42.310Z",
+  "ok": true
+}
