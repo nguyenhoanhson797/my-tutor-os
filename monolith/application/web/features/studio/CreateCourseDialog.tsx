@@ -21,12 +21,22 @@ export function CreateCourseDialog({
   const { t } = useTranslation();
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [mode, setMode] = useState<"blank" | "ai">("blank");
+  const [mode, setMode] = useState<"blank" | "ai" | "tutor">("blank");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function submit() {
     if (!title.trim() || busy) return;
+    if (mode === "tutor") {
+      // The tutor builds the course in chat: no course is created here, the
+      // first message carries the title and the chat sends it once.
+      const prompt = t("Build the course “{{title}}” with me.", { title: title.trim() });
+      router.push(`/learn/today?prompt=${encodeURIComponent(prompt)}&send=1`);
+      onCancel();
+      setTitle("");
+      setMode("blank");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -63,7 +73,11 @@ export function CreateCourseDialog({
           disabled={!title.trim()}
           onClick={() => void submit()}
         >
-          {mode === "ai" && agentAvailable ? t("Create with AI") : t("Create")}
+          {mode === "tutor"
+            ? t("Build with your tutor")
+            : mode === "ai" && agentAvailable
+              ? t("Create with AI")
+              : t("Create")}
         </Button>,
       ]}
     >
@@ -81,13 +95,19 @@ export function CreateCourseDialog({
         </Form.Item>
         <Radio.Group
           value={mode}
-          onChange={event => setMode(event.target.value as "blank" | "ai")}
+          onChange={event => setMode(event.target.value as "blank" | "ai" | "tutor")}
           className="flex w-full flex-col gap-3"
         >
           <Radio value="blank" className="!items-start">
             <span className="block font-label">{t("Blank course")}</span>
             <span className="block text-xs text-muted-foreground">
               {t("Start from an empty outline and build it yourself.")}
+            </span>
+          </Radio>
+          <Radio value="tutor" className="!items-start">
+            <span className="block font-label">{t("Build with your tutor")}</span>
+            <span className="block text-xs text-muted-foreground">
+              {t("Open the tutor chat with your first message about this course.")}
             </span>
           </Radio>
           {agentAvailable ? (

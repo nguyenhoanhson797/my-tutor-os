@@ -66,6 +66,23 @@ describe("CreateCourseDialog", () => {
     );
   });
 
+  it("offers Build with your tutor and opens the chat with the first message", async () => {
+    renderDialog(false);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Course title"), {
+      target: { value: "Physics" },
+    });
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Build with your tutor/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Build with your tutor" }));
+    await waitFor(() =>
+      expect(nav.push).toHaveBeenCalledWith(
+        `/learn/today?prompt=${encodeURIComponent("Build the course “Physics” with me.")}&send=1`,
+      ),
+    );
+    // The tutor creates the course in chat; the dialog creates nothing itself.
+    expect(api).not.toHaveBeenCalledWith("/courses", expect.anything());
+  });
+
   it("creates a blank course and opens the course tab", async () => {
     created = { id: "blank", title: "Chemistry" };
     renderDialog();

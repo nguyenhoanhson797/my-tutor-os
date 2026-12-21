@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   DndContext,
   PointerSensor,
@@ -11,7 +12,6 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/shared/ui/antd";
 import { OutlineList } from "@/shared/ui";
 import { Plus } from "lucide-react";
 import type { DraftOp } from "../draft/applyOps";
@@ -75,9 +75,40 @@ export function resolveOutlineDrag(
   ];
 }
 
+/**
+ * The quiet "+ Add …" row the outline ends a module or the course with. It
+ * replaces the inline plus control the rows used to carry: adding is a row of
+ * its own, at the bottom of the list it extends.
+ */
+function OutlineAddRow({
+  label,
+  ariaLabel,
+  blocked,
+  onAdd,
+}: {
+  label: string;
+  ariaLabel: string;
+  blocked: boolean;
+  onAdd: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      disabled={blocked}
+      onClick={onAdd}
+      className="mt-0.5 flex min-h-control min-w-control w-full items-center gap-1.5 rounded-control px-1 py-1 text-left text-sm text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 lg:min-h-0 lg:min-w-0"
+    >
+      <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="truncate">{label}</span>
+    </button>
+  );
+}
+
 export function OutlineTree() {
   const { t } = useTranslation();
-  const { draft, lessonId, selectLesson } = useStudio();
+  const router = useRouter();
+  const { draft, lessonId, selectLesson, courseId } = useStudio();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   // Keyboard reordering is handled deterministically by each row: dnd-kit's
   // sortable keyboard coordinates need layout rectangles, which are unreliable
@@ -137,6 +168,14 @@ export function OutlineTree() {
     ]);
   }
 
+  /** Opens the builder on one lesson; the outline stays a list until asked. */
+  function buildLesson(id: string) {
+    selectLesson(id);
+    router.push(
+      `/create/courses/${encodeURIComponent(courseId)}/builder?lesson=${encodeURIComponent(id)}`,
+    );
+  }
+
   function toggle(moduleId: string) {
     setCollapsed(current => {
       const next = new Set(current);
@@ -165,7 +204,6 @@ export function OutlineTree() {
                   module={module}
                   collapsed={!open}
                   onToggle={() => toggle(module.id)}
-                  onAddLesson={() => addLesson(module.id)}
                 />
               )}
               renderLesson={(lesson, { module, index, current }) => (
@@ -175,21 +213,31 @@ export function OutlineTree() {
                   index={index}
                   selected={current}
                   onSelect={() => selectLesson(lesson.id)}
+                  onBuild={() => buildLesson(lesson.id)}
                 />
               )}
+              renderModuleFooter={module => (
+                <OutlineAddRow
+                  label={t("Add lesson")}
+                  ariaLabel={t("Add lesson to {{title}}", { title: module.title })}
+                  blocked={blocked}
+                  onAdd={() => addLesson(module.id)}
+                />
+              )}
+              footer={
+                <div className="mt-3">
+                  <OutlineAddRow
+                    label={t("Add module")}
+                    ariaLabel={t("Add module")}
+                    blocked={blocked}
+                    onAdd={addModule}
+                  />
+                </div>
+              }
             />
           </div>
         </SortableContext>
       </DndContext>
-      <Button
-        block
-        icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-        disabled={blocked}
-        onClick={addModule}
-        className="mt-2 min-h-control lg:min-h-0"
-      >
-        {t("Add module")}
-      </Button>
     </section>
   );
 }

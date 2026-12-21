@@ -1,8 +1,15 @@
 import "./setup";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OutlineTree, resolveOutlineDrag } from "@/features/studio/outline/OutlineTree";
 import { block, contentOf, lesson, makeDraft, module, renderWorkspace } from "./helpers";
+
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav }));
+
+beforeEach(() => {
+  nav.push.mockReset();
+});
 
 function fixture() {
   return contentOf([
@@ -40,9 +47,8 @@ describe("OutlineTree", () => {
     const content = fixture();
     renderWorkspace(<OutlineTree />, { content });
     for (const name of [
-      "Move module Module 1",
       "Collapse Module 1",
-      "Move lesson Intro",
+      "Build lesson Intro",
       "Add lesson to Module 1",
       "Delete module Module 1",
       "Delete lesson Intro",
@@ -71,14 +77,29 @@ describe("OutlineTree", () => {
   it("moves a lesson with the keyboard: Space to pick up, arrows to move, Space to drop", async () => {
     const content = fixture();
     const { draft } = renderWorkspace(<OutlineTree />, { content });
-    const handle = screen.getByRole("button", { name: "Move lesson Intro" });
-    handle.focus();
-    fireEvent.keyDown(handle, { key: " ", code: "Space" });
-    fireEvent.keyDown(handle, { key: "ArrowDown", code: "ArrowDown" });
-    fireEvent.keyDown(handle, { key: " ", code: "Space" });
+    const row = screen.getByRole("group", { name: "Reorder lesson Intro" });
+    row.focus();
+    fireEvent.keyDown(row, { key: " ", code: "Space" });
+    fireEvent.keyDown(row, { key: "ArrowDown", code: "ArrowDown" });
+    fireEvent.keyDown(row, { key: " ", code: "Space" });
     await waitFor(() =>
       expect(draft.dispatch).toHaveBeenCalledWith([
         { op: "move_lesson", id: "l1", module_id: "m1", index: 1 },
+      ]),
+    );
+  });
+
+  it("moves a module with the keyboard from the row itself", async () => {
+    const content = fixture();
+    const { draft } = renderWorkspace(<OutlineTree />, { content });
+    const row = screen.getByRole("group", { name: "Reorder module Module 1" });
+    row.focus();
+    fireEvent.keyDown(row, { key: "Enter", code: "Enter" });
+    fireEvent.keyDown(row, { key: "ArrowDown", code: "ArrowDown" });
+    fireEvent.keyDown(row, { key: "Enter", code: "Enter" });
+    await waitFor(() =>
+      expect(draft.dispatch).toHaveBeenCalledWith([
+        { op: "move_module", id: "m1", index: 1 },
       ]),
     );
   });
@@ -137,20 +158,46 @@ describe("OutlineTree", () => {
     );
   });
 
-  it("keeps add and delete actions visible without hover", () => {
+  it("keeps delete out of the row until hover or focus, and drops the folder and plus controls", () => {
     const content = fixture();
     renderWorkspace(<OutlineTree />, { content });
-    for (const name of [
-      "Add lesson to Module 1",
-      "Delete lesson Intro",
-      "Delete module Module 1",
-    ]) {
+    for (const name of ["Delete lesson Intro", "Delete module Module 1"]) {
       const button = screen.getByRole("button", { name });
-      expect(button.className).not.toContain("opacity-0");
+      // antd wraps the Popconfirm trigger in its own span; the hover wrapper is outside it.
+      const reveal = button.closest("[class*='group-hover:opacity-100']");
+      expect(reveal?.className).toContain("opacity-0");
+      expect(reveal?.className).toContain("group-hover:opacity-100");
+      expect(reveal?.className).toContain("group-focus-within:opacity-100");
     }
+    expect(screen.queryByRole("button", { name: "Move lesson Intro" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Move module Module 1" })).toBeNull();
+    expect(document.querySelector(".lucide-folder")).toBeNull();
   });
 
-  it("adds modules and lessons through the dispatch", async () => {
+  it("puts an add-lesson row at the bottom of each module and add-module below the last module", () => {
+    const content = fixture();
+    renderWorkspace(<OutlineTree />, { content });
+    const rows = [...document.querySelectorAll("nav[aria-label='Course outline'] button")].map(
+      button => button.getAttribute("aria-label") ?? button.textContent,
+    );
+    const module1LessonRows = screen.getAllByRole("button", { name: /^(Intro|Quiz)$/ });
+    const addLesson1 = screen.getByRole("button", { name: "Add lesson to Module 1" });
+    const addLesson2 = screen.getByRole("button", { name: "Add lesson to Module 2" });
+    const addModule = screen.getByRole("button", { name: "Add module" });
+    // Each add row follows the module's last lesson...
+    expect(
+      module1LessonRows[1].compareDocumentPosition(addLesson1) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Deep dive" }).compareDocumentPosition(addLesson2) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // ...and add-module follows every module row.
+    expect(addLesson2.compareDocumentPosition(addModule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rows.filter(Boolean)).toContain("Add module");
+  });
+
+  it("adds modules and lessons as empty outline rows without opening the builder", async () => {
     const content = fixture();
     const { draft } = renderWorkspace(<OutlineTree />, { content });
     fireEvent.click(screen.getByRole("button", { name: "Add module" }));
@@ -170,6 +217,16 @@ describe("OutlineTree", () => {
         lesson: expect.objectContaining({ title: "New lesson", blocks: [] }),
       }),
     ]);
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("opens the builder on a lesson from its Build button", () => {
+    const content = fixture();
+    const selectLesson = vi.fn();
+    renderWorkspace(<OutlineTree />, { content, selectLesson });
+    fireEvent.click(screen.getByRole("button", { name: "Build lesson Intro" }));
+    expect(selectLesson).toHaveBeenCalledWith("l1");
+    expect(nav.push).toHaveBeenCalledWith("/create/courses/course/builder?lesson=l1");
   });
 
   it("refuses add, delete, rename and keyboard drag while the draft is blocked", () => {
@@ -187,10 +244,11 @@ describe("OutlineTree", () => {
     fireEvent.change(input, { target: { value: "Renamed while blocked" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    const handle = screen.getByRole("button", { name: "Move lesson Intro" });
-    fireEvent.keyDown(handle, { key: " ", code: "Space" });
-    fireEvent.keyDown(handle, { key: "ArrowDown", code: "ArrowDown" });
-    fireEvent.keyDown(handle, { key: " ", code: "Space" });
+    const row = screen.getByRole("group", { name: "Reorder lesson Intro" });
+    row.focus();
+    fireEvent.keyDown(row, { key: " ", code: "Space" });
+    fireEvent.keyDown(row, { key: "ArrowDown", code: "ArrowDown" });
+    fireEvent.keyDown(row, { key: " ", code: "Space" });
 
     expect(draft.dispatch).not.toHaveBeenCalled();
   });
