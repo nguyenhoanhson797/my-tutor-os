@@ -1,6 +1,7 @@
 # Build a MyTutorOS desktop release: bump the version, stage the runtime, build the NSIS installer,
 # check it against its manifest and write the checksums. Nothing is published unless -Publish is
-# given; then only the installer and its manifest files are uploaded, to the releases repository.
+# given; then only the installer (under its versioned name and the stable MyTutorOS-Setup.exe alias)
+# and its manifest files are uploaded, to the releases repository.
 #
 # The tree must be committed first: a release is built from a commit, not from uncommitted work.
 # -Publish also refuses a version that is not newer than the latest published release, because an
@@ -11,8 +12,9 @@
 #   pwsh desktop/scripts/release.ps1 -Version 0.0.2 -CheckStartup   also run the 5-run startup budget
 #   pwsh desktop/scripts/release.ps1 -Version 0.0.2 -Publish        create the GitHub release
 #
-# Output: desktop/dist/release/<version>/ with the installer, latest.yml, its blockmap and
-# SHA256SUMS.txt. The update client checks the installer's SHA-512 from latest.yml before install.
+# Output: desktop/dist/release/<version>/ with the installer, its stable MyTutorOS-Setup.exe alias,
+# latest.yml, its blockmap and SHA256SUMS.txt. The update client checks the installer's SHA-512
+# from latest.yml before install.
 param(
     [Parameter(Mandatory)][string]$Version,
     [switch]$SkipRuntime,
@@ -156,6 +158,12 @@ try {
             Copy-Item -LiteralPath $file -Destination $target -Force
             $release += $target
         }
+        # The stable alias: releases/latest/download/MyTutorOS-Setup.exe always names the newest
+        # installer, so a download link does not have to know the version. It is the same bytes as
+        # the versioned file, and SHA256SUMS.txt lists both with the same hash.
+        $aliasInstaller = Join-Path $out 'MyTutorOS-Setup.exe'
+        Copy-Item -LiteralPath $built -Destination $aliasInstaller -Force
+        $release += $aliasInstaller
         $sums = foreach ($file in $release) {
             $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
             "$hash  $(Split-Path -Leaf $file)"
@@ -173,7 +181,8 @@ try {
         throw
     }
 
-    # 6. Publish only when asked. Uploads the installer, latest.yml, the blockmap and SHA256SUMS.txt.
+    # 6. Publish only when asked. Uploads the installer and its stable alias, latest.yml, the
+    # blockmap and SHA256SUMS.txt.
     if (-not $Publish) {
         Write-Host ''
         Write-Host 'Not published. Re-run with -Publish to create the GitHub release.' -ForegroundColor Yellow

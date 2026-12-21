@@ -110,3 +110,22 @@ test("the release script marks the tree while it builds and clears the mark in o
   const ignore = fs.readFileSync(path.join(desktop, ".gitignore"), "utf8");
   assert.match(ignore, /^\.release\.lock$/m, "a marker left by a killed build is not committed");
 });
+
+test("the publish uploads the stable alias of the installer", () => {
+  // releases/latest/download/MyTutorOS-Setup.exe is the one download URL that can stay the same
+  // between versions. It must be a copy of the versioned installer and part of the same release
+  // assets, so the two names can never carry different bytes.
+  const alias = /\$aliasInstaller\s*=\s*Join-Path \$out 'MyTutorOS-Setup\.exe'/.exec(releaseScript);
+  assert.ok(alias, "release.ps1 gives the installer an unversioned alias");
+  const copyAt = releaseScript.indexOf("Copy-Item -LiteralPath $built -Destination $aliasInstaller -Force", alias.index);
+  assert.ok(copyAt > alias.index, "the alias is copied from the built installer, not rebuilt");
+  const collectAt = releaseScript.indexOf("$release += $aliasInstaller", copyAt);
+  assert.ok(collectAt > copyAt, "the alias is added to the files the release uploads");
+  const sumsAt = releaseScript.indexOf("$sums = foreach", collectAt);
+  assert.ok(sumsAt > collectAt, "SHA256SUMS.txt is written after the alias, so both names show the same hash");
+  const publishAt = releaseScript.indexOf("gh release create", sumsAt);
+  assert.ok(publishAt > sumsAt, "the collected files reach the published release");
+  assert.match(releaseScript.slice(publishAt), /@release/, "gh release create uploads the collected files");
+  const publishGuardAt = releaseScript.indexOf("if (-not $Publish)");
+  assert.ok(publishGuardAt >= 0 && publishAt > publishGuardAt, "the alias is uploaded only when -Publish is given");
+});

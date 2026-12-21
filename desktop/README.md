@@ -264,8 +264,9 @@ pwsh scripts/release.ps1 -Version 0.0.2 -Publish   # only with explicit intent: 
   `monolith/application/web`. The first build takes several minutes.
 - `release.ps1` changes only the `version` field of `package.json`, builds the NSIS installer,
   checks `latest.yml` (version, file name and SHA-512) against the installer, and writes
-  `desktop/dist/release/<version>/` with the installer, `latest.yml`, its blockmap and
-  `SHA256SUMS.txt`.
+  `desktop/dist/release/<version>/` with the installer, its `MyTutorOS-Setup.exe` alias,
+  `latest.yml`, its blockmap and `SHA256SUMS.txt`. The alias is a byte copy of the versioned
+  installer, so `.../releases/latest/download/MyTutorOS-Setup.exe` is a stable download link.
 - The entry-module gate runs on the loose runtime tree inside `prepare-runtime`, before it writes
   `runtime.7z` and deletes `python/` and `app-src/`. Step 2b of `release.ps1` therefore checks a
   staged python tree only when one is there (a reused runtime under `-SkipRuntime`); with only
@@ -275,8 +276,9 @@ pwsh scripts/release.ps1 -Version 0.0.2 -Publish   # only with explicit intent: 
   makes itself is the one allowed change): a release is built from a commit, so its tag reproduces
   it. With `-Publish` it also refuses a version that is not newer than the latest published
   release, because an installed app never updates to an older or repeated version.
-- `-Publish` uploads only those four files to `nguyenhoanhson797/my-tutor-os-releases` with `gh`.
-  Nothing from the source tree is uploaded.
+- `-Publish` uploads only those files (five assets: the versioned installer, its
+  `MyTutorOS-Setup.exe` alias, `latest.yml`, the blockmap and `SHA256SUMS.txt`) to
+  `nguyenhoanhson797/my-tutor-os-releases` with `gh`. Nothing from the source tree is uploaded.
 
 Without `-Publish`, nothing leaves this machine.
 
