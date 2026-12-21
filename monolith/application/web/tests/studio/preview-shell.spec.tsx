@@ -1,7 +1,7 @@
 import "./setup";
 import { App } from "antd";
 import { render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StudioCourseShell } from "@/features/studio/StudioCourseShell";
 import { PreviewTab } from "@/features/studio/tabs/PreviewTab";
@@ -86,6 +86,24 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  Reflect.deleteProperty(window, "matchMedia");
+});
+
+/** The shared lesson frame reads its breakpoints from matchMedia; jsdom has none. */
+function stubViewport(wide: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: wide ? query.includes("1024") || query.includes("1440") : false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+}
+
 function renderShell() {
   return render(
     <App>
@@ -101,6 +119,7 @@ describe("the preview inside the studio shell", () => {
   // lesson into three fragments of a few characters each, so none of them
   // named what was on screen.
   it("names the lesson in the one studio bar instead of a truncated crumb trail", async () => {
+    stubViewport(true);
     renderShell();
 
     const breadcrumb = await screen.findByRole("navigation", { name: "Breadcrumb" });

@@ -7,13 +7,14 @@ import { Alert, Skeleton } from "@/shared/ui/antd";
 import {
   Button,
   EmptyState,
-  LessonOutline,
-  OverlayPanel,
   cn,
   type LessonOutlineModule,
 } from "@/shared/ui";
-import { BlockView } from "@/shared/blocks/BlockView";
 import { projectLearnerBlocks, type AssetView, type LearnerBlock } from "@/shared/contracts/platform";
+import { LessonFrame } from "@/shared/lesson/LessonFrame";
+import { useLessonLayout } from "@/shared/lesson/LessonLayoutContext";
+import { LessonOutlinePanel } from "@/shared/lesson/LessonOutlinePanel";
+import { LessonBeam, LessonPreviewBlocks, LessonSheet } from "@/shared/lesson/lessonReading";
 import { errorMessage, listMyAssets, previewDraft, type StudioPreview } from "../api";
 import { isQuiz } from "../model";
 import { useStudio } from "../StudioContext";
@@ -56,13 +57,66 @@ function CourseDescription({
   );
 }
 
+/**
+ * The preview's outline body. It is the learner player's outline panel with a
+ * picker instead of links: the same header, padding and rows. Selecting a
+ * lesson closes the phone drawer; the desktop column stays open.
+ */
+function PreviewOutline({
+  modules,
+  selectedLessonId,
+  onSelectLesson,
+}: {
+  modules: LessonOutlineModule[];
+  selectedLessonId: string | null;
+  onSelectLesson: (lessonId: string) => void;
+}) {
+  const { toggleOutline, outlineDrawer } = useLessonLayout();
+  return (
+    <LessonOutlinePanel
+      modules={modules}
+      selectedLessonId={selectedLessonId}
+      onClose={toggleOutline}
+      onSelectLesson={lessonId => {
+        onSelectLesson(lessonId);
+        if (outlineDrawer) toggleOutline();
+      }}
+    />
+  );
+}
+
+/**
+ * Below 1024px the shared frame keeps the outline as an overlay drawer, exactly
+ * as on the learner route. The learner opens it from the player bar's overflow;
+ * the preview has no second bar, so this one button is its opener.
+ */
+function PreviewOutlineOpener() {
+  const { t } = useTranslation();
+  const { toggleOutline } = useLessonLayout();
+  return (
+    <div className="mb-4 lg:hidden">
+      <Button
+        variant="outline"
+        className="min-h-10"
+        icon={<ListTree className="h-4 w-4" aria-hidden="true" />}
+        onClick={event => {
+          // The drawer returns focus here when it closes.
+          event.currentTarget.focus();
+          toggleOutline();
+        }}
+      >
+        {t("Course outline")}
+      </Button>
+    </div>
+  );
+}
+
 export function PreviewTab() {
   const { t } = useTranslation();
   const { courseId, selectLesson: selectWorkspaceLesson } = useStudio();
   const [preview, setPreview] = useState<StudioPreview | null>(null);
   const [assets, setAssets] = useState<Record<string, AssetView>>({});
   const [lessonId, setLessonId] = useState<string | null>(null);
-  const [outlineOpen, setOutlineOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -138,80 +192,45 @@ export function PreviewTab() {
   const hasLessons = lessons.length > 0;
   const selectLesson = (next: string) => {
     setLessonId(next);
-    setOutlineOpen(false);
     // Keep the studio bar's module/lesson breadcrumb on the lesson being read.
     selectWorkspaceLesson(next);
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
-      <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-        {/* Course identity lives in the studio bar; this column is the outline
-            and, below it, the compact description disclosure. */}
-        <aside className="min-w-0 space-y-3">
-          {hasLessons ? (
-            <>
-              <div className="hidden rounded-card border border-border bg-card p-panel lg:block">
-                <LessonOutline
-                  modules={outline}
-                  selectedLessonId={lesson?.id ?? null}
-                  onSelectLesson={selectLesson}
-                />
-              </div>
-              <div className="lg:hidden">
-                <Button
-                  variant="outline"
-                  className="min-h-10"
-                  icon={<ListTree className="h-4 w-4" aria-hidden="true" />}
-                  onClick={() => setOutlineOpen(true)}
-                >
-                  {t("Course outline")}
-                </Button>
-              </div>
-            </>
-          ) : null}
-          <CourseDescription description={preview.description} />
-        </aside>
-
-        <div className="min-w-0">
-          <article className="min-w-0 rounded-card border border-border bg-card p-panel">
-            {lesson ? (
-              <div className="space-y-4">
-                <h3 className="text-xl font-strong text-foreground">{lesson.title}</h3>
-                {blocks.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t("This lesson has no learner-visible content yet.")}
-                  </p>
-                ) : (
-                  blocks.map(block => (
-                    <div key={block.id}>
-                      <BlockView block={block} mode="preview" assetRefs={assets} />
-                    </div>
-                  ))
-                )}
-              </div>
-            ) : (
-              <EmptyState compact title={t("Add a lesson to preview it.")} action={builderLink} />
-            )}
-          </article>
-        </div>
-      </div>
-
-      {hasLessons ? (
-        <OverlayPanel
-          open={outlineOpen}
-          onClose={() => setOutlineOpen(false)}
-          title={t("Course outline")}
-          placement="bottom"
-        >
-          <LessonOutline
+    <LessonFrame
+      contentAs="div"
+      outline={
+        hasLessons ? (
+          <PreviewOutline
             modules={outline}
             selectedLessonId={lesson?.id ?? null}
             onSelectLesson={selectLesson}
-            showHeading={false}
           />
-        </OverlayPanel>
-      ) : null}
-    </div>
+        ) : undefined
+      }
+    >
+      <LessonBeam>
+        {hasLessons ? <PreviewOutlineOpener /> : null}
+        <CourseDescription description={preview.description} className="mb-4" />
+        {lesson ? (
+          <article className="min-w-0">
+            <LessonSheet>
+              <h3 className="text-xl font-strong text-foreground">{lesson.title}</h3>
+              {blocks.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("This lesson has no learner-visible content yet.")}
+                </p>
+              ) : (
+                <LessonPreviewBlocks blocks={blocks} assets={assets} />
+              )}
+            </LessonSheet>
+          </article>
+        ) : (
+          <LessonSheet>
+            <EmptyState compact title={t("Add a lesson to preview it.")} action={builderLink} />
+          </LessonSheet>
+        )}
+      </LessonBeam>
+    </LessonFrame>
   );
 }

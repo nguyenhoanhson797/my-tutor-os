@@ -1,0 +1,15 @@
+RAM before targeted vitest: 3806 MB
+$ npm run test:unit -- tests/studio/tabs.spec.tsx tests/studio/preview-shell.spec.tsx tests/learner-player/lesson-layout.spec.tsx tests/tutor/experience.spec.tsx --maxWorkers=1
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/wave-b3/monolith/application/web
+
+Unhandled Error
+Error: [vitest-pool]: Failed to start forks worker for test files D:/orca/workspaces/my-tutor-os/wave-b3/monolith/application/web/tests/studio/tabs.spec.tsx.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+
+ Test Files  3 passed (3)
+      Tests  39 passed (39)
+     Errors  1 error
+   Duration  213.43s
+
+Exit code: 1 (forks-worker startup flake, retried once)

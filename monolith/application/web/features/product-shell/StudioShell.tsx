@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { App, Dropdown, Tooltip, type MenuProps } from "@/shared/ui/antd";
-import { Button, iconButtonClass } from "@/shared/ui";
+import { Button, cn, iconButtonClass } from "@/shared/ui";
 import { ArrowLeft, MoreHorizontal } from "lucide-react";
 
 import { STUDIO_TABS, type StudioTab } from "@/features/studio/tabs";
@@ -63,6 +63,12 @@ export interface StudioShellProps {
    * destinations are listed in the overflow menu instead.
    */
   globalHeaderHidden?: boolean;
+  /**
+   * Extra classes for the scrolling body below the bar. The Preview passes its
+   * own padding: it is a lesson reader and must sit edge-to-edge on a phone,
+   * like the learner route.
+   */
+  contentClassName?: string;
   children: React.ReactNode;
 }
 
@@ -132,6 +138,7 @@ export function StudioShell({
   overflowItems = [],
   onOverflowAction,
   globalHeaderHidden = false,
+  contentClassName,
   children,
 }: StudioShellProps) {
   const { t } = useTranslation();
@@ -323,11 +330,12 @@ export function StudioShell({
       </header>
 
       <div
-        className={
+        className={cn(
           activeTab === "builder"
             ? "flex min-h-0 flex-1 flex-col overflow-hidden"
-            : "min-h-0 flex-1 overflow-y-auto p-4 md:p-6"
-        }
+            : "min-h-0 flex-1 overflow-y-auto p-4 md:p-6",
+          activeTab !== "builder" && contentClassName,
+        )}
       >
         {(activeTab !== "builder" || lessonTitle === null) && activeLabel ? (
           <h1 className="sr-only">{t(activeLabel)}</h1>

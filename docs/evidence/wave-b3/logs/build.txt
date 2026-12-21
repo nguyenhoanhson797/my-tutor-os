@@ -1,0 +1,82 @@
+
+> opentutor-web@1.0.0 build
+> node ./scripts/build.mjs
+
+Γû▓ Next.js 16.4.6 (webpack)
+Γ£ô Running next.config.js took 591ms
+- Experiments (use with caution):
+  ┬╖ proxyClientMaxBodySize: 220200960
+  ┬╖ proxyTimeout: 1800000
+
+  Creating an optimized production build ...
+  Using tsconfig file: tsconfig.mytutoros-build-5676.json
+Γ£ô Compiled successfully in 3.3min
+  Running TypeScript ...
+  Finished TypeScript in 88s ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/39) ...
+  Generating static pages using 7 workers (9/39) 
+  Generating static pages using 7 workers (19/39) 
+  Generating static pages using 7 workers (29/39) 
+Γ£ô Generating static pages using 7 workers (39/39) in 3.5s
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+Γöî Γùï /
+Γö£ Γùï /_not-found
+Γö£ Γùï /account
+Γö£ Γùï /account/memory
+Γö£ Γùï /account/requests
+Γö£ Γùï /admin/users
+Γö£ ╞Æ /api/knowledge-bases
+Γö£ ╞Æ /api/knowledge-bases/[kbName]/upload
+Γö£ ╞Æ /collections/[slug]
+Γö£ Γùï /course-packages
+Γö£ ╞Æ /courses/[listingId]
+Γö£ ╞Æ /create
+Γö£ ╞Æ /create/courses/[courseId]/[tab]
+Γö£ Γùï /create/paths
+Γö£ ╞Æ /create/paths/[pathId]
+Γö£ ╞Æ /creators/[id]
+Γö£ Γùï /design
+Γö£ Γùï /discover
+Γö£ Γùï /goals
+Γö£ Γùï /handoff
+Γö£ ╞Æ /invites/[token]
+Γö£ Γùï /lab/agent-activity
+Γö£ Γùï /lab/generative-ui
+Γö£ Γùï /learn/courses
+Γö£ ╞Æ /learn/courses/[enrollmentId]
+Γö£ ╞Æ /learn/courses/[enrollmentId]/lessons/[lessonId]
+Γö£ Γùï /learn/paths
+Γö£ Γùï /learn/planner
+Γö£ Γùï /learn/progress
+Γö£ Γùï /learn/today
+Γö£ Γùï /licenses
+Γö£ Γùï /login
+Γö£ Γùï /manifest.webmanifest
+Γö£ Γùï /notifications
+Γö£ Γùï /operator
+Γö£ Γùï /organizations
+Γö£ ╞Æ /paths/[listingId]
+Γö£ Γùï /plans
+Γö£ Γùï /platform-admin
+Γö£ Γùï /privacy
+Γö£ Γùï /register
+Γö£ Γùï /search
+Γö£ Γùï /settings
+Γö£ ╞Æ /settings/[section]
+Γö£ Γùï /settings/progress
+Γö£ Γùï /signin
+Γö£ Γùï /signup
+Γö£ Γùï /terms
+Γö£ Γùï /verify-email
+Γöö Γùï /workspaces
+
+
+╞Æ Proxy (Middleware)
+
+Γùï  (Static)   prerendered as static content
+╞Æ  (Dynamic)  server-rendered on demand
+

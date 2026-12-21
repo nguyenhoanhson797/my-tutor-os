@@ -1,6 +1,6 @@
 import "./setup";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CoverUpload } from "@/features/studio/tabs/CourseTab";
 import { PreviewTab } from "@/features/studio/tabs/PreviewTab";
 import { PublishAction } from "@/features/studio/tabs/PublishAction";
@@ -161,6 +161,25 @@ beforeEach(() => {
   );
 });
 
+afterEach(() => {
+  // jsdom has no matchMedia; the shared lesson frame asks it for 1024/1440.
+  Reflect.deleteProperty(window, "matchMedia");
+});
+
+/** Answers the frame's breakpoint queries: `wide` is 1024, `xl` is 1440. */
+function stubViewport({ wide, xl = wide }: { wide: boolean; xl?: boolean }) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: query.includes("1024") ? wide : query.includes("1440") ? xl : false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+}
+
 function fixture() {
   return contentOf([
     module("m1", "Module 1", 0, [
@@ -318,6 +337,7 @@ describe("PreviewTab", () => {
   });
 
   it("lists modules and lessons in the outline and switches the lesson on click", async () => {
+    stubViewport({ wide: true });
     servePreview({ modules: previewModules() });
     const selectLesson = vi.fn();
     renderWorkspace(<PreviewTab />, { content: fixture(), selectLesson });
@@ -354,42 +374,130 @@ describe("PreviewTab", () => {
     servePreview({ modules: previewModules() });
     renderWorkspace(<PreviewTab />, { content: fixture() });
 
+    // Below lg the shared frame keeps the outline in the overlay drawer.
+    fireEvent.click(await screen.findByRole("button", { name: "Course outline" }));
     const nav = await screen.findByRole("navigation", { name: "Course outline" });
     for (const row of within(nav).getAllByRole("button")) {
       expect(row.className).toContain("min-h-10");
     }
   });
 
-  it("collapses the outline into a drawer below lg and leaves the lesson the full width", async () => {
+  it("collapses the outline into the frame's drawer below lg and leaves the lesson the full width", async () => {
     servePreview({ modules: previewModules() });
     renderWorkspace(<PreviewTab />, { content: fixture() });
 
-    const nav = await screen.findByRole("navigation", { name: "Course outline" });
-    // The desktop outline column is hidden below lg; the toggle takes over there.
-    const outlineColumn = nav.parentElement;
-    expect(outlineColumn?.className).toContain("hidden");
-    expect(outlineColumn?.className).toContain("lg:block");
-    const toggle = screen.getByRole("button", { name: "Course outline" });
+    // The outline is not in the page until the phone opener asks for it.
+    expect(document.getElementById("lesson-outline")).toBeNull();
+    const toggle = await screen.findByRole("button", { name: "Course outline" });
     expect(toggle.className).toContain("min-h-10");
     expect(toggle.parentElement?.className).toContain("lg:hidden");
 
     fireEvent.click(toggle);
-    const drawer = await screen.findByRole("dialog", { name: "Course outline" });
-    fireEvent.click(within(drawer).getByRole("button", { name: "Lesson 2" }));
+    const drawer = await screen.findByRole("dialog", { name: "Lesson outline" });
+    expect(drawer.className).toContain("w-block-drawer");
+    const nav = within(drawer).getByRole("navigation", { name: "Course outline" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Lesson 2" }));
 
     expect(
       await screen.findByRole("heading", { level: 3, name: "Lesson 2" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    // The lesson column is unconstrained; only lg turns on the outline column.
+    // The lesson column is the frame's flexible column, not a grid beside a
+    // fixed 18rem outline: below lg the outline overlays instead of taking width.
     const card = screen.getByRole("heading", { level: 3, name: "Lesson 2" }).closest("article");
-    const column = card?.parentElement;
+    const beam = card?.closest(".max-w-content-feature");
+    expect(beam?.className).toContain("max-w-content-feature");
+    expect(beam?.className).toContain("px-4");
+    expect(beam?.className).toContain("sm:px-6");
+    expect(beam?.className).toContain("lg:py-8");
+    const column = beam?.parentElement;
     expect(column?.className).toContain("min-w-0");
-    const grid = column?.parentElement;
-    const classes = (grid?.className ?? "").split(/\s+/);
-    expect(classes).toContain("lg:grid-cols-[18rem_minmax(0,1fr)]");
+    expect(column?.className).toContain("flex-1");
+    const classes = (column?.parentElement?.className ?? "").split(/\s+/);
+    expect(classes).toContain("flex");
     expect(classes.some(name => name.startsWith("grid-cols-"))).toBe(false);
+  });
+
+  it("keeps the outline as the fixed frame column from lg, opened by default", async () => {
+    stubViewport({ wide: true });
+    servePreview({ modules: previewModules() });
+    renderWorkspace(<PreviewTab />, { content: fixture() });
+
+    const nav = await screen.findByRole("navigation", { name: "Course outline" });
+    const panel = document.getElementById("lesson-outline");
+    expect(panel).not.toBeNull();
+    expect(panel?.className).toContain("lg:static");
+    expect(panel?.className).toContain("lg:w-studio-outline-width");
+    expect(within(panel as HTMLElement).getByRole("heading", { name: "Lesson outline" })).toBeInTheDocument();
+    // The phone opener is present in the DOM but hidden from lg.
+    expect(screen.getByRole("button", { name: "Course outline" }).parentElement?.className).toContain(
+      "lg:hidden",
+    );
+    // Hiding the column leaves the frame's rail button, the learner behaviour.
+    fireEvent.click(within(panel as HTMLElement).getByRole("button", { name: "Hide lesson outline" }));
+    expect(document.getElementById("lesson-outline")).toBeNull();
+    expect(screen.getByRole("button", { name: "Show lesson outline" })).toBeInTheDocument();
+    expect(nav).not.toBeInTheDocument();
+  });
+
+  it("puts every preview block in the learner's block box and sheet", async () => {
+    stubViewport({ wide: true });
+    previewBlocks = [
+      richText("p1", "Prose body"),
+      {
+        id: "img1",
+        type: "image",
+        schemaVersion: 1,
+        visibility: "learner",
+        data: { asset_id: null, alt: "Diagram" },
+      },
+    ];
+    servePreview({
+      modules: [
+        {
+          id: "m1",
+          title: "Getting started",
+          position: 0,
+          lessons: [{ id: "l1", title: "Lesson 1", position: 0, blocks: previewBlocks }],
+        },
+      ],
+    });
+    renderWorkspace(<PreviewTab />, { content: fixture() });
+
+    const prose = (await screen.findByText("Prose body")).closest("[id^='block-']");
+    // The same id, scroll margin and reading measure as the learner route.
+    expect(prose?.id).toBe("block-p1");
+    expect(prose?.className).toContain("mx-auto");
+    expect(prose?.className).toContain("max-w-reading");
+    // Media keeps the wider content measure, exactly like the learner player.
+    const media = document.getElementById("block-img1");
+    expect(media?.className).toContain("max-w-content-feature");
+    // Both sit in the lesson sheet: one card, one 24px gap and one padding.
+    const sheet = prose?.parentElement;
+    expect(sheet?.className).toContain("mt-6");
+    expect(sheet?.className).toContain("space-y-6");
+    expect(sheet?.className).toContain("p-panel");
+    expect(sheet).toBe(media?.parentElement);
+  });
+
+  it("keeps the phone outline drawer's focus inside and returns it to the opener", async () => {
+    servePreview({ modules: previewModules() });
+    renderWorkspace(<PreviewTab />, { content: fixture() });
+
+    const opener = await screen.findByRole("button", { name: "Course outline" });
+    opener.focus();
+    fireEvent.click(opener);
+    const drawer = await screen.findByRole("dialog", { name: "Lesson outline" });
+    await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true));
+
+    // Shift+Tab on the first control wraps to the last one inside the drawer.
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab", shiftKey: true });
+    expect(drawer.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(window, { key: "Escape", code: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(opener);
   });
 });
 

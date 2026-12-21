@@ -1,0 +1,13 @@
+
+> opentutor-web@1.0.0 test:unit
+> vitest run tests/learner-player/lesson-layout.spec.tsx --maxWorkers=1
+
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/wave-b3/monolith/application/web
+
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  22:38:15
+   Duration  10.15s (transform 1.62s, setup 433ms, import 3.35s, tests 4.03s, environment 1.49s)
+

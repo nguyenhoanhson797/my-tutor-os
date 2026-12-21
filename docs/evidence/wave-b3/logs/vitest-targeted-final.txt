@@ -1,0 +1,31 @@
+
+> opentutor-web@1.0.0 test:unit
+> vitest run tests/studio/tabs.spec.tsx tests/studio/preview-shell.spec.tsx tests/product-shell/studio-shell.spec.tsx tests/product-shell/studio-one-bar.spec.tsx tests/product-shell/antd-free-shell.spec.tsx tests/learner-player/lesson-layout.spec.tsx --maxWorkers=1
+
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/wave-b3/monolith/application/web
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Unhandled Errors ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Unhandled Error ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+Error: [vitest-pool]: Failed to start forks worker for test files D:/orca/workspaces/my-tutor-os/wave-b3/monolith/application/web/tests/learner-player/lesson-layout.spec.tsx.
+ Γ¥» node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:3532:94
+ Γ¥» Pool.schedule node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:3532:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ Γ¥» Timeout.<anonymous> node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:3108:58
+ Γ¥» listOnTimeout node:internal/timers:635:17
+ Γ¥» processTimers node:internal/timers:571:7
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+
+ Test Files  5 passed (5)
+      Tests  64 passed (64)
+     Errors  1 error
+   Start at  22:34:20
+   Duration  224.97s (transform 3.39s, setup 8.85s, import 83.31s, tests 16.59s, environment 31.75s)
+
