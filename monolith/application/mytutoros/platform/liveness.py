@@ -149,6 +149,10 @@ def database_ready(app):
     A confirmed answer is reused for ``CACHE_SECONDS``. An inconclusive one is reused for
     ``INCONCLUSIVE_SECONDS`` only: a timeout is not the same fact as an unreachable
     database, and caching it as one is what makes a missed deadline outlive the stall.
+
+    A confirmed failure is never replaced by an inconclusive answer: it stands until a
+    later probe confirms recovery, so a sparse poll cannot turn "unreachable" back into
+    "unknown" without evidence.
     """
     now = monotonic()
     cached = getattr(app.state, "liveness_cache", None)
@@ -157,5 +161,8 @@ def database_ready(app):
         if now - cached[0] < ttl:
             return cached[1], cached[2]
     ok, detail = _probe_with_deadline(app)
+    if ok is None and cached is not None and cached[1] is False:
+        # Nothing has confirmed recovery, so the last confirmed answer still stands.
+        return cached[1], cached[2]
     app.state.liveness_cache = (now, ok, detail)
     return ok, detail
