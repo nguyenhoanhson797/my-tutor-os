@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentHomePage } from "@/features/learner-home/AgentHomePage";
 import { OnboardingFlow } from "@/features/learner-home/onboarding/OnboardingFlow";
+import { contentStyleOf } from "@/features/learner-home/onboarding/steps";
 import { platformFetch } from "@/shared/api/platform";
 import type { PlatformFetchOptions } from "@/shared/api/platform";
 
@@ -98,6 +99,11 @@ const fresh: Record<string, unknown> = {
   "/recommendations": [],
   "/courses/accessible": { items: [], next_cursor: null },
   "/learning-profile": { revision: 1, availability: [], preferences: {} },
+  "PUT /learning-profile": (_path: string, options?: PlatformFetchOptions) => ({
+    revision: 2,
+    availability: [],
+    ...(options?.body as object),
+  }),
   "/agent/status": { available: true, reason: null, model: "test-model" },
   "/catalog/listings": { items: [], next_cursor: null },
   "/agent/home/conversations": { items: [] },
@@ -290,6 +296,7 @@ describe("onboarding on the home", () => {
     const paceCard = await cardFor("I study 30 minutes a day on Mon, Wed and Fri.");
     await paceCard.findByText("Confirmed");
     await skipQuestion(); // style
+    await skipQuestion(); // content style
     fireEvent.click(await screen.findByRole("radio", { name: "Kick off each lesson, then let me drive" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
@@ -319,6 +326,7 @@ describe("onboarding on the home", () => {
     await skipQuestion(); // goal
     await skipQuestion(); // pace
     await skipQuestion(); // style
+    await skipQuestion(); // content style
     await skipQuestion(); // lead
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
 
@@ -335,7 +343,7 @@ describe("onboarding on the home", () => {
     });
     render(<AgentHomePage />);
     await flow();
-    for (let step = 0; step < 5; step += 1) await skipQuestion();
+    for (let step = 0; step < 6; step += 1) await skipQuestion();
 
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
 
@@ -353,7 +361,7 @@ describe("onboarding on the home", () => {
     });
     render(<AgentHomePage />);
     await flow();
-    for (let step = 0; step < 5; step += 1) await skipQuestion();
+    for (let step = 0; step < 6; step += 1) await skipQuestion();
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
 
     await waitFor(() => expect(saved()).toEqual([{ state: "done" }]));
@@ -416,6 +424,7 @@ describe("the flow's cards", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reading" }));
     fireEvent.click(screen.getByRole("button", { name: SAVE }));
     await cardFor("I learn best with reading.");
+    await skipQuestion(); // content style
     fireEvent.click(await screen.findByRole("radio", { name: "Only when I ask" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
@@ -585,5 +594,78 @@ describe("the flow's cards", () => {
 
     expect(await screen.findByText("Reading and Examples")).toBeInTheDocument();
     await cardFor("I learn best with reading and examples.");
+  });
+
+  it("saves the chosen content style and the learner's own words on the learning profile", async () => {
+    serve({
+      "/learning-profile": {
+        revision: 3,
+        availability: [{ date: "2026-12-22", minutes: 30 }],
+        preferences: { tutor_lead: "only_when_asked" },
+      },
+    });
+    renderFlow();
+
+    for (let step = 0; step < 4; step += 1) await skipQuestion(); // background, goal, pace, style
+    fireEvent.click(await screen.findByRole("button", { name: /More visuals/ }));
+    fireEvent.change(screen.getByLabelText("Your own words (optional)"), {
+      target: { value: "Short clips for history" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: SAVE }));
+
+    expect(await screen.findByRole("radiogroup", { name: LEAD })).toBeInTheDocument();
+    const puts = vi
+      .mocked(platformFetch)
+      .mock.calls.filter(([path, options]) => path === "/learning-profile" && options?.method === "PUT");
+    expect(puts).toHaveLength(1);
+    expect(puts[0][1]).toMatchObject({
+      revision: 3,
+      body: {
+        availability: [{ date: "2026-12-22", minutes: 30 }],
+        preferences: {
+          tutor_lead: "only_when_asked",
+          content_style: "more_visuals",
+          content_style_note: "Short clips for history",
+        },
+      },
+    });
+  });
+
+  it("applies the balanced default when the content style question is skipped", async () => {
+    serve();
+    renderFlow();
+
+    for (let step = 0; step < 5; step += 1) await skipQuestion(); // through content style
+    expect(await screen.findByRole("radiogroup", { name: LEAD })).toBeInTheDocument();
+    expect(
+      vi
+        .mocked(platformFetch)
+        .mock.calls.filter(
+          ([path, options]) => path === "/learning-profile" && options?.method === "PUT",
+        ),
+    ).toHaveLength(0);
+    expect(contentStyleOf({})).toBe("balanced");
+    expect(contentStyleOf({ content_style: "video_images" })).toBe("video_images");
+    expect(contentStyleOf({ content_style: "not-a-style" })).toBe("balanced");
+  });
+
+  it("stores their own words even when no style card was chosen", async () => {
+    serve();
+    renderFlow();
+
+    for (let step = 0; step < 4; step += 1) await skipQuestion(); // background, goal, pace, style
+    fireEvent.change(screen.getByLabelText("Your own words (optional)"), {
+      target: { value: "I like podcasts" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: SAVE }));
+
+    expect(await screen.findByRole("radiogroup", { name: LEAD })).toBeInTheDocument();
+    const put = vi
+      .mocked(platformFetch)
+      .mock.calls.find(([path, options]) => path === "/learning-profile" && options?.method === "PUT");
+    expect((put?.[1]?.body as { preferences: Record<string, string> }).preferences).toMatchObject({
+      content_style: "balanced",
+      content_style_note: "I like podcasts",
+    });
   });
 });

@@ -3,13 +3,17 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, cn, Inline, Stack, Text } from "@/shared/ui";
+import { Button, Field, Grid, cn, Inline, Stack, Text } from "@/shared/ui";
 import { Input, Radio } from "@/shared/ui/antd";
 
 import { homeChipClass } from "../chip";
 import { TUTOR_LEADS, type TutorLead } from "../memory/types";
 import { weekdayName, type StepAnswer } from "./facts";
 import {
+  CONTENT_STYLES,
+  contentStyleHint,
+  contentStyleLabel,
+  DEFAULT_CONTENT_STYLE,
   leadLabel,
   MAX_ANSWER,
   PACE_MINUTES,
@@ -51,6 +55,38 @@ function toggle<T>(items: T[], item: T): T[] {
   return items.includes(item) ? items.filter(value => value !== item) : [...items, item];
 }
 
+/** One content-style option: a card that reads as chosen when pressed. */
+function ContentStyleCard({
+  selected,
+  onClick,
+  label,
+  hint,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  label: string;
+  hint: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cn(
+        "flex flex-col gap-1 rounded-card border p-card text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        selected ? "border-foreground bg-card shadow-card" : "border-border bg-card hover:bg-muted",
+      )}
+    >
+      <Text as="span" weight="semibold">
+        {label}
+      </Text>
+      <Text as="span" size="xs" tone="muted">
+        {hint}
+      </Text>
+    </button>
+  );
+}
+
 /**
  * The controls for one question, with the answer button and "Skip this question". The answer
  * button waits for `onSubmit`: while it is pending the form is disabled, and a rejection shows
@@ -80,6 +116,8 @@ export function StepInput({
   const [minutes, setMinutes] = useState<number | null>(null);
   const [days, setDays] = useState<number[]>([]);
   const [choices, setChoices] = useState<StyleChoice[]>([]);
+  const [contentStyle, setContentStyle] = useState<ContentStyle | null>(null);
+  const [contentNote, setContentNote] = useState("");
   const [level, setLevel] = useState<TutorLead | null>(null);
 
   let answer: StepAnswer | null = null;
@@ -89,6 +127,13 @@ export function StepInput({
     answer = { step: "pace", minutes, weekdays: [...days].sort((a, b) => a - b) };
   } else if (step.kind === "choices" && choices.length > 0) {
     answer = { step: "style", choices };
+  } else if (step.kind === "content_style" && (contentStyle !== null || contentNote.trim())) {
+    // Their own words alone still answer: the default style carries them.
+    answer = {
+      step: "content_style",
+      style: contentStyle ?? DEFAULT_CONTENT_STYLE,
+      note: contentNote.trim(),
+    };
   } else if (step.kind === "level" && level !== null) {
     answer = { step: "lead", level };
   }
@@ -180,6 +225,31 @@ export function StepInput({
               ))}
             </Inline>
           </div>
+        ) : null}
+
+        {step.kind === "content_style" ? (
+          <Stack gap={3}>
+            <Grid columns={2} gap={2} role="group" aria-label={question}>
+              {CONTENT_STYLES.map(choice => (
+                <ContentStyleCard
+                  key={choice}
+                  selected={contentStyle === choice}
+                  onClick={() => setContentStyle(choice)}
+                  label={contentStyleLabel(choice, t)}
+                  hint={contentStyleHint(choice, t)}
+                />
+              ))}
+            </Grid>
+            <Field label={t("Your own words (optional)")}>
+              <Input.TextArea
+                value={contentNote}
+                maxLength={MAX_ANSWER}
+                showCount
+                autoSize={{ minRows: 2, maxRows: 4 }}
+                onChange={event => setContentNote(event.target.value.slice(0, MAX_ANSWER))}
+              />
+            </Field>
+          </Stack>
         ) : null}
 
         {step.kind === "level" ? (

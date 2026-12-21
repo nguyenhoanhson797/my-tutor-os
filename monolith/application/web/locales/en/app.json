@@ -1273,5 +1273,6 @@
   "“{{title}}” and its reading conversations will be deleted. The {{count}} materials in it stay in your library._one": "“{{title}}” and its reading conversation will be deleted. The material in it stays in your library.",
   "“{{title}}” and its reading conversations will be deleted. The {{count}} materials in it stay in your library._other": "“{{title}}” and its reading conversations will be deleted. The {{count}} materials in it stay in your library.",
   "“{{title}}” is used by {{where}}. Deleting it removes it from those collections, along with its annotations.": "“{{title}}” is used by {{where}}. Deleting it removes it from those collections, along with its annotations.",
-  "← / → to turn pages": "← / → to read, then turn pages"
+  "← / → to turn pages": "← / → to read, then turn pages",
+  "{{style}} - {{note}}": "{{style}} - {{note}}"
 }

@@ -6493,5 +6493,16 @@
   "“{{title}}” is used by {{where}}. Deleting it removes it from those collections, along with its annotations.": "«{{title}}» використовується в {{where}}. Видалення прибере його з цих колекцій разом з анотаціями.",
   "•••••••• (configured — leave blank to keep)": "•••••••• (налаштовано — залиште порожнім, щоб зберегти)",
   "← / → to turn pages": "← / → щоб читати, потім гортати сторінки",
-  "⌘↵ to generate": "⌘↵ для генерування"
+  "⌘↵ to generate": "⌘↵ для генерування",
+  "Which content style do you prefer?": "Який стиль контенту вам більше до вподоби?",
+  "Text-first": "Переважно текст",
+  "More visuals": "Більше візуалізацій",
+  "Video + images preferred": "Перевага відео й зображенням",
+  "Balanced": "Збалансований",
+  "Reading and written explanations.": "Тексти для читання та письмові пояснення.",
+  "Diagrams, images and visual examples.": "Діаграми, зображення та візуальні приклади.",
+  "Short videos and pictures wherever possible.": "Короткі відео та зображення, де це можливо.",
+  "A mix of text, visuals and practice.": "Поєднання тексту, візуалізацій і практики.",
+  "Your own words (optional)": "Ваші власні слова (необов’язково)",
+  "{{style}} - {{note}}": "{{style}} - {{note}}"
 }

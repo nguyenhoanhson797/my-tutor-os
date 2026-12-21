@@ -6736,5 +6736,16 @@
   "“{{title}}” is used by {{where}}. Deleting it removes it from those collections, along with its annotations.": "“{{title}}” đang được dùng trong {{where}}. Xóa sẽ gỡ nó khỏi các bộ sưu tập đó, cùng với các chú thích.",
   "•••••••• (configured — leave blank to keep)": "•••••••• (đã cấu hình — để trống để giữ nguyên)",
   "← / → to turn pages": "← / → để đọc, rồi lật trang",
-  "⌘↵ to generate": "⌘↵ để tạo"
+  "⌘↵ to generate": "⌘↵ để tạo",
+  "Which content style do you prefer?": "Bạn thích phong cách nội dung nào hơn?",
+  "Text-first": "Ưu tiên văn bản",
+  "More visuals": "Nhiều hình ảnh hơn",
+  "Video + images preferred": "Ưu tiên video + hình ảnh",
+  "Balanced": "Cân bằng",
+  "Reading and written explanations.": "Bài đọc và giải thích bằng văn bản.",
+  "Diagrams, images and visual examples.": "Sơ đồ, hình ảnh và ví dụ trực quan.",
+  "Short videos and pictures wherever possible.": "Video ngắn và hình ảnh bất cứ khi nào có thể.",
+  "A mix of text, visuals and practice.": "Kết hợp văn bản, hình ảnh và thực hành.",
+  "Your own words (optional)": "Lời của bạn (không bắt buộc)",
+  "{{style}} - {{note}}": "{{style}} - {{note}}"
 }
