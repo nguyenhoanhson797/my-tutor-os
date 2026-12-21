@@ -4,7 +4,7 @@ One PR for the owner-review batch: issue **595** on assistant Markdown in chat.
 
 - Branch: `nguyenhoanhson797/wave-c1-chat-markdown` (created off `origin/main` at `2cd73c2ef8f41a8816a6f021dcfa3259892f61cf`)
 - `origin/main` moved after the branch was cut to `9fa8260a0cbab533ea04585af0c4169db19ff430` (wave-B4's nav icon and its evidence; `features/app-shell/navIcons.ts` and `tests/product-shell/top-nav.spec.tsx`, no overlap with this branch). Fetched and confirmed before the push; the branch was not rebased, as in wave B3.
-- Code commit: `58cd3c9faf65c9af86ec373e517289a2e53e4f7c`; this evidence folder is the next commit
+- Code commits: `58cd3c9faf65c9af86ec373e517289a2e53e4f7c` (the Markdown work) and `d4efb8844c052f062a6cda406e802dad53775a1f` (link colour token found by CI's design lint); this evidence folder is the commit on top
 - Worktree: `D:/orca/workspaces/my-tutor-os/wave-c1`
 
 ## The issue, and where the spec came from
@@ -76,6 +76,7 @@ From `monolith/application/web`, vitest 4.1.11, `--maxWorkers=1`.
 | targeted vitest (first) | 2 of my new assertions failed (they counted unrelated `li` on the page); scoped them to the answer bubble |
 | targeted vitest (rerun) | 7 files / 137 tests passed |
 | targeted vitest (after the streaming fix) | 7 files / 138 tests passed |
+| targeted vitest (after CI's design finding) | 3 files / 148 tests passed (`no-raw-design-classes`, assistant-markdown, chat-timeline) |
 | `test:node` | 343 passed, including `lesson-chunks.test.ts` (the lazy-chunk guard on `DeferredMarkdown`) |
 
 New cases: `tests/learner-home/assistant-markdown.spec.tsx` covers the helper
@@ -96,8 +97,8 @@ it, which is the same claim about the same element.
 |---|---|
 | `npm run typecheck` | pass (after the spec syntax fix) |
 | `npm run lint` | pass: 0 errors, 112 warnings (all pre-existing) |
-| `npm run build` | pass twice (see deviation 3) |
-| `npm run perf:check` | pass 9/9 on both builds, constants unchanged |
+| `npm run build` | pass three times (see deviation 3) |
+| `npm run perf:check` | pass 9/9 on all three builds, constants unchanged |
 | `npm run test:node` | 343 passed |
 
 ### Route budgets
@@ -127,7 +128,7 @@ helper and the shared-answer change - and are far under their budgets.
 request is fulfilled by Playwright from seeds; no backend, database, Docker stack
 or owner data is contacted. `browser-evidence.json` is the record;
 `screenshots/` holds the captures; `logs/next-server.log` is the server output.
-Viewports 1440x900 and 390x844, device pixel ratio 1. The recorded run is run 8,
+Viewports 1440x900 and 390x844, device pixel ratio 1. The recorded run is run 9,
 on the final build.
 
 The same answer is seeded in every surface: bold, inline code, a fenced `ts` block,
@@ -200,11 +201,15 @@ Free physical memory immediately before each stage (gate 3072 MB):
 | production build 1 | 3854 | pass |
 | perf:check 1 | 4106 | 9/9 |
 | browser evidence, harness iterations | 4181, 4150, 4256, 4201, 4206 | harness/seeds fixed (see deviations) |
-| production build 2 (final) | 4202 | pass |
-| perf:check 2 (final) | 4233 | 9/9 |
-| browser evidence (recorded) | 4221 | ok |
+| production build 2 (after the streaming fix) | 4202 | pass |
+| perf:check 2 | 4233 | 9/9 |
+| browser evidence run 8 | 4221 | ok on build 2 |
+| design-spec + markdown vitest (after the CI finding) | 4520 | 148 passed |
+| production build 3 (final, after the link-token fix) | 4531 | pass |
+| perf:check 3 (final) | 3990 | 9/9 |
+| browser evidence run 9 (recorded) | 3985 | ok |
 | node tests | 4509 | 343 passed |
-| after teardown | 4241 | idle |
+| after teardown | 4090 | idle |
 
 ## Deviations
 
@@ -214,25 +219,33 @@ Free physical memory immediately before each stage (gate 3072 MB):
    3072) and nothing was started; the coordinator kept the batch parked at
    2816/2880 MB and sent a GO at 3506 MB. Every stage after that was sampled
    again and passed the gate.
-3. **Two production builds.** Build 1 was green, but the streaming helper was
+3. **Three production builds.** Build 1 was green, but the streaming helper was
    corrected afterwards (a closer appended at the end of a prose segment landed
    after a list and printed literally - caught by the streaming screenshot).
    Evidence run 7 on build 1 failed exactly the two bold checks, proving the
-   artifact was stale; build 2 is the final code state and the recorded run 8
-   is on it. Both builds and both budget runs were green with the same numbers.
+   artifact was stale; build 2 is the streaming fix. CI then found one more
+   product-code issue - `text-primary` on the Markdown links is brand-as-text,
+   which the design lint refuses - so the link colour became `text-brand-text`,
+   and build 3 is the final code state. The recorded run 9 is on build 3. Every
+   build and every budget run was green with the same budget numbers.
 4. **Seven evidence-harness iterations before the recorded run.** Runs 1-7
    failed for reasons in the harness or seeds, not the product: a missing
    `/me/today` aggregate seed, an enrollment seed without `counts`, a
    future-dated thread item, the tutor being unreachable at 390, the dock
    composer checked too early, and the stale build in run 7. The recorded
-   `browser-evidence.json` is run 8; earlier captures were overwritten by later
+   `browser-evidence.json` is run 9; earlier captures were overwritten by later
    runs of the same names. No failure is claimed as green.
-5. **Tutor dock evidence is 1440 only.** The Read face does not expose the
+5. **CI found the design-lint failure first.** Web vitest shard 3 failed on
+   `no-raw-design-classes.spec.ts` for `[&_a]:text-primary`; the token was
+   changed to `text-brand-text` and the design spec plus the Markdown specs pass
+   (148 tests). The failing job and the aggregate Web checks are green on the
+   later head only if the PR says so.
+6. **Tutor dock evidence is 1440 only.** The Read face does not expose the
    tutor at 390 (see above); the guided thread covers the renderer there.
-6. **Focus is a ring, not an outline.** The composer's computed outline is
+7. **Focus is a ring, not an outline.** The composer's computed outline is
    `none`; `:focus-visible` is true and the ring is visible in the keyboard
    screenshots.
-7. **Full `test:unit` was not run locally** - targeted specs only; CI's vitest
+8. **Full `test:unit` was not run locally** - targeted specs only; CI's vitest
    shards cover the rest. `test:node` was run in full (343 passed).
 
 ## Teardown
@@ -242,14 +255,16 @@ kills that exact child after closing Chromium (SIGTERM, SIGKILL only after a 5s
 wait). After the recorded run: no listener on the evidence port (52262), no
 `next`/node/Chromium process of this batch, and the only node processes left are
 the two unrelated ones started at 20:12 by other agents (PIDs 4200 and 22464).
-The working tree holds the code commit `58cd3c9faf` plus this evidence folder.
-Final sample: **4241 MB free**.
+The working tree holds the code commits `58cd3c9faf` and `d4efb8844c` plus this
+evidence folder. Final sample: **4090 MB free**.
 
 ## PR
 
-- Opened off current `origin/main` after the evidence commit; the URL is on the
-  branch `nguyenhoanhson797/wave-c1-chat-markdown`.
-- Code head: `58cd3c9faf65c9af86ec373e517289a2e53e4f7c` (40-char).
-- Changed files: 13 in the code commit (2 new shared chat modules, 1 new spec,
-  10 edited files) plus this evidence folder.
-- CI: the PR's checks tab is authoritative; results are recorded there.
+- https://github.com/nguyenhoanhson797/my-tutor-os/pull/591
+- Code head: `d4efb8844c052f062a6cda406e802dad53775a1f` (40-char); the evidence
+  commit on top is the PR's final head, listed on the PR page.
+- Changed files: 13 in the first code commit (2 new shared chat modules, 1 new
+  spec, 10 edited), 1 in the link-token follow-up, plus this evidence folder.
+- CI: Web vitest shard 3 failed on the first head (`no-raw-design-classes`:
+  `text-primary`), fixed by `d4efb8844c`; the PR's checks tab is authoritative
+  for the final head.

@@ -1,8 +1,8 @@
 {
   "base": null,
   "head": null,
-  "serverPid": 16360,
-  "port": 52262,
+  "serverPid": 24532,
+  "port": 54070,
   "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or owner data contacted.",
   "viewports": {
     "desktop": {
@@ -201,7 +201,7 @@
             "noConsoleOrPageErrors": true
           },
           "fallbackText": "**Bold** text and `inline code`. ```ts const total = 1 + 2; ``` 1. First step 2. Second step - One point - Two points [Safe link](https://example.com/guide) <img src=\"x\" onerror=\"alert(1)\"> [Bad link](javascript:alert(1))",
-          "heldChunk": "http://127.0.0.1:52262/_next/static/chunks/8214.799b8ca6cf558e8e.js",
+          "heldChunk": "http://127.0.0.1:54070/_next/static/chunks/8214.799b8ca6cf558e8e.js",
           "after": {
             "present": true,
             "strong": 1,
@@ -388,7 +388,7 @@
             "noConsoleOrPageErrors": true
           },
           "fallbackText": "**Bold** text and `inline code`. ```ts const total = 1 + 2; ``` 1. First step 2. Second step - One point - Two points [Safe link](https://example.com/guide) <img src=\"x\" onerror=\"alert(1)\"> [Bad link](javascript:alert(1))",
-          "heldChunk": "http://127.0.0.1:52262/_next/static/chunks/8214.799b8ca6cf558e8e.js",
+          "heldChunk": "http://127.0.0.1:54070/_next/static/chunks/8214.799b8ca6cf558e8e.js",
           "after": {
             "present": true,
             "strong": 1,
