@@ -116,7 +116,17 @@ def test_the_block_names_what_the_learner_said_and_their_goal():
     session = FakeSession(
         facts=[fact(ME, TS), fact(ME, "Prefers runnable examples", "preferences", "noticed")],
         goals=[goal(ME)],
-        preferences=[saved(ME, {"tutor_lead": "lead_every_section", "answer": "42"})],
+        preferences=[
+            saved(
+                ME,
+                {
+                    "tutor_lead": "lead_every_section",
+                    "answer": "42",
+                    "content_style": "video_images",
+                    "content_style_note": "Short clips",
+                },
+            )
+        ],
     )
     block = profile.build_learner_profile(session, ME)
     assert block.startswith("<learner_profile>") and block.endswith("</learner_profile>")
@@ -126,6 +136,8 @@ def test_the_block_names_what_the_learner_said_and_their_goal():
     # What the learner said comes before what was noticed; answer keys are never copied.
     assert block.index("TypeScript") < block.index("runnable examples")
     assert "42" not in block
+    # The content style has its own block in the run message, so it is not repeated here.
+    assert "video_images" not in block and "Short clips" not in block
 
 
 def test_the_block_is_cut_on_a_line_within_the_configured_cap(monkeypatch):

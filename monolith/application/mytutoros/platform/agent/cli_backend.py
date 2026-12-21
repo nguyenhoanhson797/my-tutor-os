@@ -115,18 +115,22 @@ def saved_choice(session, actor) -> dict | None:
     return saved_tutor_backend(session, actor)
 
 
-def turn_message(task_type: str, inputs: dict[str, Any]) -> str:
+def turn_message(task_type: str, inputs: dict[str, Any], content_style: Any = None) -> str:
     """The words this turn puts to the backend: the learner's own message.
 
     The task-type default stands in when the task carries no words of its own.
     The learner profile and course context are not attached: the CLI turn is
-    chat-only until the parity slice lands.
+    chat-only until the parity slice lands. The saved content style is a
+    presentation preference, so it is appended as a labelled data block.
     """
+    from . import content_style as style_module
     from .loop import _DEFAULT_PROMPTS
 
-    return str(inputs.get("message") or inputs.get("prompt") or "").strip() or _DEFAULT_PROMPTS.get(
+    text = str(inputs.get("message") or inputs.get("prompt") or "").strip() or _DEFAULT_PROMPTS.get(
         task_type, "Continue the task."
     )
+    block = style_module.prompt_block(content_style)
+    return f"{text}\n\n{block}" if block else text
 
 
 def session_store_key(conversation_id: Any, backend_id: str) -> str:
@@ -287,6 +291,7 @@ async def run_backend_turn(
     conversation_id: Any = None,
     emit: Any = None,
     record: Any = None,
+    content_style: Any = None,
     probe: Any = None,
     get_backend: Any = None,
     load_session: Any = None,
@@ -373,7 +378,7 @@ async def run_backend_turn(
     working_dir = tempfile.mkdtemp(prefix="mtos-cli-turn-")
     try:
         result = await driver.consult(
-            turn_message(task_type, inputs),
+            turn_message(task_type, inputs, content_style),
             on_event=_bridge(emit),
             session_id=resume,
             config=config,

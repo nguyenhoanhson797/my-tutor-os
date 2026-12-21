@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .content_style import MAX_NOTE_CHARS, NOTE_KEY, STYLE_KEY, STYLES
+
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -41,6 +43,23 @@ class ProposalInput(Strict):
 
 class ProfileInput(ProposalInput):
     preferences: dict[str, str] = Field(default_factory=dict, max_length=20)
+
+    @model_validator(mode="after")
+    def valid_content_style(self):
+        """The content-style pair is validated here, the one write path for preferences.
+
+        Other keys stay free-form (the planner keeps several unrelated settings in the same
+        map); only the pair the agent reads as a prompt block has a closed vocabulary and a
+        length cap, so a bad value is a field error rather than text a turn has to defend
+        against.
+        """
+        style = self.preferences.get(STYLE_KEY)
+        if style is not None and style not in STYLES:
+            raise ValueError(f"Content style must be one of {', '.join(STYLES)}")
+        note = self.preferences.get(NOTE_KEY)
+        if note is not None and len(note) > MAX_NOTE_CHARS:
+            raise ValueError(f"Content style note must be at most {MAX_NOTE_CHARS} characters")
+        return self
 
 
 class PlanEdit(Strict):

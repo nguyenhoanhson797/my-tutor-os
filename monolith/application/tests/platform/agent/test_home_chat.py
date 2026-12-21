@@ -409,12 +409,18 @@ def test_home_context_reads_profile_preferences_without_writing(planner_db):
         LearningProfile(
             tenant_id=actor.tenant_id,
             user_id=actor.user_id,
-            preferences={"pace": "steady", "answer": "free text the learner chose"},
+            preferences={
+                "pace": "steady",
+                "answer": "free text the learner chose",
+                "content_style": "video_images",
+                "content_style_note": "short clips",
+            },
         )
     )
     session.flush()
     context = adapters._home_context(session, actor, inputs)
-    # A preference named like a quiz answer key never reaches the context.
+    # A preference named like a quiz answer key never reaches the context, and neither does
+    # the content style: it is rendered as its own labelled block by content_style.
     assert context["profile"] == {"pace": "steady"}
 
 

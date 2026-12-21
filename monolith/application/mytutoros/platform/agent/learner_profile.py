@@ -36,7 +36,11 @@ _FACT_SCAN_LIMIT = 40
 _GOAL_LIMIT = 3
 _PREFERENCE_LIMIT = 6
 _CATEGORY_ORDER = {"profile": 0, "scope": 1, "preferences": 2, "recent": 3}
-_ANSWER_KEYS = frozenset({"answer", "explanation"})
+# Keys with their own owner: a model answer is not a preference, and the content
+# style is rendered by ``content_style`` as its own block, never as a loose line.
+_HIDDEN_PREFERENCE_KEYS = frozenset(
+    {"answer", "explanation", "content_style", "content_style_note"}
+)
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Credentials in free text: well-known key prefixes, bearer tokens, URL userinfo, long opaque runs.
@@ -127,7 +131,7 @@ def _preference_lines(session, actor) -> list[str]:
     )
     lines = []
     for key, value in (saved or {}).items():
-        if key in _ANSWER_KEYS:
+        if key in _HIDDEN_PREFERENCE_KEYS:
             continue
         key_text, value_text = _clean(key, 40), _clean(value, 80)
         if key_text and value_text:

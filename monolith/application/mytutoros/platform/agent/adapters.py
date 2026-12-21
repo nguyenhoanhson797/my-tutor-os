@@ -162,7 +162,12 @@ def _recommendation_context(session, actor, inputs):
 # (json.dumps with ensure_ascii=False), so a context within the cap is never cut by the
 # loop's own 12000-character truncation.
 HOME_CONTEXT_MAX_CHARS = 11000
-_ANSWER_KEYS = frozenset({"answer", "explanation"})
+# Preferences with their own owner: a stored model answer is never shown back as a
+# preference, and the content style is rendered as its own labelled block
+# (``content_style.py``) instead of a loose key in the course data.
+_HIDDEN_PREFERENCE_KEYS = frozenset(
+    {"answer", "explanation", "content_style", "content_style_note"}
+)
 _HOME_SCAN_LIMIT = 20
 _HOME_LIST_LIMIT = 10
 _HOME_GOAL_LIMIT = 10
@@ -304,11 +309,12 @@ def _home_context(session, actor, inputs, limits=None):
     preferences = (profile.preferences or {}) if profile is not None else {}
     personalization = personalization_on(session, actor)
     context = {
-        # Preference keys are free text the learner chose, so the answer-key names are dropped.
+        # Preference keys are free text the learner chose, so the keys with their own
+        # owner are dropped.
         "profile": {
             _clip(key, _HOME_PREFERENCE_KEY_CHARS): _clip(value, _HOME_PREFERENCE_VALUE_CHARS)
             for key, value in preferences.items()
-            if key not in _ANSWER_KEYS
+            if key not in _HIDDEN_PREFERENCE_KEYS
         },
         "goals": [
             {
