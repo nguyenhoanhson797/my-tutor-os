@@ -6818,5 +6818,16 @@
   "“{{title}}” is used by {{where}}. Deleting it removes it from those collections, along with its annotations.": "《{{title}}》正在 {{where}} 中使用。删除后它会从这些资料组里消失，批注也一并删除。",
   "•••••••• (configured — leave blank to keep)": "•••••••• （已配置，留空则保留）",
   "← / → to turn pages": "← / → 先阅读再翻页",
-  "⌘↵ to generate": "⌘↵ 生成"
+  "⌘↵ to generate": "⌘↵ 生成",
+  "Which content style do you prefer?": "你更喜欢哪种内容风格？",
+  "Text-first": "以文字为主",
+  "More visuals": "更多图示",
+  "Video + images preferred": "优先视频和图片",
+  "Balanced": "均衡",
+  "Reading and written explanations.": "阅读材料和文字讲解。",
+  "Diagrams, images and visual examples.": "图表、图片和可视化示例。",
+  "Short videos and pictures wherever possible.": "尽可能使用短视频和图片。",
+  "A mix of text, visuals and practice.": "文字、图示和练习相结合。",
+  "Your own words (optional)": "你自己的描述（可选）",
+  "{{style}} - {{note}}": "{{style}} - {{note}}"
 }

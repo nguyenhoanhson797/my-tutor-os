@@ -6463,5 +6463,16 @@
   "“{{title}}” is used by {{where}}. Deleting it removes it from those collections, along with its annotations.": "„{{title}}” jest używany w {{where}}. Usunięcie materiału usunie go z tych kolekcji wraz z adnotacjami.",
   "•••••••• (configured — leave blank to keep)": "•••••••• (skonfigurowany — pozostaw puste, aby zachować)",
   "← / → to turn pages": "← / → aby zmieniać strony",
-  "⌘↵ to generate": "⌘↵, aby wygenerować"
+  "⌘↵ to generate": "⌘↵, aby wygenerować",
+  "Which content style do you prefer?": "Jaki styl treści preferujesz?",
+  "Text-first": "Głównie tekst",
+  "More visuals": "Więcej grafik",
+  "Video + images preferred": "Preferowane wideo + obrazy",
+  "Balanced": "Zrównoważony",
+  "Reading and written explanations.": "Teksty do czytania i pisemne wyjaśnienia.",
+  "Diagrams, images and visual examples.": "Diagramy, obrazy i przykłady wizualne.",
+  "Short videos and pictures wherever possible.": "Krótkie filmy i obrazy, gdzie to możliwe.",
+  "A mix of text, visuals and practice.": "Mieszanka tekstu, grafik i ćwiczeń.",
+  "Your own words (optional)": "Twoje własne słowa (opcjonalnie)",
+  "{{style}} - {{note}}": "{{style}} - {{note}}"
 }

@@ -10,6 +10,7 @@ import { Bubble } from "@/shared/ui/x";
 import { bubbleRoles } from "../bubbleRoles";
 import { createFact } from "../memory/api";
 import type { MemoryFactView, PaceInput, TutorLead } from "../memory/types";
+import { saveContentStyle } from "./contentStyle";
 import { answerText, factFor, type FactDraft, type StepAnswer } from "./facts";
 import { FactCard } from "./FactCard";
 import { questionFor, stepsFor, type StepId } from "./steps";
@@ -74,6 +75,9 @@ export function OnboardingFlow({
     // Leaving setup mid-save would let the fact land after the learner skipped out.
     setSaving(true);
     try {
+      if (answer.step === "content_style") {
+        await saveContentStyle(answer.style, answer.note);
+      }
       const stored =
         fact && personalization ? await createFact({ category: fact.category, text: fact.text }) : null;
       setEntries(list => [...list, { step: current.id, answer, fact, stored }]);
