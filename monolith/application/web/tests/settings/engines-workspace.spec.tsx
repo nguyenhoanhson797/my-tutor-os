@@ -1020,7 +1020,7 @@ it("refuses to delete a profile the tutor uses and keeps it in the rail", async 
   expect(profileRow(PROFILE_ID)).toBeTruthy();
 });
 
-it("shows the custom subtitle, readiness banner and status checklist in the profile detail", async () => {
+it("compacts the profile detail into Connection and Models, with the default model starred", async () => {
   byRoute(settingsDefault, fixture, { providers: profilePayload() });
   renderWorkspace();
   await waitFor(() => expect(document.querySelector(`[data-profile="${PROFILE_ID}"]`)).not.toBeNull());
@@ -1035,10 +1035,29 @@ it("shows the custom subtitle, readiness banner and status checklist in the prof
   expect(pane.getByText("Custom provider with 2 models")).toBeTruthy();
   expect(pane.getByRole("img", { name: "Ready" })).toBeTruthy();
   expect(pane.getByText("Key saved. The chat can use this provider.")).toBeTruthy();
-  expect(pane.getByText("Enabled")).toBeTruthy();
-  expect(pane.getByText("On")).toBeTruthy();
-  expect(pane.getByText("Configured")).toBeTruthy();
-  expect(pane.getByText("2 models")).toBeTruthy();
+
+  // Exactly the two compact sections: the endpoint and its key, then the models.
+  expect(pane.getByRole("heading", { name: "Connection" })).toBeTruthy();
+  expect(pane.getByRole("heading", { name: "Models" })).toBeTruthy();
+  // The tutor's stored default is marked on its model row.
+  expect(pane.getByRole("img", { name: "Default model" })).toBeTruthy();
+
+  // Every per-model field is still one Edit away, Advanced included.
+  fireEvent.click(pane.getAllByRole("button", { name: "Edit" })[0]);
+  for (const label of [
+    /^Model id/,
+    /^Display name/,
+    /^Context window/,
+    /^Max output tokens/,
+    /^Reasoning effort/,
+  ]) {
+    expect(pane.getByLabelText(label)).toBeTruthy();
+  }
+  expect(pane.getByRole("switch", { name: "This model accepts images" })).toBeTruthy();
+  expect(pane.getByRole("switch", { name: "Favourite" })).toBeTruthy();
+  expect(pane.getByRole("switch", { name: "Chat picker" })).toBeTruthy();
+  expect(pane.getByText("Advanced")).toBeTruthy();
+
   // The Saved pill shows only because a key exists, and the key save is primary.
   expect(pane.getByText("Saved")).toBeTruthy();
   expect(pane.getByRole("button", { name: "Replace key" }).className).toContain("bg-primary");
@@ -1056,7 +1075,7 @@ it("uses the singular model wording for a one-model profile detail", async () =>
   selectProfile(PROFILE_ID);
   const pane = within(profileDetail(PROFILE_ID));
   expect(pane.getByText("Custom provider with 1 model")).toBeTruthy();
-  expect(pane.getByText("1 model")).toBeTruthy();
+  expect(pane.getByRole("img", { name: "Default model" })).toBeTruthy();
 });
 
 it("words a keyless profile as needing setup, with no Saved pill", async () => {

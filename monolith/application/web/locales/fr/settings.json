@@ -161,6 +161,7 @@
   "Connect an approved provider in opencode, then reopen Settings.": "Connectez un fournisseur approuvé dans opencode, puis rouvrez les réglages.",
   "Connect over ACP": "Se connecter via ACP",
   "Connect your own provider to use with myTutorOS": "Connectez votre propre fournisseur à utiliser avec myTutorOS",
+  "Connection": "Connexion",
   "Connected, but the provider returned no models. You can enter a model ID manually.": "Connecté, mais le fournisseur n'a renvoyé aucun modèle. Vous pouvez saisir un identifiant de modèle manuellement.",
   "Connected. The provider returned {{count}} models.": "Connecté. Le fournisseur a renvoyé {{count}} modèles.",
   "Connection test failed.": "Échec du test de connexion.",

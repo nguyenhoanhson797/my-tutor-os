@@ -292,7 +292,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
     settings.providers?.find((entry) => entry.id === provider)?.models ?? providerModels(provider);
 
   // The API provider engine's editor: the engines workspace's default detail
-  // pane, reopened from the tutor strip's "Change model". The rail has no API
+  // pane, reopened from the endpoint line's "View config". The rail has no API
   // provider row, so this is the one place the BYOK form and key are edited.
   const providerEditor = (
     <>

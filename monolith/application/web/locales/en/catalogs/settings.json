@@ -171,6 +171,7 @@
   "Connect an approved provider in opencode, then reopen Settings.": "Connect an approved provider in opencode, then reopen Settings.",
   "Connect over ACP": "Connect over ACP",
   "Connect your own provider to use with myTutorOS": "Connect your own provider to use with myTutorOS",
+  "Connection": "Connection",
   "Connected, but the provider returned no models. You can enter a model ID manually.": "Connected, but the provider returned no models. You can enter a model ID manually.",
   "Connection test failed.": "Connection test failed.",
   "Conservative fallback (not detected)": "Conservative fallback (not detected)",

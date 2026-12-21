@@ -163,6 +163,7 @@
   "Connect an approved provider in opencode, then reopen Settings.": "在 opencode 中连接一个已批准的提供方，然后重新打开设置。",
   "Connect over ACP": "通过 ACP 连接",
   "Connect your own provider to use with myTutorOS": "连接您自己的提供方以用于 myTutorOS",
+  "Connection": "连接",
   "Connected, but the provider returned no models. You can enter a model ID manually.": "连接成功，但供应商返回了空列表。你可以手动填写模型 ID。",
   "Connected. The provider returned {{count}} models.": "连接成功，供应商返回了 {{count}} 个模型。",
   "Connection test failed.": "连接测试失败。",

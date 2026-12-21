@@ -47,9 +47,9 @@ type Load =
  * everything; "Your providers" lists the owner's saved providers (the list is
  * for choosing, the editor opens beside it); "Built-in" lists the detected CLI
  * tools, each with its own enable switch. The platform API provider has no rail
- * row: its editor is the detail pane's default, and the strip's "Change model"
- * opens it again. Under the xl breakpoint the list and the detail are two
- * screens with a Back control.
+ * row: its editor is the detail pane's default, and the endpoint line's
+ * "View config" opens it again. Under the xl breakpoint the list and the detail
+ * are two screens with a Back control.
  *
  * Detection and prefs come from `/agent/backends` and `/agent/backends/prefs`.
  * A 404 from the backends route (its flag off) hides the built-in CLI tools only.

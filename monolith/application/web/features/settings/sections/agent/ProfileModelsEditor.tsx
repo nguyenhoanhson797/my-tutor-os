@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { useImperativeHandle, useState, type Ref } from "react";
+import { ChevronDown, ChevronUp, Plus, Star, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Field, InlineAlert } from "@/shared/ui";
 import {
-  SettingSection,
   inputClass,
   selectClass,
   subPanelClass,
@@ -35,6 +34,22 @@ type EditableModel = {
 };
 
 let nextKey = 0;
+
+/** A blank editable row; the id is filled in by the caller. */
+function emptyModel(key: string): EditableModel {
+  return {
+    key,
+    model_id: "",
+    display_name: "",
+    context_window: "",
+    max_output_tokens: "",
+    multimodal: false,
+    favourite: false,
+    hidden: false,
+    reasoning_effort: "",
+    extra_params: "{}",
+  };
+}
 
 function editableModel(model: ProviderProfile["models"][number]): EditableModel {
   nextKey += 1;
@@ -94,27 +109,55 @@ function modelErrorText(
   return agentErrorMessage(error);
 }
 
+/** What the Connection section can hand the model list: fetched ids to append. */
+export type ProfileModelsHandle = { addModels: (ids: string[]) => void };
+
 /**
  * The profile's model list. Each model is one compact row (id and its context
  * and output meta); a row expands for the rest of the fields the server stores.
  * The list is saved as a whole, so a refusal keeps the stored list untouched.
+ *
+ * The section heading belongs to the caller: this is the body of the compact
+ * form's Models section. `defaultModelId` marks the tutor's stored default with
+ * a star, and the imperative `addModels` appends ids a connection test fetched
+ * without an effect or a remount.
  */
 export function ProfileModelsEditor({
   profile,
   canEdit,
   onSaveModels,
   onSaved,
+  defaultModelId,
+  ref,
 }: {
   profile: ProviderProfile;
   canEdit: boolean;
   onSaveModels: (models: ProviderProfileModelInput[]) => Promise<ProviderProfile>;
   onSaved: () => void;
+  /** The tutor's stored default model, marked with a star. */
+  defaultModelId?: string;
+  ref?: Ref<ProfileModelsHandle>;
 }) {
   const { t } = useTranslation();
   const [models, setModels] = useState<EditableModel[]>(() => editableModels(profile));
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // A fetch from the Connection section lands here through the handle: append
+  // the ids the list does not carry yet, keeping every unsaved edit on the rows
+  // already open.
+  useImperativeHandle(ref, () => ({
+    addModels(ids: string[]) {
+      setModels((current) => {
+        const known = new Set(current.map((model) => model.model_id.trim().toLowerCase()));
+        const added = ids
+          .filter((id) => id.trim() && !known.has(id.trim().toLowerCase()))
+          .map((id) => ({ ...emptyModel(`fetched-${id}`), model_id: id }));
+        return added.length ? [...current, ...added] : current;
+      });
+    },
+  }), []);
 
   function updateModel(key: string, patch: Partial<EditableModel>) {
     setModels((current) =>
@@ -124,21 +167,7 @@ export function ProfileModelsEditor({
 
   function addModel() {
     const key = `new-${Date.now()}`;
-    setModels((current) => [
-      ...current,
-      {
-        key,
-        model_id: "",
-        display_name: "",
-        context_window: "",
-        max_output_tokens: "",
-        multimodal: false,
-        favourite: false,
-        hidden: false,
-        reasoning_effort: "",
-        extra_params: "{}",
-      },
-    ]);
+    setModels((current) => [...current, emptyModel(key)]);
     setOpenKey(key);
   }
 
@@ -231,13 +260,7 @@ export function ProfileModelsEditor({
   );
 
   return (
-    <SettingSection
-      title={t("Models")}
-      description={t(
-        "Every model this provider offers. The tutor's picker lists all of them, and the stored one is the default.",
-      )}
-    >
-      <div className="grid gap-3 py-5">
+    <div className="grid gap-3">
         {models.length === 0 ? (
           <p className="text-size-compact text-muted-foreground">
             {t("No models yet. Add the ids this provider serves.")}
@@ -245,6 +268,8 @@ export function ProfileModelsEditor({
         ) : null}
         {models.map((model, index) => {
           const open = openKey === model.key;
+          const isDefault =
+            Boolean(defaultModelId) && model.model_id.trim() === defaultModelId;
           const context = formatCompactTokens(numberOrNull(model.context_window));
           const output = formatCompactTokens(numberOrNull(model.max_output_tokens));
           const meta = [
@@ -259,8 +284,17 @@ export function ProfileModelsEditor({
             <div key={model.key} className={`${subPanelClass} grid gap-3 p-3`}>
               <div className="flex min-w-0 items-center gap-2">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-mono text-size-caption text-foreground">
-                    {model.model_id || t("New model")}
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate font-mono text-size-caption text-foreground">
+                      {model.model_id || t("New model")}
+                    </span>
+                    {isDefault ? (
+                      <Star
+                        role="img"
+                        aria-label={t("Default model")}
+                        className="size-3.5 shrink-0 fill-current text-brand-text"
+                      />
+                    ) : null}
                   </span>
                   {meta ? (
                     <span className="block truncate text-size-caption text-muted-foreground">
@@ -466,8 +500,7 @@ export function ProfileModelsEditor({
             </Button>
           </div>
         ) : null}
-      </div>
-    </SettingSection>
+    </div>
   );
 }
 
