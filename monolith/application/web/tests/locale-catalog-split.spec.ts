@@ -72,33 +72,11 @@ describe("locale split into core catalogs and surface chunks", () => {
   });
 
   it("keeps the runtime namespace complete in all seven locales", () => {
-    // Pre-existing settings asymmetries in main (PR #514 era), pinned by exact
-    // key so the split never hides a NEW gap: English's identity-only
-    // "Not configured yet" has no de/fr/pl/uk/vi row, and those locales ship
-    // their own identity rows English has no key for. The parity script carries
-    // the same pins.
-    const PINNED = {
-      de: {
-        missing: ["Not configured yet"],
-        extra: ["Der Standardpfad des Tutors", "Noch nicht konfiguriert"],
-      },
-      fr: {
-        missing: ["Not configured yet"],
-        extra: ["Le parcours par défaut du tuteur", "Pas encore configuré"],
-      },
-      pl: {
-        missing: ["Not configured yet"],
-        extra: ["Domyślna ścieżka korepetytora", "Jeszcze nie skonfigurowano"],
-      },
-      uk: {
-        missing: ["Not configured yet"],
-        extra: ["Шлях за замовчуванням для тьютора", "Ще не налаштовано"],
-      },
-      vi: {
-        missing: ["Not configured yet"],
-        extra: ["Đường dẫn mặc định của gia sư", "Chưa cấu hình"],
-      },
-    } as const;
+    // Identity rows are per-locale by nature - an identity key's value is the
+    // key, in that locale's language - so the comparison is on the union the
+    // runtime serves, and the only permitted extras are the locale's own plural
+    // forms (`_few`/`_many` have no English stem to match). This is exact: no
+    // key is tolerated.
     const isPlural = (key: string) => {
       const match = key.match(/_(zero|one|two|few|many|other)$/);
       if (!match) return false;
@@ -107,25 +85,10 @@ describe("locale split into core catalogs and surface chunks", () => {
     };
     for (const locale of LOCALES) {
       const bundle = loadLocaleBundle(process.cwd(), locale);
-      const pinned = PINNED[locale as keyof typeof PINNED] ?? { missing: [], extra: [] };
-      const missing = [...englishKeys].filter(
-        (key) => !Object.hasOwn(bundle, key) && !(pinned.missing as readonly string[]).includes(key),
-      );
-      const extra = Object.keys(bundle).filter(
-        (key) =>
-          !englishKeys.has(key) &&
-          !isPlural(key) &&
-          !(pinned.extra as readonly string[]).includes(key),
-      );
+      const missing = [...englishKeys].filter((key) => !Object.hasOwn(bundle, key));
+      const extra = Object.keys(bundle).filter((key) => !englishKeys.has(key) && !isPlural(key));
       expect(missing, `${locale} missing`).toEqual([]);
       expect(extra, `${locale} extra`).toEqual([]);
-      // A pin that no longer matches means the gap was cleaned up; drop the pin.
-      for (const key of pinned.missing) {
-        expect(Object.hasOwn(bundle, key), `${locale} pin ${key} is stale`).toBe(false);
-      }
-      for (const key of pinned.extra) {
-        expect(Object.hasOwn(bundle, key), `${locale} pin ${key} is stale`).toBe(true);
-      }
     }
   });
 });

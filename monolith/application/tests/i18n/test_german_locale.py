@@ -7,7 +7,6 @@ of them fails here instead of silently serving English.
 
 from __future__ import annotations
 
-import json
 import pathlib
 import re
 
@@ -22,12 +21,14 @@ from mytutoros.services.config.launch_settings import _normalize_language as _la
 from mytutoros.services.config.settings_spec import _LANGUAGE_CHOICES
 from mytutoros.services.prompt.language import language_directive, language_label
 from mytutoros.services.settings.interface_settings import _normalize_language
+from tests.i18n.locale_bundle import load_locale_bundle
 
 WEB = pathlib.Path(__file__).resolve().parents[2] / "web"
 
 
 def _catalog(locale: str) -> dict[str, str]:
-    return json.loads((WEB / f"locales/{locale}/app.json").read_text(encoding="utf-8"))
+    """The app namespace i18next serves: core app + settings + surface catalogs."""
+    return load_locale_bundle(locale)
 
 
 @pytest.mark.parametrize("raw", ["de", "DE", " de ", "german", "deutsch", "de-DE", "de_AT"])

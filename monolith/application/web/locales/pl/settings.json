@@ -548,6 +548,7 @@
   "No usage recorded yet today.": "Dziś nie zarejestrowano jeszcze użycia.",
   "No-LLM consolidation: collapse duplicate ref rows into one footnote each, then renumber. Idempotent, safe to run any time.": "Konsolidacja bez LLM: scal zduplikowane wiersze odnośników w pojedyncze przypisy, a następnie ponumeruj je ponownie. Operacja jest idempotentna i bezpieczna do uruchomienia w dowolnym momencie.",
   "Not checked yet": "Nie sprawdzono jeszcze",
+  "Not configured yet": "Jeszcze nie skonfigurowano",
   "Not favourite": "Nie jest ulubionym",
   "Not installed": "Niezainstalowane",
   "Not installed on this computer": "Nie zainstalowano na tym komputerze",

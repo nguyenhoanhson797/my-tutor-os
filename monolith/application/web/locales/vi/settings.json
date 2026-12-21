@@ -551,6 +551,7 @@
   "No usage recorded yet today.": "Hôm nay chưa ghi nhận mức dùng nào.",
   "No-LLM consolidation: collapse duplicate ref rows into one footnote each, then renumber. Idempotent, safe to run any time.": "Tổng hợp không dùng LLM: gộp các dòng tham chiếu trùng thành một chú thích mỗi dòng, rồi đánh số lại. An toàn, có thể chạy bất cứ lúc nào.",
   "Not checked yet": "Chưa kiểm tra",
+  "Not configured yet": "Chưa cấu hình",
   "Not favourite": "Không yêu thích",
   "Not installed": "Chưa cài đặt",
   "Not installed on this computer": "Chưa cài trên máy tính này",

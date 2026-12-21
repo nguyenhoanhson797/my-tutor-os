@@ -11,7 +11,5 @@
   "USD": "USD",
   "https://api.example.com/v1": "https://api.example.com/v1",
   "markitdown": "markitdown",
-  "youtube-transcript-api": "youtube-transcript-api",
-  "Шлях за замовчуванням для тьютора": "Шлях за замовчуванням для тьютора",
-  "Ще не налаштовано": "Ще не налаштовано"
+  "youtube-transcript-api": "youtube-transcript-api"
 }

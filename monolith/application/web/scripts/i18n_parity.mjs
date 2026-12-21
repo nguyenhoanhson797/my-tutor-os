@@ -202,45 +202,15 @@ const isPluralOfEn = (key) => {
   }
 }
 
-// The other locales were compared on app.json only before the split (settings
-// was never a cross-locale assertion), and main's settings catalogs carry two
-// pre-existing asymmetries that must stay visible without blocking the split:
-// English's identity-only "Not configured yet" has no de/fr/pl/uk/vi row, and
-// those locales ship their own identity rows English has no key for. Both are
-// pinned by exact key name, so any NEW drift still fails and shrinking a pin is
-// the visible cleanup. Everything else is strict through the merged namespace.
-const PINNED_IDENTITY_GAPS = {
-  de: {
-    missing: ["Not configured yet"],
-    extra: ["Der Standardpfad des Tutors", "Noch nicht konfiguriert"],
-  },
-  fr: {
-    missing: ["Not configured yet"],
-    extra: ["Le parcours par défaut du tuteur", "Pas encore configuré"],
-  },
-  pl: {
-    missing: ["Not configured yet"],
-    extra: ["Domyślna ścieżka korepetytora", "Jeszcze nie skonfigurowano"],
-  },
-  uk: {
-    missing: ["Not configured yet"],
-    extra: ["Шлях за замовчуванням для тьютора", "Ще не налаштовано"],
-  },
-  vi: {
-    missing: ["Not configured yet"],
-    extra: ["Đường dẫn mặc định của gia sư", "Chưa cấu hình"],
-  },
-};
+// Every locale's merged namespace must be English's key set plus only its own
+// extra plural forms (`_few`/`_many` have no English stem to match). Identity
+// rows are per-locale by nature - an identity key's value is the key, in that
+// locale's language - so they are compared through the union, never per file.
 for (const locale of ["zh", "de", "fr", "pl", "uk", "vi"]) {
   const localeEntries = appNamespace(locale);
   const localeKeys = new Set(flattenKeys(localeEntries));
-  const pinned = PINNED_IDENTITY_GAPS[locale] ?? { missing: [], extra: [] };
-  const missingKeys = [...enKeys]
-    .filter((k) => !localeKeys.has(k) && !pinned.missing.includes(k))
-    .sort();
-  const extraKeys = [...localeKeys]
-    .filter((k) => !enKeys.has(k) && !isPluralOfEn(k) && !pinned.extra.includes(k))
-    .sort();
+  const missingKeys = [...enKeys].filter((k) => !localeKeys.has(k)).sort();
+  const extraKeys = [...localeKeys].filter((k) => !enKeys.has(k) && !isPluralOfEn(k)).sort();
   if (missingKeys.length || extraKeys.length) {
     ok = false;
     console.error(`[i18n:parity] app namespace key mismatch in ${locale}`);

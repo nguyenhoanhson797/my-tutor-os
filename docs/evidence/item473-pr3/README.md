@@ -203,7 +203,7 @@ result is proven rather than asserted:
   equals what `origin/main`'s `app.json + settings.json` resolve to under the
   runtime merge order (`app`, then `settings`, then catalogs): en 8238, zh 8238,
   de 8239, fr 8243, pl 8247, uk 8247, vi 8239 keys, with **0 missing, 0 extra,
-  0 changed values** in every locale.
+  0 changed values** in every locale at the split commit.
 - **Identity invariant.** No catalog holds a non-identity entry; no key is in
   both a core file and a catalog; no identity-only row is left in a core file;
   every locale ships exactly the same 12 catalog files.
@@ -217,15 +217,19 @@ result is proven rather than asserted:
 
 **Deviations and limits, stated plainly.**
 
-- **The parity script and split spec pin main's pre-existing locale gaps by exact
-  key.** `de`, `fr`, `pl`, `uk` and `vi` lack English's identity-only
-  `"Not configured yet"` and carry their own identity rows instead
-  (`Noch nicht konfiguriert`, `Pas encore configuré`, `Jeszcze nie
-  skonfigurowano`, `Ще не налаштовано`, `Chưa cấu hình`, and the
-  `Der Standardpfad des Tutors` family). Those rows exist in `origin/main` and
-  predate this branch. They are pinned by exact key, so any *new* drift still
-  fails and a pin that goes stale fails too - cleaning one up is a visible edit,
-  never silent tolerance.
+- **The pre-existing locale gaps are cleaned up, not pinned.** At the split
+  commit `de`, `fr`, `pl`, `uk` and `vi` lacked English's identity-only
+  `"Not configured yet"` and carried their own dead identity rows instead
+  (`Noch nicht konfiguriert`, `Der Standardpfad des Tutors` and its siblings).
+  Those rows exist in `origin/main` and predate this branch; no code references
+  them. A later commit on this branch removes the 11 dead rows and gives
+  `"Not configured yet"` the translation each locale had already authored in
+  core `settings.json`, so the namespace is now uniform: the parity script and
+  the split spec assert **exact** key equality, with no pin and no tolerance
+  (only a locale's own `_few`/`_many` plural forms may differ). The Python i18n
+  suite reads the same merged bundle through
+  `tests/i18n/locale_bundle.py`, so it asserts what i18next actually serves
+  instead of one file.
 - **Two German copy guards now scan core `app.json` plus the surface catalogs,
   and not core `settings.json`.** That is exactly the scope they had before the
   split, when they read `locales/de/app.json` alone: zero findings there before

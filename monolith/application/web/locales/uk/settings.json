@@ -554,6 +554,7 @@
   "No usage recorded yet today.": "Сьогодні використання ще не зафіксовано.",
   "No-LLM consolidation: collapse duplicate ref rows into one footnote each, then renumber. Idempotent, safe to run any time.": "Консолідація без LLM: згортає дублікати рядків посилань в одну виноску кожен, потім перенумеровує. Ідемпотентно, безпечно запускати будь-коли.",
   "Not checked yet": "Ще не перевірено",
+  "Not configured yet": "Ще не налаштовано",
   "Not favourite": "Не обране",
   "Not installed": "Не встановлено",
   "Not installed on this computer": "Не встановлено на цьому комп'ютері",

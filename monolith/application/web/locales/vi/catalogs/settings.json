@@ -2,7 +2,6 @@
   "API key": "API key",
   "API token": "API token",
   "Backend": "Backend",
-  "Chưa cấu hình": "Chưa cấu hình",
   "Docling": "Docling",
   "GitHub": "GitHub",
   "LiteParse": "LiteParse",
@@ -15,6 +14,5 @@
   "USD": "USD",
   "https://api.example.com/v1": "https://api.example.com/v1",
   "markitdown": "markitdown",
-  "youtube-transcript-api": "youtube-transcript-api",
-  "Đường dẫn mặc định của gia sư": "Đường dẫn mặc định của gia sư"
+  "youtube-transcript-api": "youtube-transcript-api"
 }
