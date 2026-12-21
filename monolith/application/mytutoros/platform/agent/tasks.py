@@ -29,7 +29,7 @@ from .adapters import AgentContextAdapter
 from .call_guard import JobScope, tag
 from .conversations import HOME_KIND, LESSON_KIND, bind_lesson_thread, ensure_conversation
 from .memory_recorder import MemoryRecorder, store_remembered
-from .models import AgentPolicySettings, AgentTask
+from .models import AgentBinding, AgentPolicySettings, AgentTask, ProviderProfile
 from .modes import mode_for_task_type
 from .narration import DeltaGuard
 from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
@@ -541,6 +541,51 @@ def scope_from_inputs(inputs: dict) -> dict:
     return {key: str(inputs[key]) for key in SCOPE_KEYS if inputs.get(key) not in (None, "")}
 
 
+def _seed_default_binding(session, actor):
+    """Seed one ``default`` binding from the saved tutor profile, lazily and once.
+
+    The desktop writes no AgentBinding, so a saved provider-profile choice would otherwise
+    fail the flag-on start closed. Any existing binding is an explicit choice and is never
+    overwritten. A choice that cannot be bound leaves no row and the existing refusal still
+    applies. The write rides the request transaction (one savepoint), so a refused start
+    leaves nothing behind.
+    """
+    from . import provider_profiles, run_models, settings_service
+
+    existing = session.scalar(
+        select(AgentBinding.id)
+        .where(
+            AgentBinding.tenant_id == actor.tenant_id,
+            AgentBinding.user_id == actor.user_id,
+        )
+        .limit(1)
+    )
+    if existing is not None:
+        return
+    choice = settings_service.saved_profile_choice(session, actor)
+    if choice is None:
+        return
+    try:
+        profile_id = UUID(str(choice["profile_id"]))
+    except (ValueError, TypeError):
+        return
+    profile = session.scalar(
+        select(ProviderProfile).where(
+            ProviderProfile.id == profile_id,
+            ProviderProfile.tenant_id == actor.tenant_id,
+            ProviderProfile.user_id == actor.user_id,
+        )
+    )
+    if profile is None or not profile.enabled:
+        return
+    model = choice["model"] or provider_profiles.first_model_id(session, profile.id)
+    try:
+        with session.begin_nested():
+            run_models.save_binding(session, actor, "default", provider_id=profile.id, model=model)
+    except PlatformError:
+        return
+
+
 def _agent_settings_start_resolution(session, actor, gateway, task_type, inputs):
     """The flag-on run-start resolution (item 77 slice C), or ``None`` with the flag off.
 
@@ -559,6 +604,7 @@ def _agent_settings_start_resolution(session, actor, gateway, task_type, inputs)
         return None
     if _cli_choice_carries_start(session, actor, gateway):
         return None
+    _seed_default_binding(session, actor)
     return resolve_run_catalog(session, actor, task_type=task_type, inputs=inputs)
 
 
