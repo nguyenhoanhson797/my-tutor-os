@@ -20,6 +20,7 @@ import {
 } from "@/lib/agent-settings";
 import type { AgentBackend } from "@/lib/agent-backends";
 import { workspaceCardClass } from "@/features/settings/components/WorkspaceShell";
+import { Toggle } from "@/features/settings/components/Toggle";
 import { saveErrorMessage } from "./backendStatus";
 import EngineDetail from "./EngineDetail";
 import ProviderCreateCard from "./ProviderCreateCard";
@@ -149,7 +150,12 @@ export default function EnginesWorkspace({
       setLoad({
         status: "ready",
         backends: backendsResult.value,
-        prefs: prefsResult.value.prefs,
+        // The API provider's prefs ride in the same map: it has no rail row of
+        // its own any more, and the editor's availability switch reads this id.
+        prefs: {
+          ...prefsResult.value.prefs,
+          [PROVIDER_ENGINE_ID]: prefsResult.value.provider_prefs,
+        },
         enginesAvailable: true,
         profiles,
         profilesError,
@@ -373,11 +379,37 @@ export default function EnginesWorkspace({
     load.status === "ready" && selectedBackend
       ? (load.prefs[selectedBackend.id] ?? { enabled: true, display_name: null })
       : { enabled: true, display_name: null };
+  // The API provider's switch lost its rail row; it lives at the foot of the
+  // editor now, reading the same prefs map under the provider engine id.
+  const providerPrefs =
+    load.status === "ready"
+      ? (load.prefs[PROVIDER_ENGINE_ID] ?? { enabled: true, display_name: null })
+      : { enabled: true, display_name: null };
 
   const detail = (
     <div aria-live="polite" className="min-w-0">
       {selected === PROVIDER_ENGINE_ID ? (
-        providerDetail
+        <div className="grid gap-5">
+          {providerDetail}
+          {load.status === "ready" ? (
+            <div
+              data-provider-prefs="true"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card px-4 py-3"
+            >
+              <p className="min-w-0 text-size-sm font-label text-foreground">
+                {t("API provider")}
+              </p>
+              <Toggle
+                checked={providerPrefs.enabled}
+                disabled={!canEdit || toggleBusy || !load.enginesAvailable}
+                onChange={(enabled) => void toggleEngine(PROVIDER_ENGINE_ID, enabled)}
+                label={t("Offer {{engine}} in the tutor backend picker", {
+                  engine: t("API provider"),
+                })}
+              />
+            </div>
+          ) : null}
+        </div>
       ) : selectedProfile ? (
         <ProviderProfileDetail
           key={selectedProfile.id}
@@ -450,27 +482,24 @@ export default function EnginesWorkspace({
         data-tutor-strip="true"
         className={`${workspaceCardClass(false)} flex flex-wrap items-center justify-between gap-3 bg-info-surface px-4 py-3`}
       >
-        <p className="flex min-w-0 items-center gap-2 text-size-sm text-foreground">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-size-sm text-foreground">
           <Info aria-hidden className="size-4 shrink-0 text-info-foreground" />
-          <span className="min-w-0">
-            <span className="font-label">{t("Tutor uses")}</span>{" "}
-            <span className="font-strong">{tutorName ?? t("No provider chosen")}</span>
-            {tutorModel ? (
-              <>
-                <span aria-hidden className="text-muted-foreground"> · </span>
-                <span className="font-mono text-size-caption">{tutorModel}</span>
-              </>
-            ) : null}
-          </span>
+          <span className="font-label">{t("Tutor endpoint")}:</span>
+          <span className="font-strong">{tutorName ?? t("No provider chosen")}</span>
+          {tutorModel ? (
+            <>
+              <span aria-hidden className="text-muted-foreground">·</span>
+              <span className="font-mono text-size-caption">{tutorModel}</span>
+            </>
+          ) : null}
         </p>
-        {canEdit && screen === "list" ? (
+        {canEdit ? (
           <Button
             size="sm"
-            variant="secondary"
-            className="rounded-full"
+            variant="link"
             onClick={() => openDetail(PROVIDER_ENGINE_ID)}
           >
-            {t("Change model")}
+            {t("View config")}
           </Button>
         ) : null}
       </div>

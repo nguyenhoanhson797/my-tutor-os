@@ -287,7 +287,9 @@ export function EngineRailRow({
         trailing={
           <ToggleSlot
             checked={prefs.enabled}
-            disabled={!canEdit || busy}
+            // A tool that is not on this computer cannot answer a turn: the
+            // row stays (its detail says how to install it), the offer does not.
+            disabled={!canEdit || busy || !backend.installed}
             onChange={onToggle}
             label={t("Offer {{engine}} in the tutor backend picker", { engine: title })}
             offLabel={t("Turned off — not offered")}
