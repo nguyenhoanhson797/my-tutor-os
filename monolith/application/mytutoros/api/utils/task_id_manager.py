@@ -30,13 +30,16 @@ class TaskIDManager:
                     cls._instance = cls()
         return cls._instance
 
-    def generate_task_id(self, task_type: str, task_key: str) -> str:
+    def generate_task_id(self, task_type: str, task_key: str, owner_id: str | None = None) -> str:
         """
         Generate unique ID for task
 
         Args:
             task_type: Task type (e.g., 'kb_init', 'kb_upload', 'question_gen', 'solve', 'research')
             task_key: Task unique identifier (e.g., knowledge base name, question ID, etc.)
+            owner_id: Account that started the task. The task log stream is
+                readable only by this account, so a guessable task id does not
+                expose another user's logs.
 
         Returns:
             Task ID (format: {task_type}_{timestamp}_{uuid})
@@ -57,6 +60,7 @@ class TaskIDManager:
             self._task_metadata[task_id] = {
                 "task_type": task_type,
                 "task_key": task_key,
+                "owner_id": owner_id,
                 "created_at": datetime.now().isoformat(),
                 "status": "running",
             }
