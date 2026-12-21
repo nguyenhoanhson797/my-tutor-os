@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { cn } from "../styles";
+import { useControlDepth } from "../control-depth";
 
 type Rest = Record<string, unknown>;
 
@@ -51,6 +52,7 @@ export function Switch({
 }: SwitchProps) {
   const [uncontrolled, setUncontrolled] = useState(defaultChecked);
   const isChecked = checked ?? value ?? uncontrolled;
+  const depth = useControlDepth();
   return (
     <button
       type="button"
@@ -61,6 +63,7 @@ export function Switch({
       className={cn(
         "ant-switch relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
         isChecked ? "ant-switch-checked bg-primary" : "bg-muted",
+        depth.track,
         disabled && "opacity-50",
         className,
       )}
@@ -75,7 +78,8 @@ export function Switch({
     >
       <span
         className={cn(
-          "ant-switch-handle inline-block h-4 w-4 rounded-full bg-card shadow-control transition-transform",
+          "ant-switch-handle inline-block h-4 w-4 rounded-full bg-card transition-transform",
+          depth.part || "shadow-control",
           isChecked ? "translate-x-4" : "translate-x-0",
         )}
       />

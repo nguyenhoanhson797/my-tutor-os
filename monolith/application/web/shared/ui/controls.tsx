@@ -4,6 +4,7 @@ import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { Search } from "lucide-react";
 
 import { cn } from "./styles";
+import { useControlDepth } from "./control-depth";
 
 export interface SearchFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "type"> {
@@ -113,12 +114,14 @@ export function SegmentedControl<T extends string>({
   block?: boolean;
 }) {
   const name = useId();
+  const depth = useControlDepth();
   return (
     <div
       role="radiogroup"
       aria-label={label}
       className={cn(
         "ant-segmented inline-flex items-center rounded-control bg-muted p-0.5",
+        depth.track,
         block && "flex w-full",
         className,
       )}
@@ -133,7 +136,7 @@ export function SegmentedControl<T extends string>({
                 "ant-segmented-item inline-flex cursor-pointer items-center justify-center gap-1 rounded-control px-2.5 py-1 text-sm transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-ring",
                 selected && "ant-segmented-item-selected",
                 selected
-                  ? "bg-card font-strong text-foreground shadow-control"
+                  ? cn("bg-card font-strong text-foreground", depth.part || "shadow-control")
                   : "text-muted-foreground hover:text-foreground",
                 block && "flex-1",
                 option.disabled && "cursor-not-allowed opacity-50",

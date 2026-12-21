@@ -11,6 +11,7 @@ import {
 
 import { useTranslation } from "react-i18next";
 import { cn } from "../styles";
+import { useControlDepth } from "../control-depth";
 
 export interface TabItem {
   key: string;
@@ -277,6 +278,7 @@ export function Segmented({
 }: SegmentedProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [uncontrolled, setUncontrolled] = useState(defaultValue);
+  const depth = useControlDepth();
   const current = value !== undefined ? value : uncontrolled;
   const normalized = options.map((entry) =>
     typeof entry === "object" && entry !== null ? entry : { value: entry, label: entry },
@@ -320,6 +322,7 @@ export function Segmented({
       aria-label={ariaLabel}
       className={cn(
         "ant-segmented inline-flex rounded-control bg-muted p-0.5",
+        depth.track,
         block && "flex w-full",
         className,
       )}
@@ -342,7 +345,10 @@ export function Segmented({
               className={cn(
                 "ant-segmented-item inline-flex items-center justify-center gap-1 rounded-control px-2 py-1 text-sm",
                 selected
-                  ? "ant-segmented-item-selected bg-card font-strong text-foreground shadow-control"
+                  ? cn(
+                      "ant-segmented-item-selected bg-card font-strong text-foreground",
+                      depth.part || "shadow-control",
+                    )
                   : "text-muted-foreground hover:text-foreground",
                 block && "flex-1",
                 option.disabled && "cursor-not-allowed opacity-50",
