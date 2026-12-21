@@ -1,8 +1,8 @@
 import {
   Building2,
-  CalendarCheck,
   LayoutGrid,
   Library,
+  MessageCircle,
   Route,
   TrendingUp,
   type LucideIcon,
@@ -10,7 +10,7 @@ import {
 
 /** Icons by compiled section key. Only the icon is chosen here; labels and links stay compiled. */
 const SECTION_ICONS: Record<string, LucideIcon> = {
-  today: CalendarCheck,
+  today: MessageCircle,
   courses: Library,
   paths: Route,
   progress: TrendingUp,

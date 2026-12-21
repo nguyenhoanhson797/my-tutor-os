@@ -1,0 +1,13 @@
+
+> opentutor-web@1.0.0 test:unit
+> vitest run tests/product-shell/top-nav.spec.tsx --maxWorkers=1
+
+
+ RUN  v4.1.11 D:/orca/workspaces/my-tutor-os/wave-b4/monolith/application/web
+
+
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+   Start at  00:41:11
+   Duration  34.03s (transform 1.10s, setup 17.72s, import 2.87s, tests 611ms, environment 12.37s)
+
