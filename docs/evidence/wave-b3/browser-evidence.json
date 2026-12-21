@@ -1,0 +1,802 @@
+{
+  "base": "6385fdd2a58f329393655a8b0471134e9a93d2a5",
+  "head": "290347b01dccd680a7b5374f0e1de985c5fdc487",
+  "serverPid": 19464,
+  "port": 50069,
+  "seedMode": "All /api/** requests fulfilled by Playwright from seeds; no backend, database, Docker stack or owner data contacted.",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "runs": {
+    "desktop": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "checks": {
+        "previewNoHorizontalOverflow": true,
+        "previewSeeded": true,
+        "previewNoConsoleOrPageErrors": true,
+        "learnerNoHorizontalOverflow": true,
+        "outlineFixedOnBoth": true,
+        "outlineWidthSame": true,
+        "sameBeamPadding": true,
+        "sameBeamMaxWidth": true,
+        "sameSheetPadding": true,
+        "sameSheetGap": true,
+        "sameBlockGaps": true,
+        "sameSheetRadius": true,
+        "sameSheetMarginTop": true,
+        "sameSheetWidth": true,
+        "sameBlockIds": true,
+        "sameBlockMaxWidths": true,
+        "sameBlockWidths": true,
+        "learnerSeeded": true,
+        "learnerNoConsoleOrPageErrors": true
+      },
+      "unseeded": [],
+      "previewStatus": 200,
+      "preview": {
+        "panel": {
+          "present": true,
+          "position": "static",
+          "width": 260,
+          "left": 24,
+          "role": null,
+          "ariaModal": null
+        },
+        "scrims": 1,
+        "beam": {
+          "maxWidth": "1180px",
+          "padding": [
+            "32px",
+            "24px",
+            "32px",
+            "24px"
+          ],
+          "rect": {
+            "left": 284,
+            "top": 73,
+            "width": 1132,
+            "height": 1130
+          }
+        },
+        "sheet": {
+          "marginTop": "24px",
+          "padding": "24px",
+          "rowGap": "normal",
+          "borderRadius": "12px",
+          "rect": {
+            "left": 308,
+            "top": 189,
+            "width": 1084,
+            "height": 982
+          }
+        },
+        "boxes": [
+          {
+            "id": "block-30000000-0000-4000-8000-000000000001",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000002",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000003",
+            "maxWidth": "1180px",
+            "width": 1034,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-content-feature"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000004",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000005",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000006",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000007",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          }
+        ],
+        "blockGaps": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ],
+        "document": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "horizontalOverflow": false
+        }
+      },
+      "previewUnseeded": [],
+      "previewConsoleErrors": [],
+      "previewPageErrors": [],
+      "learnerStatus": 200,
+      "learner": {
+        "panel": {
+          "present": true,
+          "position": "static",
+          "width": 260,
+          "left": 0,
+          "role": null,
+          "ariaModal": null
+        },
+        "scrims": 2,
+        "beam": {
+          "maxWidth": "1180px",
+          "padding": [
+            "32px",
+            "24px",
+            "32px",
+            "24px"
+          ],
+          "rect": {
+            "left": 260,
+            "top": 49,
+            "width": 760,
+            "height": 1463
+          }
+        },
+        "sheet": {
+          "marginTop": "24px",
+          "padding": "24px",
+          "rowGap": "normal",
+          "borderRadius": "12px",
+          "rect": {
+            "left": 284,
+            "top": 296,
+            "width": 712,
+            "height": 1095
+          }
+        },
+        "boxes": [
+          {
+            "id": "block-30000000-0000-4000-8000-000000000001",
+            "maxWidth": "760px",
+            "width": 662,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000002",
+            "maxWidth": "760px",
+            "width": 662,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000003",
+            "maxWidth": "1180px",
+            "width": 662,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-content-feature"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000004",
+            "maxWidth": "760px",
+            "width": 662,
+            "className": "relative mx-auto w-full max-w-reading scroll-mt-6 rounded-card border border-border bg-card p-panel"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000005",
+            "maxWidth": "760px",
+            "width": 662,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000006",
+            "maxWidth": "760px",
+            "width": 662,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000007",
+            "maxWidth": "760px",
+            "width": 662,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          }
+        ],
+        "blockGaps": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ],
+        "document": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "horizontalOverflow": false
+        }
+      },
+      "learnerNoTutor": {
+        "panel": {
+          "present": true,
+          "position": "static",
+          "width": 260,
+          "left": 0,
+          "role": null,
+          "ariaModal": null
+        },
+        "scrims": 1,
+        "beam": {
+          "maxWidth": "1180px",
+          "padding": [
+            "32px",
+            "24px",
+            "32px",
+            "24px"
+          ],
+          "rect": {
+            "left": 260,
+            "top": 49,
+            "width": 1132,
+            "height": 1436
+          }
+        },
+        "sheet": {
+          "marginTop": "24px",
+          "padding": "24px",
+          "rowGap": "normal",
+          "borderRadius": "12px",
+          "rect": {
+            "left": 284,
+            "top": 296,
+            "width": 1084,
+            "height": 1068
+          }
+        },
+        "boxes": [
+          {
+            "id": "block-30000000-0000-4000-8000-000000000001",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000002",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000003",
+            "maxWidth": "1180px",
+            "width": 1034,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-content-feature"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000004",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full max-w-reading scroll-mt-6 rounded-card border border-border bg-card p-panel"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000005",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000006",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000007",
+            "maxWidth": "760px",
+            "width": 760,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          }
+        ],
+        "blockGaps": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ],
+        "document": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "horizontalOverflow": false
+        }
+      },
+      "sameCase": {
+        "beamPadding": true,
+        "beamMaxWidth": true,
+        "sheetPadding": true,
+        "sheetGap": true,
+        "blockGaps": true,
+        "sheetRadius": true,
+        "sheetMarginTop": true,
+        "sheetWidth": true,
+        "blockIds": true,
+        "blockMaxWidths": true,
+        "blockWidths": true
+      },
+      "learnerUnseeded": [],
+      "learnerConsoleErrors": [],
+      "learnerPageErrors": [],
+      "failures": []
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "checks": {
+        "previewNoHorizontalOverflow": true,
+        "previewKeyboardPath": true,
+        "previewSeeded": true,
+        "previewNoConsoleOrPageErrors": true,
+        "learnerNoHorizontalOverflow": true,
+        "outlineFloatsOnBothOpen": true,
+        "drawerWidthSame": true,
+        "drawerIsDialogOnBoth": true,
+        "scrimOnBoth": true,
+        "sameBeamPadding": true,
+        "sameBeamMaxWidth": true,
+        "sameSheetPadding": true,
+        "sameSheetGap": true,
+        "sameBlockGaps": true,
+        "sameSheetRadius": true,
+        "sameSheetMarginTop": true,
+        "sameSheetWidth": true,
+        "sameBlockIds": true,
+        "sameBlockMaxWidths": true,
+        "sameBlockWidths": true,
+        "learnerSeeded": true,
+        "learnerNoConsoleOrPageErrors": true
+      },
+      "unseeded": [],
+      "previewStatus": 200,
+      "preview": {
+        "panel": {
+          "present": false
+        },
+        "scrims": 0,
+        "beam": {
+          "maxWidth": "1180px",
+          "padding": [
+            "24px",
+            "16px",
+            "24px",
+            "16px"
+          ],
+          "rect": {
+            "left": 0,
+            "top": 49,
+            "width": 390,
+            "height": 1419
+          }
+        },
+        "sheet": {
+          "marginTop": "24px",
+          "padding": "24px",
+          "rowGap": "normal",
+          "borderRadius": "12px",
+          "rect": {
+            "left": 16,
+            "top": 217,
+            "width": 358,
+            "height": 1227
+          }
+        },
+        "boxes": [
+          {
+            "id": "block-30000000-0000-4000-8000-000000000001",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000002",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000003",
+            "maxWidth": "1180px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-content-feature"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000004",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000005",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000006",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000007",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          }
+        ],
+        "blockGaps": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ],
+        "document": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "horizontalOverflow": false
+        }
+      },
+      "previewKeyboard": {
+        "opener": {
+          "label": "",
+          "text": "Course outline",
+          "tag": "BUTTON"
+        },
+        "focusStyle": {
+          "matchesFocusVisible": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "rgba(0, 0, 0, 0)"
+        },
+        "afterOpen": {
+          "inside": true,
+          "activeLabel": "Hide lesson outline"
+        },
+        "afterWrap": {
+          "inside": true
+        },
+        "afterClose": {
+          "openerFocused": true
+        }
+      },
+      "previewUnseeded": [],
+      "previewConsoleErrors": [],
+      "previewPageErrors": [],
+      "learnerStatus": 200,
+      "learner": {
+        "panel": {
+          "present": false
+        },
+        "scrims": 0,
+        "beam": {
+          "maxWidth": "1180px",
+          "padding": [
+            "24px",
+            "16px",
+            "24px",
+            "16px"
+          ],
+          "rect": {
+            "left": 0,
+            "top": 49,
+            "width": 390,
+            "height": 1779
+          }
+        },
+        "sheet": {
+          "marginTop": "24px",
+          "padding": "24px",
+          "rowGap": "normal",
+          "borderRadius": "12px",
+          "rect": {
+            "left": 16,
+            "top": 330,
+            "width": 358,
+            "height": 1333
+          }
+        },
+        "boxes": [
+          {
+            "id": "block-30000000-0000-4000-8000-000000000001",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000002",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000003",
+            "maxWidth": "1180px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-content-feature"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000004",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full max-w-reading scroll-mt-6 rounded-card border border-border bg-card p-panel"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000005",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000006",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000007",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          }
+        ],
+        "blockGaps": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ],
+        "document": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "horizontalOverflow": false
+        }
+      },
+      "learnerDrawer": {
+        "panel": {
+          "present": true,
+          "position": "absolute",
+          "width": 359,
+          "left": 0,
+          "role": "dialog",
+          "ariaModal": "true"
+        },
+        "scrims": 1,
+        "beam": {
+          "maxWidth": "1180px",
+          "padding": [
+            "24px",
+            "16px",
+            "24px",
+            "16px"
+          ],
+          "rect": {
+            "left": 0,
+            "top": 49,
+            "width": 390,
+            "height": 1779
+          }
+        },
+        "sheet": {
+          "marginTop": "24px",
+          "padding": "24px",
+          "rowGap": "normal",
+          "borderRadius": "12px",
+          "rect": {
+            "left": 16,
+            "top": 330,
+            "width": 358,
+            "height": 1333
+          }
+        },
+        "boxes": [
+          {
+            "id": "block-30000000-0000-4000-8000-000000000001",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000002",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000003",
+            "maxWidth": "1180px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-content-feature"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000004",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full max-w-reading scroll-mt-6 rounded-card border border-border bg-card p-panel"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000005",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000006",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000007",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          }
+        ],
+        "blockGaps": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ],
+        "document": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "horizontalOverflow": false
+        }
+      },
+      "previewDrawer": {
+        "panel": {
+          "present": true,
+          "position": "absolute",
+          "width": 359,
+          "left": 0,
+          "role": "dialog",
+          "ariaModal": "true"
+        },
+        "scrims": 1,
+        "beam": {
+          "maxWidth": "1180px",
+          "padding": [
+            "24px",
+            "16px",
+            "24px",
+            "16px"
+          ],
+          "rect": {
+            "left": 0,
+            "top": 49,
+            "width": 390,
+            "height": 1419
+          }
+        },
+        "sheet": {
+          "marginTop": "24px",
+          "padding": "24px",
+          "rowGap": "normal",
+          "borderRadius": "12px",
+          "rect": {
+            "left": 16,
+            "top": 217,
+            "width": 358,
+            "height": 1227
+          }
+        },
+        "boxes": [
+          {
+            "id": "block-30000000-0000-4000-8000-000000000001",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000002",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000003",
+            "maxWidth": "1180px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-content-feature"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000004",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000005",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000006",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          },
+          {
+            "id": "block-30000000-0000-4000-8000-000000000007",
+            "maxWidth": "760px",
+            "width": 308,
+            "className": "relative mx-auto w-full scroll-mt-6 max-w-reading"
+          }
+        ],
+        "blockGaps": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ],
+        "document": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "horizontalOverflow": false
+        }
+      },
+      "sameCase": {
+        "beamPadding": true,
+        "beamMaxWidth": true,
+        "sheetPadding": true,
+        "sheetGap": true,
+        "blockGaps": true,
+        "sheetRadius": true,
+        "sheetMarginTop": true,
+        "sheetWidth": true,
+        "blockIds": true,
+        "blockMaxWidths": true,
+        "blockWidths": true
+      },
+      "learnerUnseeded": [],
+      "learnerConsoleErrors": [],
+      "learnerPageErrors": [],
+      "failures": []
+    }
+  },
+  "failures": [],
+  "ok": true
+}
