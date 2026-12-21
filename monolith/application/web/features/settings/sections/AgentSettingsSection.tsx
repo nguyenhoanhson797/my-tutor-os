@@ -54,7 +54,7 @@ function baseUrlOverride(settings: AgentSettings): string {
  * (page shell + Advanced layer), the second page of the six-page plan.
  *
  * Essentials (always visible): the EnginesWorkspace block, which is the
- * provider chooser as it was before the kit (the built-in API provider, the
+ * provider chooser as it was before the kit (the API provider editor, the
  * saved provider profiles and the detected CLI tools), with the "Provider and
  * model" form and "Your provider key" card as its API-provider detail pane.
  * Advanced (one click): today's usage and the spend-caps hand-off line. The
@@ -291,9 +291,9 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   const suggestions =
     settings.providers?.find((entry) => entry.id === provider)?.models ?? providerModels(provider);
 
-  // The API provider engine's editor: the detail pane of the provider rail row
-  // inside the engines workspace, or the page's own column when the workspace
-  // is off (the backends flag), so the BYOK form and key stay reachable both ways.
+  // The API provider engine's editor: the engines workspace's default detail
+  // pane, reopened from the tutor strip's "Change model". The rail has no API
+  // provider row, so this is the one place the BYOK form and key are edited.
   const providerEditor = (
     <>
       {savedModel && priceWarning ? (

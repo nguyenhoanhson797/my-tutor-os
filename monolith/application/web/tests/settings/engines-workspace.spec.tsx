@@ -243,6 +243,26 @@ it("switches back to the API provider", async () => {
     expect(within(engine("claude")).queryByText("Tutor")).toBeNull(),
   );
   expect(putBodies("/agent/settings")[0]).toEqual({ tutor_backend: { kind: "provider" } });
+  // The switch also opens the API provider editor, the one place its settings are edited.
+  expect(screen.getByText("Provider editor")).toBeTruthy();
+});
+
+it("keeps the API provider editor reachable from the tutor strip without a rail row", async () => {
+  byRoute(settingsDefault, fixture);
+  renderWorkspace();
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
+
+  // The rail lists only saved providers and detected tools now.
+  expect(document.querySelector('[data-engine="provider"]')).toBeNull();
+
+  selectEngine("claude");
+  await screen.findByText("The tutor runs on Claude Code with the model set in the app.");
+  expect(screen.queryByText("Provider editor")).toBeNull();
+
+  // Back to the list, then the strip's Change model reopens the API provider editor.
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  fireEvent.click(screen.getByRole("button", { name: "Change model" }));
+  expect(screen.getByText("Provider editor")).toBeTruthy();
 });
 
 it("words the server's refusal with the field reason it sent", async () => {
@@ -491,7 +511,7 @@ it("offers one retry when the whole read fails", async () => {
   expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
 });
 
-it("keeps the provider row and profiles when the backend route is not mounted", async () => {
+it("keeps the provider editor and profiles when the backend route is not mounted", async () => {
   byRoute(settingsDefault, () => {
     throw new PlatformApiError(404, {
       code: "not_found",
@@ -504,7 +524,9 @@ it("keeps the provider row and profiles when the backend route is not mounted", 
 
   await waitFor(() => expect(document.querySelector('[data-create-provider="true"]')).not.toBeNull());
   expect(view.container.querySelector('[data-engine="claude"]')).toBeNull();
-  expect(within(engine("provider")).getByRole("switch")).toHaveProperty("disabled", true);
+  // No API provider rail row: the editor is the detail pane, still rendered.
+  expect(view.container.querySelector('[data-engine="provider"]')).toBeNull();
+  expect(screen.getByText("Provider editor")).toBeTruthy();
   expect(
     screen.getByText(
       "Own-account AI tools are off on this deployment. Your saved providers and the API provider still work.",
@@ -543,10 +565,6 @@ it("the enable toggle offers and withdraws an engine from the tutor backend pick
   });
   renderWorkspace();
   await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
-
-  // The provider row carries the toggle too, on by default.
-  const provider = within(engine("provider"));
-  expect(provider.getByRole("switch")).toBeTruthy();
 
   selectEngine("claude");
   await screen.findByText("The tutor runs on Claude Code with the model set in the app.");

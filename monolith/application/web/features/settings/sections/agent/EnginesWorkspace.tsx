@@ -24,12 +24,7 @@ import { saveErrorMessage } from "./backendStatus";
 import EngineDetail from "./EngineDetail";
 import ProviderCreateCard from "./ProviderCreateCard";
 import ProviderProfileDetail from "./ProviderProfileDetail";
-import {
-  ApiProviderRailRow,
-  EngineRailRow,
-  ProfileRailRow,
-  PROFILE_PREFIX,
-} from "./RailCards";
+import { EngineRailRow, ProfileRailRow, PROFILE_PREFIX } from "./RailCards";
 
 const PROVIDER_ENGINE_ID = "provider";
 
@@ -40,7 +35,6 @@ type Load =
       status: "ready";
       backends: AgentBackend[];
       prefs: Record<string, BackendPrefs>;
-      providerPrefs: BackendPrefs;
       /** False when the deployment has the own-account backend surface off. */
       enginesAvailable: boolean;
       profiles: ProviderProfile[];
@@ -50,9 +44,11 @@ type Load =
 /**
  * The AI & Models master–detail. The tutor's current choice is the strip above
  * everything; "Your providers" lists the owner's saved providers (the list is
- * for choosing, the editor opens beside it); "Built-in" lists the platform API
- * provider and the detected CLI tools, each with its own enable switch. Under
- * the xl breakpoint the list and the detail are two screens with a Back control.
+ * for choosing, the editor opens beside it); "Built-in" lists the detected CLI
+ * tools, each with its own enable switch. The platform API provider has no rail
+ * row: its editor is the detail pane's default, and the strip's "Change model"
+ * opens it again. Under the xl breakpoint the list and the detail are two
+ * screens with a Back control.
  *
  * Detection and prefs come from `/agent/backends` and `/agent/backends/prefs`.
  * A 404 from the backends route (its flag off) hides the built-in CLI tools only.
@@ -114,13 +110,12 @@ export default function EnginesWorkspace({
         backendsResult.reason instanceof PlatformApiError &&
         backendsResult.reason.status === 404
       ) {
-        // The own-account surface is off: the API provider row and the profiles
-        // still work, only the detected engines are absent.
+        // The own-account surface is off: the API provider editor and the
+        // profiles still work, only the detected engines are absent.
         setLoad({
           status: "ready",
           backends: [],
           prefs: {},
-          providerPrefs: { enabled: true, display_name: null },
           enginesAvailable: false,
           profiles,
           profilesError,
@@ -142,7 +137,6 @@ export default function EnginesWorkspace({
             status: "ready",
             backends: backendsResult.value,
             prefs: {},
-            providerPrefs: { enabled: true, display_name: null },
             enginesAvailable: true,
             profiles,
             profilesError,
@@ -156,7 +150,6 @@ export default function EnginesWorkspace({
         status: "ready",
         backends: backendsResult.value,
         prefs: prefsResult.value.prefs,
-        providerPrefs: prefsResult.value.provider_prefs,
         enginesAvailable: true,
         profiles,
         profilesError,
@@ -175,13 +168,14 @@ export default function EnginesWorkspace({
 
   const active: TutorBackend = settings?.tutor_backend ?? { kind: "provider" };
   const activeProfileId = active.kind === "provider" ? (active.profile_id ?? null) : null;
-  const apiProviderActive = active.kind === "provider" && !activeProfileId;
+
+  const openDetail = (id: string) => {
+    setSelected(id);
+    setScreen("detail");
+  };
 
   const applyPrefs = (current: Load, engineId: string, prefs: BackendPrefs): Load => {
     if (current.status !== "ready") return current;
-    if (engineId === PROVIDER_ENGINE_ID) {
-      return { ...current, providerPrefs: prefs };
-    }
     return { ...current, prefs: { ...current.prefs, [engineId]: prefs } };
   };
 
@@ -262,6 +256,9 @@ export default function EnginesWorkspace({
     try {
       const updated = await api.saveSettings({ tutor_backend: { kind: "provider" } });
       onSettingsSaved(updated);
+      // The rail no longer carries the API provider: opening its editor here
+      // keeps the switch and the place that edits it in one gesture.
+      openDetail(PROVIDER_ENGINE_ID);
     } catch (error: unknown) {
       // The engine pane prints this on its own row; the profile pane catches
       // the rethrow and shows it in place.
@@ -357,11 +354,6 @@ export default function EnginesWorkspace({
       tutor_backend: { kind: "profile", profile_id: profile.id, model },
     });
     onSettingsSaved(updated);
-  };
-
-    const openDetail = (id: string) => {
-    setSelected(id);
-    setScreen("detail");
   };
 
   const selectedProfile =
@@ -557,17 +549,6 @@ export default function EnginesWorkspace({
                   {t("Built-in")}
                 </h3>
                 <ul aria-label={t("Built-in")} className="grid gap-2">
-                  <ApiProviderRailRow
-                    selected={selected === PROVIDER_ENGINE_ID}
-                    onSelect={() => openDetail(PROVIDER_ENGINE_ID)}
-                    prefs={load.providerPrefs}
-                    configured={settings?.configured ?? false}
-                    active={apiProviderActive}
-                    canEdit={canEdit}
-                    canToggle={load.enginesAvailable}
-                    busy={toggleBusy}
-                    onToggle={(enabled) => void toggleEngine(PROVIDER_ENGINE_ID, enabled)}
-                  />
                   {load.enginesAvailable
                     ? load.backends.map((backend) => (
                         <EngineRailRow
