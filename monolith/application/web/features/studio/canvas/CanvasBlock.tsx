@@ -88,8 +88,10 @@ function BlockDragHandle({
 /**
  * A focused text editor raises its floating format bar over the card's top
  * edge, where the structural bar sits; this slot steps the bar aside until the
- * editor lets go. Only the slot subscribes to the format context, so focus and
- * caret changes never re-render the block list.
+ * editor lets go. Block controls (a heading level) are different: their bar is
+ * placed under the field, away from this slot, so the generic block actions
+ * stay reachable while they are up (QA N2). Only the slot subscribes to the
+ * format context, so focus and caret changes never re-render the block list.
  */
 function BlockBarSlot({
   visible,
@@ -98,8 +100,8 @@ function BlockBarSlot({
   visible: boolean;
   children: React.ReactNode;
 }) {
-  const { target, controls } = useRichTextFormat();
-  if (!visible || target !== null || controls.length > 0) return null;
+  const { target } = useRichTextFormat();
+  if (!visible || target !== null) return null;
   return <>{children}</>;
 }
 
