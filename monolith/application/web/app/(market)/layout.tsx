@@ -1,11 +1,11 @@
-import { ProductAppShell } from "@/features/product-shell/ProductAppShell";
+import { DiscoverShell } from "@/features/product-shell/ProductAppShell";
 
 /**
- * Discover route group (one shell, `.domain-ui-plan/01-scope.md`). Signed-in
- * actors get the compiled rail with Discover active; signed-out visitors browse
- * the public catalog on the anonymous rail. The former MarketShell top-nav
- * chrome is retired; pages here never render shell chrome themselves.
+ * Discover route group: the public catalog opens on the lightweight anonymous
+ * shell for signed-out visitors and upgrades to the product shell once a
+ * session is known (one quiet background session read). Pages here never
+ * render shell chrome themselves.
  */
 export default function MarketRouteLayout({ children }: { children: React.ReactNode }) {
-  return <ProductAppShell>{children}</ProductAppShell>;
+  return <DiscoverShell>{children}</DiscoverShell>;
 }

@@ -159,19 +159,32 @@ function reportUntranslatedKeys() {
       process.exitCode = 1;
       continue;
     }
-    // Settings strings have their own catalog and are merged into the same
-    // runtime namespace, so the used-key check has to see the same union.
+    // Settings strings live in their own core file and identity-only entries
+    // live in the per-surface catalogs; the runtime merges all of them into the
+    // same app namespace, so the used-key check has to see the same union.
     // The activity drawer's strings are their own `activity` namespace;
     // they are merged here too, so a key used by the drawer is still audited.
     const settingsFile = path.join(localeDir, locale, "settings.json");
     const settings = fs.existsSync(settingsFile)
       ? JSON.parse(fs.readFileSync(settingsFile, "utf8"))
       : {};
+    const catalogs = {};
+    const catalogsDir = path.join(localeDir, locale, "catalogs");
+    if (fs.existsSync(catalogsDir)) {
+      for (const name of fs.readdirSync(catalogsDir).filter((n) => n.endsWith(".json")).sort()) {
+        Object.assign(catalogs, JSON.parse(fs.readFileSync(path.join(catalogsDir, name), "utf8")));
+      }
+    }
     const activityFile = path.join(localeDir, locale, "activity.json");
     const activity = fs.existsSync(activityFile)
       ? JSON.parse(fs.readFileSync(activityFile, "utf8"))
       : {};
-    known.set(locale, { ...JSON.parse(fs.readFileSync(file, "utf8")), ...settings, ...activity });
+    known.set(locale, {
+      ...JSON.parse(fs.readFileSync(file, "utf8")),
+      ...settings,
+      ...catalogs,
+      ...activity,
+    });
   }
   const english = known.get("en");
   if (!english) return;

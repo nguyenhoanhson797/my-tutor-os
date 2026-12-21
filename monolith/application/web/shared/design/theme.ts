@@ -22,7 +22,7 @@ import {
   applyRuntimeThemeStyles,
   isKnownThemeId,
   themeHasDark,
-} from "@/shared/design/runtime";
+} from "@/shared/design/runtime-core";
 import type { ResolvedMode } from "@/shared/design/theme-types";
 
 /** A theme id: a built-in, or a theme registered at runtime. */

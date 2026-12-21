@@ -249,9 +249,6 @@ export const THEMES = ${JSON.stringify(records, null, 2)} as const satisfies Rec
   ThemeDefinition
 >;
 
-/** Raw built-in theme JSON per id (the runtime reads these). */
-export const BUILTIN_THEME_SOURCES = ${JSON.stringify(BUILTIN_THEME_JSON, null, 2)} as const;
-
 /** Default theme roles, keyed by semantic name. */
 export const ROLES = THEMES[DEFAULT_THEME_ID].roles;
 
@@ -264,6 +261,16 @@ export const SHARED_TOKENS = ${JSON.stringify(SHARED, null, 2)} as const;
 
 /** Layout landmarks asserted by the fidelity tests. */
 export const LAYOUT = ${JSON.stringify(layout, null, 2)} as const;
+`;
+}
+
+/**
+ * Raw built-in theme JSON per id. Split out of tokens.ts so the shell theme
+ * runtime (which only needs the compiled THEMES) never downloads the sources;
+ * runtime.ts reads them to validate runtime themes and to list the built-ins.
+ */
+export function buildThemeSourcesTs() {
+  return `${BANNER}export const BUILTIN_THEME_SOURCES = ${JSON.stringify(BUILTIN_THEME_JSON, null, 2)} as const;
 `;
 }
 

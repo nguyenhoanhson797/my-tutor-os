@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
+import { loadLocaleBundle, localeCatalogFiles } from "./helpers/locale-files";
+
 function findGermanCatalog(): string {
   let dir = __dirname;
   for (let i = 0; i < 8; i++) {
@@ -13,9 +15,30 @@ function findGermanCatalog(): string {
   throw new Error("could not locate locales/de/app.json");
 }
 
-const catalog = JSON.parse(
-  fs.readFileSync(findGermanCatalog(), "utf8"),
-) as Record<string, string>;
+// The runtime namespace: core app + core settings + every surface catalog, so a
+// quality check sees the same strings a German reader sees.
+const germanFile = findGermanCatalog();
+const WEB_ROOT = path.dirname(path.dirname(path.dirname(germanFile)));
+const catalog = loadLocaleBundle(WEB_ROOT, "de");
+
+// The two copy-quality guards below started life against locales/de/app.json
+// alone. The catalog split moved that file's identity-only rows into
+// catalogs/<surface>.json, so their faithful scope now is core app.json plus
+// every surface catalog: exactly the strings those guards used to see. Core
+// settings.json is out of scope because the guards never read it, and it holds
+// pre-existing formal-address and em-dash copy from the provider/settings kit
+// that is a separate cleanup, not something the split introduced.
+const copyGuardScope: Record<string, string> = (() => {
+  const dir = path.join(WEB_ROOT, "locales", "de");
+  const scoped = JSON.parse(fs.readFileSync(path.join(dir, "app.json"), "utf8")) as Record<
+    string,
+    string
+  >;
+  for (const name of localeCatalogFiles(WEB_ROOT, "de")) {
+    Object.assign(scoped, JSON.parse(fs.readFileSync(path.join(dir, "catalogs", name), "utf8")));
+  }
+  return scoped;
+})();
 
 test("German activity labels describe actions in progress", () => {
   assert.equal(catalog["Reading skill"], "Skill wird gelesen");
@@ -54,7 +77,7 @@ test("German catalog rejects known context-free machine translations", () => {
 });
 
 test("German UI keeps one term per concept", () => {
-  const text = Object.values(catalog).join("\n");
+  const text = Object.values(copyGuardScope).join("\n");
   // The catalog was translated in several passes; these are the variants that
   // crept in and were normalised away. Keep them out.
   const offSpec = [
@@ -155,8 +178,7 @@ function formalAddressFindings(entries: Record<string, string>): string[] {
     .filter(Boolean);
 }
 
-test("German UI uses the informal second person consistently", () => {
-  // One positive control per rule, so deleting or breaking any single rule
+test("German UI uses the informal second person consistently", () => {  // One positive control per rule, so deleting or breaking any single rule
   // fails here instead of leaving the catalog check green because it checked
   // nothing. Cases 4-6 are shapes the old verb blocklist missed.
   const control: Record<string, string> = {
@@ -198,7 +220,7 @@ test("German UI uses the informal second person consistently", () => {
     );
   }
 
-  const findings = formalAddressFindings(catalog);
+  const findings = formalAddressFindings(copyGuardScope);
   assert.deepEqual(
     findings,
     [],
@@ -209,7 +231,7 @@ test("German UI uses the informal second person consistently", () => {
 test("German UI avoids the em dash", () => {
   // One string describes the literal "—" the usage table renders for a
   // missing measurement; that dash is the thing being named, not prose.
-  const text = Object.entries(catalog)
+  const text = Object.entries(copyGuardScope)
     .filter(([key]) => !key.includes("Missing measurements appear as —"))
     .map(([, value]) => value)
     .join("\n");

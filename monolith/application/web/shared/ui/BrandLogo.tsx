@@ -1,4 +1,4 @@
-import { useTheme } from "@/shared/design";
+import { useTheme } from "@/shared/design/ThemeProvider";
 import { cn } from "./styles";
 
 export type BrandLogoVariant = "symbol" | "word" | "full";

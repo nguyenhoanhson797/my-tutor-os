@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BrandLogo, EmptyState } from "@/shared/ui";
 
 const mode = vi.hoisted(() => ({ resolved: "light" as "light" | "dark" }));
-vi.mock("@/shared/design", () => ({
+vi.mock("@/shared/design/ThemeProvider", () => ({
   useTheme: () => ({ theme: { colorScheme: "light" }, resolvedMode: mode.resolved }),
 }));
 

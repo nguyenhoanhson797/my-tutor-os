@@ -12,7 +12,6 @@ fails loudly in CI instead of quietly in the UI.
 
 from __future__ import annotations
 
-import json
 import pathlib
 
 import pytest
@@ -25,6 +24,7 @@ from mytutoros.runtime.banner import LABELS, labels_for
 from mytutoros.services.config.settings_spec import _LANGUAGE_CHOICES
 from mytutoros.services.prompt.language import language_directive, language_label
 from mytutoros.services.settings.interface_settings import _normalize_language
+from tests.i18n.locale_bundle import load_locale_bundle
 
 WEB = pathlib.Path(__file__).resolve().parents[2] / "web"
 
@@ -62,23 +62,22 @@ def test_judge_speaks_every_language_it_advertises() -> None:
 
 def test_web_locale_has_core_copy_and_english_fallback() -> None:
     """Missing Ukrainian keys resolve through i18next's English bundle."""
-    uk = json.loads((WEB / "locales/uk/app.json").read_text(encoding="utf-8"))
+    uk = load_locale_bundle("uk")
     assert {"language.ukrainian", "Start"} <= set(uk)
-    # "Model output language" is settings copy: it lives in settings.json,
-    # which init.ts merges into the same app namespace as app.json, so the
-    # merged catalog carries it even though app.json alone does not.
-    uk_settings = json.loads((WEB / "locales/uk/settings.json").read_text(encoding="utf-8"))
-    en_settings = json.loads((WEB / "locales/en/settings.json").read_text(encoding="utf-8"))
-    assert "Model output language" in uk_settings
-    assert "Model output language" in en_settings
+    # "Model output language" is settings copy: it lives in settings.json (or in
+    # a surface catalog), which init.ts merges into the same app namespace as
+    # app.json, so the merged catalog carries it even though app.json alone does
+    # not. Both locales must have it for a lookup to be translated either way.
+    assert "Model output language" in uk
+    assert "Model output language" in load_locale_bundle("en")
     init = (WEB / "i18n/init.ts").read_text(encoding="utf-8")
     assert 'fallbackLng: "en"' in init
 
 
 def test_web_locale_covers_every_english_key() -> None:
     """Cover English keys plus Ukrainian's extra few/many plural forms."""
-    en = json.loads((WEB / "locales/en/app.json").read_text(encoding="utf-8"))
-    uk = json.loads((WEB / "locales/uk/app.json").read_text(encoding="utf-8"))
+    en = load_locale_bundle("en")
+    uk = load_locale_bundle("uk")
     assert set(en) <= set(uk)
     assert all(key.endswith(("_few", "_many")) for key in set(uk) - set(en))
 
@@ -86,8 +85,8 @@ def test_web_locale_covers_every_english_key() -> None:
 def test_web_locale_keeps_interpolation_placeholders() -> None:
     import re
 
-    en = json.loads((WEB / "locales/en/app.json").read_text(encoding="utf-8"))
-    uk = json.loads((WEB / "locales/uk/app.json").read_text(encoding="utf-8"))
+    en = load_locale_bundle("en")
+    uk = load_locale_bundle("uk")
     pattern = re.compile(r"\{\{[^}]+\}\}")
     mismatches = [
         key

@@ -21,6 +21,7 @@ import {
   buildAntdThemesTs,
   buildCss,
   buildTailwindTheme,
+  buildThemeSourcesTs,
   buildTokensJson,
   buildTokensTs,
 } from "../shared/design/source/generate.mjs";
@@ -39,6 +40,7 @@ const outDir = path.join(root, "shared", "design", "generated");
 const artifacts = [
   ["tokens.css", buildCss()],
   ["tokens.ts", buildTokensTs()],
+  ["theme-sources.ts", buildThemeSourcesTs()],
   ["antd-themes.ts", buildAntdThemesTs()],
   ["tailwind-theme.cjs", buildTailwindTheme()],
   ["tokens.json", buildTokensJson()],
