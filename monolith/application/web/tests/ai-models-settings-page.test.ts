@@ -15,6 +15,30 @@ import path from "node:path";
  */
 
 const webRoot = process.cwd();
+
+/**
+ * A locale's app-namespace entries as the app resolves them: core app.json,
+ * then core settings.json, then every surface catalog, the same order
+ * `ensureLanguage` merges. The catalog split moves identity-only settings rows
+ * (Save, Modes, Agents, "Try again", ...) out of settings.json, so reading that
+ * file alone would miss copy the page really renders.
+ */
+function readLocaleBundle(locale: string): Record<string, string> {
+  const dir = path.join(webRoot, "locales", locale);
+  const entries: Record<string, string> = {};
+  for (const name of ["app.json", "settings.json"]) {
+    const file = path.join(dir, name);
+    if (fs.existsSync(file)) Object.assign(entries, JSON.parse(fs.readFileSync(file, "utf8")));
+  }
+  const catalogsDir = path.join(dir, "catalogs");
+  if (fs.existsSync(catalogsDir)) {
+    for (const name of fs.readdirSync(catalogsDir).filter((n) => n.endsWith(".json")).sort()) {
+      Object.assign(entries, JSON.parse(fs.readFileSync(path.join(catalogsDir, name), "utf8")));
+    }
+  }
+  return entries;
+}
+
 const pagePath = path.join(
   webRoot,
   "features",
@@ -186,9 +210,7 @@ test("ai-models source contract: Usage today is hidden, not unmounted, behind Ad
 test("ai-models source contract: the page adds no new user-visible strings", () => {
   const source = readPage();
   const locales = ["de", "en", "fr", "pl", "uk", "vi", "zh"];
-  const en = JSON.parse(
-    readFile("locales", "en", "settings.json"),
-  ) as Record<string, string>;
+  const en = readLocaleBundle("en");
 
   // Every literal the page passes to t() must exist in en (the kit's single
   // new string, the Advanced summary, is added to all seven locales).
@@ -201,9 +223,7 @@ test("ai-models source contract: the page adds no new user-visible strings", () 
   assert.deepEqual(missing, [], `untranslated page strings: ${missing.join(", ")}`);
 
   for (const locale of locales) {
-    const catalog = JSON.parse(
-      readFile("locales", locale, "settings.json"),
-    ) as Record<string, string>;
+    const catalog = readLocaleBundle(locale);
     assert.ok(
       "Usage today, spend caps, provider profiles and their models" in catalog,
       `${locale} is missing the Advanced summary`,
@@ -343,9 +363,7 @@ test("ai-models source contract: every mode string is translated in all seven lo
   assert.ok(keys.size > 0);
 
   for (const locale of locales) {
-    const catalog = JSON.parse(
-      readFile("locales", locale, "settings.json"),
-    ) as Record<string, string>;
+    const catalog = readLocaleBundle(locale);
     const missing = [...keys].filter((key) => !(key in catalog));
     assert.deepEqual(missing, [], `${locale} is missing: ${missing.join(", ")}`);
   }
