@@ -48,16 +48,25 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  invalidateSession();
-  invalidateUiContext();
+  // The spec's afterEach runs before the setup file's cleanup(), so the shell is
+  // still mounted here: clearing the session store notifies its listener, and
+  // that update must be inside act or React warns.
+  act(() => {
+    invalidateSession();
+    invalidateUiContext();
+  });
 });
 
 function renderDiscover() {
-  return render(
+  const result = render(
     <DiscoverShell>
       <h1>Discover body</h1>
     </DiscoverShell>,
   );
+  // Mounting DiscoverShell kicks off its quiet background session read. The
+  // sibling shell specs await a post-render query so the promise's state
+  // update lands inside act; without that the store listener fires outside it.
+  return screen.findByText("Discover body").then(() => result);
 }
 
 describe("DiscoverShell for anonymous Marketplace visitors", () => {
@@ -71,7 +80,7 @@ describe("DiscoverShell for anonymous Marketplace visitors", () => {
       }),
     );
 
-    const { container } = renderDiscover();
+    const { container } = await renderDiscover();
     expect(screen.getByText("Discover body")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/signin");
     expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/signup");
@@ -110,7 +119,7 @@ describe("DiscoverShell for anonymous Marketplace visitors", () => {
       }),
     );
 
-    renderDiscover();
+    await renderDiscover();
     // Before the background read answers, the anonymous catalog is already usable.
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/signin");
     expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/signup");
@@ -147,7 +156,7 @@ describe("DiscoverShell for anonymous Marketplace visitors", () => {
       }),
     );
 
-    renderDiscover();
+    await renderDiscover();
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
     expect(await screen.findByRole("button", { name: /^Account/ })).toBeInTheDocument();
     expect(await screen.findByText("Discover body")).toBeInTheDocument();
