@@ -194,7 +194,9 @@ export function LessonExperience({
   lessonId: string;
   initialMode?: LessonMode;
 }) {
-  const settings = useLessonSettings();
+  // The lesson's ids let the settings read ride the lesson bootstrap (item 472 slice 2);
+  // without them it reads GET /lesson-settings as before.
+  const settings = useLessonSettings(undefined, { enrollmentId, lessonId });
   const [chosen, setChosen] = useState<LessonMode | null>(initialMode ?? null);
   const pendingFocus = useRef<LessonMode | null>(null);
   // The learner's saved view, once /lesson-settings has answered. A pending or

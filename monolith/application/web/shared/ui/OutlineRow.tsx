@@ -50,6 +50,13 @@ export interface OutlineRowProps {
   density?: OutlineRowDensity;
   href?: string;
   onClick?: () => void;
+  /**
+   * Hover and keyboard focus on a row link, so a caller can warm what the link opens
+   * (the lesson player prefetches its lesson bootstrap). Bound to the link only; a
+   * button or plain row ignores it.
+   */
+  onMouseEnter?: () => void;
+  onFocus?: () => void;
   ariaCurrent?: "page" | "step" | "location" | "true";
   ariaExpanded?: boolean;
   ariaLabel?: string;
@@ -67,6 +74,8 @@ export function OutlineRow({
   density = "lesson",
   href,
   onClick,
+  onMouseEnter,
+  onFocus,
   ariaCurrent,
   ariaExpanded,
   ariaLabel,
@@ -100,7 +109,14 @@ export function OutlineRow({
   );
 
   const row = href ? (
-    <Link href={href} aria-current={ariaCurrent} aria-label={ariaLabel} className={classes}>
+    <Link
+      href={href}
+      aria-current={ariaCurrent}
+      aria-label={ariaLabel}
+      className={classes}
+      onMouseEnter={onMouseEnter}
+      onFocus={onFocus}
+    >
       {body}
     </Link>
   ) : onClick ? (

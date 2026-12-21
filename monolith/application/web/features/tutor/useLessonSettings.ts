@@ -37,8 +37,17 @@ function normalize(value: unknown, defaultView: LessonViewMode): LessonSettings 
  * A failed read leaves the defaults, so the lesson opens in the Guided face.
  * A save shows at once and goes back when the server refuses it. `defaultView` only fills
  * a missing choice — an explicit saved view always wins.
+ *
+ * The read goes through the lesson bootstrap (item 472 slice 2): the aggregate carries
+ * `lesson_settings`, so the page's one read answers this too; the standalone
+ * `GET /lesson-settings` is the fallback for a server without the aggregate.
  */
-export function useLessonSettings(defaultView: LessonViewMode = DEFAULT_VIEW): LessonSettingsModel {
+export function useLessonSettings(
+  defaultView: LessonViewMode = DEFAULT_VIEW,
+  scope?: { enrollmentId?: string; lessonId?: string },
+): LessonSettingsModel {
+  const enrollmentId = scope?.enrollmentId;
+  const lessonId = scope?.lessonId;
   const [state, setState] = useState<{
     status: "loading" | "ready" | "error";
     saveFailed: boolean;
@@ -61,7 +70,18 @@ export function useLessonSettings(defaultView: LessonViewMode = DEFAULT_VIEW): L
 
   useEffect(() => {
     let active = true;
-    platformFetch<unknown>("/lesson-settings").then(
+    void (async () => {
+      // Loaded lazily: the settings read is a small hook, and the bootstrap client
+      // (and its read-cache module) is only needed once a lesson page mounts.
+      const { readLessonBootstrap } = await import("@/features/learner-home/lessonBootstrap");
+      return readLessonBootstrap<unknown>({
+        enrollmentId,
+        lessonId,
+        section: "settings",
+        read: () => platformFetch<unknown>("/lesson-settings"),
+        pick: bootstrap => bootstrap.lesson_settings,
+      });
+    })().then(
       value => {
         if (!active) return;
         settingsRef.current = normalize(value, defaultView);
@@ -74,7 +94,7 @@ export function useLessonSettings(defaultView: LessonViewMode = DEFAULT_VIEW): L
     return () => {
       active = false;
     };
-  }, [defaultView]);
+  }, [defaultView, enrollmentId, lessonId]);
 
   const save = useCallback(async (patch: Partial<LessonSettings>) => {
     const previous = settingsRef.current;

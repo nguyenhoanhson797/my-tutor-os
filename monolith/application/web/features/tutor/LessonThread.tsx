@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { AttemptView } from "@/features/learner-home/types";
 import type { ChatMessage } from "@/features/learner-home/useLearnerChat";
 import { LessonPractice } from "@/features/player/LessonPractice";
+import { useLessonPrefetch } from "@/features/player/useLessonPrefetch";
 import { useLesson } from "@/features/player/useLessonSession";
 import { BlockView } from "@/shared/blocks/BlockView";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
@@ -129,6 +130,8 @@ export function LessonThread({
   const session = useLesson();
   const { enrollmentId, assetRefs, responses, practiceState, busy, answer, rate, saveReflection } =
     session;
+  // Hovering or focusing the closing card's next-lesson link warms that lesson's bootstrap.
+  const prefetchLesson = useLessonPrefetch(enrollmentId, session.lessonId).handlersFor;
 
   const turns = storedTurns(items);
   const newestTurnId = turns.length ? turns[turns.length - 1].taskId : null;
@@ -236,6 +239,7 @@ export function LessonThread({
                     <Link
                       href={`/learn/courses/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(nextLesson.id)}`}
                       className={styles.actionPrimary}
+                      {...prefetchLesson(nextLesson.id)}
                     >
                       {t("Resume lesson")}
                     </Link>

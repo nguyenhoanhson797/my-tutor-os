@@ -25,6 +25,7 @@
   "features/operator/OperatorConsole.tsx -> platform",
   "features/platform/sharing/IdSelect.tsx -> studio",
   "features/player/LessonPractice.tsx -> learner-home",
+  "features/player/useLessonPrefetch.ts -> learner-home",
   "features/player/useLessonSession.tsx -> learner-home",
   "features/product-shell/ProductAppShell.tsx -> app-shell",
   "features/product-shell/ProductAppShell.tsx -> platform",

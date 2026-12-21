@@ -7,6 +7,7 @@ import { Map as MapIcon, PanelLeftClose } from "lucide-react";
 import { Button, LessonOutline } from "@/shared/ui";
 
 import { lessonHref, type LessonLinkMode } from "./lessonLinks";
+import { useLessonPrefetch } from "./useLessonPrefetch";
 import { useLesson } from "./useLessonSession";
 
 /** The player's left panel: the course's modules and lessons, current one marked. */
@@ -19,6 +20,8 @@ export function LessonOutlinePanel({
 }) {
   const { t } = useTranslation();
   const { enrollmentId, lessonId, outlineModules } = useLesson();
+  // Hovering or focusing an outline row warms that lesson's bootstrap (item 472 slice 2).
+  const prefetch = useLessonPrefetch(enrollmentId, lessonId).handlersFor;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -42,6 +45,7 @@ export function LessonOutlinePanel({
             modules={outlineModules}
             selectedLessonId={lessonId}
             hrefForLesson={id => lessonHref(enrollmentId, id, mode)}
+            linkHandlersForLesson={id => (id === lessonId ? undefined : prefetch(id))}
             showHeading={false}
           />
         ) : (

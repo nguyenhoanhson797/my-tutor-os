@@ -25,7 +25,7 @@ Scope rule: a tracked path under `monolith/application` whose name contains one 
 15. Legacy capability agents and subagent backends (not the platform agent) (180)
 16. Docs (12)
 
-Touch points: 10 non-agent backend modules import the platform agent (section 17).
+Touch points: 11 non-agent backend modules import the platform agent (section 17).
 
 ## 1. This folder: entry point for the exam
 
@@ -629,6 +629,7 @@ These are not agent code, but they call into it. Listed so the seams are visible
 |---|---|
 | `monolith/application/mytutoros/platform/app.py` | Platform app factory: mounts the agent routes with the other domain routers. |
 | `monolith/application/mytutoros/platform/courses/removal.py` | Owner removal of one course: archive when someone depends on it, delete when nobody does. |
+| `monolith/application/mytutoros/platform/learning/lesson_bootstrap.py` | GET /enrollments/{id}/lessons/{lessonId}/bootstrap: the lesson page in one read. |
 | `monolith/application/mytutoros/platform/memory/consolidation.py` | Daily memory consolidation: what to read, what to ask, and what may be saved. |
 | `monolith/application/mytutoros/platform/operations/retention.py` | Retention rules for platform data. |
 | `monolith/application/mytutoros/platform/operations/service.py` | Operations service: erases agent rows (tasks, model and policy settings, audit) when a member is deleted. |

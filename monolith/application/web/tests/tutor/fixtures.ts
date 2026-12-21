@@ -99,6 +99,13 @@ export interface BackendOptions {
   tasksFail?: boolean;
   /** The event log of a task, keyed by task id; defaults to a plain content event. */
   taskEvents?: (taskId: string) => unknown[] | undefined;
+  /**
+   * Serve the lesson bootstrap aggregate (item 472 slice 2). Default off: a spec without it
+   * sees a server that has no such route (404) and the individual-read fallback.
+   */
+  bootstrap?: boolean;
+  /** Replaces keys of the aggregate answer, e.g. `{attempts: null}` for a failed domain. */
+  bootstrapOverrides?: Record<string, unknown>;
 }
 
 export function createBackend(options: BackendOptions = {}) {
@@ -111,15 +118,16 @@ export function createBackend(options: BackendOptions = {}) {
     view: options.view ?? "lesson",
     turns: [...(options.turns ?? [])],
     attempt: 0,
+    attempts: [] as unknown[],
     tasks: 0,
     tasksFail: options.tasksFail ?? false,
     passes: options.passes ?? true,
   };
 
-  const reader = {
+  const readerFor = (id: string) => ({
     enrollment_id: "e1",
     release_id: "rel1",
-    lesson: { id: lessonId, title: lessonId === "l1" ? "Angles" : "Triangles", position: 1, blocks: lessonBlocks },
+    lesson: { id, title: id === "l1" ? "Angles" : "Triangles", position: 1, blocks: lessonBlocks },
     asset_refs: [],
     progress: {
       completed_block_ids: options.completed ?? [],
@@ -127,31 +135,59 @@ export function createBackend(options: BackendOptions = {}) {
       practice_state: {},
     },
     assessment_policy: { max_attempts: 2, feedback: "immediate" },
+  });
+  const reader = readerFor(lessonId);
+
+  const api: Record<string, unknown> = {
+    id: "e1",
+    release_id: "rel1",
+    course_id: "c1",
+    learner_id: "u1",
+    status: "active",
+    resume_lesson_id: lessonId,
+    completed_lesson_ids: [],
+    progress_percent: 40,
   };
+  // No note is written in the fake backend, as the real one answers for a block never
+  // written: a read returns an empty note, and the aggregate carries written notes only.
+  // Every block's note reads as the note of that block.
+  const writtenNote = (blockId: string) => ({
+    enrollment_id: "e1",
+    block_id: blockId,
+    text: blockId in noteTexts ? noteTexts[blockId] : `Private note on ${blockId}`,
+    reflection: "",
+    bookmarked: false,
+    updated_at: blockId in noteTexts ? "2026-11-07T10:00:00Z" : null,
+  });
+  // The fake learner has written about one block, so the aggregate's notes map carries that
+  // one: a map entry is what the page draws without a note read (item 472 slice 2).
+  const bootstrap = (id: string): Record<string, unknown> => ({
+    enrollment: { ...api },
+    release: release(lessonBlocks),
+    lesson: readerFor(id),
+    attempts: { items: state.attempts, next_cursor: null },
+    notes: { h1: writtenNote("h1") },
+    thread: { conversation_id: "thread-1", turns: state.turns },
+    lesson_settings: { view: state.view, lead: state.lead },
+    ...(options.bootstrapOverrides ?? {}),
+  });
 
   async function respond(path: string, init?: Init): Promise<unknown> {
     calls.push({ path, init });
     const base = path.split("?")[0];
     const method = init?.method ?? "GET";
-    if (base === "/enrollments/e1") {
-      return {
-        id: "e1",
-        release_id: "rel1",
-        course_id: "c1",
-        learner_id: "u1",
-        status: "active",
-        resume_lesson_id: lessonId,
-        completed_lesson_ids: [],
-        progress_percent: 40,
-      };
+    const bootstrapMatch = /^\/enrollments\/e1\/lessons\/([^/]+)\/bootstrap$/.exec(base);
+    if (options.bootstrap && bootstrapMatch) {
+      return bootstrap(decodeURIComponent(bootstrapMatch[1]));
     }
+    if (base === "/enrollments/e1") return api;
     if (base === "/releases/rel1") return release(lessonBlocks);
     if (base === `/enrollments/e1/lessons/${lessonId}`) return reader;
     if (base === "/enrollments/e1/attempts" && method === "POST") {
       state.attempt += 1;
       const body = init?.body as { block_id: string };
       const passed = state.passes;
-      return {
+      const graded = {
         ...passedAttempt,
         id: `a${state.attempt}`,
         block_id: body.block_id,
@@ -162,6 +198,9 @@ export function createBackend(options: BackendOptions = {}) {
           ? passedAttempt.feedback
           : { message: "Not quite", correct: false, explanation: "Check the definition." },
       };
+      // A graded attempt is part of the lesson's history, so a later bootstrap carries it.
+      state.attempts.push({ ...graded, lesson_id: lessonId, release_id: "rel1", enrollment_id: "e1" });
+      return graded;
     }
     if (base === "/enrollments/e1/attempts") return { items: [], next_cursor: null };
     if (base === "/enrollments/e1/progress" && method === "PUT") {
@@ -185,14 +224,7 @@ export function createBackend(options: BackendOptions = {}) {
         const body = init?.body as { text?: string } | undefined;
         noteTexts[blockId] = body?.text ?? "";
       }
-      return {
-        enrollment_id: "e1",
-        block_id: blockId,
-        text: noteTexts[blockId] ?? `Private note on ${blockId}`,
-        reflection: "",
-        bookmarked: false,
-        updated_at: "2026-11-07T10:00:00Z",
-      };
+      return writtenNote(blockId);
     }
     if (base === "/lesson-settings" && method === "GET") {
       if (options.settingsFail) throw new Error("settings down");

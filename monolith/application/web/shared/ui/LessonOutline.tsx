@@ -22,6 +22,12 @@ export interface LessonOutlineModule {
   lessons: LessonOutlineLesson[];
 }
 
+/** What a row link does when the learner hovers or focuses it, so the caller can warm it. */
+export interface LessonOutlineLinkHandlers {
+  onMouseEnter: () => void;
+  onFocus: () => void;
+}
+
 export interface LessonOutlineProps {
   modules: LessonOutlineModule[];
   selectedLessonId?: string | null;
@@ -29,6 +35,8 @@ export interface LessonOutlineProps {
   onSelectLesson?: (lessonId: string) => void;
   /** When set, every lesson row becomes a link instead of a button. */
   hrefForLesson?: (lessonId: string) => string;
+  /** Hover and focus handlers for a lesson's row link (a prefetch); optional. */
+  linkHandlersForLesson?: (lessonId: string) => LessonOutlineLinkHandlers | undefined;
   /** Extra content under a lesson row (the learner map nests the open lesson's blocks). */
   detailForLesson?: (lessonId: string) => ReactNode;
   /** A panel may title itself, so the outline can drop its own heading. */
@@ -49,6 +57,7 @@ export function LessonOutline({
   selectedLessonId = null,
   onSelectLesson,
   hrefForLesson,
+  linkHandlersForLesson,
   detailForLesson,
   showHeading = true,
   className,
@@ -77,6 +86,10 @@ export function LessonOutline({
         <OutlineRow
           href={hrefForLesson?.(lesson.id)}
           onClick={onSelectLesson ? () => onSelectLesson(lesson.id) : undefined}
+          onMouseEnter={
+            hrefForLesson ? linkHandlersForLesson?.(lesson.id)?.onMouseEnter : undefined
+          }
+          onFocus={hrefForLesson ? linkHandlersForLesson?.(lesson.id)?.onFocus : undefined}
           current={current}
           ariaCurrent={current ? (hrefForLesson ? "page" : "true") : undefined}
           marker={
